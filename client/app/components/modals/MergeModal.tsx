@@ -31,6 +31,7 @@ export default function MergeModal(props: Props) {
   const [replaceImage, setReplaceImage] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [mergeWarning, setMergeWarning] = useState<string | undefined>();
   const navigate = useNavigate();
 
   const closeMergeModal = () => {
@@ -39,14 +40,27 @@ export default function MergeModal(props: Props) {
     setData(undefined);
     setMergeOrderReversed(false);
     setMergeTarget({ title: "", id: 0 });
+    setMergeWarning(undefined);
+    setError(undefined);
   };
 
   const toggleSelect = ({ title, id }: { title: string; id: number }) => {
     setMergeTarget({ title: title, id: id });
   };
 
-  const doMerge = () => {
+  const finishMerge = () => {
+    if (mergeOrderReversed) {
+      navigate(`/${props.type.toLowerCase()}/${mergeTarget.id}`);
+      closeMergeModal();
+    } else {
+      window.location.reload();
+    }
+  };
+
+  const doMerge = async () => {
     setLoading(true);
+    setError(undefined);
+    setMergeWarning(undefined);
     let from, to;
     if (!mergeOrderReversed) {
       from = mergeTarget;
@@ -55,26 +69,29 @@ export default function MergeModal(props: Props) {
       from = { id: props.currentId, title: props.currentTitle };
       to = mergeTarget;
     }
-    props
-      .mergeFunc(from.id, to.id, replaceImage)
-      .then((r) => {
-        if (r.ok) {
-          if (mergeOrderReversed) {
-            setLoading(false);
-            navigate(`/${props.type.toLowerCase()}/${mergeTarget.id}`);
-            closeMergeModal();
-          } else {
-            setLoading(false);
-            window.location.reload();
-          }
-        } else {
-          r.json().then((r) => setError(r.error));
+    try {
+      const r = await props.mergeFunc(from.id, to.id, replaceImage);
+      setLoading(false);
+      if (!r.ok) {
+        const body = await r.json().catch(() => undefined);
+        setError(body?.error ?? "Merge failed");
+        return;
+      }
+      // A track merge that had to keep conflicting listens on the source track
+      // replies with 200 and a warning instead of the usual 204.
+      if (r.status === 200) {
+        const body = await r.json().catch(() => undefined);
+        if (body?.conflicting_listens > 0 && body?.message) {
+          setMergeWarning(body.message);
+          return;
         }
-      })
-      .catch((err) => {
-        console.log(err);
-      });
-    setLoading(false);
+      }
+      finishMerge();
+    } catch (err) {
+      setLoading(false);
+      console.log(err);
+      setError("Merge failed");
+    }
   };
 
   useEffect(() => {
@@ -119,9 +136,16 @@ export default function MergeModal(props: Props) {
                 <strong>{props.currentTitle}</strong>
               </p>
             )}
-            <AsyncButton onClick={doMerge} loading={loading}>
-              Merge Items
-            </AsyncButton>
+            {mergeWarning ? (
+              <>
+                <div className="warning text-center max-w-md">{mergeWarning}</div>
+                <AsyncButton onClick={finishMerge}>Continue</AsyncButton>
+              </>
+            ) : (
+              <AsyncButton onClick={doMerge} loading={loading}>
+                Merge Items
+              </AsyncButton>
+            )}
             {error && <div className="error">{error}</div>}
             <div className="flex items-center gap-2 mt-3">
               <input
