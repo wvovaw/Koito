@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gabehf/koito/internal/db"
@@ -44,6 +45,7 @@ func MergeArtistsHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
+		invalidateStatsCache()
 		l.Debug().Msgf("MergeArtistsHandler: Successfully merged artists from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -85,9 +87,18 @@ func MergeAlbumsHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
+		invalidateStatsCache()
 		l.Debug().Msgf("MergeAlbumsHandler: Successfully merged albums from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// MergeTracksResponse is returned by MergeTracksHandler when a merge could not
+// move every listen. Conflicting listens stay on the source track instead of
+// being deleted.
+type MergeTracksResponse struct {
+	ConflictingListens int64  `json:"conflicting_listens"`
+	Message            string `json:"message"`
 }
 
 func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
@@ -118,10 +129,27 @@ func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
 
 		l.Debug().Msgf("MergeTracksHandler: Merging tracks from ID %d to ID %d", body.MergeFromID, toId)
 
-		err = store.MergeTracks(r.Context(), body.MergeFromID, toId)
+		conflicts, err := store.MergeTracks(r.Context(), body.MergeFromID, toId)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
 			utils.WriteError(w, "Failed to merge tracks: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		invalidateStatsCache()
+
+		if conflicts > 0 {
+			l.Warn().Msgf(
+				"MergeTracksHandler: %d listen(s) could not be moved from track %d to %d because of duplicate (track_id, listened_at); they remain on the source track",
+				conflicts, body.MergeFromID, toId,
+			)
+			utils.WriteJSON(w, http.StatusOK, MergeTracksResponse{
+				ConflictingListens: conflicts,
+				Message: fmt.Sprintf(
+					"%d listen(s) could not be moved because the target track already has a listen at the same timestamp. They were kept on the source track.",
+					conflicts,
+				),
+			})
 			return
 		}
 

@@ -31,24 +31,34 @@ func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
 	return err
 }
 
-func (s *Sqlite) DeleteListen(ctx context.Context, trackId int32, listenedAt time.Time) error {
+// DeleteListen deletes the current user's listen identified by its track and
+// timestamp. The user_id predicate is required: listen rows carry the owner and
+// a delete must never reach another user's history.
+func (s *Sqlite) DeleteListen(ctx context.Context, userID int32, trackId int32, listenedAt time.Time) error {
+	if userID == 0 {
+		return errors.New("DeleteListen: required parameter 'userID' missing")
+	}
 	if trackId == 0 {
 		return errors.New("DeleteListen: required parameter 'trackId' missing")
 	}
 	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM listens WHERE track_id = ? AND listened_at = ?`,
-		trackId, listenedAt.Unix(),
+		`DELETE FROM listens WHERE track_id = ? AND listened_at = ? AND user_id = ?`,
+		trackId, listenedAt.Unix(), userID,
 	)
 	return err
 }
 
-func (s *Sqlite) DeleteListenByID(ctx context.Context, id int32) error {
+// DeleteListenByID deletes the current user's listen with the given row id.
+func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) error {
+	if userID == 0 {
+		return errors.New("DeleteListenByID: required parameter 'userID' missing")
+	}
 	if id == 0 {
 		return errors.New("DeleteListenByID: required parameter 'id' missing")
 	}
 	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM listens WHERE id = ?`,
-		id,
+		`DELETE FROM listens WHERE id = ? AND user_id = ?`,
+		id, userID,
 	)
 	return err
 }

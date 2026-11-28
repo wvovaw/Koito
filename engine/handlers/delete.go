@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
@@ -19,6 +20,13 @@ func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("DeleteListenHandler: Received request to delete listen record")
+
+		u := middleware.GetUserFromContext(ctx)
+		if u == nil {
+			l.Debug().Msg("DeleteListenHandler: Unauthorized request (user context is nil)")
+			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 
 		trackIDStr := r.URL.Query().Get("track_id")
 		if trackIDStr == "" {
@@ -50,13 +58,14 @@ func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
 
 		l.Debug().Msgf("DeleteListenHandler: Deleting listen record for track ID %d at timestamp %d", trackID, unix)
 
-		err = store.DeleteListen(ctx, int32(trackID), time.Unix(unix, 0))
+		err = store.DeleteListen(ctx, u.ID, int32(trackID), time.Unix(unix, 0))
 		if err != nil {
 			l.Err(err).Msg("DeleteListenHandler: Failed to delete listen record")
 			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
 			return
 		}
 
+		invalidateStatsCache()
 		l.Debug().Msgf("DeleteListenHandler: Successfully deleted listen record for track ID %d at timestamp %d", trackID, unix)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -69,6 +78,13 @@ func DeleteListenByIDHandler(store db.ListenStore) http.HandlerFunc {
 
 		l.Debug().Msg("DeleteListenByIDHandler: Received request to delete listen record")
 
+		u := middleware.GetUserFromContext(ctx)
+		if u == nil {
+			l.Debug().Msg("DeleteListenByIDHandler: Unauthorized request (user context is nil)")
+			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+
 		listenID, err := utils.ParseIDParam(r, "id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("DeleteListenByIDHandler: Invalid listen ID")
@@ -78,12 +94,13 @@ func DeleteListenByIDHandler(store db.ListenStore) http.HandlerFunc {
 
 		l.Debug().Msgf("DeleteListenByIDHandler: Deleting listen record with ID %d", listenID)
 
-		if err := store.DeleteListenByID(ctx, listenID); err != nil {
+		if err := store.DeleteListenByID(ctx, u.ID, listenID); err != nil {
 			l.Err(err).Msg("DeleteListenByIDHandler: Failed to delete listen record")
 			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
 			return
 		}
 
+		invalidateStatsCache()
 		l.Debug().Msgf("DeleteListenByIDHandler: Successfully deleted listen record with ID %d", listenID)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -102,6 +119,7 @@ func PurgeAllDataHandler(store db.DB) http.HandlerFunc {
 			return
 		}
 
+		invalidateStatsCache()
 		l.Debug().Msg("PurgeAllDataHandler: Successfully purged all data")
 		w.WriteHeader(http.StatusNoContent)
 	}

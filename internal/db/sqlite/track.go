@@ -553,10 +553,16 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	}, nil
 }
 
-func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) error {
+// MergeTracks moves history from fromId to toId and returns the number of
+// listens that could not be moved because toId already has a listen at the same
+// timestamp. Those conflicting rows are preserved on the source track: the
+// UNIQUE (track_id, listened_at) constraint cannot represent both rows on the
+// target, and deleting them would lose history. As a result the source track is
+// kept (not orphaned) when conflicts exist, and the caller can warn the user.
+func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) (int64, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("MergeTracks: BeginTx: %w", err)
+		return 0, fmt.Errorf("MergeTracks: BeginTx: %w", err)
 	}
 	defer tx.Rollback()
 
@@ -565,10 +571,17 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) error {
 	tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, fromId).Scan(&fromRelease)
 	tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, toId).Scan(&toRelease)
 
-	// redirect all listens (ignore conflicts — same timestamp already exists for toId)
+	// Redirect every listen that does not collide with an existing
+	// (track_id, listened_at) row on toId. Colliding rows stay on fromId.
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE OR IGNORE listens SET track_id = ? WHERE track_id = ?`, toId, fromId); err != nil {
-		return fmt.Errorf("MergeTracks: redirect listens: %w", err)
+		return 0, fmt.Errorf("MergeTracks: redirect listens: %w", err)
+	}
+	// Rows still pointing at fromId are exactly the collisions IGNORE skipped.
+	var conflicts int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM listens WHERE track_id = ?`, fromId).Scan(&conflicts); err != nil {
+		return 0, fmt.Errorf("MergeTracks: count conflicting listens: %w", err)
 	}
 
 	if fromRelease != toRelease {
@@ -576,7 +589,7 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) error {
 		rows, err := tx.QueryContext(ctx,
 			`SELECT artist_id FROM artist_tracks WHERE track_id = ?`, fromId)
 		if err != nil {
-			return fmt.Errorf("MergeTracks: fetch artists: %w", err)
+			return 0, fmt.Errorf("MergeTracks: fetch artists: %w", err)
 		}
 		var artistIDs []int32
 		for rows.Next() {
@@ -589,15 +602,18 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) error {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT OR IGNORE INTO artist_releases (artist_id, release_id, is_primary) VALUES (?,?,0)`,
 				aid, toRelease); err != nil {
-				return fmt.Errorf("MergeTracks: associate artist to release: %w", err)
+				return 0, fmt.Errorf("MergeTracks: associate artist to release: %w", err)
 			}
 		}
 	}
 
 	if err := cleanOrphanedEntries(ctx, tx); err != nil {
-		return fmt.Errorf("MergeTracks: clean: %w", err)
+		return 0, fmt.Errorf("MergeTracks: clean: %w", err)
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return conflicts, nil
 }
 
 func (s *Sqlite) CountTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {

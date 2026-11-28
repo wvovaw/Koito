@@ -109,10 +109,12 @@ func TestListenIDsMigration(t *testing.T) {
 	})
 
 	t.Run("delete by id works and ids are not reused", func(t *testing.T) {
-		var deletedID int32
-		require.NoError(t, sqldb.QueryRow(`SELECT MAX(id) FROM listens`).Scan(&deletedID))
+		var deletedID, deletedUserID int32
+		require.NoError(t, sqldb.QueryRow(
+			`SELECT id, user_id FROM listens ORDER BY id DESC LIMIT 1`,
+		).Scan(&deletedID, &deletedUserID))
 
-		require.NoError(t, s.DeleteListenByID(ctx, deletedID))
+		require.NoError(t, s.DeleteListenByID(ctx, deletedUserID, deletedID))
 		var exists bool
 		require.NoError(t, sqldb.QueryRow(
 			`SELECT EXISTS (SELECT 1 FROM listens WHERE id = ?)`, deletedID,
