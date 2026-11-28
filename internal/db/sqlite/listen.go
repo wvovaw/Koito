@@ -42,11 +42,23 @@ func (s *Sqlite) DeleteListen(ctx context.Context, trackId int32, listenedAt tim
 	return err
 }
 
+func (s *Sqlite) DeleteListenByID(ctx context.Context, id int32) error {
+	if id == 0 {
+		return errors.New("DeleteListenByID: required parameter 'id' missing")
+	}
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM listens WHERE id = ?`,
+		id,
+	)
+	return err
+}
+
 // listenRow is an intermediate scan target used to decouple the main rows
 // query from the per-row artistsForTrack sub-query. With MaxOpenConns(1),
 // both the count query and the artistsForTrack call would deadlock if
 // executed while the outer *sql.Rows is still holding the only connection.
 type listenRow struct {
+	id         int32
 	listenedAt int64
 	trackID    int32
 	title      string
@@ -90,7 +102,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	switch {
 	case opts.TrackID > 0:
 		rows, err = s.db.QueryContext(ctx, `
-			SELECT l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.id = ?
@@ -99,7 +111,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		)
 	case opts.AlbumID > 0:
 		rows, err = s.db.QueryContext(ctx, `
-			SELECT l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?
@@ -108,7 +120,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		)
 	case opts.ArtistID > 0:
 		rows, err = s.db.QueryContext(ctx, `
-			SELECT l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
 			JOIN artist_tracks at2 ON t.id = at2.track_id
@@ -118,7 +130,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		)
 	default:
 		rows, err = s.db.QueryContext(ctx, `
-			SELECT l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
 			WHERE l.listened_at BETWEEN ? AND ?
@@ -133,7 +145,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	var raw []listenRow
 	for rows.Next() {
 		var r listenRow
-		if err := rows.Scan(&r.listenedAt, &r.trackID, &r.title); err != nil {
+		if err := rows.Scan(&r.id, &r.listenedAt, &r.trackID, &r.title); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -150,6 +162,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	listens := make([]*models.Listen, 0, len(raw))
 	for _, r := range raw {
 		l := &models.Listen{
+			ID:   r.id,
 			Time: time.Unix(r.listenedAt, 0).UTC(),
 			Track: models.SimpleTrack{
 				ID:    r.trackID,

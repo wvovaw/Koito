@@ -10,6 +10,9 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
+// DeleteListenHandler deletes a listen addressed by track id and listen timestamp.
+// It is kept for backwards compatibility with older clients and providers;
+// new callers should use DeleteListenByIDHandler instead.
 func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -55,6 +58,33 @@ func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
 		}
 
 		l.Debug().Msgf("DeleteListenHandler: Successfully deleted listen record for track ID %d at timestamp %d", trackID, unix)
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func DeleteListenByIDHandler(store db.ListenStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		l := logger.FromContext(ctx)
+
+		l.Debug().Msg("DeleteListenByIDHandler: Received request to delete listen record")
+
+		listenID, err := utils.ParseIDParam(r, "id")
+		if err != nil {
+			l.Debug().AnErr("error", err).Msg("DeleteListenByIDHandler: Invalid listen ID")
+			utils.WriteError(w, "invalid id", http.StatusBadRequest)
+			return
+		}
+
+		l.Debug().Msgf("DeleteListenByIDHandler: Deleting listen record with ID %d", listenID)
+
+		if err := store.DeleteListenByID(ctx, listenID); err != nil {
+			l.Err(err).Msg("DeleteListenByIDHandler: Failed to delete listen record")
+			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
+			return
+		}
+
+		l.Debug().Msgf("DeleteListenByIDHandler: Successfully deleted listen record with ID %d", listenID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

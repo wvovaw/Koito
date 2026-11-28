@@ -794,6 +794,34 @@ func TestDeleteListen(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, `{"status": "ok"}`, string(respBytes))
 
+	// listens are addressable by their own id
+	resp, err = http.DefaultClient.Get(host() + "/apis/web/v1/listens?period=all_time")
+	require.NoError(t, err)
+	var listens db.PaginatedResponse[models.Listen]
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&listens))
+	require.Len(t, listens.Items, 1)
+	require.Greater(t, listens.Items[0].ID, int32(0))
+	listenID := strconv.Itoa(int(listens.Items[0].ID))
+
+	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/listens/"+listenID, nil)
+	require.NoError(t, err)
+	require.Equal(t, 204, resp.StatusCode)
+
+	// deletes are idempotent
+	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/listens/"+listenID, nil)
+	require.NoError(t, err)
+	require.Equal(t, 204, resp.StatusCode)
+
+	// resubmit the same listen to check the legacy track_id/unix route still works
+	req, err = http.NewRequest("POST", host()+"/apis/listenbrainz/1/submit-listens", strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Add("Authorization", fmt.Sprintf("Token %s", apikey))
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	respBytes, err = io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.Equal(t, `{"status": "ok"}`, string(respBytes))
+
 	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/listens?track_id=1&unix=1749475719", nil)
 	require.NoError(t, err)
 	require.Equal(t, 204, resp.StatusCode)
