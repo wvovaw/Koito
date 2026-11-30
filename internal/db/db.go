@@ -60,11 +60,19 @@ type TrackStore interface {
 	SetPrimaryTrackAlias(ctx context.Context, id int32, alias string) error
 	DeleteTrack(ctx context.Context, id int32) error
 	DeleteTrackAlias(ctx context.Context, id int32, alias string) error
-	MergeTracks(ctx context.Context, fromId, toId int32) (int64, error)
+	MergeTracks(ctx context.Context, fromId, toId int32, createRedirect bool) (int64, error)
 	SearchTracks(ctx context.Context, q string) ([]*models.Track, error)
 	CountTracks(ctx context.Context, timeframe Timeframe) (int64, error)
 	CountNewTracks(ctx context.Context, timeframe Timeframe) (int64, error)
 	AddArtistsToAlbum(ctx context.Context, opts AddArtistsToAlbumOpts) error
+}
+
+type TrackRedirectStore interface {
+	FindTrackRedirect(ctx context.Context, opts FindTrackRedirectOpts) (*models.TrackRedirect, error)
+	SaveTrackRedirect(ctx context.Context, opts SaveTrackRedirectOpts) (*models.TrackRedirect, error)
+	ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error)
+	SetTrackRedirectEnabled(ctx context.Context, id int32, enabled bool) error
+	DeleteTrackRedirect(ctx context.Context, id int32) error
 }
 
 type ListenStore interface {
@@ -115,6 +123,7 @@ type DB interface {
 	ArtistStore
 	AlbumStore
 	TrackStore
+	TrackRedirectStore
 	ListenStore
 	UserStore
 	ImageStore

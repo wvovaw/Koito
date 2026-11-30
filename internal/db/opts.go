@@ -83,6 +83,20 @@ type SaveListenOpts struct {
 	Client  string
 }
 
+type FindTrackRedirectOpts struct {
+	ArtistNames []string
+	Title       string
+	Album       string
+}
+
+type SaveTrackRedirectOpts struct {
+	SourceArtist  string
+	SourceTitle   string
+	SourceAlbum   string
+	TargetTrackID int32
+	Origin        string
+}
+
 type UpdateTrackOpts struct {
 	ID            int32
 	MusicBrainzID uuid.UUID

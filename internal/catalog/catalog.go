@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
@@ -71,6 +72,7 @@ type submitListenStore interface {
 	db.ArtistStore
 	db.AlbumStore
 	db.TrackStore
+	db.TrackRedirectStore
 	db.ListenStore
 }
 
@@ -83,6 +85,54 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 
 	// bandaid to ensure new activity does not have sub-second precision
 	opts.Time = opts.Time.Truncate(time.Second)
+
+	// Redirect rules are applied before any artist, album, or track is created.
+	// A merged or manually redirected source should never recreate its old
+	// catalog entries.
+	redirect, redirectErr := store.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
+		ArtistNames: redirectArtistNames(opts),
+		Title:       opts.TrackTitle,
+		Album:       opts.ReleaseTitle,
+	})
+	if redirectErr != nil && !errors.Is(redirectErr, db.ErrNotFound) {
+		l.Err(redirectErr).Msg("Failed to look up track redirect; continuing with normal matching")
+	}
+	if redirect != nil {
+		track, err := store.GetTrack(ctx, db.GetTrackOpts{ID: redirect.TargetTrackID})
+		if err != nil {
+			l.Err(err).Msg("Track redirect target could not be loaded; continuing with normal matching")
+		} else {
+			l.Info().Msgf("Redirected listen '%s' by '%s' to track '%s'", opts.TrackTitle, opts.Artist, track.Title)
+
+			if track.Duration == 0 && opts.Duration != 0 {
+				if err := store.UpdateTrack(ctx, db.UpdateTrackOpts{
+					ID:       track.ID,
+					Duration: opts.Duration,
+				}); err != nil {
+					l.Err(err).Msgf("Failed to update duration for redirected track %s", track.Title)
+				}
+			}
+
+			if opts.IsNowPlaying {
+				if track.Duration == 0 {
+					memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID)
+				} else {
+					memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID, time.Duration(track.Duration)*time.Second)
+				}
+			}
+
+			if opts.SkipSaveListen {
+				return nil
+			}
+
+			return store.SaveListen(ctx, db.SaveListenOpts{
+				TrackID: track.ID,
+				Time:    opts.Time,
+				UserID:  opts.UserID,
+				Client:  opts.Client,
+			})
+		}
+	}
 
 	artists, err := AssociateArtists(
 		ctx,
@@ -195,6 +245,17 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		UserID:  opts.UserID,
 		Client:  opts.Client,
 	})
+}
+
+func redirectArtistNames(opts SubmitListenOpts) []string {
+	names := make([]string, 0, 2+len(opts.ArtistNames)+len(opts.ArtistMbidMappings))
+	names = append(names, opts.Artist)
+	names = append(names, opts.ArtistNames...)
+	for _, mapping := range opts.ArtistMbidMappings {
+		names = append(names, mapping.Artist)
+	}
+	names = append(names, ParseArtists(opts.Artist, opts.TrackTitle, cfg.ArtistSeparators())...)
+	return names
 }
 
 func buildArtistStr(artists []*models.Artist) string {

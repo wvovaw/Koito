@@ -559,7 +559,10 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 // UNIQUE (track_id, listened_at) constraint cannot represent both rows on the
 // target, and deleting them would lose history. As a result the source track is
 // kept (not orphaned) when conflicts exist, and the caller can warn the user.
-func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) (int64, error) {
+func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedirect bool) (int64, error) {
+	if fromId == toId {
+		return 0, errors.New("MergeTracks: source and target tracks must differ")
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("MergeTracks: BeginTx: %w", err)
@@ -582,6 +585,15 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32) (int64, er
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM listens WHERE track_id = ?`, fromId).Scan(&conflicts); err != nil {
 		return 0, fmt.Errorf("MergeTracks: count conflicting listens: %w", err)
+	}
+
+	if err := retargetTrackRedirects(ctx, tx, fromId, toId); err != nil {
+		return 0, fmt.Errorf("MergeTracks: retarget redirects: %w", err)
+	}
+	if createRedirect {
+		if err := createTrackRedirectsForMerge(ctx, tx, fromId, toId); err != nil {
+			return 0, fmt.Errorf("MergeTracks: create redirects: %w", err)
+		}
 	}
 
 	if fromRelease != toRelease {

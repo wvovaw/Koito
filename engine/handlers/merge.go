@@ -108,7 +108,8 @@ func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
 		l.Debug().Msg("MergeTracksHandler: Received request to merge tracks")
 
 		body, err := utils.DecodeBody[struct {
-			MergeFromID int32 `json:"merge_from_id"`
+			MergeFromID    int32 `json:"merge_from_id"`
+			CreateRedirect bool  `json:"create_redirect"`
 		}](r)
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeTracksHandler: request body invalid or missing")
@@ -129,7 +130,7 @@ func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
 
 		l.Debug().Msgf("MergeTracksHandler: Merging tracks from ID %d to ID %d", body.MergeFromID, toId)
 
-		conflicts, err := store.MergeTracks(r.Context(), body.MergeFromID, toId)
+		conflicts, err := store.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
 			utils.WriteError(w, "Failed to merge tracks: "+err.Error(), http.StatusInternalServerError)

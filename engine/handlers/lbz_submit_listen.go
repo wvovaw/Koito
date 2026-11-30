@@ -81,6 +81,7 @@ type submitListenHandlerStore interface {
 	db.ArtistStore
 	db.AlbumStore
 	db.TrackStore
+	db.TrackRedirectStore
 	db.ListenStore
 }
 

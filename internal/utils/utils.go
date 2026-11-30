@@ -198,6 +198,12 @@ func copyFileContents(src, dst string) (err error) {
 
 // Returns the same slice, but with all strings that are equal (with strings.EqualFold)
 // included only once
+// NormalizeName prepares a human-readable name for case-insensitive and
+// whitespace-insensitive comparison.
+func NormalizeName(s string) string {
+	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
+}
+
 func UniqueIgnoringCase(s []string) []string {
 	unique := []string{}
 

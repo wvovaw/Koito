@@ -7,5 +7,6 @@ type importStore interface {
 	db.ArtistStore
 	db.AlbumStore
 	db.TrackStore
+	db.TrackRedirectStore
 	db.ListenStore
 }
