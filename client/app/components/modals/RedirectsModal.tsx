@@ -58,7 +58,7 @@ export default function RedirectsModal() {
       {loading && <p>Loading...</p>}
       {error && <p className="error">{error}</p>}
       {!loading && redirects.length === 0 && (
-        <p>No redirects yet. Create one from a track page or during merge.</p>
+        <p>No redirects yet. They are created when you merge a track with redirect enabled.</p>
       )}
       <div className="flex flex-col gap-2">
         {redirects.map((redirect) => (

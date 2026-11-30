@@ -89,14 +89,6 @@ type FindTrackRedirectOpts struct {
 	Album       string
 }
 
-type SaveTrackRedirectOpts struct {
-	SourceArtist  string
-	SourceTitle   string
-	SourceAlbum   string
-	TargetTrackID int32
-	Origin        string
-}
-
 type UpdateTrackOpts struct {
 	ID            int32
 	MusicBrainzID uuid.UUID

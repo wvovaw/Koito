@@ -6,6 +6,7 @@ import (
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/utils"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,14 +41,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	s := newRedirectTestDB(t)
 	ctx := context.Background()
 
-	wildcard, err := s.SaveTrackRedirect(ctx, db.SaveTrackRedirectOpts{
-		SourceArtist:  "Tool",
-		SourceTitle:   "No Quarter (salival)",
-		TargetTrackID: 1,
-		Origin:        "manual",
-	})
-	require.NoError(t, err)
-	require.Equal(t, int32(1), wildcard.TargetTrackID)
+	insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "", 1)
 
 	found, err := s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"tool"},
@@ -57,15 +51,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1), found.TargetTrackID)
 
-	specific, err := s.SaveTrackRedirect(ctx, db.SaveTrackRedirectOpts{
-		SourceArtist:  "Tool",
-		SourceTitle:   "No Quarter (salival)",
-		SourceAlbum:   "Salival",
-		TargetTrackID: 2,
-		Origin:        "manual",
-	})
-	require.NoError(t, err)
-	require.Equal(t, int32(2), specific.TargetTrackID)
+	specificID := insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "Salival", 2)
 
 	found, err = s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"Tool"},
@@ -87,7 +73,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, redirects, 2)
 
-	require.NoError(t, s.SetTrackRedirectEnabled(ctx, specific.ID, false))
+	require.NoError(t, s.SetTrackRedirectEnabled(ctx, specificID, false))
 	found, err = s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"Tool"},
 		Title:       "No Quarter (salival)",
@@ -96,7 +82,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1), found.TargetTrackID, "disabled rule should be skipped")
 
-	require.NoError(t, s.DeleteTrackRedirect(ctx, specific.ID))
+	require.NoError(t, s.DeleteTrackRedirect(ctx, specificID))
 	_, err = s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		Title: "No Quarter (salival)",
 		Album: "unknown",
@@ -111,13 +97,7 @@ func TestMergeTracksCreatesAndRetargetsRedirects(t *testing.T) {
 	s := newRedirectTestDB(t)
 	ctx := context.Background()
 
-	existing, err := s.SaveTrackRedirect(ctx, db.SaveTrackRedirectOpts{
-		SourceArtist:  "Tool",
-		SourceTitle:   "Earlier Source",
-		TargetTrackID: 2,
-		Origin:        "manual",
-	})
-	require.NoError(t, err)
+	existingID := insertTrackRedirect(t, s, "Tool", "Earlier Source", "", 2)
 
 	conflicts, err := s.MergeTracks(ctx, 2, 1, true)
 	require.NoError(t, err)
@@ -132,7 +112,7 @@ func TestMergeTracksCreatesAndRetargetsRedirects(t *testing.T) {
 	}
 	require.Equal(t, int32(1), bySource["Earlier Source"])
 	require.Equal(t, int32(1), bySource["No Quarter (salival)"])
-	require.Equal(t, existing.ID, findRedirectID(redirects, "Earlier Source"))
+	require.Equal(t, existingID, findRedirectID(redirects, "Earlier Source"))
 
 	found, err := s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"Tool"},
@@ -144,6 +124,24 @@ func TestMergeTracksCreatesAndRetargetsRedirects(t *testing.T) {
 	var sourceTrackExists bool
 	require.NoError(t, s.QueryRow(`SELECT EXISTS(SELECT 1 FROM tracks WHERE id = 2)`).Scan(&sourceTrackExists))
 	require.False(t, sourceTrackExists)
+}
+
+func insertTrackRedirect(t *testing.T, s *Sqlite, artist, title, album string, target int32) int32 {
+	t.Helper()
+	require.NoError(t, s.Exec(`
+		INSERT INTO track_redirects (
+			source_artist, source_title, source_album,
+			display_artist, display_title, display_album,
+			target_track_id, origin, enabled, created_at
+		) VALUES (?,?,?,?,?,?,?,'test',1,100)`,
+		utils.NormalizeName(artist), utils.NormalizeName(title), utils.NormalizeName(album),
+		artist, title, album, target))
+	var id int32
+	require.NoError(t, s.QueryRow(
+		`SELECT id FROM track_redirects WHERE source_artist = ? AND source_title = ? AND source_album = ?`,
+		utils.NormalizeName(artist), utils.NormalizeName(title), utils.NormalizeName(album),
+	).Scan(&id))
+	return id
 }
 
 func findRedirectID(redirects []*models.TrackRedirect, sourceTitle string) int32 {

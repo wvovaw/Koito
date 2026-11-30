@@ -69,7 +69,6 @@ type TrackStore interface {
 
 type TrackRedirectStore interface {
 	FindTrackRedirect(ctx context.Context, opts FindTrackRedirectOpts) (*models.TrackRedirect, error)
-	SaveTrackRedirect(ctx context.Context, opts SaveTrackRedirectOpts) (*models.TrackRedirect, error)
 	ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error)
 	SetTrackRedirectEnabled(ctx context.Context, id int32, enabled bool) error
 	DeleteTrackRedirect(ctx context.Context, id int32) error

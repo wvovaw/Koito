@@ -24,10 +24,15 @@ func TestTrackRedirectHandlers(t *testing.T) {
 	require.NoError(t, store.Exec(`INSERT INTO releases(id) VALUES (1)`))
 	require.NoError(t, store.Exec(`INSERT INTO tracks(id, release_id) VALUES (1,1)`))
 	require.NoError(t, store.Exec(`INSERT INTO track_aliases(track_id, alias, source, is_primary) VALUES (1, 'No Quarter', 'Canonical', 1)`))
+	require.NoError(t, store.Exec(`
+		INSERT INTO track_redirects (
+			source_artist, source_title, source_album,
+			display_artist, display_title, display_album,
+			target_track_id, origin, enabled, created_at
+		) VALUES ('tool', 'no quarter (salival)', '', 'Tool', 'No Quarter (salival)', '', 1, 'merge', 1, 100)`))
 
 	r := chi.NewRouter()
 	r.Get("/redirects", handlers.GetTrackRedirectsHandler(store))
-	r.Post("/redirects", handlers.CreateTrackRedirectHandler(store))
 	r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(store))
 	r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(store))
 
@@ -39,24 +44,15 @@ func TestTrackRedirectHandlers(t *testing.T) {
 		return rec
 	}
 
-	rec := do(http.MethodPost, "/redirects", `{
-		"source_artist":"Tool",
-		"source_title":"No Quarter (salival)",
-		"target_track_id":1
-	}`)
-	require.Equal(t, http.StatusCreated, rec.Code)
-
-	var redirect models.TrackRedirect
-	require.NoError(t, json.NewDecoder(rec.Body).Decode(&redirect))
-	require.NotZero(t, redirect.ID)
-	require.Equal(t, "No Quarter", redirect.TargetTitle)
-	require.True(t, redirect.Enabled)
-
-	rec = do(http.MethodGet, "/redirects", "")
+	rec := do(http.MethodGet, "/redirects", "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	var list []*models.TrackRedirect
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&list))
 	require.Len(t, list, 1)
+	redirect := list[0]
+	require.NotZero(t, redirect.ID)
+	require.Equal(t, "No Quarter", redirect.TargetTitle)
+	require.True(t, redirect.Enabled)
 
 	rec = do(http.MethodPatch, "/redirects/"+itoa(redirect.ID), `{"enabled":false}`)
 	require.Equal(t, http.StatusNoContent, rec.Code)

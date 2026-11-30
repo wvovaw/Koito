@@ -283,19 +283,6 @@ function getRedirects(): Promise<TrackRedirect[]> {
   );
 }
 
-function createTrackRedirect(args: {
-  source_artist: string;
-  source_title: string;
-  source_album: string;
-  target_track_id: number;
-}): Promise<TrackRedirect> {
-  return fetch(`/apis/web/v1/redirects`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  }).then((r) => handleJson<TrackRedirect>(r));
-}
-
 function setTrackRedirectEnabled(
   id: number,
   enabled: boolean,
@@ -351,7 +338,6 @@ export {
   updateApiKeyLabel,
   deleteListen,
   getRedirects,
-  createTrackRedirect,
   setTrackRedirectEnabled,
   deleteTrackRedirect,
   getAlbum,

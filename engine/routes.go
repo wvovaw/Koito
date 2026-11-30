@@ -121,7 +121,6 @@ func bindRoutes(
 			r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(db))
 
 			r.Post("/listens", handlers.SubmitListenWithIDHandler(db))
-			r.Post("/redirects", handlers.CreateTrackRedirectHandler(db))
 			r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(db))
 			r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(db))
 			r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(db))

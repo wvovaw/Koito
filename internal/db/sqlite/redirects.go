@@ -65,68 +65,6 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 	return redirect, nil
 }
 
-func (s *Sqlite) SaveTrackRedirect(ctx context.Context, opts db.SaveTrackRedirectOpts) (*models.TrackRedirect, error) {
-	if opts.TargetTrackID == 0 {
-		return nil, errors.New("SaveTrackRedirect: target track id missing")
-	}
-	if strings.TrimSpace(opts.SourceTitle) == "" {
-		return nil, errors.New("SaveTrackRedirect: source title missing")
-	}
-
-	sourceArtist := utils.NormalizeName(opts.SourceArtist)
-	sourceTitle := utils.NormalizeName(opts.SourceTitle)
-	sourceAlbum := utils.NormalizeName(opts.SourceAlbum)
-	origin := opts.Origin
-	if origin == "" {
-		origin = "manual"
-	}
-
-	var targetTitle string
-	err := s.db.QueryRowContext(ctx,
-		`SELECT title FROM tracks_with_title WHERE id = ? LIMIT 1`, opts.TargetTrackID).
-		Scan(&targetTitle)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("SaveTrackRedirect: target track: %w", db.ErrNotFound)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("SaveTrackRedirect: target track: %w", err)
-	}
-
-	now := time.Now().Unix()
-	_, err = s.db.ExecContext(ctx, `
-		INSERT INTO track_redirects (
-			source_artist, source_title, source_album,
-			display_artist, display_title, display_album,
-			target_track_id, origin, enabled, created_at
-		) VALUES (?,?,?,?,?,?,?,?,1,?)
-		ON CONFLICT(source_artist, source_title, source_album) DO UPDATE SET
-			display_artist = excluded.display_artist,
-			display_title = excluded.display_title,
-			display_album = excluded.display_album,
-			target_track_id = excluded.target_track_id,
-			origin = excluded.origin,
-			enabled = 1`,
-		sourceArtist, sourceTitle, sourceAlbum,
-		strings.TrimSpace(opts.SourceArtist), strings.TrimSpace(opts.SourceTitle), strings.TrimSpace(opts.SourceAlbum),
-		opts.TargetTrackID, origin, now,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("SaveTrackRedirect: upsert: %w", err)
-	}
-
-	redirect, err := scanTrackRedirect(s.db.QueryRowContext(ctx, `
-		SELECT r.id, r.display_artist, r.display_title, r.display_album,
-		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at
-		FROM track_redirects r
-		JOIN tracks_with_title t ON t.id = r.target_track_id
-		WHERE r.source_artist = ? AND r.source_title = ? AND r.source_album = ?`,
-		sourceArtist, sourceTitle, sourceAlbum))
-	if err != nil {
-		return nil, fmt.Errorf("SaveTrackRedirect: read back: %w", err)
-	}
-	return redirect, nil
-}
-
 func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT r.id, r.display_artist, r.display_title, r.display_album,
