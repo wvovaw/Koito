@@ -41,7 +41,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	s := newRedirectTestDB(t)
 	ctx := context.Background()
 
-	insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "", 1)
+	insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "", 1, true)
 
 	found, err := s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"tool"},
@@ -51,7 +51,7 @@ func TestTrackRedirectsCRUDAndMatching(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1), found.TargetTrackID)
 
-	specificID := insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "Salival", 2)
+	specificID := insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "Salival", 2, true)
 
 	found, err = s.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{"Tool"},
@@ -97,7 +97,7 @@ func TestMergeTracksCreatesAndRetargetsRedirects(t *testing.T) {
 	s := newRedirectTestDB(t)
 	ctx := context.Background()
 
-	existingID := insertTrackRedirect(t, s, "Tool", "Earlier Source", "", 2)
+	existingID := insertTrackRedirect(t, s, "Tool", "Earlier Source", "", 2, true)
 
 	conflicts, err := s.MergeTracks(ctx, 2, 1, true)
 	require.NoError(t, err)
@@ -126,16 +126,49 @@ func TestMergeTracksCreatesAndRetargetsRedirects(t *testing.T) {
 	require.False(t, sourceTrackExists)
 }
 
-func insertTrackRedirect(t *testing.T, s *Sqlite, artist, title, album string, target int32) int32 {
+func TestMergeTracksDoesNotReenableDisabledRedirect(t *testing.T) {
+	s := newRedirectTestDB(t)
+	ctx := context.Background()
+
+	insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "", 3, false)
+
+	_, err := s.MergeTracks(ctx, 2, 1, true)
+	require.NoError(t, err)
+
+	var enabled int
+	require.NoError(t, s.QueryRow(`
+		SELECT enabled FROM track_redirects
+		WHERE source_title = 'no quarter (salival)' AND target_track_id = 1`).Scan(&enabled))
+	require.Zero(t, enabled, "merge must not re-enable a redirect disabled by the user")
+}
+
+func TestDeleteTrackCascadesRedirects(t *testing.T) {
+	s := newRedirectTestDB(t)
+	ctx := context.Background()
+
+	insertTrackRedirect(t, s, "Tool", "No Quarter (salival)", "", 1, true)
+
+	require.NoError(t, s.DeleteTrack(ctx, 1))
+
+	count, err := s.Count(`SELECT COUNT(*) FROM track_redirects WHERE target_track_id = 1`)
+	require.NoError(t, err)
+	require.Zero(t, count, "deleting the target track must remove its redirects")
+}
+
+func insertTrackRedirect(t *testing.T, s *Sqlite, artist, title, album string, target int32, enabled bool) int32 {
 	t.Helper()
+	enabledInt := 0
+	if enabled {
+		enabledInt = 1
+	}
 	require.NoError(t, s.Exec(`
 		INSERT INTO track_redirects (
 			source_artist, source_title, source_album,
 			display_artist, display_title, display_album,
 			target_track_id, origin, enabled, created_at
-		) VALUES (?,?,?,?,?,?,?,'test',1,100)`,
+		) VALUES (?,?,?,?,?,?,?,'test',?,100)`,
 		utils.NormalizeName(artist), utils.NormalizeName(title), utils.NormalizeName(album),
-		artist, title, album, target))
+		artist, title, album, target, enabledInt))
 	var id int32
 	require.NoError(t, s.QueryRow(
 		`SELECT id FROM track_redirects WHERE source_artist = ? AND source_title = ? AND source_album = ?`,

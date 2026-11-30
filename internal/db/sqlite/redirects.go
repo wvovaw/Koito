@@ -129,19 +129,13 @@ func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
 }
 
 // retargetTrackRedirects keeps existing rules valid when their target track is
-// merged into another track. Rules that would collide with an existing source
-// signature are dropped; the surviving rule already points at the new target.
+// merged into another track. Updating target_track_id cannot violate the
+// source-signature unique key because those columns are unchanged.
 func retargetTrackRedirects(ctx context.Context, tx *sql.Tx, fromId, toId int32) error {
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE OR IGNORE track_redirects SET target_track_id = ? WHERE target_track_id = ?`,
-		toId, fromId); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM track_redirects WHERE target_track_id = ?`, fromId); err != nil {
-		return err
-	}
-	return nil
+	_, err := tx.ExecContext(ctx,
+		`UPDATE track_redirects SET target_track_id = ? WHERE target_track_id = ?`,
+		toId, fromId)
+	return err
 }
 
 // createTrackRedirectsForMerge snapshots the source track's titles and artist
@@ -186,8 +180,7 @@ func createTrackRedirectsForMerge(ctx context.Context, tx *sql.Tx, fromId, toId 
 					display_title = excluded.display_title,
 					display_album = excluded.display_album,
 					target_track_id = excluded.target_track_id,
-					origin = 'merge',
-					enabled = 1`,
+					origin = 'merge'`,
 				utils.NormalizeName(artist), utils.NormalizeName(title),
 				strings.TrimSpace(artist), strings.TrimSpace(title),
 				toId, now); err != nil {
@@ -229,7 +222,7 @@ func mergeSourceTitles(ctx context.Context, tx *sql.Tx, trackId int32) ([]string
 
 func mergeSourceArtists(ctx context.Context, tx *sql.Tx, trackId int32) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT awn.name, at.is_primary
+		SELECT awn.name
 		FROM artist_tracks at
 		JOIN artists_with_name awn ON awn.id = at.artist_id
 		WHERE at.track_id = ?
@@ -243,11 +236,9 @@ func mergeSourceArtists(ctx context.Context, tx *sql.Tx, trackId int32) ([]strin
 	seen := make(map[string]struct{})
 	for rows.Next() {
 		var artist string
-		var isPrimary int
-		if err := rows.Scan(&artist, &isPrimary); err != nil {
+		if err := rows.Scan(&artist); err != nil {
 			return nil, err
 		}
-		_ = isPrimary
 		artist = strings.TrimSpace(artist)
 		if artist == "" {
 			continue
