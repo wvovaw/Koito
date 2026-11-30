@@ -54,6 +54,14 @@ Merge operations are irreversible. Make sure you have the right items selected b
 
 :::
 
+#### Redirecting Future Scrobbles
+
+Merging moves existing listens, but a future scrobble with the old track title would normally recreate the old track. For tracks, enable **Redirect future scrobbles to the kept track** in the merge dialog to keep sending those future scrobbles to the kept track.
+
+You can also create a redirect from a track page with the redirect action. This is useful when the source track was already merged away, or when you want to map a scrobbled title that differs from any current catalog entry. A redirect matches the source artist and track title case-insensitively; the source album is optional.
+
+Manage or disable existing redirects under Settings → **Redirects**. Redirects are currently available for tracks. If the target track is deleted, its redirects are removed automatically.
+
 #### Deleting Items
 
 To delete at item, just click the trash icon, which is the fourth and final icon in the editing options. Doing so will open a confirmation dialogue. Once confirmed, the item you delete, as well as all of its children and listen activity, will be removed.

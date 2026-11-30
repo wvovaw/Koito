@@ -89,10 +89,18 @@ function replaceImage(
   });
 }
 
-function mergeTracks(from: number, to: number): Promise<Response> {
+function mergeTracks(
+  from: number,
+  to: number,
+  _replaceImage?: boolean,
+  createRedirect?: boolean,
+): Promise<Response> {
   return fetch(`/apis/web/v1/track/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      create_redirect: createRedirect ?? false,
+    }),
   });
 }
 function mergeAlbums(
@@ -269,6 +277,42 @@ function getAlbum(id: number): Promise<Album> {
   );
 }
 
+function getRedirects(): Promise<TrackRedirect[]> {
+  return fetch(`/apis/web/v1/redirects`).then(
+    (r) => r.json() as Promise<TrackRedirect[]>,
+  );
+}
+
+function createTrackRedirect(args: {
+  source_artist: string;
+  source_title: string;
+  source_album: string;
+  target_track_id: number;
+}): Promise<TrackRedirect> {
+  return fetch(`/apis/web/v1/redirects`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  }).then((r) => handleJson<TrackRedirect>(r));
+}
+
+function setTrackRedirectEnabled(
+  id: number,
+  enabled: boolean,
+): Promise<Response> {
+  return fetch(`/apis/web/v1/redirects/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+function deleteTrackRedirect(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/redirects/${id}`, {
+    method: "DELETE",
+  });
+}
+
 function deleteListen(listen: Listen): Promise<Response> {
   return fetch(`/apis/web/v1/listens/${listen.id}`, {
     method: "DELETE",
@@ -306,6 +350,10 @@ export {
   deleteApiKey,
   updateApiKeyLabel,
   deleteListen,
+  getRedirects,
+  createTrackRedirect,
+  setTrackRedirectEnabled,
+  deleteTrackRedirect,
   getAlbum,
   getExport,
   submitListen,
@@ -370,6 +418,17 @@ type Listen = {
   id: number;
   time: string;
   track: SimpleTrack;
+};
+type TrackRedirect = {
+  id: number;
+  source_artist: string;
+  source_title: string;
+  source_album?: string;
+  target_track_id: number;
+  target_title: string;
+  origin: string;
+  enabled: boolean;
+  created_at: string;
 };
 type PaginatedResponse<T> = {
   items: T[];
@@ -470,6 +529,7 @@ export type {
   InterestBucket,
   User,
   Alias,
+  TrackRedirect,
   ApiKey,
   ApiError,
   Config,

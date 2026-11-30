@@ -7,6 +7,7 @@ import { useAppContext } from "~/providers/AppProvider";
 import ApiKeysModal from "./ApiKeysModal";
 import { AsyncButton } from "../AsyncButton";
 import ExportModal from "./ExportModal";
+import RedirectsModal from "./RedirectsModal";
 import About from "./About";
 
 interface Props {
@@ -46,6 +47,9 @@ export default function SettingsModal({ open, setOpen }: Props) {
               <TabsTrigger className={triggerClasses} value="Export">
                 Export
               </TabsTrigger>
+              <TabsTrigger className={triggerClasses} value="Redirects">
+                Redirects
+              </TabsTrigger>
             </>
           )}
           <TabsTrigger
@@ -70,6 +74,9 @@ export default function SettingsModal({ open, setOpen }: Props) {
         </TabsContent>
         <TabsContent value="Export" className={contentClasses}>
           <ExportModal />
+        </TabsContent>
+        <TabsContent value="Redirects" className={contentClasses}>
+          <RedirectsModal />
         </TabsContent>
         <TabsContent value="About" className={contentClasses}>
           <About />

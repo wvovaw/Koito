@@ -29,6 +29,7 @@ export default function MergeModal(props: Props) {
   );
   const [mergeOrderReversed, setMergeOrderReversed] = useState(false);
   const [replaceImage, setReplaceImage] = useState(false);
+  const [createRedirect, setCreateRedirect] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [mergeWarning, setMergeWarning] = useState<string | undefined>();
@@ -40,6 +41,7 @@ export default function MergeModal(props: Props) {
     setData(undefined);
     setMergeOrderReversed(false);
     setMergeTarget({ title: "", id: 0 });
+    setCreateRedirect(true);
     setMergeWarning(undefined);
     setError(undefined);
   };
@@ -70,7 +72,12 @@ export default function MergeModal(props: Props) {
       to = mergeTarget;
     }
     try {
-      const r = await props.mergeFunc(from.id, to.id, replaceImage);
+      const r = await props.mergeFunc(
+        from.id,
+        to.id,
+        replaceImage,
+        props.type.toLowerCase() === "track" ? createRedirect : false,
+      );
       setLoading(false);
       if (!r.ok) {
         const body = await r.json().catch(() => undefined);
@@ -156,6 +163,19 @@ export default function MergeModal(props: Props) {
               />
               <label htmlFor="reverse-merge-order">Reverse merge order</label>
             </div>
+            {props.type.toLowerCase() === "track" && (
+              <div className="flex items-center gap-2 mt-3">
+                <input
+                  type="checkbox"
+                  name="create-redirect"
+                  checked={createRedirect}
+                  onChange={() => setCreateRedirect(!createRedirect)}
+                />
+                <label htmlFor="create-redirect">
+                  Redirect future scrobbles to the kept track
+                </label>
+              </div>
+            )}
             {(props.type.toLowerCase() === "album" ||
               props.type.toLowerCase() === "artist") && (
               <div className="flex items-center gap-2 mt-3">
