@@ -1,10 +1,7 @@
 import ChartLayout from "./ChartLayout";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { deleteListen, type Listen, type PaginatedResponse } from "api/api";
-import { timeSince } from "~/utils/utils";
-import ArtistLinks from "~/components/ArtistLinks";
 import { useState } from "react";
-import { useAppContext } from "~/providers/AppProvider";
 import ListensTable from "~/components/ListensTable";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
@@ -28,17 +25,15 @@ export default function Listens() {
     listens: PaginatedResponse<Listen>;
   }>();
 
-  const [items, setItems] = useState<Listen[] | null>(null);
-  const { user } = useAppContext();
+  // Track deleted ids instead of replacing the page payload, so pagination
+  // keeps working and only the deleted listen disappears from the table.
+  const [deletedIds, setDeletedIds] = useState<Set<number>>(() => new Set());
 
   const handleDelete = async (listen: Listen) => {
-    if (!initialData) return;
     try {
       const res = await deleteListen(listen);
       if (res.ok || (res.status >= 200 && res.status < 300)) {
-        setItems((prev) =>
-          (prev ?? initialData.items).filter((i) => i.time !== listen.time),
-        );
+        setDeletedIds((prev) => new Set(prev).add(listen.id));
       } else {
         console.error("Failed to delete listen:", res.status);
       }
@@ -46,8 +41,6 @@ export default function Listens() {
       console.error("Error deleting listen:", err);
     }
   };
-
-  const listens = items ?? initialData.items;
 
   return (
     <ChartLayout
@@ -69,7 +62,10 @@ export default function Listens() {
             </button>
           </div>
           <div>
-            <ListensTable listens={data.items} onDelete={handleDelete} />
+            <ListensTable
+              listens={data.items.filter((item) => !deletedIds.has(item.id))}
+              onDelete={handleDelete}
+            />
           </div>
           <div className="flex gap-15 mx-auto">
             <button className="default" onClick={onPrev} disabled={page === 0}>

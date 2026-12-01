@@ -1,4 +1,5 @@
 // ListensTable.tsx
+import { useEffect, useState } from "react";
 import ArtistLinks from "./ArtistLinks";
 import Image from "./primitives/Image";
 import { type Listen, type NowPlaying } from "api/api";
@@ -22,9 +23,27 @@ export default function ListensTable({
   onDelete,
 }: ListensTableProps) {
   const { user } = useAppContext();
+  // Deleting a listen is irreversible, so require a second click on the same
+  // row. The confirmation resets after a short delay to avoid stale state.
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const imgColSizeClasses = "py-3 min-w-8 sm:min-w-11";
   const imgSize = 32;
   const timeColClasses = "text-(--color-fg-tertiary) pr-2 sm:pr-4 sm:text-sm";
+
+  useEffect(() => {
+    if (pendingDeleteId === null) return;
+    const timeout = setTimeout(() => setPendingDeleteId(null), 3000);
+    return () => clearTimeout(timeout);
+  }, [pendingDeleteId]);
+
+  const handleDeleteClick = (listen: Listen) => {
+    if (pendingDeleteId !== listen.id) {
+      setPendingDeleteId(listen.id);
+      return;
+    }
+    setPendingDeleteId(null);
+    onDelete(listen);
+  };
 
   return (
     <table className="table border-collapse mt-6 w-full">
@@ -67,7 +86,7 @@ export default function ListensTable({
         )}
         {listens.map((item) => (
           <tr
-            key={`last_listen_${item.time}`}
+            key={item.id}
             className="group border-b border-(--color-bg-tertiary) relative last:border-b-0"
           >
             <td className={imgColSizeClasses}>
@@ -103,12 +122,25 @@ export default function ListensTable({
             </td>
             <td className="hidden sm:table">
               <button
-                onClick={() => onDelete(item)}
-                className="absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-(--color-fg-tertiary) hover:text-(--color-error)"
-                aria-label="Delete"
+                onClick={() => handleDeleteClick(item)}
+                className={`absolute top-1/2 -translate-y-1/2 transition-opacity text-(--color-fg-tertiary) hover:text-(--color-error) ${
+                  pendingDeleteId === item.id
+                    ? "opacity-100"
+                    : "opacity-0 group-hover:opacity-100"
+                }`}
+                aria-label={
+                  pendingDeleteId === item.id
+                    ? "Confirm delete"
+                    : "Delete"
+                }
+                title={
+                  pendingDeleteId === item.id
+                    ? "Click again to delete this listen"
+                    : "Delete this listen"
+                }
                 hidden={!user}
               >
-                ×
+                {pendingDeleteId === item.id ? "Delete?" : "×"}
               </button>
             </td>
           </tr>

@@ -61,6 +61,7 @@ func bindRoutes(
 			r.Get("/top/artists", handlers.GetTopArtistsHandler(db))
 
 			r.Get("/listens", handlers.GetListensHandler(db))
+			r.Get("/redirects", handlers.GetTrackRedirectsHandler(db))
 			r.Get("/listen-activity", handlers.GetListenActivityHandler(db))
 			r.Get("/first-activity", handlers.FirstActivityHandler(db))
 			r.Get("/now-playing", handlers.NowPlayingHandler(db))
@@ -120,6 +121,10 @@ func bindRoutes(
 			r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(db))
 
 			r.Post("/listens", handlers.SubmitListenWithIDHandler(db))
+			r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(db))
+			r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(db))
+			r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(db))
+			// Deprecated: addressed by track id and timestamp; kept for older clients.
 			r.Delete("/listens", handlers.DeleteListenHandler(db))
 
 			r.Get("/user/apikeys", handlers.GetApiKeysHandler(db))

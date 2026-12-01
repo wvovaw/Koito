@@ -54,16 +54,14 @@ export default function LastPlays(props: Props) {
 
   const header = "Last played";
 
-  const [items, setItems] = useState<Listen[] | null>(null);
+  const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set());
 
   const handleDelete = async (listen: Listen) => {
     if (!data) return;
     try {
       const res = await deleteListen(listen);
       if (res.ok || (res.status >= 200 && res.status < 300)) {
-        setItems((prev) =>
-          (prev ?? data.items).filter((i) => i.time !== listen.time),
-        );
+        setDeletedIds((prev) => new Set(prev).add(listen.id));
       } else {
         console.error("Failed to delete listen:", res.status);
       }
@@ -103,12 +101,11 @@ export default function LastPlays(props: Props) {
     );
   }
 
-  const listens = items ?? data.items;
+  const listens = data.items.filter((item) => !deletedIds.has(item.id));
 
   return (
     <div className={`text-[13px] sm:text-[15px] ${sizeClasses}`}>
       <CardHeader to={`/listens?period=all_time${params}`}>{header}</CardHeader>
-      {listens.length < 1 && "Nothing to show"}
       {listens.length < 1 ? (
         "Nothing to show"
       ) : (

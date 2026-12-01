@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { average } from "color.js";
-import { type ImageList, type SearchResponse } from "api/api";
+import {
+  type ImageList,
+  type MergeOptions,
+  type SearchResponse,
+} from "api/api";
 import ImageDropHandler from "~/components/ImageDropHandler";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
 import { useAppContext } from "~/providers/AppProvider";
@@ -17,7 +21,7 @@ import useWindowWidth from "~/hooks/useWindowWidth";
 export type MergeFunc = (
   from: number,
   to: number,
-  replaceImage: boolean,
+  options?: MergeOptions,
 ) => Promise<Response>;
 export type MergeSearchCleanerFunc = (
   r: SearchResponse,

@@ -1,6 +1,7 @@
 package memkv
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -76,6 +77,19 @@ func (s *InMemoryStore) Delete(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.data, key)
+}
+
+// DeletePrefix removes every key that starts with prefix. It is used to
+// invalidate grouped caches (for example, every cached stats response) without
+// tracking individual keys.
+func (s *InMemoryStore) DeletePrefix(prefix string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.data {
+		if strings.HasPrefix(key, prefix) {
+			delete(s.data, key)
+		}
+	}
 }
 
 func (s *InMemoryStore) janitor(interval time.Duration) {

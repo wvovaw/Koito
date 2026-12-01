@@ -89,30 +89,43 @@ function replaceImage(
   });
 }
 
-function mergeTracks(from: number, to: number): Promise<Response> {
+function mergeTracks(
+  from: number,
+  to: number,
+  options?: MergeOptions,
+): Promise<Response> {
   return fetch(`/apis/web/v1/track/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      create_redirect: options?.createRedirect ?? false,
+    }),
   });
 }
 function mergeAlbums(
   from: number,
   to: number,
-  replaceImage: boolean,
+  options?: MergeOptions,
 ): Promise<Response> {
   return fetch(`/apis/web/v1/album/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from, replace_image: replaceImage }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      replace_image: options?.replaceImage ?? false,
+    }),
   });
 }
 function mergeArtists(
   from: number,
   to: number,
-  replaceImage: boolean,
+  options?: MergeOptions,
 ): Promise<Response> {
   return fetch(`/apis/web/v1/artist/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from, replace_image: replaceImage }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      replace_image: options?.replaceImage ?? false,
+    }),
   });
 }
 function login(
@@ -269,15 +282,33 @@ function getAlbum(id: number): Promise<Album> {
   );
 }
 
-function deleteListen(listen: Listen): Promise<Response> {
-  const ms = new Date(listen.time).getTime();
-  const unix = Math.floor(ms / 1000);
-  return fetch(
-    `/apis/web/v1/listens?track_id=${listen.track.id}&unix=${unix}`,
-    {
-      method: "DELETE",
-    },
+function getRedirects(): Promise<TrackRedirect[]> {
+  return fetch(`/apis/web/v1/redirects`).then(
+    (r) => r.json() as Promise<TrackRedirect[]>,
   );
+}
+
+function setTrackRedirectEnabled(
+  id: number,
+  enabled: boolean,
+): Promise<Response> {
+  return fetch(`/apis/web/v1/redirects/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+function deleteTrackRedirect(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/redirects/${id}`, {
+    method: "DELETE",
+  });
+}
+
+function deleteListen(listen: Listen): Promise<Response> {
+  return fetch(`/apis/web/v1/listens/${listen.id}`, {
+    method: "DELETE",
+  });
 }
 function getExport() {}
 
@@ -311,6 +342,9 @@ export {
   deleteApiKey,
   updateApiKeyLabel,
   deleteListen,
+  getRedirects,
+  setTrackRedirectEnabled,
+  deleteTrackRedirect,
   getAlbum,
   getExport,
   submitListen,
@@ -372,8 +406,24 @@ type Alias = {
   is_primary: boolean;
 };
 type Listen = {
+  id: number;
   time: string;
   track: SimpleTrack;
+};
+type MergeOptions = {
+  replaceImage?: boolean;
+  createRedirect?: boolean;
+};
+type TrackRedirect = {
+  id: number;
+  source_artist: string;
+  source_title: string;
+  source_album?: string;
+  target_track_id: number;
+  target_title: string;
+  origin: string;
+  enabled: boolean;
+  created_at: string;
 };
 type PaginatedResponse<T> = {
   items: T[];
@@ -474,6 +524,8 @@ export type {
   InterestBucket,
   User,
   Alias,
+  TrackRedirect,
+  MergeOptions,
   ApiKey,
   ApiError,
   Config,

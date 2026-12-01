@@ -57,6 +57,7 @@ func SubmitListenWithIDHandler(store db.ListenStore) http.HandlerFunc {
 			return
 		}
 
+		invalidateStatsCache()
 		w.WriteHeader(http.StatusCreated)
 	}
 }

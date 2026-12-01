@@ -60,11 +60,18 @@ type TrackStore interface {
 	SetPrimaryTrackAlias(ctx context.Context, id int32, alias string) error
 	DeleteTrack(ctx context.Context, id int32) error
 	DeleteTrackAlias(ctx context.Context, id int32, alias string) error
-	MergeTracks(ctx context.Context, fromId, toId int32) error
+	MergeTracks(ctx context.Context, fromId, toId int32, createRedirect bool) (int64, error)
 	SearchTracks(ctx context.Context, q string) ([]*models.Track, error)
 	CountTracks(ctx context.Context, timeframe Timeframe) (int64, error)
 	CountNewTracks(ctx context.Context, timeframe Timeframe) (int64, error)
 	AddArtistsToAlbum(ctx context.Context, opts AddArtistsToAlbumOpts) error
+}
+
+type TrackRedirectStore interface {
+	FindTrackRedirect(ctx context.Context, opts FindTrackRedirectOpts) (*models.TrackRedirect, error)
+	ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error)
+	SetTrackRedirectEnabled(ctx context.Context, id int32, enabled bool) error
+	DeleteTrackRedirect(ctx context.Context, id int32) error
 }
 
 type ListenStore interface {
@@ -72,7 +79,8 @@ type ListenStore interface {
 	GetListenActivity(ctx context.Context, opts ListenActivityOpts) ([]ListenActivityItem, error)
 	GetInterest(ctx context.Context, opts GetInterestOpts) ([]InterestBucket, error)
 	SaveListen(ctx context.Context, opts SaveListenOpts) error
-	DeleteListen(ctx context.Context, trackId int32, listenedAt time.Time) error
+	DeleteListen(ctx context.Context, userID int32, trackId int32, listenedAt time.Time) error
+	DeleteListenByID(ctx context.Context, userID int32, id int32) error
 	CountListens(ctx context.Context, timeframe Timeframe) (int64, error)
 	CountListensToItem(ctx context.Context, opts TimeListenedOpts) (int64, error)
 	CountTimeListened(ctx context.Context, timeframe Timeframe) (int64, error)
@@ -114,6 +122,7 @@ type DB interface {
 	ArtistStore
 	AlbumStore
 	TrackStore
+	TrackRedirectStore
 	ListenStore
 	UserStore
 	ImageStore
