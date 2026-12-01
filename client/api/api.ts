@@ -92,35 +92,40 @@ function replaceImage(
 function mergeTracks(
   from: number,
   to: number,
-  _replaceImage?: boolean,
-  createRedirect?: boolean,
+  options?: MergeOptions,
 ): Promise<Response> {
   return fetch(`/apis/web/v1/track/${to}/merge`, {
     method: "POST",
     body: JSON.stringify({
       merge_from_id: from,
-      create_redirect: createRedirect ?? false,
+      create_redirect: options?.createRedirect ?? false,
     }),
   });
 }
 function mergeAlbums(
   from: number,
   to: number,
-  replaceImage: boolean,
+  options?: MergeOptions,
 ): Promise<Response> {
   return fetch(`/apis/web/v1/album/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from, replace_image: replaceImage }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      replace_image: options?.replaceImage ?? false,
+    }),
   });
 }
 function mergeArtists(
   from: number,
   to: number,
-  replaceImage: boolean,
+  options?: MergeOptions,
 ): Promise<Response> {
   return fetch(`/apis/web/v1/artist/${to}/merge`, {
     method: "POST",
-    body: JSON.stringify({ merge_from_id: from, replace_image: replaceImage }),
+    body: JSON.stringify({
+      merge_from_id: from,
+      replace_image: options?.replaceImage ?? false,
+    }),
   });
 }
 function login(
@@ -405,6 +410,10 @@ type Listen = {
   time: string;
   track: SimpleTrack;
 };
+type MergeOptions = {
+  replaceImage?: boolean;
+  createRedirect?: boolean;
+};
 type TrackRedirect = {
   id: number;
   source_artist: string;
@@ -516,6 +525,7 @@ export type {
   User,
   Alias,
   TrackRedirect,
+  MergeOptions,
   ApiKey,
   ApiError,
   Config,

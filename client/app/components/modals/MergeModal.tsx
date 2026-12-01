@@ -72,12 +72,11 @@ export default function MergeModal(props: Props) {
       to = mergeTarget;
     }
     try {
-      const r = await props.mergeFunc(
-        from.id,
-        to.id,
+      const r = await props.mergeFunc(from.id, to.id, {
         replaceImage,
-        props.type.toLowerCase() === "track" ? createRedirect : false,
-      );
+        createRedirect:
+          props.type.toLowerCase() === "track" ? createRedirect : false,
+      });
       setLoading(false);
       if (!r.ok) {
         const body = await r.json().catch(() => undefined);
