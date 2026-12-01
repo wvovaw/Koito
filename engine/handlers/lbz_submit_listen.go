@@ -243,7 +243,11 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			}
 		}
 
-		invalidateStatsCache()
+		// Now-playing submissions only update the in-memory status and never
+		// persist a listen, so they cannot make cached statistics stale.
+		if req.ListenType != ListenTypePlayingNow {
+			invalidateStatsCache()
+		}
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
 		w.WriteHeader(http.StatusOK)
 		w.Header().Set("Content-Type", "application/json")
