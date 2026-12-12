@@ -68,7 +68,7 @@ export default function Listens() {
             />
           </div>
           <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page === 0}>
+            <button className="default" onClick={onPrev} disabled={page <= 1}>
               Prev
             </button>
             <button
