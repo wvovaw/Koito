@@ -5,11 +5,13 @@ endif
 
 .PHONY: all test clean client
 
+export CGO_CFLAGS := -I$(CURDIR)/build/cgo
+
 api.debug:
-	go run cmd/api/main.go
+	CGO_ENABLED=1 go run cmd/api/main.go
 
 api.test:
-	go test ./... -timeout 60s
+	CGO_ENABLED=1 go test ./... -timeout 60s
 
 api.build:
 	CGO_ENABLED=1 go build -ldflags='-s -w' -o koito ./cmd/api/main.go
