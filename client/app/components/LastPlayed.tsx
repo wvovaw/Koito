@@ -10,6 +10,7 @@ import {
 import { Link } from "react-router";
 import CardHeader from "./primitives/CardHeader";
 import ListensTable from "./ListensTable";
+import TrackMergeModal from "./modals/TrackMergeModal";
 
 interface Props {
   limit: number;
@@ -58,6 +59,7 @@ export default function LastPlays(props: Props) {
   const header = "Last played";
 
   const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set());
+  const [mergeTrack, setMergeTrack] = useState<Listen["track"] | null>(null);
 
   const handleDelete = async (listen: Listen) => {
     if (!data) return;
@@ -118,8 +120,9 @@ export default function LastPlays(props: Props) {
   const secondColumn = listens.slice(splitIndex);
 
   return (
-    <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
-      <CardHeader to={`/listens?period=all_time${params}`}>{header}</CardHeader>
+    <>
+      <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
+        <CardHeader to={`/listens?period=all_time${params}`}>{header}</CardHeader>
       {listens.length < 1 && !isNowPlaying ? (
         "Nothing to show"
       ) : (
@@ -131,6 +134,7 @@ export default function LastPlays(props: Props) {
               showNP={isNowPlaying}
               hideArtists={props.hideArtists}
               onDelete={handleDelete}
+              onMerge={setMergeTrack}
               className=""
             />
           </div>
@@ -142,6 +146,7 @@ export default function LastPlays(props: Props) {
                 showNP={false}
                 hideArtists={props.hideArtists}
                 onDelete={handleDelete}
+                onMerge={setMergeTrack}
                 className=""
               />
             </div>
@@ -159,6 +164,13 @@ export default function LastPlays(props: Props) {
         </div>
       )}
     </div>
+    {mergeTrack && (
+      <TrackMergeModal
+        track={mergeTrack}
+        onClose={() => setMergeTrack(null)}
+      />
+    )}
+    </>
   );
 }
 

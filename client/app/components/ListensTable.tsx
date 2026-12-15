@@ -6,6 +6,7 @@ import { type Listen, type NowPlaying } from "api/api";
 import { Link } from "react-router";
 import { timeSince } from "~/utils/utils";
 import { useAppContext } from "~/providers/AppProvider";
+import { Merge } from "lucide-react";
 
 interface ListensTableProps {
   listens: Listen[];
@@ -13,6 +14,7 @@ interface ListensTableProps {
   showNP?: boolean;
   hideArtists?: boolean;
   onDelete: (listen: Listen) => void;
+  onMerge?: (track: Listen["track"]) => void;
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export default function ListensTable({
   showNP,
   hideArtists,
   onDelete,
+  onMerge,
   className = "mt-6",
 }: ListensTableProps) {
   const { user } = useAppContext();
@@ -141,6 +144,17 @@ export default function ListensTable({
                     : "opacity-0 invisible group-hover:opacity-100 group-hover:visible"
                 }`}
               >
+                {onMerge && (
+                  <button
+                    onClick={() => onMerge(item.track)}
+                    className="text-(--color-fg-tertiary) hover:text-(--color-fg) inline-flex items-center"
+                    aria-label="Merge track"
+                    title="Merge this track"
+                    hidden={!user}
+                  >
+                    <Merge size={14} />
+                  </button>
+                )}
                 <button
                   onClick={() => handleDeleteClick(item)}
                   className="text-(--color-fg-tertiary) hover:text-(--color-error)"

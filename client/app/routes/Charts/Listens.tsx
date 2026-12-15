@@ -3,6 +3,7 @@ import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { deleteListen, type Listen, type PaginatedResponse } from "api/api";
 import { useState } from "react";
 import ListensTable from "~/components/ListensTable";
+import TrackMergeModal from "~/components/modals/TrackMergeModal";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
@@ -28,6 +29,7 @@ export default function Listens() {
   // Track deleted ids instead of replacing the page payload, so pagination
   // keeps working and only the deleted listen disappears from the table.
   const [deletedIds, setDeletedIds] = useState<Set<number>>(() => new Set());
+  const [mergeTrack, setMergeTrack] = useState<Listen["track"] | null>(null);
 
   const handleDelete = async (listen: Listen) => {
     try {
@@ -48,6 +50,7 @@ export default function Listens() {
       initialData={initialData}
       endpoint="listens"
       render={({ data, page, onNext, onPrev }) => (
+        <>
         <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
           <div className="flex gap-15 mx-auto">
             <button className="default" onClick={onPrev} disabled={page <= 1}>
@@ -65,6 +68,7 @@ export default function Listens() {
             <ListensTable
               listens={data.items.filter((item) => !deletedIds.has(item.id))}
               onDelete={handleDelete}
+              onMerge={setMergeTrack}
             />
           </div>
           <div className="flex gap-15 mx-auto">
@@ -80,6 +84,13 @@ export default function Listens() {
             </button>
           </div>
         </div>
+        {mergeTrack && (
+          <TrackMergeModal
+            track={mergeTrack}
+            onClose={() => setMergeTrack(null)}
+          />
+        )}
+        </>
       )}
     />
   );
