@@ -34,13 +34,13 @@ Note that you can only edit images on an artist or album page, as the image show
 
 Koito allows you to merge two items, which means that all of that item's children (for artists: albums, tracks and listens; for albums: tracks and listens; etc.) will be assigned to a different item, and the old item will be deleted.
 
-For this example, we will use the incredible track [Tsumugu](https://www.youtube.com/watch?v=NDwqZIXOvKw) by the Japanese artist とた (Tota). Here we can see there two versions of the track, one in Japanese and one romanized. I only want to keep the Japanese one. So, just navigate to the page for the Japanese-titled track, open the Merge Items menu (the third editing option), search for the track we want to be merged, and click "Merge Items". A text will appear in the UI to clarify which track is the primary and which will be merged into it.
+For this example, we will use the incredible track [Tsumugu](https://www.youtube.com/watch?v=NDwqZIXOvKw) by the Japanese artist とた (Tota). Here we can see there two versions of the track, one in Japanese and one romanized. I only want to keep the Japanese one. So, just navigate to the page for the romanized track, open the Merge Items menu (the third editing option), search for the Japanese-titled track we want to merge into, and click "Merge Items". A text will appear in the UI to clarify which track is the primary and which will be merged into it.
 
 ![a menu preparing for the track Tsumugu to be merged into 紡ぐ](../../../assets/merge.png)
 
 If we wanted to merge the other way, and only keep the romanized track, just click the "Reverse merge order" checkbox.
 
-If you are ever confused which item will be kept and which will be dissolved, just remember that by default, **the page you are on is the item that will be kept**.
+If you are ever confused which item will be kept and which will be dissolved, just remember that by default, **the page you are on is merged into the item you select**, so the selected item is the one that will be kept.
 
 Once merged, we can see that all of the listen activity for Tsumugu has been asigned to 紡ぐ.
 

@@ -70,7 +70,12 @@ export function Modal({
   // Close on outside click
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      if (modalRef.current && !modalRef.current.contains(e.target as Node)) {
+      const target = e.target as Element | null;
+      if (
+        modalRef.current &&
+        !modalRef.current.contains(e.target as Node) &&
+        !target?.closest?.("[data-modal-layer]")
+      ) {
         onClose();
       }
     };

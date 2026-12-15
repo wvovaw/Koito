@@ -1,14 +1,14 @@
-import { useDeferredValue, useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal } from "./Modal";
-import { search, type SearchResponse } from "api/api";
-import SearchResults from "./SearchModal/SearchResults";
 import type {
   MergeFunc,
   MergeSearchCleanerFunc,
 } from "~/routes/MediaItems/MediaLayout";
 import { useNavigate } from "react-router";
+import { ArrowLeftRight } from "lucide-react";
 import SubHeader from "../primitives/SubHeader";
 import { AsyncButton } from "../AsyncButton";
+import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
 
 interface Props {
   open: boolean;
@@ -20,13 +20,10 @@ interface Props {
   mergeCleanerFunc: MergeSearchCleanerFunc;
 }
 
+const EMPTY_TARGET: MergeTarget = { title: "", id: 0 };
+
 export default function MergeModal(props: Props) {
-  const [query, setQuery] = useState(props.currentTitle);
-  const [data, setData] = useState<SearchResponse>();
-  const deferredQuery = useDeferredValue(query);
-  const [mergeTarget, setMergeTarget] = useState<{ title: string; id: number }>(
-    { title: "", id: 0 },
-  );
+  const [mergeTarget, setMergeTarget] = useState<MergeTarget>(EMPTY_TARGET);
   const [mergeOrderReversed, setMergeOrderReversed] = useState(false);
   const [replaceImage, setReplaceImage] = useState(false);
   const [createRedirect, setCreateRedirect] = useState(true);
@@ -37,39 +34,38 @@ export default function MergeModal(props: Props) {
 
   const closeMergeModal = () => {
     props.setOpen(false);
-    setQuery("");
-    setData(undefined);
     setMergeOrderReversed(false);
-    setMergeTarget({ title: "", id: 0 });
+    setMergeTarget(EMPTY_TARGET);
     setCreateRedirect(true);
     setMergeWarning(undefined);
     setError(undefined);
   };
 
-  const toggleSelect = ({ title, id }: { title: string; id: number }) => {
-    setMergeTarget({ title: title, id: id });
+  const toggleSelect = (target: MergeTarget | null) => {
+    setMergeTarget(target ?? EMPTY_TARGET);
   };
 
   const finishMerge = () => {
     if (mergeOrderReversed) {
+      window.location.reload();
+    } else {
       navigate(`/${props.type.toLowerCase()}/${mergeTarget.id}`);
       closeMergeModal();
-    } else {
-      window.location.reload();
     }
   };
 
   const doMerge = async () => {
+    if (mergeTarget.id === 0) return;
     setLoading(true);
     setError(undefined);
     setMergeWarning(undefined);
     let from, to;
     if (!mergeOrderReversed) {
-      from = mergeTarget;
-      to = { id: props.currentId, title: props.currentTitle };
-    } else {
       from = { id: props.currentId, title: props.currentTitle };
       to = mergeTarget;
+    } else {
+      from = mergeTarget;
+      to = { id: props.currentId, title: props.currentTitle };
     }
     try {
       const r = await props.mergeFunc(from.id, to.id, {
@@ -100,97 +96,88 @@ export default function MergeModal(props: Props) {
     }
   };
 
-  useEffect(() => {
-    if (deferredQuery) {
-      search(deferredQuery).then((r) => {
-        r = props.mergeCleanerFunc(r, props.currentId);
-        setData(r);
-      });
-    }
-  }, [deferredQuery]);
+  const combobox = (
+    <span className={mergeOrderReversed ? "order-1" : "order-3"}>
+      <MergeComboBox
+        type={props.type}
+        currentId={props.currentId}
+        filterFunction={(r) => props.mergeCleanerFunc(r, props.currentId)}
+        onSelect={toggleSelect}
+      />
+    </span>
+  );
 
   return (
     <Modal isOpen={props.open} onClose={closeMergeModal}>
       <SubHeader>Merge {props.type}s</SubHeader>
       <div className="flex flex-col items-center">
-        <input
-          type="text"
-          autoFocus
-          defaultValue={props.currentTitle}
-          // i find my stupid a(n) logic to be a little silly so im leaving it in even if its not optimal
-          placeholder={`Search for a${
-            props.type.toLowerCase()[0] === "a" ? "n" : ""
-          } ${props.type.toLowerCase()} to be merged into the current ${props.type.toLowerCase()}`}
-          className="w-full mx-auto fg bg rounded p-2"
-          onFocus={(e) => {
-            setQuery(e.target.value);
-            e.target.select();
-          }}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <SearchResults selectorMode data={data} onSelect={toggleSelect} />
-        {mergeTarget.id !== 0 ? (
-          <div className="flex flex-col items-center">
-            {mergeOrderReversed ? (
-              <p className="mt-5 mb-5">
-                <strong>{props.currentTitle}</strong> will be merged into{" "}
-                <strong>{mergeTarget.title}</strong>
-              </p>
-            ) : (
-              <p className="mt-5 mb-5">
-                <strong>{mergeTarget.title}</strong> will be merged into{" "}
-                <strong>{props.currentTitle}</strong>
-              </p>
-            )}
-            {mergeWarning ? (
-              <>
-                <div className="warning text-center max-w-md">{mergeWarning}</div>
-                <AsyncButton onClick={finishMerge}>Continue</AsyncButton>
-              </>
-            ) : (
-              <AsyncButton onClick={doMerge} loading={loading}>
+        <p className="mt-5 mb-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-center">
+          <strong className={mergeOrderReversed ? "order-3" : "order-1"}>
+            {props.currentTitle}
+          </strong>
+          <span className="order-2">will be merged into</span>
+          {combobox}
+        </p>
+        <div className="flex flex-col items-center">
+          {mergeWarning ? (
+            <>
+              <div className="warning text-center max-w-md">{mergeWarning}</div>
+              <AsyncButton onClick={finishMerge}>Continue</AsyncButton>
+            </>
+          ) : (
+            <div className="flex items-stretch gap-3">
+              <button
+                type="button"
+                title="Reverse merge order"
+                aria-label="Reverse merge order"
+                aria-pressed={mergeOrderReversed}
+                onClick={() => setMergeOrderReversed(!mergeOrderReversed)}
+                className="large-button flex items-center hover:cursor-pointer"
+                style={{
+                  padding: "0.8rem 0.9rem",
+                  background: mergeOrderReversed
+                    ? "var(--color-bg-tertiary)"
+                    : undefined,
+                }}
+              >
+                <ArrowLeftRight size={18} />
+              </button>
+              <AsyncButton
+                onClick={doMerge}
+                loading={loading}
+                disabled={mergeTarget.id === 0}
+              >
                 Merge Items
               </AsyncButton>
-            )}
-            {error && <div className="error">{error}</div>}
+            </div>
+          )}
+          {error && <div className="error">{error}</div>}
+          {props.type.toLowerCase() === "track" && (
             <div className="flex items-center gap-2 mt-3">
               <input
                 type="checkbox"
-                name="reverse-merge-order"
-                checked={mergeOrderReversed}
-                onChange={() => setMergeOrderReversed(!mergeOrderReversed)}
+                name="create-redirect"
+                checked={createRedirect}
+                onChange={() => setCreateRedirect(!createRedirect)}
               />
-              <label htmlFor="reverse-merge-order">Reverse merge order</label>
+              <label htmlFor="create-redirect">
+                Redirect future scrobbles to the kept track
+              </label>
             </div>
-            {props.type.toLowerCase() === "track" && (
-              <div className="flex items-center gap-2 mt-3">
-                <input
-                  type="checkbox"
-                  name="create-redirect"
-                  checked={createRedirect}
-                  onChange={() => setCreateRedirect(!createRedirect)}
-                />
-                <label htmlFor="create-redirect">
-                  Redirect future scrobbles to the kept track
-                </label>
-              </div>
-            )}
-            {(props.type.toLowerCase() === "album" ||
-              props.type.toLowerCase() === "artist") && (
-              <div className="flex items-center gap-2 mt-3">
-                <input
-                  type="checkbox"
-                  name="replace-image"
-                  checked={replaceImage}
-                  onChange={() => setReplaceImage(!replaceImage)}
-                />
-                <label htmlFor="replace-image">Replace image</label>
-              </div>
-            )}
-          </div>
-        ) : (
-          ""
-        )}
+          )}
+          {(props.type.toLowerCase() === "album" ||
+            props.type.toLowerCase() === "artist") && (
+            <div className="flex items-center gap-2 mt-3">
+              <input
+                type="checkbox"
+                name="replace-image"
+                checked={replaceImage}
+                onChange={() => setReplaceImage(!replaceImage)}
+              />
+              <label htmlFor="replace-image">Replace image</label>
+            </div>
+          )}
+        </div>
       </div>
     </Modal>
   );
