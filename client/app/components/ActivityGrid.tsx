@@ -137,7 +137,7 @@ export default function ActivityGrid({
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{header}</CardHeader>
-      <div className="flex flex-col w-full min-w-0 items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card">
+      <div className="flex flex-col w-full min-w-0 items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div
           className={`grid w-full ${CELL_GAP}`}
           style={{
@@ -237,7 +237,7 @@ function ActivityGridSkeleton() {
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{header}</CardHeader>
-      <div className="flex flex-col w-full min-w-0 items-center gap-5 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card">
+      <div className="flex flex-col w-full min-w-0 items-center gap-5 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div
           className={`grid w-full ${CELL_GAP}`}
           style={{
