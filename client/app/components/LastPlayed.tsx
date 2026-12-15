@@ -184,7 +184,7 @@ export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
             {Array.from({ length: count }).map((_, i) => (
               <div
                 key={i}
-                className="flex items-center gap-3.5 py-2 last:border-none"
+                className="flex items-center gap-3.5 py-3 last:border-none"
               >
                 {/* Thumbnail */}
                 <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />

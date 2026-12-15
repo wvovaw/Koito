@@ -28,8 +28,8 @@ export default function ListensTable({
   // Deleting a listen is irreversible, so require a second click on the same
   // row. The confirmation resets after a short delay to avoid stale state.
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
-  const imgColSizeClasses = "py-3 min-w-8 sm:min-w-11";
-  const imgSize = 32;
+  const imgColSizeClasses = "py-3 min-w-10 sm:min-w-12";
+  const imgSize = 40;
   const timeColClasses = "text-(--color-fg-tertiary) pr-2 sm:pr-4 sm:text-sm";
 
   useEffect(() => {
@@ -117,33 +117,48 @@ export default function ListensTable({
               </div>
             </td>
             <td
-              className={`text-end whitespace-nowrap ${timeColClasses}`}
+              className={`relative text-end whitespace-nowrap ${timeColClasses}`}
               title={new Date(item.time).toString()}
             >
-              {timeSince(new Date(item.time))}
-            </td>
-            <td className="hidden sm:table">
-              <button
-                onClick={() => handleDeleteClick(item)}
-                className={`absolute top-1/2 -translate-y-1/2 transition-opacity text-(--color-fg-tertiary) hover:text-(--color-error) ${
+              <span
+                className={`inline-block transition-all duration-200 ${
                   pendingDeleteId === item.id
-                    ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100"
+                    ? "translate-y-2.5 text-xs"
+                    : "group-hover:translate-y-2.5 group-hover:text-xs"
                 }`}
-                aria-label={
-                  pendingDeleteId === item.id
-                    ? "Confirm delete"
-                    : "Delete"
-                }
-                title={
-                  pendingDeleteId === item.id
-                    ? "Click again to delete this listen"
-                    : "Delete this listen"
-                }
-                hidden={!user}
               >
-                {pendingDeleteId === item.id ? "Delete?" : "×"}
-              </button>
+                {timeSince(new Date(item.time))}
+              </span>
+              {/*
+                Action buttons: fade in above the timestamp on row hover,
+                while the timestamp itself shrinks into the bottom-right
+                corner. More actions can be added to this row later.
+              */}
+              <div
+                className={`absolute bottom-8 right-2 sm:right-4 hidden sm:flex items-center gap-2 transition-all duration-200 ${
+                  pendingDeleteId === item.id
+                    ? "opacity-100 visible"
+                    : "opacity-0 invisible group-hover:opacity-100 group-hover:visible"
+                }`}
+              >
+                <button
+                  onClick={() => handleDeleteClick(item)}
+                  className="text-(--color-fg-tertiary) hover:text-(--color-error)"
+                  aria-label={
+                    pendingDeleteId === item.id
+                      ? "Confirm delete"
+                      : "Delete"
+                  }
+                  title={
+                    pendingDeleteId === item.id
+                      ? "Click again to delete this listen"
+                      : "Delete this listen"
+                  }
+                  hidden={!user}
+                >
+                  {pendingDeleteId === item.id ? "Delete?" : "×"}
+                </button>
+              </div>
             </td>
           </tr>
         ))}
