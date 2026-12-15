@@ -2,9 +2,6 @@ import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { mergeTracks, type Album, type Artist, type Track } from "api/api";
 import LastPlayed from "~/components/LastPlayed";
 import MediaLayout from "./MediaLayout";
-import ActivityGrid from "~/components/ActivityGrid";
-import { timeListenedString } from "~/utils/utils";
-import InterestGraph from "~/components/InterestGraph";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
   let res = await fetch(`/apis/web/v1/track/${params.id}`);
@@ -76,13 +73,9 @@ export default function Track() {
         </>
       }
     >
-      <div className="flex flex-col gap-10 md:gap-20 mt-14">
+      <div className="flex flex-col gap-10 md:gap-20 mt-8">
         <div className="min-w-[350px] flex-1">
           <LastPlayed limit={11} trackId={track.id} showNowPlaying />
-        </div>
-        <div className="flex flex-wrap gap-10">
-          <InterestGraph type="track" id={track.id} />
-          <ActivityGrid configurable trackId={track.id} />
         </div>
       </div>
     </MediaLayout>

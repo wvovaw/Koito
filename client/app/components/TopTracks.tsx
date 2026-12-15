@@ -59,7 +59,7 @@ const TopTracks = (props: Props) => {
       </div>
     );
   }
-  if (!data.items) return;
+  if (!data.items) return null;
 
   let params = "";
   params += props.artistId ? `&artist_id=${props.artistId}` : "";

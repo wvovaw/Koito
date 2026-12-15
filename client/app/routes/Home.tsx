@@ -19,27 +19,28 @@ export default function Home() {
 
   const { homeItems } = useAppContext();
 
-  const gradientClasses =
-    "bg-linear-to-b to-(--color-bg) from-(--color-bg-secondary) to-60%";
-
   return (
-    <main className="flex grow justify-center pb-4 w-full">
-      <div className="flex-1 flex flex-col items-center gap-10 md:gap-12 min-h-0 mt-8 sm:mt-10 mx-4 sm:mx-10">
-        <div className="flex flex-col lg:flex-row gap-10 md:gap-20">
+    <main className="flex grow flex-col pb-4 w-full">
+      <div className="flex flex-col gap-10 md:gap-12 min-h-0 mt-8 sm:mt-10 mx-4 sm:mx-10">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
           <AllTimeStats />
           <ActivityGrid configurable />
         </div>
-        <PeriodSelector setter={setPeriod} current={period} />
-        <div className="container justify-center flex flex-wrap gap-10">
+        <div className="flex justify-center">
+          <PeriodSelector setter={setPeriod} current={period} />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10 gap-y-12 items-start">
           {/*<PinnedItemGrid />*/}
           <TopArtistsCard period={period} />
           <TopAlbumsCard period={period} />
           <TopTracks
             period={period}
             limit={10}
-            className="min-w-[350px] w-full max-w-[750px] 2xl:max-w-[450px]"
+            className="min-w-0 w-full"
           />
-          <LastPlayed showNowPlaying={true} limit={28} showSeeMore />
+          <div className="md:col-span-2 xl:col-span-3 min-w-0">
+            <LastPlayed showNowPlaying={true} limit={28} showSeeMore />
+          </div>
         </div>
       </div>
     </main>

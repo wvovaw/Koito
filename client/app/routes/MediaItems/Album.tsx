@@ -3,11 +3,6 @@ import TopTracks from "~/components/TopTracks";
 import { mergeAlbums, type Album } from "api/api";
 import LastPlayed from "~/components/LastPlayed";
 import MediaLayout from "./MediaLayout";
-import ActivityGrid from "~/components/ActivityGrid";
-import { timeListenedString } from "~/utils/utils";
-import InterestGraph from "~/components/InterestGraph";
-import MediaItemNote from "~/components/MediaItemNote";
-import ArtistAlbums from "~/components/ArtistAlbums";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
   const res = await fetch(`/apis/web/v1/album/${params.id}`);
@@ -68,7 +63,7 @@ export default function Album() {
         </>
       }
     >
-      <div className="flex flex-col gap-10 md:gap-12 mt-8 max-w-[1400px]">
+      <div className="flex flex-col gap-10 md:gap-12 mt-8">
         <div className="flex gap-10 md:gap-20 flex-wrap xl:flex-nowrap items-start">
           <TopTracks
             limit={8}
@@ -85,10 +80,6 @@ export default function Album() {
               showSeeMore
             />
           </div>
-        </div>
-        <div className="flex flex-wrap gap-10">
-          <InterestGraph type="album" id={album.id} />
-          <ActivityGrid configurable albumId={album.id} />
         </div>
       </div>
     </MediaLayout>

@@ -11,14 +11,12 @@ export function TopCardSkeleton({
   numItems = 5,
 }: TopCardSkeletonProps) {
   return (
-    <div>
+    <div className="w-full">
       <CardHeader isOffset>{header}</CardHeader>
-      <div className="max-w-[350px] card animate-pulse">
+      <div className="w-full card animate-pulse">
         <div
-          className="relative bg"
+          className="relative bg w-full aspect-square"
           style={{
-            width: 348,
-            height: 350,
             borderRadius: "var(--border-radius) var(--border-radius) 0 0",
             maskImage: "linear-gradient(to bottom, black, transparent)",
             WebkitMaskImage: "linear-gradient(to bottom, black, transparent)",

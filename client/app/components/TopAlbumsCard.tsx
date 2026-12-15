@@ -54,22 +54,23 @@ export default function TopAlbumsCard({ period }: Props) {
   }
 
   return (
-    <div>
+    <div className="w-full">
       <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
         {header}
       </CardHeader>
-      <div className="max-w-[350px] card">
+      <div className="w-full card">
         <div className="relative">
           <img
             src={data.items[0]?.item.image?.xl}
             srcSet={`${data.items[0]?.item.image?.large} 640w, ${data.items[0]?.item.image?.xl} 1000w`}
-            sizes="348px"
+            sizes="(max-width: 768px) 100vw, 33vw"
             style={{
               borderRadius: "var(--border-radius) var(--border-radius) 0 0",
             }}
             width={350}
             height={350}
             alt={data.items[0]?.item.title}
+            className="w-full h-auto aspect-square object-cover"
           />
           <div
             className="absolute inset-0 bg-linear-to-t"

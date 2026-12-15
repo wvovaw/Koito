@@ -32,7 +32,10 @@ const getLastListens = (args: {
 
 const getNowPlaying = () => apiFetch<NowPlaying>("/apis/web/v1/now-playing");
 
-const sizeClasses = "w-full max-w-[750px] lg:max-w-[1200px]";
+const sizeClasses = "w-full";
+
+const columnsClasses =
+  "grid grid-cols-1 @min-[1000px]:grid-cols-2 @min-[1000px]:gap-x-10";
 
 export default function LastPlays(props: Props) {
   const args = {
@@ -102,20 +105,48 @@ export default function LastPlays(props: Props) {
   }
 
   const listens = data.items.filter((item) => !deletedIds.has(item.id));
+  const isNowPlaying = showNP();
+  const splitIndex = Math.min(
+    listens.length,
+    Math.max(
+      0,
+      Math.ceil((listens.length + (isNowPlaying ? 1 : 0)) / 2) -
+        (isNowPlaying ? 1 : 0),
+    ),
+  );
+  const firstColumn = listens.slice(0, splitIndex);
+  const secondColumn = listens.slice(splitIndex);
 
   return (
-    <div className={`text-[13px] sm:text-[15px] ${sizeClasses}`}>
+    <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
       <CardHeader to={`/listens?period=all_time${params}`}>{header}</CardHeader>
-      {listens.length < 1 ? (
+      {listens.length < 1 && !isNowPlaying ? (
         "Nothing to show"
       ) : (
-        <ListensTable
-          listens={listens}
-          npData={npData}
-          showNP={showNP()}
-          hideArtists={props.hideArtists}
-          onDelete={handleDelete}
-        />
+        <div className={columnsClasses}>
+          <div className="mt-6">
+            <ListensTable
+              listens={firstColumn}
+              npData={npData}
+              showNP={isNowPlaying}
+              hideArtists={props.hideArtists}
+              onDelete={handleDelete}
+              className=""
+            />
+          </div>
+          {secondColumn.length > 0 && (
+            <div className="border-t border-(--color-bg-tertiary) @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
+              <ListensTable
+                listens={secondColumn}
+                npData={npData}
+                showNP={false}
+                hideArtists={props.hideArtists}
+                onDelete={handleDelete}
+                className=""
+              />
+            </div>
+          )}
+        </div>
       )}
       {props.showSeeMore && data.has_next_page && (
         <div className="flex items-center w-full mt-2">
@@ -136,23 +167,35 @@ interface LastPlaysSkeleton {
 }
 
 export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
+  const firstCount = Math.ceil(limit / 2);
+  const counts = [firstCount, limit - firstCount];
+
   return (
-    <div className={`text-[13px] sm:text-[15px] ${sizeClasses}`}>
+    <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
       <CardHeader>Last played</CardHeader>
-      <div className="flex flex-col mt-6">
-        {Array.from({ length: limit }).map((_, i) => (
+      <div className={columnsClasses}>
+        {counts.map((count, columnIndex) => (
           <div
-            key={i}
-            className="flex items-center gap-3.5 py-2 last:border-none"
+            key={columnIndex}
+            className={`flex flex-col ${
+              columnIndex === 0 ? "mt-6" : "@min-[1000px]:mt-6"
+            }`}
           >
-            {/* Thumbnail */}
-            <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
-            {/* Track + artist */}
-            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-              <div className="h-3.5 w-40 bg-secondary animate-pulse rounded-(--border-radius)" />
-            </div>
-            {/* Timestamp */}
-            <div className="h-3 w-16 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
+            {Array.from({ length: count }).map((_, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-3.5 py-2 last:border-none"
+              >
+                {/* Thumbnail */}
+                <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
+                {/* Track + artist */}
+                <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div className="h-3.5 w-40 bg-secondary animate-pulse rounded-(--border-radius)" />
+                </div>
+                {/* Timestamp */}
+                <div className="h-3 w-16 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
+              </div>
+            ))}
           </div>
         ))}
       </div>

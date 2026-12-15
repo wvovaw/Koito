@@ -13,6 +13,7 @@ interface ListensTableProps {
   showNP?: boolean;
   hideArtists?: boolean;
   onDelete: (listen: Listen) => void;
+  className?: string;
 }
 
 export default function ListensTable({
@@ -21,6 +22,7 @@ export default function ListensTable({
   showNP,
   hideArtists,
   onDelete,
+  className = "mt-6",
 }: ListensTableProps) {
   const { user } = useAppContext();
   // Deleting a listen is irreversible, so require a second click on the same
@@ -46,7 +48,7 @@ export default function ListensTable({
   };
 
   return (
-    <table className="table border-collapse mt-6 w-full">
+    <table className={`table border-collapse w-full ${className}`}>
       <tbody>
         {showNP && npData && (
           <tr className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">

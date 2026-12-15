@@ -36,8 +36,8 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
     return <InterestGraphSkeleton />;
   } else if (isError) {
     return (
-      <div className="w-[350px] sm:w-[550px]">
-        <CardHeader>{title}</CardHeader>
+      <div className="w-full max-w-[550px]">
+        <CardHeader isOffset>{title}</CardHeader>
         <p className="error">Error: {error.message}</p>
       </div>
     );
@@ -48,13 +48,12 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
   // so I think I just have to remove it for now.
 
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{title}</CardHeader>
-      <div className="flex flex-col items-center w-[350px] sm:w-[514px] md:w-[550px] h-[150px] sm:h-[175px] text-[12px] p-6 card">
+      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">
         <AreaChart
           style={{
             width: "100%",
-            maxWidth: 450,
             overflow: "visible",
             height: "120px",
           }}
@@ -96,10 +95,10 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
 
 export function InterestGraphSkeleton() {
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>Interest over time</CardHeader>
-      <div className="flex flex-col items-center w-[350px] sm:w-[550px] h-[175px] text-[12px] p-6 card">
-        <div className="w-full max-w-[450px] h-[120px] relative overflow-hidden rounded-(--border-radius) flex justify-around items-center">
+      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">
+        <div className="w-full h-[120px] relative overflow-hidden rounded-(--border-radius) flex justify-around items-center">
           <div className="w-full h-3/4 bg rounded-(--border-radius) animate-pulse" />
         </div>
       </div>

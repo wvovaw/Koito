@@ -17,6 +17,8 @@ import MbzIcon from "~/components/icons/MbzIcon";
 import { timeListenedString } from "~/utils/utils";
 import { Link } from "react-router";
 import useWindowWidth from "~/hooks/useWindowWidth";
+import InterestGraph from "~/components/InterestGraph";
+import ActivityGrid from "~/components/ActivityGrid";
 
 export type MergeFunc = (
   from: number,
@@ -96,157 +98,172 @@ export default function MediaLayout(props: Props) {
       <div
         className={`mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}
       >
-        <div className="flex gap-8 flex-wrap md:flex-nowrap relative sm:mb-6">
-          <div className="flex flex-col justify-around">
-            <img
-              fetchPriority="high"
-              style={{ zIndex: 5 }}
-              src={props.img.large}
-              srcSet={`${props.img.large} 1x, ${props.img.xl} 2x`}
-              sizes="(max-width: 480px) 280px, 385px"
-              alt={props.title}
-              className="md:w-[385px] rounded-(--border-radius) border w-[280px] h-[280px] h-auto"
-            />
-          </div>
-          <div className="flex flex-col items-start">
-            <h3>{props.type}</h3>
-            <div className="flex">
-              <h5
-                className={`mt-2 sm:mt-4 mb-1 sm:mb-3 font-semibold ${headersizeclass}`}
-              >
-                {props.title}
-                <span className="text-xl font-medium text-(--color-fg-secondary) pl-2">
-                  {props.rank !== 0 && "#" + props.rank}
-                </span>
-              </h5>
-            </div>
-            <div className="flex flex-col gap-1.5 items-start">
-              {props.subContent}
-              {props.listenCount > 0 && (
-                <p>
-                  {props.listenCount} play{props.listenCount > 1 ? "s" : ""}
-                </p>
-              )}
-              {props.timeListened !== 0 && (
-                <p title={Math.floor(props.timeListened / 60 / 60) + " hours"}>
-                  {timeListenedString(props.timeListened)}
-                </p>
-              )}
-              {props.firstListen > 0 && (
-                <p title={new Date(props.firstListen * 1000).toLocaleString()}>
-                  Listening since{" "}
-                  {new Date(props.firstListen * 1000).toLocaleDateString()}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="absolute left-1 sm:right-10 sm:left-auto -top-9 sm:top-0 flex gap-3 items-center">
-            {props.musicbrainzId && (
-              <Link
-                title="View on MusicBrainz"
-                target="_blank"
-                to={`https://musicbrainz.org/${props.type.toLowerCase()}/${
-                  props.musicbrainzId
-                }`}
-              >
-                <MbzIcon size={iconSize} hover />
-              </Link>
-            )}
-            {user && (
-              <>
-                {props.type === "Track" && (
-                  <>
-                    <button
-                      title="Add Listen"
-                      className="hover:cursor-pointer"
-                      onClick={() => setAddListenModalOpen(true)}
+        <div className="flex flex-col xl:flex-row gap-8 xl:gap-10 xl:items-start xl:justify-between sm:mb-6">
+          <div className="flex gap-6 md:gap-8 flex-col md:flex-row md:items-start relative min-w-0 flex-1">
+            <div className="flex flex-col items-center gap-3 shrink-0">
+              <img
+                fetchPriority="high"
+                style={{ zIndex: 5 }}
+                src={props.img.large}
+                srcSet={`${props.img.large} 1x, ${props.img.xl} 2x`}
+                sizes="(max-width: 480px) 280px, 385px"
+                alt={props.title}
+                className="md:w-[385px] rounded-(--border-radius) border w-[280px] h-auto"
+              />
+              <div className="flex gap-3 items-center">
+                  {props.musicbrainzId && (
+                    <Link
+                      title="View on MusicBrainz"
+                      target="_blank"
+                      to={`https://musicbrainz.org/${props.type.toLowerCase()}/${
+                        props.musicbrainzId
+                      }`}
                     >
-                      <Plus
-                        size={iconSize}
-                        className="hover:stroke-(--color-fg-secondary)"
-                      />
-                    </button>
-                    <AddListenModal
-                      open={addListenModalOpen}
-                      setOpen={setAddListenModalOpen}
-                      trackid={props.id}
-                    />
-                  </>
-                )}
-                <button
-                  title="Edit Item"
-                  className="hover:cursor-pointer"
-                  onClick={() => setRenameModalOpen(true)}
-                >
-                  <Edit
-                    size={iconSize}
-                    className="hover:stroke-(--color-fg-secondary)"
-                  />
-                </button>
+                      <MbzIcon size={iconSize} hover />
+                    </Link>
+                  )}
+                  {user && (
+                    <>
+                      {props.type === "Track" && (
+                        <>
+                          <button
+                            title="Add Listen"
+                            className="hover:cursor-pointer"
+                            onClick={() => setAddListenModalOpen(true)}
+                          >
+                            <Plus
+                              size={iconSize}
+                              className="hover:stroke-(--color-fg-secondary)"
+                            />
+                          </button>
+                          <AddListenModal
+                            open={addListenModalOpen}
+                            setOpen={setAddListenModalOpen}
+                            trackid={props.id}
+                          />
+                        </>
+                      )}
+                      <button
+                        title="Edit Item"
+                        className="hover:cursor-pointer"
+                        onClick={() => setRenameModalOpen(true)}
+                      >
+                        <Edit
+                          size={iconSize}
+                          className="hover:stroke-(--color-fg-secondary)"
+                        />
+                      </button>
 
-                {props.type !== "Track" && (
-                  <button
-                    title="Replace Image"
-                    className="hover:cursor-pointer"
-                    onClick={() => setImageModalOpen(true)}
-                  >
-                    <ImageIcon
-                      size={iconSize}
-                      className="hover:stroke-(--color-fg-secondary)"
-                    />
-                  </button>
+                      {props.type !== "Track" && (
+                        <button
+                          title="Replace Image"
+                          className="hover:cursor-pointer"
+                          onClick={() => setImageModalOpen(true)}
+                        >
+                          <ImageIcon
+                            size={iconSize}
+                            className="hover:stroke-(--color-fg-secondary)"
+                          />
+                        </button>
+                      )}
+                      <button
+                        title="Merge Items"
+                        className="hover:cursor-pointer"
+                        onClick={() => setMergeModalOpen(true)}
+                      >
+                        <Merge
+                          size={iconSize}
+                          className="hover:stroke-(--color-fg-secondary)"
+                        />
+                      </button>
+                      <button
+                        title="Delete Item"
+                        className="hover:cursor-pointer"
+                        onClick={() => setDeleteModalOpen(true)}
+                      >
+                        <Trash
+                          size={iconSize}
+                          className="hover:stroke-(--color-fg-secondary)"
+                        />
+                      </button>
+                      <EditModal
+                        open={renameModalOpen}
+                        setOpen={setRenameModalOpen}
+                        type={props.type.toLowerCase()}
+                        id={props.id}
+                      />
+                      <ImageReplaceModal
+                        open={imageModalOpen}
+                        setOpen={setImageModalOpen}
+                        id={props.imgItemId}
+                        musicbrainzId={props.musicbrainzId}
+                        type={props.type === "Track" ? "Album" : props.type}
+                      />
+                      <MergeModal
+                        currentTitle={props.title}
+                        mergeFunc={props.mergeFunc}
+                        mergeCleanerFunc={props.mergeCleanerFunc}
+                        type={props.type}
+                        currentId={props.id}
+                        open={mergeModalOpen}
+                        setOpen={setMergeModalOpen}
+                      />
+                      <DeleteModal
+                        open={deleteModalOpen}
+                        setOpen={setDeleteModalOpen}
+                        title={props.title}
+                        id={props.id}
+                        type={props.type}
+                      />
+                    </>
+                  )}
+              </div>
+            </div>
+            <div className="flex flex-col items-start min-w-0 flex-1">
+              <h3>{props.type}</h3>
+              <div className="flex">
+                <h5
+                  className={`mt-2 sm:mt-4 mb-1 sm:mb-3 font-semibold ${headersizeclass}`}
+                >
+                  {props.title}
+                  <span className="text-xl font-medium text-(--color-fg-secondary) pl-2">
+                    {props.rank !== 0 && "#" + props.rank}
+                  </span>
+                </h5>
+              </div>
+              <div className="flex flex-col gap-1.5 items-start">
+                {props.subContent}
+                {props.listenCount > 0 && (
+                  <p>
+                    {props.listenCount} play{props.listenCount > 1 ? "s" : ""}
+                  </p>
                 )}
-                <button
-                  title="Merge Items"
-                  className="hover:cursor-pointer"
-                  onClick={() => setMergeModalOpen(true)}
-                >
-                  <Merge
-                    size={iconSize}
-                    className="hover:stroke-(--color-fg-secondary)"
-                  />
-                </button>
-                <button
-                  title="Delete Item"
-                  className="hover:cursor-pointer"
-                  onClick={() => setDeleteModalOpen(true)}
-                >
-                  <Trash
-                    size={iconSize}
-                    className="hover:stroke-(--color-fg-secondary)"
-                  />
-                </button>
-                <EditModal
-                  open={renameModalOpen}
-                  setOpen={setRenameModalOpen}
-                  type={props.type.toLowerCase()}
-                  id={props.id}
-                />
-                <ImageReplaceModal
-                  open={imageModalOpen}
-                  setOpen={setImageModalOpen}
-                  id={props.imgItemId}
-                  musicbrainzId={props.musicbrainzId}
-                  type={props.type === "Track" ? "Album" : props.type}
-                />
-                <MergeModal
-                  currentTitle={props.title}
-                  mergeFunc={props.mergeFunc}
-                  mergeCleanerFunc={props.mergeCleanerFunc}
-                  type={props.type}
-                  currentId={props.id}
-                  open={mergeModalOpen}
-                  setOpen={setMergeModalOpen}
-                />
-                <DeleteModal
-                  open={deleteModalOpen}
-                  setOpen={setDeleteModalOpen}
-                  title={props.title}
-                  id={props.id}
-                  type={props.type}
-                />
-              </>
-            )}
+                {props.timeListened !== 0 && (
+                  <p
+                    title={
+                      Math.floor(props.timeListened / 60 / 60) + " hours"
+                    }
+                  >
+                    {timeListenedString(props.timeListened)}
+                  </p>
+                )}
+                {props.firstListen > 0 && (
+                  <p title={new Date(props.firstListen * 1000).toLocaleString()}>
+                    Listening since{" "}
+                    {new Date(props.firstListen * 1000).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-6 w-full xl:w-[420px] 2xl:w-[520px] shrink-0 min-w-0">
+            <InterestGraph type={props.type.toLowerCase()} id={props.id} />
+            <ActivityGrid
+              configurable
+              artistId={props.type === "Artist" ? props.id : undefined}
+              albumId={props.type === "Album" ? props.id : undefined}
+              trackId={props.type === "Track" ? props.id : undefined}
+            />
           </div>
         </div>
         {props.children}
