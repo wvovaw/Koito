@@ -1,4 +1,4 @@
-import { ExternalLink, History, Home, Info } from "lucide-react";
+import { ArrowLeftRight, History, Home } from "lucide-react";
 import SidebarSearch from "./SidebarSearch";
 import SidebarItem from "./SidebarItem";
 import SidebarSettings from "./SidebarSettings";
@@ -56,16 +56,13 @@ export default function Sidebar() {
       </div>
       <div className="flex gap-4 sm:flex-col">
         <SidebarItem
-          icon
-          keyHint={<ExternalLink size={14} />}
-          space={22}
-          externalLink
-          to="https://koito.io"
-          name="About"
+          space={10}
+          to="/redirects"
+          name="Redirects"
           onClick={() => {}}
           modal={<></>}
         >
-          <Info size={iconSize} className="relative" />
+          <ArrowLeftRight size={iconSize} />
         </SidebarItem>
         <SidebarSettings size={iconSize} />
       </div>

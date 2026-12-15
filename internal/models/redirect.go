@@ -12,6 +12,8 @@ type TrackRedirect struct {
 	SourceAlbum   string    `json:"source_album,omitempty"`
 	TargetTrackID int32     `json:"target_track_id"`
 	TargetTitle   string    `json:"target_title"`
+	TargetArtist  string    `json:"target_artist"`
+	TargetImage   ImageList `json:"target_image"`
 	Origin        string    `json:"origin"`
 	Enabled       bool      `json:"enabled"`
 	CreatedAt     time.Time `json:"created_at"`

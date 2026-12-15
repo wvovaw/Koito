@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
@@ -35,9 +36,16 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 
 	query := `
 		SELECT r.id, r.display_artist, r.display_title, r.display_album,
-		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at
+		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at,
+		       COALESCE(a.name, ''), rel.image
 		FROM track_redirects r
 		JOIN tracks_with_title t ON t.id = r.target_track_id
+		JOIN releases rel ON rel.id = t.release_id
+		LEFT JOIN artists_with_name a ON a.id = (
+			SELECT at.artist_id FROM artist_tracks at
+			WHERE at.track_id = r.target_track_id
+			ORDER BY at.is_primary DESC, at.artist_id ASC LIMIT 1
+		)
 		WHERE r.enabled = 1 AND r.source_title = ?`
 	args := []any{title}
 
@@ -68,9 +76,16 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT r.id, r.display_artist, r.display_title, r.display_album,
-		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at
+		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at,
+		       COALESCE(a.name, ''), rel.image
 		FROM track_redirects r
 		JOIN tracks_with_title t ON t.id = r.target_track_id
+		JOIN releases rel ON rel.id = t.release_id
+		LEFT JOIN artists_with_name a ON a.id = (
+			SELECT at.artist_id FROM artist_tracks at
+			WHERE at.track_id = r.target_track_id
+			ORDER BY at.is_primary DESC, at.artist_id ASC LIMIT 1
+		)
 		ORDER BY r.id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("ListTrackRedirects: %w", err)
@@ -261,6 +276,7 @@ func scanTrackRedirect(row redirectScanner) (*models.TrackRedirect, error) {
 	var redirect models.TrackRedirect
 	var enabled int
 	var createdAt int64
+	var image sql.NullString
 	if err := row.Scan(
 		&redirect.ID,
 		&redirect.SourceArtist,
@@ -271,11 +287,14 @@ func scanTrackRedirect(row redirectScanner) (*models.TrackRedirect, error) {
 		&redirect.Origin,
 		&enabled,
 		&createdAt,
+		&redirect.TargetArtist,
+		&image,
 	); err != nil {
 		return nil, err
 	}
 	redirect.Enabled = enabled == 1
 	redirect.CreatedAt = time.Unix(createdAt, 0).UTC()
+	redirect.TargetImage = catalog.BuildImageList(parseNullableUUID(image))
 	return &redirect, nil
 }
 

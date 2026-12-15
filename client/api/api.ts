@@ -421,6 +421,8 @@ type TrackRedirect = {
   source_album?: string;
   target_track_id: number;
   target_title: string;
+  target_artist: string;
+  target_image: ImageList;
   origin: string;
   enabled: boolean;
   created_at: string;
