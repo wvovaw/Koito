@@ -82,6 +82,34 @@ body {
   color: var(--color-fg);
   transition: background-color 0.3s ease;
 }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-bg-tertiary) var(--color-bg);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-bg-tertiary);
+  border-radius: 9999px;
+  border: 2px solid var(--color-bg);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-fg-tertiary);
+}
+
+*::-webkit-scrollbar-corner {
+  background: var(--color-bg);
+}
 select option {
   margin: 40px;
   background: var(--color-bg);

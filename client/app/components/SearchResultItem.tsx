@@ -8,13 +8,16 @@ interface Props {
   imgSize?: number;
   text: string;
   subtext?: string;
+  compact?: boolean;
 }
 
 function SearchResultItem(props: Props) {
   return (
     <Link
       to={props.to}
-      className="px-3 py-2 flex gap-3 items-center hover:text-(--color-fg-secondary)"
+      className={`flex items-center hover:text-(--color-fg-secondary) min-w-0 ${
+        props.compact ? "px-2 py-2 gap-2.5 text-sm" : "px-3 py-2 gap-3"
+      }`}
       onClick={props.onClick}
     >
       <Image
@@ -22,7 +25,7 @@ function SearchResultItem(props: Props) {
         size={props.imgSize ? props.imgSize : 100}
         alt={props.text}
       />
-      <div>
+      <div className="min-w-0 wrap-anywhere">
         {props.text}
         {props.subtext ? (
           <>
@@ -41,17 +44,16 @@ function SearchResultArtistItem(props: Props) {
   return (
     <Link
       to={props.to}
-      className="flex gap-3 items-center w-fit"
+      className="flex gap-3 items-center w-full"
       onClick={props.onClick}
     >
-      <div className="relative">
+      <div className="relative w-full">
         <img
           src={props.img}
           style={{
             borderRadius: "var(--border-radius)",
           }}
-          width={150}
-          height={150}
+          className="w-full aspect-square object-cover"
         />
         <div
           className="absolute inset-0 border"

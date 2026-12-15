@@ -31,6 +31,9 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
 
   const itemClasses = "flex flex-col items-start bg rounded w-full";
   const cardClasses = `border bg-secondary rounded-(--border-radius) p-4 w-full`;
+  const albumGridClasses = "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2";
+  const trackGridClasses =
+    "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2 md:grid-cols-3";
   const hClasses = "mt-4 mb-2";
 
   const renderSection = (label: string, items: React.ReactNode) => (
@@ -50,7 +53,13 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
         data.artists.length > 0 &&
         renderSection(
           "Artists",
-          <div className="p-2 flex flex-wrap gap-2 sm:gap-4">
+          <div
+            className={
+              selectorMode
+                ? "p-2 flex flex-wrap gap-2 sm:gap-4"
+                : "p-2 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 sm:gap-4"
+            }
+          >
             {data.artists.map((artist) =>
               selectorMode ? (
                 <SearchResultSelectorItem
@@ -77,64 +86,79 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
         data.albums.length > 0 &&
         renderSection(
           "Albums",
-          data.albums.map((album) =>
-            selectorMode ? (
-              <SearchResultSelectorItem
-                key={album.id}
-                id={album.id}
-                onClick={() => selectItem(album.title, album.id)}
-                text={album.title}
-                subtext={
-                  album.is_various_artists
-                    ? "Various Artists"
-                    : album.artists[0].name
-                }
-                img={album.image.small}
-                active={selected === album.id}
-              />
+          (() => {
+            const items = data.albums.map((album) =>
+              selectorMode ? (
+                <SearchResultSelectorItem
+                  key={album.id}
+                  id={album.id}
+                  onClick={() => selectItem(album.title, album.id)}
+                  text={album.title}
+                  subtext={
+                    album.is_various_artists
+                      ? "Various Artists"
+                      : album.artists[0].name
+                  }
+                  img={album.image.small}
+                  active={selected === album.id}
+                />
+              ) : (
+                <SearchResultItem
+                  key={album.id}
+                  to={`/album/${album.id}`}
+                  onClick={() => onSelect(album.id)}
+                  text={album.title}
+                  subtext={
+                    album.is_various_artists
+                      ? "Various Artists"
+                      : album.artists[0].name
+                  }
+                  img={album.image.small}
+                />
+              )
+            );
+            return selectorMode ? (
+              items
             ) : (
-              <SearchResultItem
-                key={album.id}
-                to={`/album/${album.id}`}
-                onClick={() => onSelect(album.id)}
-                text={album.title}
-                subtext={
-                  album.is_various_artists
-                    ? "Various Artists"
-                    : album.artists[0].name
-                }
-                img={album.image.small}
-              />
-            )
-          )
+              <div className={albumGridClasses}>{items}</div>
+            );
+          })()
         )}
       {data.tracks &&
         data.tracks.length > 0 &&
         renderSection(
           "Tracks",
-          data.tracks.map((track) =>
-            selectorMode ? (
-              <SearchResultSelectorItem
-                key={track.id}
-                id={track.id}
-                onClick={() => selectItem(track.title, track.id)}
-                text={track.title}
-                subtext={track.artists.map((a) => a.name).join(", ")}
-                img={track.image.small}
-                active={selected === track.id}
-              />
+          (() => {
+            const items = data.tracks.map((track) =>
+              selectorMode ? (
+                <SearchResultSelectorItem
+                  key={track.id}
+                  id={track.id}
+                  onClick={() => selectItem(track.title, track.id)}
+                  text={track.title}
+                  subtext={track.artists.map((a) => a.name).join(", ")}
+                  img={track.image.small}
+                  active={selected === track.id}
+                />
+              ) : (
+                <SearchResultItem
+                  key={track.id}
+                  to={`/track/${track.id}`}
+                  onClick={() => onSelect(track.id)}
+                  text={track.title}
+                  subtext={track.artists.map((a) => a.name).join(", ")}
+                  img={track.image.small}
+                  imgSize={56}
+                  compact
+                />
+              )
+            );
+            return selectorMode ? (
+              items
             ) : (
-              <SearchResultItem
-                key={track.id}
-                to={`/track/${track.id}`}
-                onClick={() => onSelect(track.id)}
-                text={track.title}
-                subtext={track.artists.map((a) => a.name).join(", ")}
-                img={track.image.small}
-                imgSize={75}
-              />
-            )
-          )
+              <div className={trackGridClasses}>{items}</div>
+            );
+          })()
         )}
     </div>
   );

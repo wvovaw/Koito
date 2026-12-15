@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Popup from "./Popup";
 import {
@@ -6,7 +7,6 @@ import {
   type ListenActivityResponse,
 } from "api/api";
 import CardHeader from "./primitives/CardHeader";
-import useWindowWidth from "~/hooks/useWindowWidth";
 
 interface Props {
   step?: string;
@@ -33,6 +33,23 @@ const getActivity = (args: {
 const header = "Activity";
 
 const NUM_WEEKS = 36;
+const COMPACT_CONTAINER_WIDTH = 480;
+
+function useContainerWidth() {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    if (!node) return;
+    const update = () => setWidth(node.getBoundingClientRect().width);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+
+  return [setNode, width] as const;
+}
 
 export default function ActivityGrid({
   month = 0,
@@ -55,7 +72,7 @@ export default function ActivityGrid({
     queryFn: () => getActivity(args),
   });
 
-  const width = useWindowWidth();
+  const [containerRef, containerWidth] = useContainerWidth();
 
   if (isPending) {
     return <ActivityGridSkeleton />;
@@ -120,9 +137,8 @@ export default function ActivityGrid({
     }
   }
 
-  // if window size is small (640px)
-  if (width <= 640) {
-    // remove 10 weeks from data
+  if (containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH) {
+    // remove 10 oldest weeks so cells stay readable in narrow containers
     cells.splice(0, 10 * 7);
   }
 
@@ -135,7 +151,10 @@ export default function ActivityGrid({
       : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 
   return (
-    <div className="flex flex-col items-start w-full max-w-[550px]">
+    <div
+      ref={containerRef}
+      className="flex flex-col items-start w-full max-w-[550px]"
+    >
       <CardHeader isOffset>{header}</CardHeader>
       <div className="flex flex-col w-full min-w-0 items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div
@@ -148,9 +167,9 @@ export default function ActivityGrid({
             <div
               key={i}
               style={{ gridColumn: 1, gridRow: i + 1 }}
-              className="flex items-center justify-end pr-1"
+              className="relative w-5 sm:w-6"
             >
-              <span className="text-[8px] sm:text-[10px] leading-none text-(--color-fg-secondary)">
+              <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[8px] sm:text-[10px] leading-none text-(--color-fg-secondary)">
                 {label}
               </span>
             </div>
@@ -231,11 +250,16 @@ function ActivityGridSkeleton() {
   const CELL_RADIUS = "rounded-[2px]";
   const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
 
-  const width = useWindowWidth();
-  const weeks = NUM_WEEKS - (width <= 640 ? 10 : 0);
+  const [containerRef, containerWidth] = useContainerWidth();
+  const weeks =
+    NUM_WEEKS -
+    (containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH ? 10 : 0);
 
   return (
-    <div className="flex flex-col items-start w-full max-w-[550px]">
+    <div
+      ref={containerRef}
+      className="flex flex-col items-start w-full max-w-[550px]"
+    >
       <CardHeader isOffset>{header}</CardHeader>
       <div className="flex flex-col w-full min-w-0 items-center gap-5 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div
@@ -248,9 +272,9 @@ function ActivityGridSkeleton() {
             <div
               key={i}
               style={{ gridColumn: 1, gridRow: i + 1 }}
-              className="flex items-center justify-end pr-1"
+              className="relative w-5 sm:w-6"
             >
-              <span className="text-[8px] sm:text-[10px] leading-none text-(--color-fg-secondary)">
+              <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[8px] sm:text-[10px] leading-none text-(--color-fg-secondary)">
                 {label}
               </span>
             </div>

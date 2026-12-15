@@ -8,6 +8,7 @@ interface Props {
   buckets?: number;
   type: string;
   id: number;
+  variant?: "card" | "background";
 }
 
 const getInterest = (args: { buckets: number; type: string; id: number }) =>
@@ -16,7 +17,12 @@ const getInterest = (args: { buckets: number; type: string; id: number }) =>
     args,
   );
 
-export default function InterestGraph({ buckets = 16, type, id }: Props) {
+export default function InterestGraph({
+  buckets = 16,
+  type,
+  id,
+  variant = "card",
+}: Props) {
   const args = {
     buckets,
     type: type,
@@ -31,11 +37,12 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
   const color = theme.primary;
 
   const title = "Interest over time";
+  const isBackground = variant === "background";
 
   if (isPending) {
-    return <InterestGraphSkeleton />;
+    return isBackground ? null : <InterestGraphSkeleton />;
   } else if (isError) {
-    return (
+    return isBackground ? null : (
       <div className="w-full max-w-[550px]">
         <CardHeader isOffset>{title}</CardHeader>
         <p className="error">Error: {error.message}</p>
@@ -47,47 +54,64 @@ export default function InterestGraph({ buckets = 16, type, id }: Props) {
   // the line graph can get weirdly clipped before the animation is done
   // so I think I just have to remove it for now.
 
+  const chart = (
+    <AreaChart
+      style={{
+        width: "100%",
+        overflow: "visible",
+        height: isBackground ? "100%" : "120px",
+      }}
+      data={data}
+      margin={
+        isBackground ? { top: 60, bottom: 0 } : { top: 20, bottom: 15 }
+      }
+    >
+      <defs>
+        <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="5%" stopColor={color} stopOpacity={0.5} />
+          <stop offset="95%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <Area
+        dataKey="listen_count"
+        type={isBackground ? "monotone" : "natural"}
+        stroke="none"
+        fill="url(#colorGradient)"
+        animationDuration={0}
+        animationEasing="ease-in-out"
+        activeDot={false}
+      />
+      <Area
+        dataKey="listen_count"
+        type={isBackground ? "monotone" : "natural"}
+        stroke={color}
+        fill="none"
+        strokeWidth={isBackground ? 1.5 : 2}
+        animationDuration={0}
+        animationEasing="ease-in-out"
+        dot={false}
+        activeDot={false}
+        style={{ filter: `drop-shadow(0px 0px 0px ${color})` }}
+      />
+    </AreaChart>
+  );
+
+  if (isBackground) {
+    return (
+      <div
+        className="pointer-events-none w-full h-full"
+        aria-hidden="true"
+      >
+        {chart}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{title}</CardHeader>
       <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">
-        <AreaChart
-          style={{
-            width: "100%",
-            overflow: "visible",
-            height: "120px",
-          }}
-          data={data}
-          margin={{ top: 20, bottom: 15 }}
-        >
-          <defs>
-            <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.5} />
-              <stop offset="95%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <Area
-            dataKey="listen_count"
-            type="natural"
-            stroke="none"
-            fill="url(#colorGradient)"
-            animationDuration={0}
-            animationEasing="ease-in-out"
-            activeDot={false}
-          />
-          <Area
-            dataKey="listen_count"
-            type="natural"
-            stroke={color}
-            fill="none"
-            strokeWidth={2}
-            animationDuration={0}
-            animationEasing="ease-in-out"
-            dot={false}
-            activeDot={false}
-            style={{ filter: `drop-shadow(0px 0px 0px ${color})` }}
-          />
-        </AreaChart>
+        {chart}
       </div>
     </div>
   );

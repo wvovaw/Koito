@@ -83,11 +83,18 @@ export default function MediaLayout(props: Props) {
 
   return (
     <main
-      className="w-full flex flex-col grow"
+      className="relative w-full flex flex-col grow"
       style={{
         background: `linear-gradient(to bottom, ${bgColor}, transparent 800px)`,
       }}
     >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-40 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
+        <InterestGraph
+          variant="background"
+          type={props.type.toLowerCase()}
+          id={props.id}
+        />
+      </div>
       <ImageDropHandler
         itemType={props.type.toLowerCase() === "artist" ? "artist" : "album"}
         onComplete={replaceImageCallback}
@@ -96,7 +103,7 @@ export default function MediaLayout(props: Props) {
       <meta property="og:title" content={title} />
       <meta name="description" content={title} />
       <div
-        className={`mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}
+        className={`relative z-10 mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}
       >
         <div className="flex flex-col xl:flex-row gap-8 xl:gap-10 xl:items-start xl:justify-between sm:mb-6">
           <div className="flex gap-6 md:gap-8 flex-col md:flex-row md:items-start relative min-w-0 flex-1">
@@ -256,8 +263,7 @@ export default function MediaLayout(props: Props) {
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-6 w-full xl:w-[420px] 2xl:w-[520px] shrink-0 min-w-0">
-            <InterestGraph type={props.type.toLowerCase()} id={props.id} />
+          <div className="flex flex-col w-full xl:w-[420px] 2xl:w-[520px] shrink-0 min-w-0">
             <ActivityGrid
               configurable
               artistId={props.type === "Artist" ? props.id : undefined}
