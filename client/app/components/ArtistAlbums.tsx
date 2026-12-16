@@ -5,6 +5,7 @@ import {
   type Ranked,
   type Album,
 } from "api/api";
+import { formatPlays } from "~/utils/utils";
 import MediaItem from "./primitives/MediaItem";
 import CardHeader from "./primitives/CardHeader";
 
@@ -58,7 +59,7 @@ export default function ArtistAlbums({ artistId, name }: Props) {
               alt={item.item.title}
               alignTop
               title={item.item.title}
-              meta={`${item.item.listen_count} plays`}
+              meta={formatPlays(item.item.listen_count)}
             />
           </div>
         ))}

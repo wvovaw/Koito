@@ -11,6 +11,7 @@ import MediaItem from "./primitives/MediaItem";
 import { Link } from "react-router";
 import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
 import PeriodSelector from "./PeriodSelector";
+import { formatPlays } from "~/utils/utils";
 
 interface Props {
   period: string;
@@ -119,9 +120,16 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
           />
           <div className="absolute bottom-8 left-5">
             <Link to={`/album/${data.items[0].item.id}`} className="">
-              <h5 className="text-3xl font-semibold line-clamp-3 wrap-anywhere text-shadow-lg">
+              <h3
+                className="text-3xl font-semibold line-clamp-3 wrap-anywhere text-shadow-lg"
+                style={{
+                  fontSize: "1.875rem",
+                  fontWeight: 600,
+                  textTransform: "none",
+                }}
+              >
                 {data.items[0]?.item.title}
-              </h5>
+              </h3>
             </Link>
             <div>
               <ArtistLinks
@@ -132,7 +140,7 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
                 }
               />
               <div className="color-fg-secondary">
-                {data.items[0]?.item.listen_count} plays
+                {formatPlays(data.items[0]?.item.listen_count ?? 0)}
               </div>
             </div>
           </div>
@@ -150,7 +158,7 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
                 title={i.item.title}
                 alt={i.item.title}
                 subtitle={<ArtistLinks artists={[i.item.artists[0]]} />}
-                meta={`${i.item.listen_count} plays`}
+                meta={formatPlays(i.item.listen_count)}
               />
             </div>
           ))}

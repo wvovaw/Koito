@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { formatPlays } from "~/utils/utils";
 import ArtistLinks from "./ArtistLinks";
 import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
 import {
@@ -97,7 +98,7 @@ function ItemCard({
           {ranked && (
             <td className="w-8 pr-3">
               <div
-                className={`color-fg-secondary text-end ${rank === 1 && "color-primary"}`}
+                className={`text-end ${rank === 1 ? "color-primary" : "color-fg-tertiary"}`}
               >
                 {rank.toString().padStart(2, "0")}
               </div>
@@ -117,7 +118,7 @@ function ItemCard({
           </td>
           <td className="w-[75px]">
             <div className="color-fg-secondary text-end">
-              {typedItem.listen_count} plays
+              {formatPlays(typedItem.listen_count)}
             </div>
           </td>
         </tr>

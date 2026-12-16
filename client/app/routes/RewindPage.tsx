@@ -199,14 +199,14 @@ export default function RewindPage() {
             <button
               className="period-selector"
               onClick={() => setShowYearly(false)}
-              disabled={!showYearly}
+              aria-pressed={!showYearly}
             >
               MONTHLY
             </button>
             <button
               className="period-selector"
               onClick={() => setShowYearly(true)}
-              disabled={showYearly}
+              aria-pressed={showYearly}
             >
               YEARLY
             </button>

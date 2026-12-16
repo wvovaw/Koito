@@ -148,11 +148,16 @@ function blendColors(hex1: string, hex2: string, t: number): string {
   return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
+function formatPlays(n: number): string {
+  return `${n} play${n === 1 ? "" : "s"}`;
+}
+
 export {
   hexToHSL,
   timeListenedString,
   getRewindYear,
   getRewindParams,
   blendColors,
+  formatPlays,
 };
 export type { hsl };

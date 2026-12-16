@@ -1,5 +1,6 @@
 import { type Album } from "api/api";
 import { Link } from "react-router";
+import { formatPlays } from "~/utils/utils";
 
 interface Props {
   album: Album;
@@ -25,7 +26,9 @@ export default function AlbumDisplay({ album, size }: Props) {
         >
           <h4>{album.title}</h4>
         </Link>
-        <p className="color-fg-secondary">{album.listen_count} plays</p>
+        <p className="color-fg-secondary">
+          {formatPlays(album.listen_count)}
+        </p>
       </div>
     </div>
   );

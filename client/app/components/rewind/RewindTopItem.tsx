@@ -1,4 +1,5 @@
 import type { Ranked } from "api/api";
+import { formatPlays } from "~/utils/utils";
 import Image from "../primitives/Image";
 
 type TopItemProps<T> = {
@@ -44,7 +45,7 @@ export function RewindTopItem<
               {getLabel(top.item)}
             </h5>
             <span className="text-(--color-fg-secondary) -mt-2 text-sm">
-              {`${top.item.listen_count} plays`}
+              {formatPlays(top.item.listen_count)}
               {includeTime
                 ? ` (${Math.floor(top.item.time_listened / 60)} minutes)`
                 : ``}
@@ -56,7 +57,7 @@ export function RewindTopItem<
           <div key={e.item.id} className="text-sm max-w-90 wrap-normal">
             {getLabel(e.item)}
             <span className="text-(--color-fg-secondary)">
-              {` - ${e.item.listen_count} plays`}
+              {` - ${formatPlays(e.item.listen_count)}`}
               {includeTime
                 ? ` (${Math.floor(e.item.time_listened / 60)} minutes)`
                 : ``}

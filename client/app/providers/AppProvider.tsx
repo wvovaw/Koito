@@ -4,6 +4,9 @@ import pkg from "../../package.json";
 import semver from "semver";
 
 function isNewerVersion(current: string, latest: string): boolean {
+  if (!semver.valid(current) || !semver.valid(latest)) {
+    return false;
+  }
   return semver.gt(latest, current);
 }
 
@@ -63,7 +66,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setHomeItems(12);
 
     getCfg().then((cfg) => {
-      console.log(cfg);
       if (cfg.default_theme !== "") {
         setDefaultTheme(cfg.default_theme);
       } else {

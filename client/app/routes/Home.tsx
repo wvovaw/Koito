@@ -22,6 +22,7 @@ export default function Home() {
 
   return (
     <main className="flex grow flex-col pb-4 w-full">
+      <h1 className="sr-only">Home</h1>
       <div className="flex flex-col gap-10 md:gap-12 min-h-0 mt-8 sm:mt-10 mx-4 sm:mx-10">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
           <AllTimeStats />

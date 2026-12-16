@@ -51,9 +51,11 @@ export default function PeriodSelector({
         {periods.map((p) => (
           <button
             key={`period_setter_${p}`}
-            className="uppercase period-selector compact"
+            className={`uppercase period-selector compact inline-flex items-center min-h-6 ${
+              p === current ? "underline" : ""
+            }`}
             onClick={() => setPeriod(p)}
-            disabled={p === current}
+            aria-pressed={p === current}
           >
             {periodDisplay(p)}
           </button>
@@ -67,11 +69,13 @@ export default function PeriodSelector({
       {periods.map((p, i) => (
         <div key={`period_setter_${p}`}>
           <button
-            className={`uppercase period-selector ${
-              p === current ? "color-fg" : "color-fg-tertiary"
+            className={`uppercase period-selector inline-flex items-center min-h-6 ${
+              p === current
+                ? "color-fg underline font-semibold"
+                : "color-fg-tertiary"
             } ${i !== periods.length - 1 ? "pr-8" : ""}`}
             onClick={() => setPeriod(p)}
-            disabled={p === current}
+            aria-pressed={p === current}
           >
             {periodDisplay(p)}
           </button>

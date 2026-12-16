@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import Popup from "../Popup";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 
 interface Props {
   name: string;
@@ -48,17 +48,24 @@ export default function SidebarItem({
     <>
       <Popup position="right" space={space ?? 20} inner={popupInner}>
         {to ? (
-          <Link
+          <NavLink
             target={externalLink ? "_blank" : ""}
             className={classes}
             to={to}
+            end={to === "/"}
+            aria-label={name}
           >
             {children}
-          </Link>
+          </NavLink>
         ) : (
-          <a className={classes} onClick={() => onClick()}>
+          <button
+            type="button"
+            className={classes}
+            onClick={() => onClick()}
+            aria-label={name}
+          >
             {children}
-          </a>
+          </button>
         )}
       </Popup>
       {modal}

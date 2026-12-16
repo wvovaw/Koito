@@ -21,20 +21,33 @@ export default function CardHeader({
       to={to}
       className={`text-(--color-fg-secondary) hover:text-(--color-fg) inline-block ${mb} group`}
     >
-      <h3 style={{ marginLeft: ml || 0 }} className="hover:cursor-pointer">
+      <h2
+        style={{
+          marginLeft: ml || 0,
+          fontSize: "var(--header-md)",
+          fontWeight: 400,
+          textTransform: "uppercase",
+        }}
+        className="hover:cursor-pointer"
+      >
         {children}
         <span className="opacity-0 group-hover:opacity-100 transition-opacity">
           {to ? " →" : ""}
         </span>
-      </h3>
+      </h2>
     </Link>
   ) : (
-    <h3
-      style={{ marginLeft: ml || 0 }}
+    <h2
+      style={{
+        marginLeft: ml || 0,
+        fontSize: "var(--header-md)",
+        fontWeight: 400,
+        textTransform: "uppercase",
+      }}
       className={`color-fg-secondary inline-block ${mb}`}
     >
       {children}
-    </h3>
+    </h2>
   );
 
   if (!right) {

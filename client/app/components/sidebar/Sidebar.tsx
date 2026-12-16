@@ -7,9 +7,12 @@ export default function Sidebar() {
   const iconSize = 18;
 
   return (
-    <div
+    <nav
+      aria-label="Main"
       className="
             z-50
+            sticky
+            top-0
             flex
             sm:flex-col
             justify-between
@@ -66,6 +69,6 @@ export default function Sidebar() {
         </SidebarItem>
         <SidebarSettings size={iconSize} />
       </div>
-    </div>
+    </nav>
   );
 }

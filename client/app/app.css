@@ -83,6 +83,17 @@ body {
   transition: background-color 0.3s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-bg-tertiary) var(--color-bg);
@@ -216,7 +227,7 @@ a:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   border-color: transparent;
-  outline: 1px solid var(--color-fg-tertiary);
+  outline: 2px solid var(--color-fg-tertiary);
 }
 
 button:hover {
@@ -244,8 +255,7 @@ button.large-button[disabled]:hover {
 button.period-selector {
   color: var(--color-fg-secondary);
 }
-button.period-selector:disabled,
-button.period-selector[disabled]:hover {
+button.period-selector[aria-pressed="true"] {
   color: var(--color-fg);
 }
 button.period-selector:hover {
@@ -255,12 +265,10 @@ button.period-selector:hover {
 button.period-selector.compact {
   color: var(--color-fg-tertiary);
 }
-button.period-selector.compact:hover,
-button.period-selector.compact[disabled]:hover {
+button.period-selector.compact:hover {
   color: var(--color-fg-secondary);
 }
-button.period-selector.compact:disabled,
-button.period-selector.compact[disabled] {
+button.period-selector.compact[aria-pressed="true"] {
   color: var(--color-fg);
   font-weight: 600;
 }
