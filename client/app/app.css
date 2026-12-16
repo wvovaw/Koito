@@ -252,6 +252,19 @@ button.period-selector:hover {
   color: var(--color-fg);
 }
 
+button.period-selector.compact {
+  color: var(--color-fg-tertiary);
+}
+button.period-selector.compact:hover,
+button.period-selector.compact[disabled]:hover {
+  color: var(--color-fg-secondary);
+}
+button.period-selector.compact:disabled,
+button.period-selector.compact[disabled] {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
 button.default {
   color: var(--color-fg);
   padding: 0.8rem 1.5rem;

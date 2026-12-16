@@ -4,15 +4,19 @@ import { MediaItemSkeleton } from "../primitives/MediaItem";
 interface TopCardSkeletonProps {
   header: string;
   numItems?: number;
+  right?: React.ReactNode;
 }
 
 export function TopCardSkeleton({
   header,
   numItems = 5,
+  right,
 }: TopCardSkeletonProps) {
   return (
     <div className="w-full">
-      <CardHeader isOffset>{header}</CardHeader>
+      <CardHeader isOffset right={right}>
+        {header}
+      </CardHeader>
       <div className="w-full card animate-pulse">
         <div
           className="relative bg w-full aspect-square"

@@ -4,18 +4,19 @@ import LastPlayed from "~/components/LastPlayed";
 import ActivityGrid from "~/components/ActivityGrid";
 import TopArtistsCard from "~/components/TopArtistsCard";
 import AllTimeStats from "~/components/AllTimeStats";
-import { useState } from "react";
-import PeriodSelector from "~/components/PeriodSelector";
 import { useAppContext } from "~/providers/AppProvider";
 import TopAlbumsCard from "~/components/TopAlbumsCard";
 import PinnedItemGrid from "~/components/PinnedItemGrid";
+import { useState } from "react";
 
 export function meta({}: Route.MetaArgs) {
   return [{ title: "Koito" }, { name: "description", content: "Koito" }];
 }
 
 export default function Home() {
-  const [period, setPeriod] = useState("week");
+  const [artistsPeriod, setArtistsPeriod] = useState("week");
+  const [albumsPeriod, setAlbumsPeriod] = useState("week");
+  const [tracksPeriod, setTracksPeriod] = useState("week");
 
   const { homeItems } = useAppContext();
 
@@ -26,15 +27,19 @@ export default function Home() {
           <AllTimeStats />
           <ActivityGrid configurable />
         </div>
-        <div className="flex justify-center">
-          <PeriodSelector setter={setPeriod} current={period} />
-        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10 gap-y-12 items-start">
           {/*<PinnedItemGrid />*/}
-          <TopArtistsCard period={period} />
-          <TopAlbumsCard period={period} />
+          <TopArtistsCard
+            period={artistsPeriod}
+            onPeriodChange={setArtistsPeriod}
+          />
+          <TopAlbumsCard
+            period={albumsPeriod}
+            onPeriodChange={setAlbumsPeriod}
+          />
           <TopTracks
-            period={period}
+            period={tracksPeriod}
+            onPeriodChange={setTracksPeriod}
             limit={10}
             className="min-w-0 w-full"
           />

@@ -8,6 +8,7 @@ import {
 import { Link } from "react-router";
 import TopItemList, { TopItemListSkeleton } from "./TopItemList";
 import CardHeader from "./primitives/CardHeader";
+import PeriodSelector from "./PeriodSelector";
 
 interface Props {
   limit: number;
@@ -16,6 +17,7 @@ interface Props {
   showSeeMore?: boolean;
   artistId?: Number;
   albumId?: Number;
+  onPeriodChange?: (period: string) => void;
 }
 
 const getTopTracks = (args: {
@@ -41,11 +43,21 @@ const TopTracks = (props: Props) => {
   });
 
   const header = "Top tracks";
+  const periodPicker = props.onPeriodChange ? (
+    <PeriodSelector
+      compact
+      current={props.period}
+      setter={props.onPeriodChange}
+      disableCache
+    />
+  ) : undefined;
 
   if (isPending) {
     return (
       <div className={props.className}>
-        <CardHeader isOffset>{header}</CardHeader>
+        <CardHeader isOffset right={periodPicker}>
+          {header}
+        </CardHeader>
         <div className="mt-7">
           <TopItemListSkeleton count={props.limit} ranked type="track" />
         </div>
@@ -54,7 +66,9 @@ const TopTracks = (props: Props) => {
   } else if (isError) {
     return (
       <div className={props.className}>
-        <CardHeader isOffset>{header}</CardHeader>
+        <CardHeader isOffset right={periodPicker}>
+          {header}
+        </CardHeader>
         <p className="error">Error: {error.message}</p>
       </div>
     );
@@ -72,6 +86,7 @@ const TopTracks = (props: Props) => {
       <div className={props.className}>
         <CardHeader
           isOffset
+          right={periodPicker}
           to={`/chart/top/tracks?period=${props.period}${params}`}
         >
           {header}
@@ -85,6 +100,7 @@ const TopTracks = (props: Props) => {
     <div className={props.className}>
       <CardHeader
         isOffset
+        right={periodPicker}
         to={`/chart/top/tracks?period=${props.period}${params}`}
       >
         {header}

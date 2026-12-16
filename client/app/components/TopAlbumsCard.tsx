@@ -10,15 +10,17 @@ import ArtistLinks from "./ArtistLinks";
 import MediaItem from "./primitives/MediaItem";
 import { Link } from "react-router";
 import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
+import PeriodSelector from "./PeriodSelector";
 
 interface Props {
   period: string;
+  onPeriodChange?: (period: string) => void;
 }
 
 const getTopAlbums = (args: { limit: number; period: string; page: number }) =>
   apiFetch<PaginatedResponse<Ranked<Album>>>("/apis/web/v1/top/albums", args);
 
-export default function TopAlbumsCard({ period }: Props) {
+export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
   const numItems = 5;
 
   const args = { limit: numItems, period: period, page: 0 };
@@ -28,13 +30,27 @@ export default function TopAlbumsCard({ period }: Props) {
   });
 
   const header = "Top albums";
+  const periodPicker = onPeriodChange ? (
+    <PeriodSelector
+      compact
+      current={period}
+      setter={onPeriodChange}
+      disableCache
+    />
+  ) : undefined;
 
   if (isPending) {
-    return <TopCardSkeleton header={header} numItems={numItems} />;
+    return (
+      <TopCardSkeleton header={header} numItems={numItems} right={periodPicker} />
+    );
   } else if (isError) {
     return (
       <div className="w-[350px]">
-        <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
+        <CardHeader
+          to={`/chart/top/albums?period=${period}`}
+          isOffset
+          right={periodPicker}
+        >
           {header}
         </CardHeader>
         <p className="error">Error: {error.message}</p>
@@ -45,7 +61,11 @@ export default function TopAlbumsCard({ period }: Props) {
   if (!data.items[0]) {
     return (
       <div className="w-[350px]">
-        <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
+        <CardHeader
+          to={`/chart/top/albums?period=${period}`}
+          isOffset
+          right={periodPicker}
+        >
           {header}
         </CardHeader>
         <p className="ml-6 mt-6">Nothing to show</p>
@@ -55,7 +75,11 @@ export default function TopAlbumsCard({ period }: Props) {
 
   return (
     <div className="w-full">
-      <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
+      <CardHeader
+        to={`/chart/top/albums?period=${period}`}
+        isOffset
+        right={periodPicker}
+      >
         {header}
       </CardHeader>
       <div className="w-full card">
