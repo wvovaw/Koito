@@ -10,6 +10,7 @@ export default [
   route("/chart/top/tracks", "routes/Charts/TrackChart.tsx"),
   route("/listens", "routes/Charts/Listens.tsx"),
   route("/rewind", "routes/RewindPage.tsx"),
+  route("/world-map", "routes/WorldMapPage.tsx"),
   route("/redirects", "routes/RedirectsPage.tsx"),
   route("/theme-helper", "routes/ThemeHelper.tsx"),
 ] satisfies RouteConfig;

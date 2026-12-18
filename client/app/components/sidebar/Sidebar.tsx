@@ -1,4 +1,4 @@
-import { ArrowLeftRight, History, Home } from "lucide-react";
+import { ArrowLeftRight, Earth, History, Home } from "lucide-react";
 import SidebarSearch from "./SidebarSearch";
 import SidebarItem from "./SidebarItem";
 import SidebarSettings from "./SidebarSettings";
@@ -46,6 +46,15 @@ export default function Sidebar() {
           modal={<></>}
         >
           <Home size={iconSize} />
+        </SidebarItem>
+        <SidebarItem
+          space={10}
+          to="/world-map"
+          name="World map"
+          onClick={() => {}}
+          modal={<></>}
+        >
+          <Earth size={iconSize} />
         </SidebarItem>
         <SidebarItem
           space={10}
