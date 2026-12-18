@@ -88,6 +88,9 @@ func TestGetArtistCountryCountsHandler(t *testing.T) {
 func TestGetArtistCountryCountsHandlerEmpty(t *testing.T) {
 	store := newArtistCountriesTestDB(t)
 
+	addCountryArtist(t, store, 1, "Pending", nil)
+	require.NoError(t, store.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 1`, "11111111-1111-1111-1111-111111111111"))
+
 	r := newArtistCountriesRouter(store)
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries", nil)
 	rec := httptest.NewRecorder()
@@ -100,6 +103,8 @@ func TestGetArtistCountryCountsHandlerEmpty(t *testing.T) {
 	require.NotNil(t, resp.Countries)
 	require.Empty(t, resp.Countries)
 	require.Zero(t, resp.UnknownArtistCount)
+	// Артист с MusicBrainz ID без страны считается очередью дозаправки.
+	require.Equal(t, int64(1), resp.PendingArtistCount)
 }
 
 func TestGetArtistCountryCountsHandlerPeriodFilter(t *testing.T) {

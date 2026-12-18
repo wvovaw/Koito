@@ -29,6 +29,7 @@ type ArtistStore interface {
 	CountNewArtists(ctx context.Context, timeframe Timeframe) (int64, error)
 	ArtistsWithoutImages(ctx context.Context, from int32) ([]*models.Artist, error)
 	ArtistsWithoutCountry(ctx context.Context, from int32) ([]*models.Artist, error)
+	CountArtistsPendingCountry(ctx context.Context) (int64, error)
 	GetArtistCountryCounts(ctx context.Context, timeframe Timeframe) (counts []ArtistCountryCount, unknown int64, err error)
 	GetArtistsByCountryPaginated(ctx context.Context, opts GetArtistsByCountryOpts) (*PaginatedResponse[RankedItem[*models.Artist]], error)
 }

@@ -139,6 +139,22 @@ func TestArtistsWithoutCountry(t *testing.T) {
 	require.Zero(t, all[0].ListenCount)
 }
 
+func TestCountArtistsPendingCountry(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	addTestArtist(t, s, 1, "No Id", nil, nil)
+	addTestArtist(t, s, 2, "Resolved", "GB", "MusicBrainz")
+	addTestArtist(t, s, 3, "Source Only", nil, "MusicBrainz")
+	addTestArtist(t, s, 4, "Pending", nil, nil)
+	addTestArtist(t, s, 5, "Pending Two", nil, nil)
+	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = '11111111-1111-1111-1111-111111111111' WHERE id = 4`))
+	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = '22222222-2222-2222-2222-222222222222' WHERE id = 5`))
+
+	count, err := s.CountArtistsPendingCountry(ctx)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), count)
+}
+
 func TestArtistsWithoutCountryLimit(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()

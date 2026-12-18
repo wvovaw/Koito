@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gabehf/koito/internal/db"
@@ -18,11 +19,23 @@ const artistCountryMaxAttempts = 3
 
 const artistCountryMinListensForSearch = 5
 
+var artistCountryBackfillActive atomic.Bool
+
+// ArtistCountryBackfillRunning сообщает, идёт ли сейчас дозаправка стран.
+// Пока она идёт, у части артистов страна ещё не определена, и клиент показывает
+// прогресс вместо того, чтобы выдавать их за артистов без страны.
+func ArtistCountryBackfillRunning() bool {
+	return artistCountryBackfillActive.Load()
+}
+
 // BackfillArtistCountries определяет страну для артистов с MusicBrainz ID и
 // для артистов без ID с достаточным числом прослушиваний, у которых страна
 // ещё не определялась (country_source IS NULL).
 // Вызывается один раз при старте.
 func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCaller mbz.MusicBrainzCaller) error {
+	artistCountryBackfillActive.Store(true)
+	defer artistCountryBackfillActive.Store(false)
+
 	l := logger.FromContext(ctx)
 	l.Info().Msg("BackfillArtistCountries: Starting backfill of artist countries from MusicBrainz")
 

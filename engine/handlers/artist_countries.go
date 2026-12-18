@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
@@ -13,6 +14,11 @@ import (
 type ArtistCountriesResponse struct {
 	Countries          []db.ArtistCountryCount `json:"countries"`
 	UnknownArtistCount int64                   `json:"unknown_artist_count"`
+	// Сколько артистов с MusicBrainz ID ещё ждут определения страны и идёт ли
+	// дозаправка прямо сейчас: пока она активна, часть unknown — это очередь, а
+	// не артисты без страны.
+	PendingArtistCount int64 `json:"pending_artist_count"`
+	BackfillActive     bool  `json:"country_backfill_active"`
 }
 
 func noTimeframeParams(r *http.Request) bool {
@@ -43,9 +49,18 @@ func GetArtistCountryCountsHandler(store db.ArtistStore) http.HandlerFunc {
 			counts = []db.ArtistCountryCount{}
 		}
 
+		pending, err := store.CountArtistsPendingCountry(ctx)
+		if err != nil {
+			l.Err(err).Msg("GetArtistCountryCountsHandler: Failed to count artists pending country")
+			utils.WriteError(w, "failed to get artist countries", http.StatusBadRequest)
+			return
+		}
+
 		utils.WriteJSON(w, http.StatusOK, ArtistCountriesResponse{
 			Countries:          counts,
 			UnknownArtistCount: unknown,
+			PendingArtistCount: pending,
+			BackfillActive:     catalog.ArtistCountryBackfillRunning(),
 		})
 	}
 }
