@@ -122,9 +122,11 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 	defer tx.Rollback()
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO artists (musicbrainz_id, image, image_source) VALUES (?,?,?)`,
+		`INSERT INTO artists (musicbrainz_id, image, image_source, country, country_source) VALUES (?,?,?,?,?)`,
 		nullableUUID(&opts.MusicBrainzID), nullableUUID(&opts.Image),
 		sql.NullString{String: opts.ImageSrc, Valid: opts.ImageSrc != ""},
+		sql.NullString{String: opts.Country, Valid: opts.Country != ""},
+		sql.NullString{String: string(opts.CountrySource), Valid: opts.CountrySource != ""},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("SaveArtist: insert: %w", err)
@@ -222,6 +224,14 @@ func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) err
 			`UPDATE artists SET image = ?, image_source = ? WHERE id = ?`,
 			opts.Image.String(), opts.ImageSrc, opts.ID); err != nil {
 			return fmt.Errorf("UpdateArtist: image: %w", err)
+		}
+	}
+	if opts.CountrySource != "" {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE artists SET country = ?, country_source = ? WHERE id = ?`,
+			sql.NullString{String: opts.Country, Valid: opts.Country != ""},
+			opts.CountrySource, opts.ID); err != nil {
+			return fmt.Errorf("UpdateArtist: country: %w", err)
 		}
 	}
 	return tx.Commit()

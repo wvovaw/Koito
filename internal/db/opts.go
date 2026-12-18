@@ -56,6 +56,8 @@ type SaveArtistOpts struct {
 	Aliases       []string
 	Image         uuid.UUID
 	ImageSrc      string
+	Country       string
+	CountrySource InformationSource
 }
 
 type UpdateApiKeyLabelOpts struct {
@@ -102,6 +104,14 @@ type UpdateArtistOpts struct {
 	MusicBrainzID uuid.UUID
 	Image         uuid.UUID
 	ImageSrc      string
+	Country       string
+	CountrySource InformationSource
+}
+
+type GetArtistsByCountryOpts struct {
+	GetItemsOpts
+	Country string
+	Query   string
 }
 
 type UpdateAlbumOpts struct {

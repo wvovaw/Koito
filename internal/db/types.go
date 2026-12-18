@@ -12,8 +12,16 @@ type InformationSource string
 const (
 	InformationSourceInferred     InformationSource = "Inferred"
 	InformationSourceMusicBrainz  InformationSource = "MusicBrainz"
+	InformationSourceSearch       InformationSource = "Search"
 	InformationSourceUserProvided InformationSource = "User"
 )
+
+const ArtistCountryUnknown = "unknown"
+
+type ArtistCountryCount struct {
+	Country     string `json:"country"`
+	ArtistCount int64  `json:"artist_count"`
+}
 
 type ListenActivityItem struct {
 	Start   time.Time `json:"start_time"`

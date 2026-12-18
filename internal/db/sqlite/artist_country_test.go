@@ -1,0 +1,299 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"testing"
+
+	"github.com/gabehf/koito/internal/db"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+func newArtistCountryTestDB(t *testing.T) *Sqlite {
+	t.Helper()
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'test', x'00')`))
+	require.NoError(t, s.Exec(`INSERT INTO releases(id) VALUES (1)`))
+	return s
+}
+
+func addTestArtist(t *testing.T, s *Sqlite, id int32, name string, country, source any) {
+	t.Helper()
+	require.NoError(t, s.Exec(`INSERT INTO artists(id, country, country_source) VALUES (?,?,?)`, id, country, source))
+	require.NoError(t, s.Exec(`INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES (?,?,'Canonical',1)`, id, name))
+}
+
+func addTestTrack(t *testing.T, s *Sqlite, id, artistID int32) {
+	t.Helper()
+	require.NoError(t, s.Exec(`INSERT INTO tracks(id, release_id) VALUES (?,1)`, id))
+	require.NoError(t, s.Exec(`INSERT INTO track_aliases(track_id, alias, source, is_primary) VALUES (?,?,'Canonical',1)`, id, fmt.Sprintf("Track %d", id)))
+	require.NoError(t, s.Exec(`INSERT INTO artist_tracks(artist_id, track_id, is_primary) VALUES (?,?,1)`, artistID, id))
+}
+
+func addTestListen(t *testing.T, s *Sqlite, trackID int32, listenedAt int64) {
+	t.Helper()
+	require.NoError(t, s.Exec(`INSERT INTO listens(track_id, listened_at, user_id, client) VALUES (?,?,1,'')`, trackID, listenedAt))
+}
+
+func artistCountryState(t *testing.T, s *Sqlite, id int32) (sql.NullString, sql.NullString) {
+	t.Helper()
+	var country, source sql.NullString
+	require.NoError(t, s.QueryRow(`SELECT country, country_source FROM artists WHERE id = ?`, id).Scan(&country, &source))
+	return country, source
+}
+
+func TestSaveArtistCountry(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+
+	a, err := s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name: "Tool", Country: "US", CountrySource: db.InformationSourceMusicBrainz,
+	})
+	require.NoError(t, err)
+	country, source := artistCountryState(t, s, a.ID)
+	require.True(t, country.Valid)
+	require.Equal(t, "US", country.String)
+	require.True(t, source.Valid)
+	require.Equal(t, "MusicBrainz", source.String)
+
+	a, err = s.SaveArtist(ctx, db.SaveArtistOpts{Name: "No Country"})
+	require.NoError(t, err)
+	country, source = artistCountryState(t, s, a.ID)
+	require.False(t, country.Valid, "empty country must be stored as NULL")
+	require.False(t, source.Valid, "empty country source must be stored as NULL")
+
+	a, err = s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name: "Search", Country: "GB", CountrySource: db.InformationSourceSearch,
+	})
+	require.NoError(t, err)
+	country, source = artistCountryState(t, s, a.ID)
+	require.Equal(t, "GB", country.String)
+	require.Equal(t, "Search", source.String)
+}
+
+func TestUpdateArtistCountry(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	addTestArtist(t, s, 1, "Tool", nil, nil)
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID: 1, Country: "GB", CountrySource: db.InformationSourceMusicBrainz,
+	}))
+	country, source := artistCountryState(t, s, 1)
+	require.True(t, country.Valid)
+	require.Equal(t, "GB", country.String)
+	require.True(t, source.Valid)
+	require.Equal(t, "MusicBrainz", source.String)
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:            1,
+		MusicBrainzID: uuid.MustParse("11111111-1111-1111-1111-111111111111"),
+		Country:       "US",
+	}))
+	country, source = artistCountryState(t, s, 1)
+	require.Equal(t, "GB", country.String, "empty CountrySource must not change country")
+	require.Equal(t, "MusicBrainz", source.String, "empty CountrySource must not change country source")
+	var mbzID sql.NullString
+	require.NoError(t, s.QueryRow(`SELECT musicbrainz_id FROM artists WHERE id = 1`).Scan(&mbzID))
+	require.Equal(t, "11111111-1111-1111-1111-111111111111", mbzID.String)
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID: 1, Country: "", CountrySource: db.InformationSourceSearch,
+	}))
+	country, source = artistCountryState(t, s, 1)
+	require.False(t, country.Valid, "empty country must be stored as NULL")
+	require.Equal(t, "Search", source.String)
+}
+
+func TestArtistsWithoutCountry(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	addTestArtist(t, s, 1, "Unresolved One", nil, nil)
+	addTestArtist(t, s, 2, "Resolved", "GB", "MusicBrainz")
+	addTestArtist(t, s, 3, "Source Only", nil, "MusicBrainz")
+	addTestArtist(t, s, 4, "Unresolved Two", nil, nil)
+	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 4`, "11111111-1111-1111-1111-111111111111"))
+	addTestTrack(t, s, 10, 4)
+	addTestListen(t, s, 10, 100)
+	addTestListen(t, s, 10, 101)
+
+	artists, err := s.ArtistsWithoutCountry(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, artists, 1)
+	require.Equal(t, int32(4), artists[0].ID)
+	require.Equal(t, "Unresolved Two", artists[0].Name)
+	require.NotNil(t, artists[0].MbzID)
+	require.Equal(t, "11111111-1111-1111-1111-111111111111", artists[0].MbzID.String())
+	require.Equal(t, int64(2), artists[0].ListenCount)
+
+	all, err := s.ArtistsWithoutCountry(ctx, 0)
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	require.Equal(t, int32(1), all[0].ID)
+	require.Equal(t, int32(4), all[1].ID)
+	require.Zero(t, all[0].ListenCount)
+}
+
+func TestArtistsWithoutCountryLimit(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	for i := 1; i <= 55; i++ {
+		addTestArtist(t, s, int32(i), fmt.Sprintf("Artist %d", i), nil, nil)
+	}
+
+	artists, err := s.ArtistsWithoutCountry(ctx, 0)
+	require.NoError(t, err)
+	require.Len(t, artists, 50)
+	require.Equal(t, int32(1), artists[0].ID)
+	require.Equal(t, int32(50), artists[len(artists)-1].ID)
+}
+
+func TestGetArtistCountryCounts(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+
+	addTestArtist(t, s, 1, "Gamma", "GB", "MusicBrainz")
+	addTestTrack(t, s, 101, 1)
+	addTestListen(t, s, 101, 100)
+	addTestListen(t, s, 101, 101)
+	addTestListen(t, s, 101, 102)
+	addTestArtist(t, s, 2, "Delta", "GB", "MusicBrainz")
+	addTestTrack(t, s, 102, 2)
+	addTestListen(t, s, 102, 100)
+	addTestArtist(t, s, 3, "Epsilon", "US", "Search")
+	addTestTrack(t, s, 103, 3)
+	addTestListen(t, s, 103, 100)
+	addTestArtist(t, s, 4, "Zeta", "FR", "MusicBrainz")
+	addTestTrack(t, s, 104, 4)
+	addTestListen(t, s, 104, 100)
+	addTestArtist(t, s, 5, "Eta", nil, nil)
+	addTestTrack(t, s, 105, 5)
+	addTestListen(t, s, 105, 100)
+	addTestArtist(t, s, 6, "Theta", nil, "MusicBrainz")
+	addTestTrack(t, s, 106, 6)
+	addTestListen(t, s, 106, 100)
+	addTestArtist(t, s, 7, "Various Artists", "GB", "MusicBrainz")
+	addTestTrack(t, s, 107, 7)
+	addTestListen(t, s, 107, 100)
+	addTestArtist(t, s, 8, "various artists", nil, nil)
+	addTestTrack(t, s, 108, 8)
+	addTestListen(t, s, 108, 100)
+	addTestArtist(t, s, 9, "No Listens", "GB", "MusicBrainz")
+	addTestArtist(t, s, 10, "Also No Listens", nil, nil)
+
+	counts, unknown, err := s.GetArtistCountryCounts(ctx, db.Timeframe{Period: db.PeriodAllTime})
+	require.NoError(t, err)
+	require.Equal(t, []db.ArtistCountryCount{
+		{Country: "GB", ArtistCount: 2},
+		{Country: "FR", ArtistCount: 1},
+		{Country: "US", ArtistCount: 1},
+	}, counts)
+	require.Equal(t, int64(2), unknown)
+}
+
+func TestGetArtistCountryCountsEmpty(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+
+	counts, unknown, err := s.GetArtistCountryCounts(ctx, db.Timeframe{Period: db.PeriodAllTime})
+	require.NoError(t, err)
+	require.NotNil(t, counts)
+	require.Empty(t, counts)
+	require.Zero(t, unknown)
+}
+
+func TestGetArtistsByCountryPaginated(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+
+	addTestArtist(t, s, 1, "Alpha", "GB", "MusicBrainz")
+	addTestTrack(t, s, 201, 1)
+	addTestListen(t, s, 201, 100)
+	addTestListen(t, s, 201, 101)
+	addTestListen(t, s, 201, 102)
+	addTestArtist(t, s, 2, "Beta", "GB", "MusicBrainz")
+	addTestTrack(t, s, 202, 2)
+	addTestListen(t, s, 202, 100)
+	addTestListen(t, s, 202, 101)
+	addTestArtist(t, s, 3, "Alphabet", "GB", "MusicBrainz")
+	addTestTrack(t, s, 203, 3)
+	addTestListen(t, s, 203, 100)
+	addTestArtist(t, s, 4, "Alpha US", "US", "MusicBrainz")
+	addTestTrack(t, s, 204, 4)
+	for i := 0; i < 5; i++ {
+		addTestListen(t, s, 204, int64(100+i))
+	}
+	addTestArtist(t, s, 5, "Gamma", nil, nil)
+	addTestTrack(t, s, 205, 5)
+	for i := 0; i < 4; i++ {
+		addTestListen(t, s, 205, int64(100+i))
+	}
+	addTestArtist(t, s, 6, "Various Artists", "GB", "MusicBrainz")
+	addTestTrack(t, s, 206, 6)
+	for i := 0; i < 10; i++ {
+		addTestListen(t, s, 206, int64(100+i))
+	}
+	addTestArtist(t, s, 7, "No Listens", "GB", "MusicBrainz")
+
+	allTime := db.Timeframe{Period: db.PeriodAllTime}
+
+	resp, err := s.GetArtistsByCountryPaginated(ctx, db.GetArtistsByCountryOpts{
+		GetItemsOpts: db.GetItemsOpts{Limit: 0, Page: 1, Timeframe: allTime},
+		Country:      "GB",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(20), resp.ItemsPerPage)
+	require.Equal(t, int64(3), resp.TotalCount)
+	require.False(t, resp.HasNextPage)
+	require.Equal(t, int32(1), resp.CurrentPage)
+	require.Len(t, resp.Items, 3)
+	require.Equal(t, "Alpha", resp.Items[0].Item.Name)
+	require.Equal(t, int64(1), resp.Items[0].Rank)
+	require.Equal(t, int64(3), resp.Items[0].Item.ListenCount)
+	require.Equal(t, "Beta", resp.Items[1].Item.Name)
+	require.Equal(t, int64(2), resp.Items[1].Rank)
+	require.Equal(t, "Alphabet", resp.Items[2].Item.Name)
+	require.Equal(t, int64(3), resp.Items[2].Rank)
+
+	resp, err = s.GetArtistsByCountryPaginated(ctx, db.GetArtistsByCountryOpts{
+		GetItemsOpts: db.GetItemsOpts{Limit: 0, Page: 1, Timeframe: allTime},
+		Country:      "GB",
+		Query:        "ALP",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(2), resp.TotalCount)
+	require.Len(t, resp.Items, 2)
+	require.Equal(t, "Alpha", resp.Items[0].Item.Name)
+	require.Equal(t, int64(1), resp.Items[0].Rank)
+	require.Equal(t, "Alphabet", resp.Items[1].Item.Name)
+	require.Equal(t, int64(3), resp.Items[1].Rank, "rank must be computed before Query filter")
+
+	resp, err = s.GetArtistsByCountryPaginated(ctx, db.GetArtistsByCountryOpts{
+		GetItemsOpts: db.GetItemsOpts{Limit: 1, Page: 2, Timeframe: allTime},
+		Country:      "GB",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(3), resp.TotalCount)
+	require.Equal(t, int32(1), resp.ItemsPerPage)
+	require.Equal(t, int32(2), resp.CurrentPage)
+	require.True(t, resp.HasNextPage)
+	require.Len(t, resp.Items, 1)
+	require.Equal(t, "Beta", resp.Items[0].Item.Name)
+	require.Equal(t, int64(2), resp.Items[0].Rank)
+
+	resp, err = s.GetArtistsByCountryPaginated(ctx, db.GetArtistsByCountryOpts{
+		GetItemsOpts: db.GetItemsOpts{Limit: 0, Page: 1, Timeframe: allTime},
+		Country:      db.ArtistCountryUnknown,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), resp.TotalCount)
+	require.Len(t, resp.Items, 1)
+	require.Equal(t, "Gamma", resp.Items[0].Item.Name)
+	require.Equal(t, int64(1), resp.Items[0].Rank)
+	require.Equal(t, int64(4), resp.Items[0].Item.ListenCount)
+}
