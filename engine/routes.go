@@ -59,6 +59,8 @@ func bindRoutes(
 			r.Get("/top/tracks", handlers.GetTopTracksHandler(db))
 			r.Get("/top/albums", handlers.GetTopAlbumsHandler(db))
 			r.Get("/top/artists", handlers.GetTopArtistsHandler(db))
+			r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(db))
+			r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(db))
 
 			r.Get("/listens", handlers.GetListensHandler(db))
 			r.Get("/redirects", handlers.GetTrackRedirectsHandler(db))
