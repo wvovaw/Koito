@@ -1,5 +1,5 @@
 {
-  "name": "koito",
+  "name": "@koito/web",
   "version": "dev",
   "private": true,
   "type": "module",
@@ -43,6 +43,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/semver": "^7.8.0",
     "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "@vanilla-extract/vite-plugin": "^5.2.2",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0",
@@ -50,6 +51,5 @@
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
     "vite-tsconfig-paths": "^6.1.1"
-  },
-  "packageManager": "yarn@4.14.1"
+  }
 }

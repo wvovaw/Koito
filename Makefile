@@ -29,6 +29,14 @@ GO_PKG ?= ./...
 GO_RUN ?=
 GO_TEST_FLAGS ?= -timeout 60s
 
+# pnpm workspace packages, referenced by name so the directory can move
+PNPM ?= pnpm
+WEB ?= @koito/web
+DOCS ?= @koito/docs
+WEB_DIR := apps/web
+WEB_BUILD := $(WEB_DIR)/build/client
+DOCS_DIST := apps/docs/dist
+
 # ---------------------------------------------------------------------------
 ### general
 # ---------------------------------------------------------------------------
@@ -54,8 +62,8 @@ tools: ## install golangci-lint and lefthook into ./bin
 go.deps: ## download go modules
 	@go mod download
 
-web.deps: ## yarn install --immutable
-	cd client && yarn install --immutable
+web.deps: ## pnpm install (whole workspace: web + docs)
+	$(PNPM) install
 
 # `go install pkg@version` ignores this module, so the tools cannot fight over
 # shared dependency versions and the go directive stays untouched
@@ -93,13 +101,13 @@ go.fmt.check: tools.check ## gofmt + goimports check
 	$(GOLANGCI_LINT) fmt --diff
 
 web.typecheck: ## react-router typegen + tsc
-	cd client && yarn typecheck
+	$(PNPM) --filter $(WEB) typecheck
 
 web.lint: ## oxlint
-	cd client && yarn oxlint
+	$(PNPM) --filter $(WEB) lint
 
 web.fmt.check: ## oxfmt check
-	cd client && yarn oxfmt --check
+	$(PNPM) --filter $(WEB) fmt:check
 
 # ---------------------------------------------------------------------------
 ### fixes: rewrite sources, run on purpose
@@ -114,10 +122,10 @@ go.fmt.fix: tools.check ## gofmt + goimports
 	$(GOLANGCI_LINT) fmt
 
 web.lint.fix: ## oxlint --fix
-	cd client && yarn oxlint --fix
+	$(PNPM) --filter $(WEB) lint:fix
 
 web.fmt.fix: ## oxfmt
-	cd client && yarn oxfmt
+	$(PNPM) --filter $(WEB) fmt
 
 # ---------------------------------------------------------------------------
 ### dev
@@ -129,17 +137,17 @@ go.build: ## build the koito binary
 	CGO_ENABLED=1 go build -ldflags='-s -w' -o koito ./cmd/api/main.go
 
 web.dev: ## run the client dev server
-	cd client && yarn run dev
+	$(PNPM) --filter $(WEB) dev
 
 web.build: web.deps ## build client assets (gzipped)
-	cd client && yarn run build
-	find client/build/client -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
+	$(PNPM) --filter $(WEB) build
+	find $(WEB_BUILD) -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
 
 docs.dev: ## run the docs dev server
-	cd docs && yarn dev
+	$(PNPM) --filter $(DOCS) dev
 
 build: go.build web.build ## koito binary + web assets
 
 clean: ## remove build artifacts
 	rm -f koito
-	rm -rf client/build
+	rm -rf $(WEB_DIR)/build $(DOCS_DIST)

@@ -13,6 +13,7 @@ ok()   { printf '  \033[32mok\033[0m    %-12s %s\n' "$1" "$2"; }
 warn() { printf '  \033[33mwarn\033[0m  %-12s %s\n' "$1" "$2"; warns=$((warns + 1)); }
 fail() { printf '  \033[31mFAIL\033[0m  %-12s %s\n' "$1" "$2"; fails=$((fails + 1)); }
 have() { command -v "$1" >/dev/null 2>&1; }
+PNPM=${PNPM:-pnpm}
 
 # version_at_least 1.27.5 1.25.0
 version_at_least() {
@@ -54,33 +55,34 @@ else
 	fail "cgo headers" "build/cgo/vips/vips7compat.h is missing"
 fi
 
-# node + yarn ------------------------------------------------------------
-want_node=$(tr -d '[:space:]' < client/.nvmrc 2>/dev/null)
+# node + pnpm ------------------------------------------------------------
+want_node=$(tr -d '[:space:]' < .nvmrc 2>/dev/null)
 if ! have node; then
 	fail node "not installed; nvm use"
 else
 	have_node=$(node -v | sed 's/^v//')
 	if [ -z "$want_node" ]; then
-		warn node "v$have_node (client/.nvmrc is missing)"
+		warn node "v$have_node (.nvmrc is missing)"
 	elif [ "${have_node%%.*}" = "${want_node%%.*}" ]; then
-		ok node "v$have_node (client/.nvmrc: $want_node)"
+		ok node "v$have_node (.nvmrc: $want_node)"
 	else
-		warn node "v$have_node, client/.nvmrc wants $want_node"
+		warn node "v$have_node, .nvmrc wants $want_node"
 	fi
 fi
 
+# pnpm comes from corepack, so the version itself lives in package.json
 if ! have corepack; then
 	fail corepack "not installed; ships with node"
-elif yarn_version=$(cd client && yarn --version 2>/dev/null); then
-	ok yarn "$yarn_version"
+elif pnpm_version=$($PNPM --version 2>/dev/null); then
+	ok pnpm "$pnpm_version"
 else
-	fail yarn "corepack present but yarn failed; run 'corepack enable'"
+	fail pnpm "missing; run 'corepack enable pnpm'"
 fi
 
-if [ -d client/node_modules ]; then
-	ok "web deps" "client/node_modules"
+if [ -d node_modules/.pnpm ]; then
+	ok "node deps" "node_modules (apps/web + apps/docs)"
 else
-	fail "web deps" "missing; run 'make web.deps'"
+	fail "node deps" "missing; run 'make web.deps'"
 fi
 
 # tools ------------------------------------------------------------------

@@ -1,5 +1,5 @@
-# versions are passed by CI from go.mod and client/.nvmrc; the defaults only
-# matter for plain local `docker build`
+# versions are passed by CI from go.mod and .nvmrc; the defaults only matter
+# for plain local `docker build`
 ARG NODE_VERSION=24
 ARG GO_VERSION=1.25
 
@@ -8,16 +8,24 @@ FROM --platform=$BUILDPLATFORM node:${NODE_VERSION} AS frontend
 ARG KOITO_VERSION
 ENV VITE_KOITO_VERSION=$KOITO_VERSION
 ENV BUILD_TARGET=docker
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
 
-WORKDIR /client
-RUN npm install -g corepack
-RUN corepack enable && corepack prepare yarn@4 --activate
-COPY ./client .
-RUN yarn install
+WORKDIR /app
 
-RUN yarn run build
+# corepack reads the pinned version from package.json, so it is not repeated here
+RUN corepack enable
 
-RUN find ./build/client -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
+# manifests only first: a source change must not invalidate node_modules
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/docs/package.json apps/docs/package.json
+RUN pnpm install --frozen-lockfile --filter @koito/web...
+
+COPY apps/web ./apps/web
+RUN pnpm --filter @koito/web build
+
+RUN find ./apps/web/build/client -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
 
 FROM golang:${GO_VERSION} AS backend
 
@@ -48,8 +56,8 @@ RUN apt-get update && \
 	rm -rf /var/lib/apt/lists/*
 
 COPY --from=backend /app/app ./app
-COPY --from=frontend /client/build ./client/build
-COPY ./client/public ./client/public
+COPY --from=frontend /app/apps/web/build ./apps/web/build
+COPY ./apps/web/public ./apps/web/public
 COPY ./assets ./assets
 COPY ./db ./db
 

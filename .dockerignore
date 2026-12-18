@@ -1,0 +1,12 @@
+# everything the image builds itself, plus local-only state
+.git
+bin
+koito
+coverage.out
+test_config_dir
+.env
+**/node_modules
+apps/web/build
+apps/web/.react-router
+apps/docs/dist
+apps/docs/.astro

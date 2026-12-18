@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+
+# Dependencies that may run install scripts. pnpm blocks them by default and
+# fails the install when something needs one, so this list has to be complete.
+allowBuilds:
+  sharp: true
+  esbuild: true

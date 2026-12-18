@@ -2,3 +2,4 @@ test_config_dir
 .env
 coverage.out
 bin/
+node_modules/

@@ -21,6 +21,14 @@ import (
 	mbz "github.com/gabehf/koito/internal/mbz"
 )
 
+// The React client is built by the pnpm workspace in apps/web and served
+// relative to the working directory, so these have to match apps/web.
+const (
+	webDir       = "apps/web"
+	webBuildDir  = webDir + "/build/client"
+	webPublicDir = webDir + "/public"
+)
+
 func bindRoutes(
 	r *chi.Mux,
 	ready *atomic.Bool,
@@ -157,11 +165,11 @@ func bindRoutes(
 
 	// serve react client
 	workDir, _ := os.Getwd()
-	filesDir := http.Dir(filepath.Join(workDir, "client/build/client"))
+	filesDir := http.Dir(filepath.Join(workDir, webBuildDir))
 	fileServer(r, "/", filesDir)
 
 	// serve client public files
-	filesDir = http.Dir(filepath.Join(workDir, "client/public"))
+	filesDir = http.Dir(filepath.Join(workDir, webPublicDir))
 	publicServer(r, "/public", filesDir)
 }
 
@@ -173,11 +181,11 @@ func fileServer(r chi.Router, path string, root http.FileSystem) {
 	fs := http.FileServer(root)
 
 	r.Get(path+"*", func(w http.ResponseWriter, r *http.Request) {
-		filePath := filepath.Join("client/build/client", strings.TrimPrefix(r.URL.Path, path))
+		filePath := filepath.Join(webBuildDir, strings.TrimPrefix(r.URL.Path, path))
 
 		if _, err := os.Stat(filePath); os.IsNotExist(err) {
 			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
-			http.ServeFile(w, r, filepath.Join("client/build/client", "index.html"))
+			http.ServeFile(w, r, filepath.Join(webBuildDir, "index.html"))
 			return
 		}
 

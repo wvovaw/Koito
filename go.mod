@@ -76,6 +76,6 @@ require (
 )
 
 ignore (
-	./client/node_modules
+	./apps/web/node_modules
 	./x
 )

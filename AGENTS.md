@@ -41,13 +41,13 @@ make doctor
 | --- | --- | --- |
 | Go-модули | `go.mod` + `go.sum` | `make go.deps` |
 | Версия Go | директива `go` в `go.mod` (CI читает `go-version-file`, Docker получает build-arg) | — |
-| npm-пакеты клиента | `client/package.json` + `client/yarn.lock` | `make web.deps` |
-| Node.js | `client/.nvmrc` (CI: тот же файл, Docker: build-arg) | nvm |
-| yarn | `packageManager` в `client/package.json` | corepack |
+| npm-пакеты (весь workspace) | `apps/*/package.json` + корневой `pnpm-lock.yaml` | `make web.deps` |
+| Node.js | `.nvmrc` (CI: тот же файл, Docker: build-arg) | nvm |
+| pnpm | `packageManager` в корневом `package.json` | corepack |
 | `golangci-lint`, `lefthook` | `golangci_lint_version` / `lefthook_version` в `Makefile` | `make tools` |
 | `libvips` (CGO) | не пинится, системный пакет: Arch `pacman -S libvips`, Debian `apt install libvips-dev` | пакетный менеджер |
-| docs (`docs/`) | отдельный npm-проект: `docs/yarn.lock`, версии для Pages в `.github/workflows/astro.yml` | `make docs.dev` |
-| служебные скрипты (`scripts/`) | TypeScript, запуск `node file.ts` (type stripping, без сборки) | ничего доставлять не нужно — тот же node |
+| docs (`apps/docs`) | пакет `@koito/docs` в том же workspace, Pages собирает `.github/workflows/astro.yml` | `make docs.dev` |
+| служебные скрипты (`scripts/`) | shell: `make doctor` должен работать до установки go/node | — |
 
 Сетап проекта:
 
@@ -59,6 +59,15 @@ make check   # должно быть зелёным — можно работа�
 `make setup` идемпотентен, его же запускай в новом worktree.
 
 `make setup` кладёт `golangci-lint` и `lefthook` в `./bin` текущего чекаута — глобальный `GOPATH/bin` и `PATH` не трогаются, шелл править не нужно.
+
+Структура (pnpm workspace, два пакета):
+
+```
+apps/web    @koito/web    React Router + Vite, собирается в apps/web/build/client
+apps/docs   @koito/docs   Astro/Starlight, собирается в apps/docs/dist
+```
+
+Go-сервер раздаёт статику из `apps/web/build/client` и `apps/web/public` относительно cwd — при переименовании пакета это правится в `engine/routes.go` (константы `webDir`/`webBuildDir`/`webPublicDir`) и в `Dockerfile`, других мест нет.
 
 Особенности worktree:
 - `.git/hooks` общий на весь клон, а хук ссылается на `bin/lefthook` того worktree, где его ставили. Если тот worktree снесли — прогони `make hooks.install` в живом.
