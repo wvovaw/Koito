@@ -11,10 +11,11 @@ import (
 // implements a mock caller
 
 type MbzMockCaller struct {
-	Artists       map[uuid.UUID]*MusicBrainzArtist
-	ReleaseGroups map[uuid.UUID]*MusicBrainzReleaseGroup
-	Releases      map[uuid.UUID]*MusicBrainzRelease
-	Tracks        map[uuid.UUID]*MusicBrainzTrack
+	Artists        map[uuid.UUID]*MusicBrainzArtist
+	ArtistSearches map[string][]*MusicBrainzArtist
+	ReleaseGroups  map[uuid.UUID]*MusicBrainzReleaseGroup
+	Releases       map[uuid.UUID]*MusicBrainzRelease
+	Tracks         map[uuid.UUID]*MusicBrainzTrack
 }
 
 func (m *MbzMockCaller) GetReleaseGroup(ctx context.Context, id uuid.UUID) (*MusicBrainzReleaseGroup, error) {
@@ -56,18 +57,19 @@ func (m *MbzMockCaller) GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrain
 	return track, nil
 }
 
-func (m *MbzMockCaller) GetArtistPrimaryAliases(ctx context.Context, id uuid.UUID) ([]string, error) {
+func (m *MbzMockCaller) GetArtist(ctx context.Context, id uuid.UUID) (*MusicBrainzArtist, error) {
 	artist, exists := m.Artists[id]
 	if !exists {
 		return nil, fmt.Errorf("artist with ID %s not found", id)
 	}
-	name := artist.Name
-	ss := make([]string, len(artist.Aliases)+1)
-	ss[0] = name
-	for i, alias := range artist.Aliases {
-		ss[i+1] = alias.Name
+	return artist, nil
+}
+
+func (m *MbzMockCaller) SearchArtists(ctx context.Context, name string) ([]*MusicBrainzArtist, error) {
+	if artists, exists := m.ArtistSearches[name]; exists {
+		return artists, nil
 	}
-	return ss, nil
+	return []*MusicBrainzArtist{}, nil
 }
 
 func (m *MbzMockCaller) Shutdown() {}
@@ -90,8 +92,12 @@ func (m *MbzErrorCaller) GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrai
 	return nil, fmt.Errorf("error: GetTrack not implemented")
 }
 
-func (m *MbzErrorCaller) GetArtistPrimaryAliases(ctx context.Context, id uuid.UUID) ([]string, error) {
-	return nil, fmt.Errorf("error: GetArtistPrimaryAliases not implemented")
+func (m *MbzErrorCaller) GetArtist(ctx context.Context, id uuid.UUID) (*MusicBrainzArtist, error) {
+	return nil, fmt.Errorf("error: GetArtist not implemented")
+}
+
+func (m *MbzErrorCaller) SearchArtists(ctx context.Context, name string) ([]*MusicBrainzArtist, error) {
+	return nil, fmt.Errorf("error: SearchArtists not implemented")
 }
 
 func (m *MbzErrorCaller) Shutdown() {}

@@ -205,10 +205,12 @@ func matchArtistsByMBID(ctx context.Context, d db.ArtistStore, opts AssociateArt
 func resolveAliasOrCreateArtist(ctx context.Context, mbzID uuid.UUID, names []string, d db.ArtistStore, opts AssociateArtistsOpts) (*models.Artist, error) {
 	l := logger.FromContext(ctx)
 
-	aliases, err := opts.Mbzc.GetArtistPrimaryAliases(ctx, mbzID)
+	artist, err := opts.Mbzc.GetArtist(ctx, mbzID)
 	if err != nil {
 		return nil, fmt.Errorf("resolveAliasOrCreateArtist: %w", err)
 	}
+	aliases := artist.PrimaryAliases()
+	country := artist.CountryCode()
 	l.Debug().Msgf("Got aliases %v from MusicBrainz", aliases)
 
 	for _, alias := range aliases {
@@ -218,7 +220,12 @@ func resolveAliasOrCreateArtist(ctx context.Context, mbzID uuid.UUID, names []st
 		if err == nil && (a.MbzID == nil || *a.MbzID == uuid.Nil) {
 			a.MbzID = &mbzID
 			l.Debug().Msgf("Alias '%s' found in DB. Associating with MusicBrainz ID...", alias)
-			if updateErr := d.UpdateArtist(ctx, db.UpdateArtistOpts{ID: a.ID, MusicBrainzID: mbzID}); updateErr != nil {
+			if updateErr := d.UpdateArtist(ctx, db.UpdateArtistOpts{
+				ID:            a.ID,
+				MusicBrainzID: mbzID,
+				Country:       country,
+				CountrySource: db.InformationSourceMusicBrainz,
+			}); updateErr != nil {
 				return nil, fmt.Errorf("resolveAliasOrCreateArtist: %w", updateErr)
 			}
 			if saveAliasErr := d.SaveArtistAliases(ctx, a.ID, aliases, "MusicBrainz"); saveAliasErr != nil {
@@ -262,6 +269,8 @@ func resolveAliasOrCreateArtist(ctx context.Context, mbzID uuid.UUID, names []st
 		Aliases:       aliases,
 		Image:         imgid,
 		ImageSrc:      imgUrl,
+		Country:       country,
+		CountrySource: db.InformationSourceMusicBrainz,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("resolveAliasOrCreateArtist: %w", err)

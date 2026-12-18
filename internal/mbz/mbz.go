@@ -26,7 +26,8 @@ type MusicBrainzClient struct {
 }
 
 type MusicBrainzCaller interface {
-	GetArtistPrimaryAliases(ctx context.Context, id uuid.UUID) ([]string, error)
+	GetArtist(ctx context.Context, id uuid.UUID) (*MusicBrainzArtist, error)
+	SearchArtists(ctx context.Context, name string) ([]*MusicBrainzArtist, error)
 	GetReleaseTitles(ctx context.Context, RGID uuid.UUID) ([]string, error)
 	GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrainzTrack, error)
 	GetReleaseGroup(ctx context.Context, id uuid.UUID) (*MusicBrainzReleaseGroup, error)
