@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,7 +88,7 @@ func TestMain(m *testing.M) {
 
 	// Wait until the web server is reachable
 	for i := range 20 {
-		url := fmt.Sprintf("http://%s/apis/web/v1/health", cfg.ListenAddr())
+		url := host() + "/apis/web/v1/health"
 		client := &http.Client{
 			Timeout: 2 * time.Second,
 		}
@@ -133,5 +134,9 @@ func TestMain(m *testing.M) {
 }
 
 func host() string {
-	return fmt.Sprintf("http://%s", cfg.ListenAddr())
+	addr := cfg.ListenAddr()
+	if strings.HasPrefix(addr, ":") {
+		addr = "localhost" + addr
+	}
+	return fmt.Sprintf("http://%s", addr)
 }
