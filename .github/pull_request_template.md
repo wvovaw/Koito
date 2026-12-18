@@ -15,6 +15,12 @@
 - [ ] Unit Tests
 - [ ] Manual Testing (please describe steps)
 
+## Quality Gates
+<!-- Run `make check` locally: it is read-only and mirrors the CI jobs below. -->
+- [ ] CI `Go` job is green (build, vet, golangci-lint, formatting, tests)
+- [ ] CI `Client` job is green (typecheck, oxlint, oxfmt, build)
+- [ ] Any new lint warning is fixed instead of silenced
+
 ## Checklist
 - [ ] I have performed a self-review of my own code
 - [ ] I have made corresponding changes to the documentation
