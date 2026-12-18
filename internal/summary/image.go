@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	assetPath         = path.Join("..", "..", "assets")
+	assetPath         = path.Join("internal", "summary", "fonts")
 	titleFontPath     = path.Join(assetPath, "LeagueSpartan-Medium.ttf")
 	textFontPath      = path.Join(assetPath, "Jost-Regular.ttf")
 	paddingLg         = 30

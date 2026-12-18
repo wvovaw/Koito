@@ -34,9 +34,9 @@ You can view my public instance with my listening data at https://koito.mnrva.de
 
 ## Screenshots
 
-![screenshot one](assets/screenshot1_2.png)
-![screenshot two](assets/screenshot2.png)
-![screenshot three](assets/screenshot3.png)
+![screenshot one](.github/assets/screenshot1_2.png)
+![screenshot two](.github/assets/screenshot2.png)
+![screenshot three](.github/assets/screenshot3.png)
 
 ## Installation
 

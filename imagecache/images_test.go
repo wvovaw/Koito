@@ -4,7 +4,7 @@ package imagecache_test
 // 	store := newTestDB()
 
 // 	// serve yuu.jpg as test image
-// 	imageBytes, err := os.ReadFile(filepath.Join("test_assets", "yuu.jpg"))
+// 	imageBytes, err := os.ReadFile(filepath.Join("engine", "testdata", "yuu.jpg"))
 // 	require.NoError(t, err)
 // 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 // 		w.Header().Set("Content-Type", "image/jpeg")

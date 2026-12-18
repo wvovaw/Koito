@@ -33,7 +33,7 @@ func TestMain(t *testing.M) {
 func TestGenerateSummary(t *testing.T) {
 	// s := summary.Summary{
 	// 	Title: "20XX Rewind",
-	// TopArtistImage: path.Join("..", "..", "test_assets", "yuu.jpg"),
+	// TopArtistImage: path.Join("..", "..", "engine", "testdata", "yuu.jpg"),
 	// TopArtists: []struct {
 	// 	Name            string
 	// 	Plays           int

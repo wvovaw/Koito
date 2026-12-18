@@ -58,7 +58,6 @@ RUN apt-get update && \
 COPY --from=backend /app/app ./app
 COPY --from=frontend /app/apps/web/build ./apps/web/build
 COPY ./apps/web/public ./apps/web/public
-COPY ./assets ./assets
 COPY ./db ./db
 
 EXPOSE 4110
