@@ -3,32 +3,143 @@ ifneq (,$(wildcard ./.env))
     export
 endif
 
-.PHONY: all test clean client
+.DEFAULT_GOAL := check
+
+.PHONY: help all clean build \
+	check go.check web.check fmt.check \
+	go.vet go.lint go.test go.fmt.check \
+	web.typecheck web.lint web.fmt.check \
+	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
+	setup deps go.deps web.deps tools tools.check hooks.install doctor \
+	go.dev go.build web.dev web.build docs.dev
 
 export CGO_CFLAGS := -I$(CURDIR)/build/cgo
 
-api.debug:
+# tools live in ./bin, so each keeps its own version
+# and nothing leaks into go.mod or the global GOPATH
+BIN_DIR := $(CURDIR)/bin
+
+golangci_lint_version ?= v2.16.0
+lefthook_version ?= v2.3.3
+
+GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
+LEFTHOOK ?= $(BIN_DIR)/lefthook
+
+GO_PKG ?= ./...
+GO_RUN ?=
+GO_TEST_FLAGS ?= -timeout 60s
+
+# ---------------------------------------------------------------------------
+### general
+# ---------------------------------------------------------------------------
+help: ## show this help
+	@printf 'Usage: make <target>\n\nChecks are read-only, fixes rewrite sources.\n'
+	@awk 'BEGIN {FS = ":.*## "; section = 1} \
+		/^### / {printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next} \
+		/^[a-zA-Z0-9_.-]+:.*## / {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}' \
+		$(MAKEFILE_LIST)
+
+all: check build ## check, then build everything
+
+# ---------------------------------------------------------------------------
+### setup
+# ---------------------------------------------------------------------------
+doctor: ## check the local environment before working
+	@scripts/doctor.sh
+
+setup: deps tools hooks.install ## go modules, web packages, tools and git hooks
+deps: go.deps web.deps ## install go modules and web packages
+tools: ## install golangci-lint and lefthook into ./bin
+
+go.deps: ## download go modules
+	@go mod download
+
+web.deps: ## yarn install --immutable
+	cd client && yarn install --immutable
+
+# `go install pkg@version` ignores this module, so the tools cannot fight over
+# shared dependency versions and the go directive stays untouched
+tools:
+	@mkdir -p $(BIN_DIR)
+	@GOBIN=$(BIN_DIR) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(golangci_lint_version)
+	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
+
+tools.check:
+	@command -v $(GOLANGCI_LINT) >/dev/null || { \
+		echo "golangci-lint not found: run 'make tools'"; exit 1; }
+
+hooks.install: ## install lefthook git hooks
+	@test -x $(LEFTHOOK) || { echo "lefthook not found: run 'make tools'"; exit 1; }
+	$(LEFTHOOK) install
+
+# ---------------------------------------------------------------------------
+### checks: read-only, mirrors the CI jobs
+# ---------------------------------------------------------------------------
+check: go.check web.check fmt.check ## run every check
+go.check: go.vet go.lint go.test ## go: vet, lint, tests
+web.check: web.typecheck web.lint ## web: typecheck, lint
+fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
+
+go.vet: ## go vet
+	CGO_ENABLED=1 go vet $(GO_PKG)
+
+go.lint: tools.check ## golangci-lint run
+	$(GOLANGCI_LINT) run
+
+go.test: ## go test (GO_PKG=./pkg, GO_RUN=TestName)
+	CGO_ENABLED=1 go test $(GO_TEST_FLAGS) $(if $(strip $(GO_RUN)),-run '$(GO_RUN)') $(GO_PKG)
+
+go.fmt.check: tools.check ## gofmt + goimports check
+	$(GOLANGCI_LINT) fmt --diff
+
+web.typecheck: ## react-router typegen + tsc
+	cd client && yarn typecheck
+
+web.lint: ## oxlint
+	cd client && yarn oxlint
+
+web.fmt.check: ## oxfmt check
+	cd client && yarn oxfmt --check
+
+# ---------------------------------------------------------------------------
+### fixes: rewrite sources, run on purpose
+# ---------------------------------------------------------------------------
+fix: go.lint.fix web.lint.fix fmt.fix ## apply every available fix
+fmt.fix: go.fmt.fix web.fmt.fix ## apply go + web formatting
+
+go.lint.fix: tools.check ## golangci-lint run --fix
+	$(GOLANGCI_LINT) run --fix
+
+go.fmt.fix: tools.check ## gofmt + goimports
+	$(GOLANGCI_LINT) fmt
+
+web.lint.fix: ## oxlint --fix
+	cd client && yarn oxlint --fix
+
+web.fmt.fix: ## oxfmt
+	cd client && yarn oxfmt
+
+# ---------------------------------------------------------------------------
+### dev
+# ---------------------------------------------------------------------------
+go.dev: ## run the api with cgo enabled
 	CGO_ENABLED=1 go run cmd/api/main.go
 
-api.test:
-	CGO_ENABLED=1 go test ./... -timeout 60s
-
-api.build:
+go.build: ## build the koito binary
 	CGO_ENABLED=1 go build -ldflags='-s -w' -o koito ./cmd/api/main.go
 
-client.dev:
+web.dev: ## run the client dev server
 	cd client && yarn run dev
 
-docs.dev:
-	cd docs && yarn dev
-
-client.deps:
-	cd client && yarn install
-
-client.build: client.deps
+web.build: web.deps ## build client assets (gzipped)
 	cd client && yarn run build
 	find client/build/client -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
 
-test: api.test
+docs.dev: ## run the docs dev server
+	cd docs && yarn dev
 
-build: api.build client.build
+build: go.build web.build ## koito binary + web assets
+
+clean: ## remove build artifacts
+	rm -f koito
+	rm -rf client/build

@@ -1,0 +1,25 @@
+pre-commit:
+  parallel: true
+  commands:
+    go-lint:
+      glob: "*.go"
+      run: make go.lint
+    go-fmt:
+      glob: "*.go"
+      run: make go.fmt.check
+    web-lint:
+      glob: "client/**/*.{ts,tsx,js,mjs,cjs}"
+      run: make web.lint
+    web-fmt:
+      glob: "client/**/*.{ts,tsx,js,mjs,cjs,css,json}"
+      run: make web.fmt.check
+
+pre-push:
+  parallel: true
+  commands:
+    go-vet:
+      glob: "*.go"
+      run: make go.vet
+    web-typecheck:
+      glob: "client/**/*.{ts,tsx}"
+      run: make web.typecheck

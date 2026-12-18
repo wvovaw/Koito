@@ -7,7 +7,11 @@
     "build": "react-router build",
     "dev": "react-router dev",
     "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "react-router typegen && tsc"
+    "typecheck": "react-router typegen && tsc",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
   },
   "dependencies": {
     "@radix-ui/react-tabs": "^1.1.13",
@@ -19,8 +23,6 @@
     "color.js": "^1.2.0",
     "d3-geo": "^3.1.2",
     "downshift": "^9.3.2",
-    "eslint": "^10.3.0",
-    "eslint-plugin-unused-imports": "^4.4.1",
     "isbot": "^5.1.40",
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
@@ -42,6 +44,8 @@
     "@types/semver": "^7.8.0",
     "@types/topojson-client": "^3.1.5",
     "@vanilla-extract/vite-plugin": "^5.2.2",
+    "oxfmt": "^0.62.0",
+    "oxlint": "^1.77.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
