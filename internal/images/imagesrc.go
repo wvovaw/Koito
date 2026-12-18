@@ -8,8 +8,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gabehf/koito/internal/logger"
 	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/internal/logger"
 )
 
 type ImageSource struct {
@@ -177,7 +178,7 @@ func ValidateImageURL(url string) error {
 	if err != nil {
 		return fmt.Errorf("ValidateImageURL: http.Head: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("ValidateImageURL: HEAD request failed, status code: %d", resp.StatusCode)

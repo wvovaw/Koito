@@ -11,13 +11,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, filename string) error {
@@ -27,10 +28,9 @@ func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.M
 	if err != nil {
 		return err
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	for _, f := range r.File {
-
 		if f.FileInfo().IsDir() {
 			l.Debug().Msgf("File %s is dir, skipping...", f.Name)
 			continue
@@ -50,7 +50,7 @@ func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.M
 				l.Err(err).Msgf("Failed to import listens from file: %s", f.Name)
 			}
 
-			rc.Close()
+			_ = rc.Close()
 		}
 	}
 	return finishImport(ctx, filename, 0)
@@ -88,7 +88,7 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 		}
 		if len(artistMbzIDs) < 1 {
 			l.Debug().AnErr("error", err).Msg("ImportListenBrainzFile: Attempting to parse artist UUIDs from mbid_mapping")
-			utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
+			artistMbzIDs, err = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
 			if err != nil {
 				l.Debug().AnErr("error", err).Msg("ImportListenBrainzFile: Failed to parse one or more UUIDs")
 			}

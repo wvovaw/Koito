@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/go-chi/chi/v5"
-	"github.com/stretchr/testify/require"
 )
 
 func TestTrackRedirectHandlers(t *testing.T) {

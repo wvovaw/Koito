@@ -10,12 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/memkv"
-	"github.com/go-chi/chi/v5"
-	"github.com/stretchr/testify/require"
 )
 
 // TestStatsCacheInvalidatedByListenMutations requests the same stats URL before

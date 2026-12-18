@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/google/uuid"
 )
 
 type GetListensOpts struct {
@@ -175,10 +176,13 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 	l.Debug().Any("album", rg).Msg("Matched listen to release")
 
 	// ensure artists are associated with release group
-	store.AddArtistsToAlbum(ctx, db.AddArtistsToAlbumOpts{
+	if err := store.AddArtistsToAlbum(ctx, db.AddArtistsToAlbumOpts{
 		ArtistIDs: artistIDs,
 		AlbumID:   rg.ID,
-	})
+	}); err != nil {
+		l.Error().Err(err).Msg("Failed to associate artists to release group")
+		return fmt.Errorf("SubmitListen: %w", err)
+	}
 
 	track, err := AssociateTrack(ctx, store, AssociateTrackOpts{
 		ArtistIDs:  artistIDs,

@@ -3,10 +3,11 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 // SetPrimaryAlbumAliasHandler sets the primary alias for a given album.

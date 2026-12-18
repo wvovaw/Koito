@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
@@ -13,7 +15,6 @@ import (
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 type AssociateAlbumOpts struct {

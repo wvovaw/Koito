@@ -7,15 +7,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
 	_ "github.com/gabehf/koito/testing_init"
-	"github.com/google/uuid"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -212,7 +213,6 @@ func setupTestDataWithMbzIDs(store *sqlite.Sqlite, t *testing.T) {
 }
 
 func setupTestDataSansMbzIDs(store *sqlite.Sqlite, t *testing.T) {
-
 	err := store.Exec(
 		`INSERT INTO artists (musicbrainz_id)
 			VALUES (NULL)`)

@@ -66,7 +66,7 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 	if err != nil {
 		return nil, fmt.Errorf("GetListenActivity: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	countsByDay := make(map[time.Time]int)
 
@@ -161,7 +161,7 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	if err != nil {
 		return 0, fmt.Errorf("GetListenStreak: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	daySet := make(map[time.Time]struct{})
 	for rows.Next() {
@@ -209,7 +209,6 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 }
 
 func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, error) {
-
 	now := time.Now()
 	eodUnix := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tz).Unix()
 
@@ -224,7 +223,7 @@ func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, err
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("GetListenStreak: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	count := 0
 
@@ -290,7 +289,7 @@ func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActiv
 	if err != nil {
 		return 0, fmt.Errorf("GetListenStreak: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	daySet := make(map[time.Time]struct{})
 	for rows.Next() {

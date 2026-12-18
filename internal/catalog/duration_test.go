@@ -4,10 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gabehf/koito/internal/catalog"
-	"github.com/gabehf/koito/internal/mbz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/mbz"
 )
 
 func TestBackfillDuration(t *testing.T) {

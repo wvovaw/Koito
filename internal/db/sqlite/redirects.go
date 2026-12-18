@@ -90,7 +90,7 @@ func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirec
 	if err != nil {
 		return nil, fmt.Errorf("ListTrackRedirects: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var redirects []*models.TrackRedirect
 	for rows.Next() {
@@ -212,7 +212,7 @@ func mergeSourceTitles(ctx context.Context, tx *sql.Tx, trackId int32) ([]string
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var titles []string
 	seen := make(map[string]struct{})
@@ -245,7 +245,7 @@ func mergeSourceArtists(ctx context.Context, tx *sql.Tx, trackId int32) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var artists []string
 	seen := make(map[string]struct{})

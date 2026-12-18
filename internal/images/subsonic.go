@@ -8,10 +8,11 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
-	"github.com/google/uuid"
 )
 
 type SubsonicClient struct {
@@ -75,7 +76,7 @@ func (c *SubsonicClient) queue(ctx context.Context, req *http.Request) ([]byte, 
 			err = fmt.Errorf("received non-ok status from Subsonic: %s", resp.Status)
 			done <- queue.RequestResult{Body: nil, Err: err}
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		body, err := io.ReadAll(resp.Body)
 		done <- queue.RequestResult{Body: body, Err: err}
@@ -118,7 +119,7 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching album image by MBID")
 		err := c.getEntity(ctx, fmt.Sprintf(subsonicAlbumSearchFmtStr, c.authParams, url.QueryEscape(mbid.String())), resp)
 		if err != nil {
-			return "", fmt.Errorf("GetAlbumImage: %v", err)
+			return "", fmt.Errorf("GetAlbumImage: %w", err)
 		}
 		l.Debug().Any("subsonic_response", resp).Msg("")
 		if len(resp.SubsonicResponse.SearchResult3.Album) >= 1 {
@@ -129,7 +130,7 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 	l.Debug().Str("title", album).Str("artist", artist).Msg("Searching album image by title and artist")
 	err := c.getEntity(ctx, fmt.Sprintf(subsonicAlbumSearchFmtStr, c.authParams, url.QueryEscape(album)), resp)
 	if err != nil {
-		return "", fmt.Errorf("GetAlbumImage: %v", err)
+		return "", fmt.Errorf("GetAlbumImage: %w", err)
 	}
 	l.Debug().Any("subsonic_response", resp).Msg("")
 	if len(resp.SubsonicResponse.SearchResult3.Album) < 1 {
@@ -152,7 +153,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching artist image by MBID")
 		err := c.getEntity(ctx, fmt.Sprintf(subsonicArtistSearchFmtStr, c.authParams, url.QueryEscape(mbid.String())), resp)
 		if err != nil {
-			return "", fmt.Errorf("GetArtistImage: %v", err)
+			return "", fmt.Errorf("GetArtistImage: %w", err)
 		}
 		l.Debug().Any("subsonic_response", resp).Msg("")
 		if len(resp.SubsonicResponse.SearchResult3.Artist) < 1 || resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl == "" {
@@ -166,7 +167,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 	l.Debug().Str("artist", artist).Msg("Searching artist image by name")
 	err := c.getEntity(ctx, fmt.Sprintf(subsonicArtistSearchFmtStr, c.authParams, url.QueryEscape(artist)), resp)
 	if err != nil {
-		return "", fmt.Errorf("GetArtistImage: %v", err)
+		return "", fmt.Errorf("GetArtistImage: %w", err)
 	}
 	l.Debug().Any("subsonic_response", resp).Msg("")
 	if len(resp.SubsonicResponse.SearchResult3.Artist) < 1 || resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl == "" {

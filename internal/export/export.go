@@ -7,10 +7,11 @@ import (
 	"io"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/google/uuid"
 )
 
 type KoitoExport struct {
@@ -93,7 +94,9 @@ func ExportData(ctx context.Context, user *models.User, store db.ExportStore, ou
 			raw, err := json.MarshalIndent(exported, "    ", "  ")
 
 			// needed to make the listen item start at the right indent level
-			out.Write([]byte("    "))
+			if _, err := out.Write([]byte("    ")); err != nil {
+				return fmt.Errorf("ExportData: write: %w", err)
+			}
 
 			if err != nil {
 				return fmt.Errorf("ExportData: marshal: %w", err)

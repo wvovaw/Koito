@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/mbz"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {

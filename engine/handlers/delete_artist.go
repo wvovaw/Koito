@@ -24,7 +24,7 @@ func DeleteArtistHandler(store db.ArtistStore) http.HandlerFunc {
 
 		l.Debug().Msgf("DeleteArtistHandler: Deleting artist with ID %d", artistID)
 
-		err = store.DeleteArtist(ctx, int32(artistID))
+		err = store.DeleteArtist(ctx, artistID)
 		if err != nil {
 			l.Err(err).Msg("DeleteArtistHandler: Failed to delete artist")
 			utils.WriteError(w, "failed to delete artist", http.StatusInternalServerError)

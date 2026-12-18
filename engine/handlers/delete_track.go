@@ -24,7 +24,7 @@ func DeleteTrackHandler(store db.TrackStore) http.HandlerFunc {
 
 		l.Debug().Msgf("DeleteTrackHandler: Deleting track with ID %d", trackID)
 
-		err = store.DeleteTrack(ctx, int32(trackID))
+		err = store.DeleteTrack(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("DeleteTrackHandler: Failed to delete track")
 			utils.WriteError(w, "failed to delete track", http.StatusInternalServerError)

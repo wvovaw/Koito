@@ -8,11 +8,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 func (s *Sqlite) GetAlbum(ctx context.Context, opts db.GetAlbumOpts) (*models.Album, error) {
@@ -80,16 +81,20 @@ func (s *Sqlite) getAlbumByID(ctx context.Context, id int32) (*models.Album, err
 	ret.Artists = artists
 
 	var listenCount int64
-	s.db.QueryRowContext(ctx, `
+	if err := s.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM listens l JOIN tracks t ON l.track_id = t.id WHERE t.release_id = ?`,
-		id).Scan(&listenCount)
+		id).Scan(&listenCount); err != nil {
+		return nil, fmt.Errorf("getAlbumByID: listen count: %w", err)
+	}
 	ret.ListenCount = listenCount
 
 	var timeListened int64
-	s.db.QueryRowContext(ctx, `
+	if err := s.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(t.duration), 0)
 		FROM listens l JOIN tracks t ON l.track_id = t.id WHERE t.release_id = ?`,
-		id).Scan(&timeListened)
+		id).Scan(&timeListened); err != nil {
+		return nil, fmt.Errorf("getAlbumByID: time listened: %w", err)
+	}
 	ret.TimeListened = timeListened
 
 	var firstListenUnix int64
@@ -102,13 +107,15 @@ func (s *Sqlite) getAlbumByID(ctx context.Context, id int32) (*models.Album, err
 	ret.FirstListen = firstListenUnix
 
 	var rank int64
-	s.db.QueryRowContext(ctx, `
+	if err := s.db.QueryRowContext(ctx, `
 		SELECT rank FROM (
 			SELECT t.release_id,
 			       RANK() OVER (ORDER BY COUNT(*) DESC) AS rank
 			FROM listens l JOIN tracks t ON l.track_id = t.id
 			GROUP BY t.release_id
-		) WHERE release_id = ?`, id).Scan(&rank)
+		) WHERE release_id = ?`, id).Scan(&rank); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("getAlbumByID: rank: %w", err)
+	}
 	ret.AllTimeRank = rank
 
 	return &ret, nil
@@ -166,7 +173,7 @@ func (s *Sqlite) SaveAlbum(ctx context.Context, opts db.SaveAlbumOpts) (*models.
 	if err != nil {
 		return nil, fmt.Errorf("SaveAlbum: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	variousArtistsInt := 0
 	if opts.VariousArtists {
@@ -207,7 +214,9 @@ func (s *Sqlite) SaveAlbum(ctx context.Context, opts db.SaveAlbumOpts) (*models.
 	}
 
 	if len(opts.Aliases) > 0 {
-		s.SaveAlbumAliases(ctx, id, opts.Aliases, "MusicBrainz")
+		if err := s.SaveAlbumAliases(ctx, id, opts.Aliases, "MusicBrainz"); err != nil {
+			return nil, fmt.Errorf("SaveAlbum: aliases: %w", err)
+		}
 	}
 
 	ret := &models.Album{
@@ -234,7 +243,7 @@ func (s *Sqlite) SaveAlbumAliases(ctx context.Context, id int32, aliases []strin
 	if err != nil {
 		return fmt.Errorf("SaveAlbumAliases: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	rows, err := tx.QueryContext(ctx, `SELECT alias FROM release_aliases WHERE release_id = ?`, id)
 	if err != nil {
@@ -242,10 +251,12 @@ func (s *Sqlite) SaveAlbumAliases(ctx context.Context, id int32, aliases []strin
 	}
 	for rows.Next() {
 		var a string
-		rows.Scan(&a)
+		if err := rows.Scan(&a); err != nil {
+			return fmt.Errorf("SaveAlbumAliases: scan: %w", err)
+		}
 		aliases = append(aliases, a)
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	utils.Unique(&aliases)
 	for _, alias := range aliases {
@@ -270,7 +281,7 @@ func (s *Sqlite) UpdateAlbum(ctx context.Context, opts db.UpdateAlbumOpts) error
 	if err != nil {
 		return fmt.Errorf("UpdateAlbum: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if opts.MusicBrainzID != uuid.Nil {
 		if _, err := tx.ExecContext(ctx,
@@ -320,7 +331,7 @@ func (s *Sqlite) GetAllAlbumAliases(ctx context.Context, id int32) ([]models.Ali
 	if err != nil {
 		return nil, fmt.Errorf("GetAllAlbumAliases: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var aliases []models.Alias
 	for rows.Next() {
 		var a models.Alias
@@ -343,7 +354,7 @@ func (s *Sqlite) SetPrimaryAlbumAlias(ctx context.Context, id int32, alias strin
 	if err != nil {
 		return fmt.Errorf("SetPrimaryAlbumAlias: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	rows, err := tx.QueryContext(ctx,
 		`SELECT alias, is_primary FROM release_aliases WHERE release_id = ?`, id)
@@ -354,7 +365,9 @@ func (s *Sqlite) SetPrimaryAlbumAlias(ctx context.Context, id int32, alias strin
 	for rows.Next() {
 		var a string
 		var isPrimary int
-		rows.Scan(&a, &isPrimary)
+		if err := rows.Scan(&a, &isPrimary); err != nil {
+			return fmt.Errorf("SetPrimaryAlbumAlias: scan: %w", err)
+		}
 		if isPrimary == 1 {
 			primary = a
 		}
@@ -362,7 +375,7 @@ func (s *Sqlite) SetPrimaryAlbumAlias(ctx context.Context, id int32, alias strin
 			exists = a
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 
 	if primary == alias {
 		return nil
@@ -389,7 +402,7 @@ func (s *Sqlite) AddArtistsToAlbum(ctx context.Context, opts db.AddArtistsToAlbu
 	if err != nil {
 		return fmt.Errorf("AddArtistsToAlbum: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	for _, artistID := range opts.ArtistIDs {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT OR IGNORE INTO artist_releases (artist_id, release_id, is_primary) VALUES (?,?,0)`,
@@ -462,7 +475,7 @@ func (s *Sqlite) GetTopAlbumsPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err != nil {
 		return nil, fmt.Errorf("GetTopAlbumsPaginated: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	// Pre-allocate slice
 	albums := make([]db.RankedItem[*models.Album], 0, opts.Limit)
@@ -525,7 +538,7 @@ func (s *Sqlite) AlbumsWithoutImages(ctx context.Context, from int32) ([]*models
 		var r albumRow
 		var mbzID, image, imageSrc sql.NullString
 		if err := rows.Scan(&r.album.ID, &mbzID, &image, &imageSrc, &r.variousArtists, &r.album.Title); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		r.album.MbzID = parseNullableUUID(mbzID)
@@ -556,7 +569,7 @@ func (s *Sqlite) MergeAlbums(ctx context.Context, fromId, toId int32, replaceIma
 	if err != nil {
 		return fmt.Errorf("MergeAlbums: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// fetch artists from fromId before moving tracks (for re-association)
 	fromArtists, err := s.artistsForRelease(ctx, fromId)
@@ -566,8 +579,10 @@ func (s *Sqlite) MergeAlbums(ctx context.Context, fromId, toId int32, replaceIma
 
 	if replaceImage {
 		var image, imageSrc sql.NullString
-		tx.QueryRowContext(ctx, `SELECT image, image_source FROM releases WHERE id = ?`, fromId).
-			Scan(&image, &imageSrc)
+		if err := tx.QueryRowContext(ctx, `SELECT image, image_source FROM releases WHERE id = ?`, fromId).
+			Scan(&image, &imageSrc); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("MergeAlbums: fetch image: %w", err)
+		}
 		if image.Valid {
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE releases SET image = ?, image_source = ? WHERE id = ?`,

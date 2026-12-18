@@ -3,8 +3,9 @@ package db
 import (
 	"time"
 
-	"github.com/gabehf/koito/internal/models"
 	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/internal/models"
 )
 
 type InformationSource string

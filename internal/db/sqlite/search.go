@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/lithammer/fuzzysearch/fuzzy"
+
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/lithammer/fuzzysearch/fuzzy"
 )
 
 // fuzzyScore returns a similarity score [0, 1] between query and target using
@@ -50,7 +51,7 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist,
 	if err != nil {
 		return nil, fmt.Errorf("SearchArtists: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	type candidate struct {
 		artist *models.Artist
@@ -97,7 +98,7 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, e
 	if err != nil {
 		return nil, fmt.Errorf("SearchAlbums: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	type candidate struct {
 		album *models.Album

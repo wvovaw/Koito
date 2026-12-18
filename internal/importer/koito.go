@@ -9,13 +9,14 @@ import (
 	"path"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/export"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 func ImportKoitoFile(ctx context.Context, store importStore, filename string) error {
@@ -26,7 +27,7 @@ func ImportKoitoFile(ctx context.Context, store importStore, filename string) er
 	if err != nil {
 		return fmt.Errorf("ImportKoitoFile: os.Open: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	err = json.NewDecoder(f).Decode(data)
 	if err != nil {
 		return fmt.Errorf("ImportKoitoFile: Decode: %w", err)

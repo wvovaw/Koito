@@ -1,3 +1,4 @@
+//nolint:unused // WIP: commented-out GenerateImage will use these helpers
 package summary
 
 import (

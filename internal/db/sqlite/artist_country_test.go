@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gabehf/koito/internal/db"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/internal/db"
 )
 
 func newArtistCountryTestDB(t *testing.T) *Sqlite {

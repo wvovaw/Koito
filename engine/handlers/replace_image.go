@@ -6,14 +6,15 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+	"github.com/rs/zerolog"
+
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
-	"github.com/rs/zerolog"
 )
 
 type ReplaceImageResponse struct {
@@ -144,7 +145,7 @@ func resolveImage(r *http.Request, l *zerolog.Logger) (uuid.UUID, string, error)
 		l.Err(err).Msg("resolveImage: Invalid file upload")
 		return uuid.UUID{}, "", fmt.Errorf("invalid file")
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	buf := make([]byte, 512)
 	if _, err := file.Read(buf); err != nil {

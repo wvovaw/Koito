@@ -24,7 +24,7 @@ func DeleteAlbumHandler(store db.AlbumStore) http.HandlerFunc {
 
 		l.Debug().Msgf("DeleteAlbumHandler: Deleting album with ID %d", albumID)
 
-		err = store.DeleteAlbum(ctx, int32(albumID))
+		err = store.DeleteAlbum(ctx, albumID)
 		if err != nil {
 			l.Err(err).Msg("DeleteAlbumHandler: Failed to delete album")
 			utils.WriteError(w, "failed to delete album", http.StatusInternalServerError)

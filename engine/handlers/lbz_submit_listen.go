@@ -8,6 +8,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/rs/zerolog"
+	"golang.org/x/sync/singleflight"
+
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
@@ -15,9 +19,6 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
-	"github.com/rs/zerolog"
-	"golang.org/x/sync/singleflight"
 )
 
 type LbzListenType string
@@ -154,7 +155,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			}
 			if len(artistMbzIDs) < 1 {
 				l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Attempting to parse artist UUIDs from mbid_mapping")
-				utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
+				artistMbzIDs, err = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
 				if err != nil {
 					l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Failed to parse one or more UUIDs")
 				}
@@ -238,7 +239,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				l.Err(err).Msg("LbzSubmitListenHandler: Failed to submit listen")
 				w.WriteHeader(http.StatusInternalServerError)
 				w.Header().Set("Content-Type", "application/json")
-				w.Write([]byte("{\"status\": \"internal server error\"}"))
+				_, _ = w.Write([]byte("{\"status\": \"internal server error\"}"))
 				return
 			}
 		}
@@ -251,7 +252,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
 		w.WriteHeader(http.StatusOK)
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte("{\"status\": \"ok\"}"))
+		_, _ = w.Write([]byte("{\"status\": \"ok\"}"))
 	}
 }
 
@@ -291,7 +292,7 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 			l.Err(err).Msg("doLbzRelay: Failed to send ListenBrainz relay request")
 			return
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			l.Info().Msg("doLbzRelay: Successfully relayed ListenBrainz submission")

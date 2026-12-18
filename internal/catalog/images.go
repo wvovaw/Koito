@@ -7,6 +7,8 @@ import (
 	"path"
 	"path/filepath"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -14,7 +16,6 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 // Finds any images in all image_cache folders and deletes them if they are not associated with
@@ -24,7 +25,7 @@ func PruneOrphanedImages(ctx context.Context, store db.ImageStore) error {
 	count := 0
 	memo := make(map[uuid.UUID]bool)
 
-	imagecache.ForEachCachedImageID(func(imageID uuid.UUID) {
+	err := imagecache.ForEachCachedImageID(func(imageID uuid.UUID) {
 		var err error
 		exists, seen := memo[imageID]
 		if !seen {
@@ -44,6 +45,9 @@ func PruneOrphanedImages(ctx context.Context, store db.ImageStore) error {
 			count++
 		}
 	})
+	if err != nil {
+		return fmt.Errorf("PruneOrphanedImages: %w", err)
+	}
 
 	l.Info().Msgf("PruneOrphanedImages: Purged %d images", count)
 	return nil

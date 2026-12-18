@@ -8,10 +8,11 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
-	"github.com/google/uuid"
 )
 
 type MusicBrainzArea struct {
@@ -86,7 +87,7 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 			err = fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)
 			done <- queue.RequestResult{Body: nil, Err: err}
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		body, err := io.ReadAll(resp.Body)
 		done <- queue.RequestResult{Body: body, Err: err}

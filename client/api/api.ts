@@ -38,10 +38,7 @@ async function handleJson<T>(r: Response): Promise<T> {
   return (await r.json()) as T;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  params?: Record<string, string | number | undefined>,
-): Promise<T> {
+export async function apiFetch<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   let url = path;
   if (params) {
     const searchParams = new URLSearchParams();
@@ -55,9 +52,7 @@ export async function apiFetch<T>(
   return handleJson<T>(r);
 }
 
-async function getTopAlbums(
-  args: getItemsArgs,
-): Promise<PaginatedResponse<Ranked<Album>>> {
+async function getTopAlbums(args: getItemsArgs): Promise<PaginatedResponse<Ranked<Album>>> {
   let url = `/apis/web/v1/top/albums?period=${args.period}&limit=${args.limit}&page=${args.page}`;
   if (args.artist_id) url += `&artist_id=${args.artist_id}`;
 
@@ -67,9 +62,7 @@ async function getTopAlbums(
 
 function search(q: string): Promise<SearchResponse> {
   q = encodeURIComponent(q);
-  return fetch(`/apis/web/v1/search?q=${q}`).then(
-    (r) => r.json() as Promise<SearchResponse>,
-  );
+  return fetch(`/apis/web/v1/search?q=${q}`).then((r) => r.json() as Promise<SearchResponse>);
 }
 
 function imageUrl(id: string, size: string) {
@@ -78,22 +71,14 @@ function imageUrl(id: string, size: string) {
   }
   return `/image/${size}/${id}`;
 }
-function replaceImage(
-  type: string,
-  id: string,
-  form: FormData,
-): Promise<Response> {
+function replaceImage(type: string, id: string, form: FormData): Promise<Response> {
   return fetch(`/apis/web/v1/${type}/${id}/image`, {
     method: "PATCH",
     body: form,
   });
 }
 
-function mergeTracks(
-  from: number,
-  to: number,
-  options?: MergeOptions,
-): Promise<Response> {
+function mergeTracks(from: number, to: number, options?: MergeOptions): Promise<Response> {
   return fetch(`/apis/web/v1/track/${to}/merge`, {
     method: "POST",
     body: JSON.stringify({
@@ -102,11 +87,7 @@ function mergeTracks(
     }),
   });
 }
-function mergeAlbums(
-  from: number,
-  to: number,
-  options?: MergeOptions,
-): Promise<Response> {
+function mergeAlbums(from: number, to: number, options?: MergeOptions): Promise<Response> {
   return fetch(`/apis/web/v1/album/${to}/merge`, {
     method: "POST",
     body: JSON.stringify({
@@ -115,11 +96,7 @@ function mergeAlbums(
     }),
   });
 }
-function mergeArtists(
-  from: number,
-  to: number,
-  options?: MergeOptions,
-): Promise<Response> {
+function mergeArtists(from: number, to: number, options?: MergeOptions): Promise<Response> {
   return fetch(`/apis/web/v1/artist/${to}/merge`, {
     method: "POST",
     body: JSON.stringify({
@@ -128,11 +105,7 @@ function mergeArtists(
     }),
   });
 }
-function login(
-  username: string,
-  password: string,
-  remember: boolean,
-): Promise<Response> {
+function login(username: string, password: string, remember: boolean): Promise<Response> {
   return fetch(`/apis/web/v1/login`, {
     method: "POST",
     body: JSON.stringify({
@@ -172,9 +145,7 @@ function submitListen(id: string, ts: Date): Promise<Response> {
 }
 
 function getApiKeys(): Promise<ApiKey[]> {
-  return fetch(`/apis/web/v1/user/apikeys`).then(
-    (r) => r.json() as Promise<ApiKey[]>,
-  );
+  return fetch(`/apis/web/v1/user/apikeys`).then((r) => r.json() as Promise<ApiKey[]>);
 }
 const createApiKey = async (label: string): Promise<ApiKey> => {
   const r = await fetch(`/apis/web/v1/user/apikeys`, {
@@ -232,66 +203,41 @@ function updateUser(username: string, password: string) {
   });
 }
 function getAliases(type: string, id: number): Promise<Alias[]> {
-  return fetch(`/apis/web/v1/${type}/${id}/aliases`).then(
-    (r) => r.json() as Promise<Alias[]>,
-  );
+  return fetch(`/apis/web/v1/${type}/${id}/aliases`).then((r) => r.json() as Promise<Alias[]>);
 }
-function createAlias(
-  type: string,
-  id: number,
-  alias: string,
-): Promise<Response> {
+function createAlias(type: string, id: number, alias: string): Promise<Response> {
   return fetch(`/apis/web/v1/${type}/${id}/aliases`, {
     method: "POST",
     body: JSON.stringify({ alias: alias }),
   });
 }
-function deleteAlias(
-  type: string,
-  id: number,
-  alias: string,
-): Promise<Response> {
+function deleteAlias(type: string, id: number, alias: string): Promise<Response> {
   return fetch(`/apis/web/v1/${type}/${id}/aliases`, {
     method: "DELETE",
     body: JSON.stringify({ alias: alias }),
   });
 }
-function setPrimaryAlias(
-  type: string,
-  id: number,
-  alias: string,
-): Promise<Response> {
+function setPrimaryAlias(type: string, id: number, alias: string): Promise<Response> {
   return fetch(`/apis/web/v1/${type}/${id}/aliases/primary`, {
     method: "PATCH",
     body: JSON.stringify({ alias: alias }),
   });
 }
-function updateMbzId(
-  type: string,
-  id: number,
-  mbzid: string,
-): Promise<Response> {
+function updateMbzId(type: string, id: number, mbzid: string): Promise<Response> {
   return fetch(`/apis/web/v1/${type}/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ mbid: mbzid }),
   });
 }
 function getAlbum(id: number): Promise<Album> {
-  return fetch(`/apis/web/v1/album/${id}`).then(
-    (r) => r.json() as Promise<Album>,
-  );
+  return fetch(`/apis/web/v1/album/${id}`).then((r) => r.json() as Promise<Album>);
 }
 
 function getRedirects(): Promise<TrackRedirect[]> {
-  return fetch(`/apis/web/v1/redirects`).then(
-    (r) => r.json() as Promise<TrackRedirect[]>,
-  );
+  return fetch(`/apis/web/v1/redirects`).then((r) => r.json() as Promise<TrackRedirect[]>);
 }
 
-function setTrackRedirectEnabled(
-  id: number,
-  enabled: boolean,
-): Promise<Response> {
+function setTrackRedirectEnabled(id: number, enabled: boolean): Promise<Response> {
   return fetch(`/apis/web/v1/redirects/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

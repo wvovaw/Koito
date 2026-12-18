@@ -13,11 +13,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/images"
 	"github.com/google/uuid"
 	"github.com/h2non/bimg"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/internal/images"
 )
 
 type ImageSize string
@@ -66,7 +67,7 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 	if err != nil {
 		return fmt.Errorf("DownloadImage: http.Get: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("DownloadImage: failed to download image, status: %s", resp.Status)
@@ -93,7 +94,6 @@ type ImageInfo struct {
 // image in the cache. If the image does not exist in the cache in either the desired or source sizes,
 // returns a fs.ErrNotExist error.
 func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
-
 	var resizeGroup singleflight.Group
 
 	imageSize, err := ParseImageSize(strings.Split(image, ".")[0])
@@ -121,7 +121,6 @@ func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 		if err != nil {
 			return nil, fmt.Errorf("GetImage: failed to cache source file in desired size: %w", err)
 		}
-
 	} else if err != nil {
 		return nil, fmt.Errorf("GetImage: failed to access desired image in cache: %w", err)
 	}
@@ -171,7 +170,7 @@ func saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create image file: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// Save the image to the file
 	_, err = io.Copy(file, data)
@@ -222,7 +221,6 @@ func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
 }
 
 func DeleteImage(filename uuid.UUID) error {
-
 	err := os.RemoveAll(filepath.Dir(BuildImagePath(filename, ImageSizeSource)))
 	if err != nil {
 		return fmt.Errorf("DeleteImage: %w", err)

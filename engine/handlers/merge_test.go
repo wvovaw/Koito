@@ -9,11 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/memkv"
-	"github.com/go-chi/chi/v5"
-	"github.com/stretchr/testify/require"
 )
 
 // TestMergeTracksHandlerReportsConflicts checks that a merge which cannot move
@@ -50,17 +51,17 @@ func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 
 	// The non-conflicting listen moved to the target; the conflicting one was
 	// preserved on the source track rather than dropped.
-	require.Equal(t, uint32(2), uint32(countListens(t, store, "track_id = 1")))
-	require.Equal(t, uint32(1), uint32(countListens(t, store, "track_id = 2")))
-	require.Equal(t, uint32(3), uint32(countListens(t, store, "1 = 1")))
+	require.Equal(t, uint32(2), countListens(t, store, "track_id = 1"))
+	require.Equal(t, uint32(1), countListens(t, store, "track_id = 2"))
+	require.Equal(t, uint32(3), countListens(t, store, "1 = 1"))
 
 	_, cached := memkv.Store.Get("stats_merge_probe")
 	require.False(t, cached, "merge must invalidate cached stats")
 }
 
-func countListens(t *testing.T, store *sqlite.Sqlite, where string) int {
+func countListens(t *testing.T, store *sqlite.Sqlite, where string) uint32 {
 	t.Helper()
 	count, err := store.Count(`SELECT COUNT(*) FROM listens WHERE ` + where)
 	require.NoError(t, err)
-	return int(count)
+	return uint32(count)
 }

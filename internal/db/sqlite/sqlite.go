@@ -5,14 +5,14 @@ import (
 	"database/sql"
 	"fmt"
 	"path"
-	"time"
+
+	"github.com/google/uuid"
+	_ "modernc.org/sqlite"
 
 	migrations_sqlite "github.com/gabehf/koito/db/migrations_sqlite"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/google/uuid"
-	_ "modernc.org/sqlite"
 
 	"github.com/pressly/goose/v3"
 )
@@ -31,14 +31,16 @@ func New() (*Sqlite, error) {
 	}
 
 	if err := db.Ping(); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("sqlite.New: ping: %w", err)
 	}
 
 	goose.SetBaseFS(migrations_sqlite.Files)
-	goose.SetDialect("sqlite3")
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return nil, fmt.Errorf("sqlite: set dialect: %w", err)
+	}
 	if err := goose.Up(db, "."); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, fmt.Errorf("sqlite.New: goose: %w", err)
 	}
 
@@ -62,14 +64,16 @@ func NewInMemory() (*Sqlite, error) {
 	sqldb.SetMaxOpenConns(1)
 
 	if err := sqldb.Ping(); err != nil {
-		sqldb.Close()
+		_ = sqldb.Close()
 		return nil, fmt.Errorf("sqlite.NewInMemory: ping: %w", err)
 	}
 
 	goose.SetBaseFS(migrations_sqlite.Files)
-	goose.SetDialect("sqlite3")
+	if err := goose.SetDialect("sqlite3"); err != nil {
+		return nil, fmt.Errorf("sqlite: set dialect: %w", err)
+	}
 	if err := goose.Up(sqldb, "."); err != nil {
-		sqldb.Close()
+		_ = sqldb.Close()
 		return nil, fmt.Errorf("sqlite.NewInMemory: goose: %w", err)
 	}
 
@@ -104,7 +108,7 @@ func (s *Sqlite) Ping(ctx context.Context) error {
 }
 
 func (s *Sqlite) Close(_ context.Context) {
-	s.db.Close()
+	_ = s.db.Close()
 }
 
 // artistsForTrack fetches artists for a track as []models.SimpleArtist,
@@ -122,7 +126,7 @@ func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) ([]models.S
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var artists []models.SimpleArtist
 	for rows.Next() {
 		var a models.SimpleArtist
@@ -150,7 +154,7 @@ func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) ([]mode
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var artists []models.SimpleArtist
 	for rows.Next() {
 		var a models.SimpleArtist
@@ -178,7 +182,7 @@ func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var artists []models.ArtistWithFullAliases
 	for rows.Next() {
@@ -206,7 +210,7 @@ func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, i
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var aliases []models.Alias
 	for rows.Next() {
 		var a models.Alias
@@ -223,14 +227,6 @@ func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, i
 
 // tzOffset returns the UTC offset in seconds for a time.Location.
 // Used to convert UTC Unix timestamps to local calendar dates in SQL.
-func tzOffset(loc *time.Location) int {
-	if loc == nil {
-		return 0
-	}
-	_, offset := time.Now().In(loc).Zone()
-	return offset
-}
-
 // nullableUUID converts a *uuid.UUID to a sql.NullString for storage.
 func nullableUUID(u *uuid.UUID) sql.NullString {
 	if u == nil || *u == uuid.Nil {
@@ -285,7 +281,7 @@ func (s *Sqlite) PurgeAllData(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("PurgeAllData: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	// Order respects foreign-key dependencies; cascades clean up junction and
 	// alias tables automatically.
 	for _, stmt := range []string{

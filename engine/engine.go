@@ -15,6 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/rs/zerolog"
+
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
@@ -26,9 +30,6 @@ import (
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/go-chi/chi/v5"
-	chimiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/rs/zerolog"
 )
 
 func initLogger(getenv func(string) string, version string, w io.Writer) (*zerolog.Logger, context.Context, error) {
@@ -97,8 +98,8 @@ func Run(
 		l.Fatal().Err(err).Msg("Engine: Config directory is not writable")
 		return err
 	}
-	f.Close()
-	os.Remove(f.Name())
+	_ = f.Close()
+	_ = os.Remove(f.Name())
 	l.Info().Msgf("Engine: Using config directory: %s", cfg.ConfigDir())
 
 	l.Debug().Msgf("Engine: Checking import directory: %s", path.Join(cfg.ConfigDir(), "import"))
@@ -169,7 +170,7 @@ func Run(
 		if err != nil {
 			l.Fatal().Err(err).Msg("Engine: Failed to contact Subsonic server! Ensure the provided URL is correct")
 		} else {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 
 			var result struct {
 				Response struct {
@@ -244,19 +245,43 @@ func Run(
 	}
 
 	l.Info().Msg("Engine: Pruning orphaned images")
-	go catalog.PruneOrphanedImages(logger.NewContext(l), store)
+	go func() {
+		if err := catalog.PruneOrphanedImages(logger.NewContext(l), store); err != nil {
+			l.Err(err).Msg("Engine: Failed to prune orphaned images")
+		}
+	}()
 	l.Info().Msg("Engine: Checking image cache migration status")
-	go catalog.MigrateImageCache(logger.NewContext(l), store)
+	go func() {
+		if err := catalog.MigrateImageCache(logger.NewContext(l), store); err != nil {
+			l.Err(err).Msg("Engine: Failed to migrate image cache")
+		}
+	}()
 	l.Info().Msg("Engine: Running duration backfill task")
-	go catalog.BackfillTrackDurationsFromMusicBrainz(ctx, store, mbzC)
+	go func() {
+		if err := catalog.BackfillTrackDurationsFromMusicBrainz(ctx, store, mbzC); err != nil {
+			l.Err(err).Msg("Engine: Failed to backfill track durations")
+		}
+	}()
 	if !cfg.MusicBrainzDisabled() {
 		l.Info().Msg("Engine: Running artist country backfill task")
-		go catalog.BackfillArtistCountries(ctx, store, mbzC)
+		go func() {
+			if err := catalog.BackfillArtistCountries(ctx, store, mbzC); err != nil {
+				l.Err(err).Msg("Engine: Failed to backfill artist countries")
+			}
+		}()
 	}
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
-	go catalog.FetchMissingArtistImages(ctx, store)
+	go func() {
+		if err := catalog.FetchMissingArtistImages(ctx, store); err != nil {
+			l.Err(err).Msg("Engine: Failed to fetch missing artist images")
+		}
+	}()
 	l.Info().Msg("Engine: Attempting to fetch missing album images")
-	go catalog.FetchMissingAlbumImages(ctx, store)
+	go func() {
+		if err := catalog.FetchMissingAlbumImages(ctx, store); err != nil {
+			l.Err(err).Msg("Engine: Failed to fetch missing album images")
+		}
+	}()
 
 	l.Info().Msg("Engine: Initialization finished")
 	quit := make(chan os.Signal, 1)

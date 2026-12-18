@@ -13,10 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gabehf/koito/internal/mbz"
-	"github.com/gabehf/koito/internal/models"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/models"
 )
 
 func IDFromString(s string) string {
@@ -180,12 +181,12 @@ func copyFileContents(src, dst string) (err error) {
 	if err != nil {
 		return fmt.Errorf("copyFileContents: %w", err)
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	out, err := os.Create(dst)
 	if err != nil {
 		return fmt.Errorf("copyFileContents: %w", err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	if _, err = io.Copy(out, in); err != nil {
 		return fmt.Errorf("copyFileContents: %w", err)
 	}
@@ -313,7 +314,7 @@ func WriteError(w http.ResponseWriter, message string, code int) {
 func WriteJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(data)
+	_ = json.NewEncoder(w).Encode(data)
 }
 
 // Returns true if more than one string is not empty

@@ -4,12 +4,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func LoginHandler(store db.UserStore) http.HandlerFunc {

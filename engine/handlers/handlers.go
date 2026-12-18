@@ -108,7 +108,6 @@ func TimeframeFromRequest(r *http.Request) db.Timeframe {
 }
 
 func parseTZ(r *http.Request) *time.Location {
-
 	// this map is obviously AI.
 	// i manually referenced as many links as I could and couldn't find any
 	// incorrect entries here so hopefully it is all correct.
@@ -129,7 +128,7 @@ func parseTZ(r *http.Request) *time.Location {
 		"America/Catamarca":     "America/Argentina/Catamarca",
 		"America/Cordoba":       "America/Argentina/Cordoba",
 		"America/Buenos_Aires":  "America/Argentina/Buenos_Aires",
-		"America/Coral_Harbour": "America/Atikokan",
+		"America/Coral_Harbour": "America/Atikokan", //nolint:misspell // IANA tz name keeps the original spelling
 		"America/Atka":          "America/Adak",
 		"US/Alaska":             "America/Anchorage",
 		"US/Aleutian":           "America/Adak",

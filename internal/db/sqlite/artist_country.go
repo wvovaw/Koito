@@ -25,7 +25,7 @@ func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) ([]*mode
 	if err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutCountry: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var artists []*models.Artist
 	for rows.Next() {
 		var a models.Artist
@@ -68,7 +68,7 @@ func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timefr
 	if err != nil {
 		return nil, 0, fmt.Errorf("GetArtistCountryCounts: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	counts = make([]db.ArtistCountryCount, 0)
 	for rows.Next() {
@@ -141,7 +141,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 	if err != nil {
 		return nil, fmt.Errorf("GetArtistsByCountryPaginated: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
 	var totalCount int64

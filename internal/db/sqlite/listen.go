@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/google/uuid"
 )
 
 func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
@@ -84,25 +85,29 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	// Count queries run first, before any main rows query is opened, so
 	// they never compete with an open *sql.Rows for the single connection.
 	var count int64
+	var countErr error
 	switch {
 	case opts.TrackID > 0:
-		s.db.QueryRowContext(ctx,
+		countErr = s.db.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ? AND track_id = ?`,
 			t1.Unix(), t2.Unix(), opts.TrackID).Scan(&count)
 	case opts.AlbumID > 0:
-		s.db.QueryRowContext(ctx, `
+		countErr = s.db.QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN tracks t ON l.track_id = t.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?`,
 			t1.Unix(), t2.Unix(), opts.AlbumID).Scan(&count)
 	case opts.ArtistID > 0:
-		s.db.QueryRowContext(ctx, `
+		countErr = s.db.QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
 			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?`,
 			t1.Unix(), t2.Unix(), opts.ArtistID).Scan(&count)
 	default:
-		s.db.QueryRowContext(ctx,
+		countErr = s.db.QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ?`,
 			t1.Unix(), t2.Unix()).Scan(&count)
+	}
+	if countErr != nil {
+		return nil, fmt.Errorf("GetListensPaginated: count: %w", countErr)
 	}
 
 	// Open and fully drain the main rows query, then close before any
@@ -156,7 +161,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	for rows.Next() {
 		var r listenRow
 		if err := rows.Scan(&r.id, &r.listenedAt, &r.trackID, &r.title); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		raw = append(raw, r)

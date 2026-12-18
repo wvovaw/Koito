@@ -10,9 +10,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -131,7 +132,7 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 	if err != nil {
 		return fmt.Errorf("UpdateUser: BeginTx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if opts.Username != "" {
 		if err := validateUsername(opts.Username); err != nil {
@@ -185,7 +186,7 @@ func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.Api
 	if err != nil {
 		return nil, fmt.Errorf("GetApiKeysByUserID: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var keys []models.ApiKey
 	for rows.Next() {
 		var k models.ApiKey

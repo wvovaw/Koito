@@ -9,10 +9,11 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
-	"github.com/google/uuid"
 )
 
 // i told gemini to write this cuz i figured it would be simple enough and
@@ -74,7 +75,7 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 			done <- queue.RequestResult{Err: err}
 			return
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		// LastFM might return 200 OK even for API errors (like "Artist not found"),
 		// so we rely on parsing the JSON body for logic errors later,
@@ -225,7 +226,7 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 	})
 
 	if err != nil {
-		return "", fmt.Errorf("GetAlbumImage: %v", err)
+		return "", fmt.Errorf("GetAlbumImage: %w", err)
 	}
 
 	if resp.Error != 0 {
@@ -280,7 +281,7 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 	})
 
 	if err != nil {
-		return "", fmt.Errorf("GetArtistImage: %v", err)
+		return "", fmt.Errorf("GetArtistImage: %w", err)
 	}
 
 	if resp.Error != 0 {

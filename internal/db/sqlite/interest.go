@@ -47,7 +47,7 @@ func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) ([]db
 	if err != nil {
 		return nil, fmt.Errorf("GetInterest: query: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var timestamps []int64
 	for rows.Next() {

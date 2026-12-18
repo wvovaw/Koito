@@ -8,12 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
-	"github.com/google/uuid"
 )
 
 type MiddlwareContextKey string
@@ -115,12 +116,11 @@ func validateSession(ctx context.Context, store db.UserStore, r *http.Request) (
 		return nil, errors.New("no user with session id found")
 	}
 
-	ctx = context.WithValue(r.Context(), UserContextKey, u)
-	r = r.WithContext(ctx)
-
 	l.Debug().Msgf("ValidateSession: Refreshing session for user '%s'", u.Username)
 
-	store.RefreshSession(r.Context(), sid, time.Now().Add(30*24*time.Hour))
+	if err := store.RefreshSession(r.Context(), sid, time.Now().Add(30*24*time.Hour)); err != nil {
+		l.Err(err).Msgf("ValidateSession: Failed to refresh session for user '%s'", u.Username)
+	}
 
 	l.Debug().Msgf("ValidateSession: Refreshed session for user '%s'", u.Username)
 
@@ -154,9 +154,6 @@ func validateAPIKey(ctx context.Context, store db.UserStore, r *http.Request) (*
 		l.Debug().Msg("ValidateApiKey: API key does not exist")
 		return nil, errors.New("authorization token is invalid")
 	}
-
-	ctx = context.WithValue(r.Context(), UserContextKey, u)
-	r = r.WithContext(ctx)
 
 	return u, nil
 }

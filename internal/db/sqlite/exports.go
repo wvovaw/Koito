@@ -29,7 +29,7 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 	if err != nil {
 		return nil, fmt.Errorf("GetExportPage: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var items []*db.ExportItem
 	for rows.Next() {
@@ -83,4 +83,3 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 	}
 	return items, nil
 }
-

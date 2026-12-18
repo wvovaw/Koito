@@ -1,19 +1,19 @@
 package handlers
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
 
-	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/logger"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/logger"
 )
 
 func ImageHandler(store db.ImageStore) http.HandlerFunc {
@@ -112,10 +112,5 @@ func serveDefaultImage(w http.ResponseWriter, size imagecache.ImageSize) {
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	w.Write(defaultSVG(size))
-}
-
-// finds the item associated with the image id, downloads it, and saves it in the source path, returning the path to the image
-func downloadMissingImage(ctx context.Context, store db.ImageStore, id uuid.UUID) error {
-	return nil
+	_, _ = w.Write(defaultSVG(size))
 }
