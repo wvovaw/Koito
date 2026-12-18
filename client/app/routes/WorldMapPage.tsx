@@ -15,6 +15,10 @@ interface CountryCount {
 interface ArtistCountriesResponse {
   countries: CountryCount[];
   unknown_artist_count: number;
+  // Артисты с MusicBrainz ID, чья страна ещё определяется, и идёт ли
+  // дозаправка прямо сейчас.
+  pending_artist_count: number;
+  country_backfill_active: boolean;
 }
 
 export default function WorldMapPage() {
@@ -42,9 +46,11 @@ export default function WorldMapPage() {
     PaginatedResponse<Ranked<Artist>> | null
   >(null);
   const [search, setSearch] = useState(qParam);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     fetch(
       `/apis/web/v1/artist-countries${timeframeQuery ? `?${timeframeQuery}` : ""}`,
       { signal: controller.signal },
@@ -53,10 +59,19 @@ export default function WorldMapPage() {
         if (!res.ok) throw new Error("Failed to load artist countries");
         return res.json() as Promise<ArtistCountriesResponse>;
       })
-      .then((data) => setMapData(data))
+      .then((data) => {
+        setMapData(data);
+        // Пока дозаправка стран идёт, карта заметно меняется — перезапрашиваем.
+        if (data.country_backfill_active) {
+          timer = setTimeout(() => setRefreshToken((t) => t + 1), 15000);
+        }
+      })
       .catch(() => {});
-    return () => controller.abort();
-  }, [timeframeQuery]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [timeframeQuery, refreshToken]);
 
   useEffect(() => {
     if (!selectedCountry) {
@@ -199,6 +214,12 @@ export default function WorldMapPage() {
               </Link>
             ))}
           </div>
+          {mapData?.country_backfill_active && (
+            <p className="mt-3 text-sm text-(--color-fg-secondary)">
+              Determining countries from MusicBrainz…{" "}
+              {artistCountLabel(mapData.pending_artist_count)} left
+            </p>
+          )}
           {noArtists && (
             <p className="mt-4 text-sm text-(--color-fg-secondary)">
               No artists in this period
