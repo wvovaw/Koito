@@ -1,4 +1,9 @@
-FROM --platform=$BUILDPLATFORM node AS frontend
+# versions are passed by CI from go.mod and client/.nvmrc; the defaults only
+# matter for plain local `docker build`
+ARG NODE_VERSION=24
+ARG GO_VERSION=1.25
+
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION} AS frontend
 
 ARG KOITO_VERSION
 ENV VITE_KOITO_VERSION=$KOITO_VERSION
@@ -14,7 +19,7 @@ RUN yarn run build
 
 RUN find ./build/client -type f \( -name "*.js" -o -name "*.css" -o -name "*.html" -o -name "*.svg" \) -exec gzip -k -9 {} \;
 
-FROM golang:1.25 AS backend
+FROM golang:${GO_VERSION} AS backend
 
 ARG KOITO_VERSION
 ENV CGO_ENABLED=1

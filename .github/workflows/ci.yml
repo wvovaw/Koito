@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install libvips
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvips-dev
+
+      - name: Verify libvips install
+        run: vips --version
+
+      - name: Install tools
+        run: make tools
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Vet
+        run: make go.vet
+        env:
+          CGO_ENABLED: "1"
+
+      - name: Lint
+        run: make go.lint
+
+      - name: Check formatting
+        run: make go.fmt.check
+
+      - name: Test
+        run: make go.test GO_TEST_FLAGS="-timeout 120s -coverprofile=coverage.out -covermode=count"
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: coverage.out
+          if-no-files-found: ignore
+
+  client:
+    name: Client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: client/.nvmrc
+
+      - name: Install dependencies
+        run: make web.deps
+
+      - name: Typecheck
+        run: make web.typecheck
+
+      - name: Lint
+        run: make web.lint
+
+      - name: Check formatting
+        run: make web.fmt.check
+
+      - name: Build
+        run: cd client && yarn build
