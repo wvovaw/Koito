@@ -1,5 +1,6 @@
 import { updateMbzId } from "api/api";
 import { useState } from "react";
+
 import { AsyncButton } from "~/components/AsyncButton";
 import SubHeader from "~/components/primitives/SubHeader";
 
@@ -25,7 +26,7 @@ export default function UpdateMbzID({ type, id }: Props) {
       if (r.ok) {
         setSuccess("successfully updated MusicBrainz ID");
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);

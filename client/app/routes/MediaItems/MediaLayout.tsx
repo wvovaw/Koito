@@ -1,34 +1,24 @@
-import React, { useEffect, useState } from "react";
+import { type ImageList, type MergeOptions, type SearchResponse } from "api/api";
 import { average } from "color.js";
-import {
-  type ImageList,
-  type MergeOptions,
-  type SearchResponse,
-} from "api/api";
-import ImageDropHandler from "~/components/ImageDropHandler";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
-import { useAppContext } from "~/providers/AppProvider";
-import MergeModal from "~/components/modals/MergeModal";
-import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router";
+
+import ActivityGrid from "~/components/ActivityGrid";
+import MbzIcon from "~/components/icons/MbzIcon";
+import ImageDropHandler from "~/components/ImageDropHandler";
+import InterestGraph from "~/components/InterestGraph";
+import AddListenModal from "~/components/modals/AddListenModal";
 import DeleteModal from "~/components/modals/DeleteModal";
 import EditModal from "~/components/modals/EditModal/EditModal";
-import AddListenModal from "~/components/modals/AddListenModal";
-import MbzIcon from "~/components/icons/MbzIcon";
-import { timeListenedString } from "~/utils/utils";
-import { Link } from "react-router";
+import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
+import MergeModal from "~/components/modals/MergeModal";
 import useWindowWidth from "~/hooks/useWindowWidth";
-import InterestGraph from "~/components/InterestGraph";
-import ActivityGrid from "~/components/ActivityGrid";
+import { useAppContext } from "~/providers/AppProvider";
+import { timeListenedString } from "~/utils/utils";
 
-export type MergeFunc = (
-  from: number,
-  to: number,
-  options?: MergeOptions,
-) => Promise<Response>;
-export type MergeSearchCleanerFunc = (
-  r: SearchResponse,
-  id: number,
-) => SearchResponse;
+export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<Response>;
+export type MergeSearchCleanerFunc = (r: SearchResponse, id: number) => SearchResponse;
 
 interface Props {
   type: "Track" | "Album" | "Artist";
@@ -47,6 +37,10 @@ interface Props {
   subContent: React.ReactNode;
 }
 
+const replaceImageCallback = () => {
+  window.location.reload();
+};
+
 export default function MediaLayout(props: Props) {
   const [bgColor, setBgColor] = useState<string>("(--color-bg)");
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
@@ -62,10 +56,6 @@ export default function MediaLayout(props: Props) {
     });
   }, [props.img]);
 
-  const replaceImageCallback = () => {
-    window.location.reload();
-  };
-
   const title = `${props.title} - Koito`;
 
   const mobileIconSize = 22;
@@ -75,11 +65,9 @@ export default function MediaLayout(props: Props) {
 
   let iconSize = vw > 768 ? normalIconSize : mobileIconSize;
 
-  const mobileTopMarginClass =
-    user || props.musicbrainzId != null ? "mt-12" : "mt-4";
+  const mobileTopMarginClass = user || props.musicbrainzId != null ? "mt-12" : "mt-4";
 
-  const headersizeclass =
-    props.title.length > 28 ? "text-2xl lg:text-5xl" : "text-3xl lg:text-7xl";
+  const headersizeclass = props.title.length > 28 ? "text-2xl lg:text-5xl" : "text-3xl lg:text-7xl";
 
   return (
     <main
@@ -89,11 +77,7 @@ export default function MediaLayout(props: Props) {
       }}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-40 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
-        <InterestGraph
-          variant="background"
-          type={props.type.toLowerCase()}
-          id={props.id}
-        />
+        <InterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
       </div>
       <ImageDropHandler
         itemType={props.type.toLowerCase() === "artist" ? "artist" : "album"}
@@ -102,9 +86,7 @@ export default function MediaLayout(props: Props) {
       <title>{title}</title>
       <meta property="og:title" content={title} />
       <meta name="description" content={title} />
-      <div
-        className={`relative z-10 mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}
-      >
+      <div className={`relative z-10 mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}>
         <div className="flex flex-col xl:flex-row gap-8 xl:gap-10 xl:items-start xl:justify-between sm:mb-6">
           <div className="flex gap-6 md:gap-8 flex-col md:flex-row md:items-start relative min-w-0 flex-1">
             <div className="flex flex-col items-center gap-3 shrink-0">
@@ -118,120 +100,93 @@ export default function MediaLayout(props: Props) {
                 className="md:w-[385px] rounded-(--border-radius) border w-[280px] h-auto"
               />
               <div className="flex gap-3 items-center">
-                  {props.musicbrainzId && (
-                    <Link
-                      title="View on MusicBrainz"
-                      target="_blank"
-                      to={`https://musicbrainz.org/${props.type.toLowerCase()}/${
-                        props.musicbrainzId
-                      }`}
-                    >
-                      <MbzIcon size={iconSize} hover />
-                    </Link>
-                  )}
-                  {user && (
-                    <>
-                      {props.type === "Track" && (
-                        <>
-                          <button
-                            title="Add Listen"
-                            className="hover:cursor-pointer"
-                            onClick={() => setAddListenModalOpen(true)}
-                          >
-                            <Plus
-                              size={iconSize}
-                              className="hover:stroke-(--color-fg-secondary)"
-                            />
-                          </button>
-                          <AddListenModal
-                            open={addListenModalOpen}
-                            setOpen={setAddListenModalOpen}
-                            trackid={props.id}
-                          />
-                        </>
-                      )}
-                      <button
-                        title="Edit Item"
-                        className="hover:cursor-pointer"
-                        onClick={() => setRenameModalOpen(true)}
-                      >
-                        <Edit
-                          size={iconSize}
-                          className="hover:stroke-(--color-fg-secondary)"
-                        />
-                      </button>
-
-                      {props.type !== "Track" && (
+                {props.musicbrainzId && (
+                  <Link
+                    title="View on MusicBrainz"
+                    target="_blank"
+                    to={`https://musicbrainz.org/${props.type.toLowerCase()}/${props.musicbrainzId}`}
+                  >
+                    <MbzIcon size={iconSize} hover />
+                  </Link>
+                )}
+                {user && (
+                  <>
+                    {props.type === "Track" && (
+                      <>
                         <button
-                          title="Replace Image"
+                          title="Add Listen"
                           className="hover:cursor-pointer"
-                          onClick={() => setImageModalOpen(true)}
+                          onClick={() => setAddListenModalOpen(true)}
                         >
-                          <ImageIcon
-                            size={iconSize}
-                            className="hover:stroke-(--color-fg-secondary)"
-                          />
+                          <Plus size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
                         </button>
-                      )}
+                        <AddListenModal open={addListenModalOpen} setOpen={setAddListenModalOpen} trackid={props.id} />
+                      </>
+                    )}
+                    <button title="Edit Item" className="hover:cursor-pointer" onClick={() => setRenameModalOpen(true)}>
+                      <Edit size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
+                    </button>
+
+                    {props.type !== "Track" && (
                       <button
-                        title="Merge Items"
+                        title="Replace Image"
                         className="hover:cursor-pointer"
-                        onClick={() => setMergeModalOpen(true)}
+                        onClick={() => setImageModalOpen(true)}
                       >
-                        <Merge
-                          size={iconSize}
-                          className="hover:stroke-(--color-fg-secondary)"
-                        />
+                        <ImageIcon size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
                       </button>
-                      <button
-                        title="Delete Item"
-                        className="hover:cursor-pointer"
-                        onClick={() => setDeleteModalOpen(true)}
-                      >
-                        <Trash
-                          size={iconSize}
-                          className="hover:stroke-(--color-fg-secondary)"
-                        />
-                      </button>
-                      <EditModal
-                        open={renameModalOpen}
-                        setOpen={setRenameModalOpen}
-                        type={props.type.toLowerCase()}
-                        id={props.id}
-                      />
-                      <ImageReplaceModal
-                        open={imageModalOpen}
-                        setOpen={setImageModalOpen}
-                        id={props.imgItemId}
-                        musicbrainzId={props.musicbrainzId}
-                        type={props.type === "Track" ? "Album" : props.type}
-                      />
-                      <MergeModal
-                        currentTitle={props.title}
-                        mergeFunc={props.mergeFunc}
-                        mergeCleanerFunc={props.mergeCleanerFunc}
-                        type={props.type}
-                        currentId={props.id}
-                        open={mergeModalOpen}
-                        setOpen={setMergeModalOpen}
-                      />
-                      <DeleteModal
-                        open={deleteModalOpen}
-                        setOpen={setDeleteModalOpen}
-                        title={props.title}
-                        id={props.id}
-                        type={props.type}
-                      />
-                    </>
-                  )}
+                    )}
+                    <button
+                      title="Merge Items"
+                      className="hover:cursor-pointer"
+                      onClick={() => setMergeModalOpen(true)}
+                    >
+                      <Merge size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
+                    </button>
+                    <button
+                      title="Delete Item"
+                      className="hover:cursor-pointer"
+                      onClick={() => setDeleteModalOpen(true)}
+                    >
+                      <Trash size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
+                    </button>
+                    <EditModal
+                      open={renameModalOpen}
+                      setOpen={setRenameModalOpen}
+                      type={props.type.toLowerCase()}
+                      id={props.id}
+                    />
+                    <ImageReplaceModal
+                      open={imageModalOpen}
+                      setOpen={setImageModalOpen}
+                      id={props.imgItemId}
+                      musicbrainzId={props.musicbrainzId}
+                      type={props.type === "Track" ? "Album" : props.type}
+                    />
+                    <MergeModal
+                      currentTitle={props.title}
+                      mergeFunc={props.mergeFunc}
+                      mergeCleanerFunc={props.mergeCleanerFunc}
+                      type={props.type}
+                      currentId={props.id}
+                      open={mergeModalOpen}
+                      setOpen={setMergeModalOpen}
+                    />
+                    <DeleteModal
+                      open={deleteModalOpen}
+                      setOpen={setDeleteModalOpen}
+                      title={props.title}
+                      id={props.id}
+                      type={props.type}
+                    />
+                  </>
+                )}
               </div>
             </div>
             <div className="flex flex-col items-start min-w-0 flex-1">
               <h3>{props.type}</h3>
               <div className="flex">
-                <h5
-                  className={`mt-2 sm:mt-4 mb-1 sm:mb-3 font-semibold ${headersizeclass}`}
-                >
+                <h5 className={`mt-2 sm:mt-4 mb-1 sm:mb-3 font-semibold ${headersizeclass}`}>
                   {props.title}
                   <span className="text-xl font-medium text-(--color-fg-secondary) pl-2">
                     {props.rank !== 0 && "#" + props.rank}
@@ -246,18 +201,13 @@ export default function MediaLayout(props: Props) {
                   </p>
                 )}
                 {props.timeListened !== 0 && (
-                  <p
-                    title={
-                      Math.floor(props.timeListened / 60 / 60) + " hours"
-                    }
-                  >
+                  <p title={Math.floor(props.timeListened / 60 / 60) + " hours"}>
                     {timeListenedString(props.timeListened)}
                   </p>
                 )}
                 {props.firstListen > 0 && (
                   <p title={new Date(props.firstListen * 1000).toLocaleString()}>
-                    Listening since{" "}
-                    {new Date(props.firstListen * 1000).toLocaleDateString()}
+                    Listening since {new Date(props.firstListen * 1000).toLocaleDateString()}
                   </p>
                 )}
               </div>

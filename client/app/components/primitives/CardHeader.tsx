@@ -7,20 +7,12 @@ interface Props {
   children: React.ReactNode;
 }
 
-export default function CardHeader({
-  isOffset,
-  children,
-  to,
-  right,
-}: Props) {
+export default function CardHeader({ isOffset, children, to, right }: Props) {
   const ml = isOffset ? 24 : 0;
   const mb = right ? "" : "sm:mb-1";
 
   const content = to ? (
-    <Link
-      to={to}
-      className={`text-(--color-fg-secondary) hover:text-(--color-fg) inline-block ${mb} group`}
-    >
+    <Link to={to} className={`text-(--color-fg-secondary) hover:text-(--color-fg) inline-block ${mb} group`}>
       <h2
         style={{
           marginLeft: ml || 0,
@@ -31,9 +23,7 @@ export default function CardHeader({
         className="hover:cursor-pointer"
       >
         {children}
-        <span className="opacity-0 group-hover:opacity-100 transition-opacity">
-          {to ? " →" : ""}
-        </span>
+        <span className="opacity-0 group-hover:opacity-100 transition-opacity">{to ? " →" : ""}</span>
       </h2>
     </Link>
   ) : (

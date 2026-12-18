@@ -1,6 +1,7 @@
 import { useAppContext } from "~/providers/AppProvider";
-import LoginForm from "./LoginForm";
+
 import Account from "./Account";
+import LoginForm from "./LoginForm";
 
 export default function AuthForm() {
   const { user } = useAppContext();

@@ -1,18 +1,18 @@
-import ChartLayout from "./ChartLayout";
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { deleteListen, type Listen, type PaginatedResponse } from "api/api";
 import { useState } from "react";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
+
 import ListensTable from "~/components/ListensTable";
 import TrackMergeModal from "~/components/modals/TrackMergeModal";
+
+import ChartLayout from "./ChartLayout";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const page = url.searchParams.get("page") || "0";
   url.searchParams.set("page", page);
 
-  const res = await fetch(
-    `/apis/web/v1/listens?${url.searchParams.toString()}`,
-  );
+  const res = await fetch(`/apis/web/v1/listens?${url.searchParams.toString()}`);
   if (!res.ok) {
     throw new Response("Failed to load top tracks", { status: 500 });
   }
@@ -51,45 +51,32 @@ export default function Listens() {
       endpoint="listens"
       render={({ data, page, onNext, onPrev }) => (
         <>
-        <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page <= 1}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
+          <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
+            <div className="flex gap-15 mx-auto">
+              <button className="default" onClick={onPrev} disabled={page <= 1}>
+                Prev
+              </button>
+              <button className="default" onClick={onNext} disabled={!data.has_next_page}>
+                Next
+              </button>
+            </div>
+            <div>
+              <ListensTable
+                listens={data.items.filter((item) => !deletedIds.has(item.id))}
+                onDelete={handleDelete}
+                onMerge={setMergeTrack}
+              />
+            </div>
+            <div className="flex gap-15 mx-auto">
+              <button className="default" onClick={onPrev} disabled={page <= 1}>
+                Prev
+              </button>
+              <button className="default" onClick={onNext} disabled={!data.has_next_page}>
+                Next
+              </button>
+            </div>
           </div>
-          <div>
-            <ListensTable
-              listens={data.items.filter((item) => !deletedIds.has(item.id))}
-              onDelete={handleDelete}
-              onMerge={setMergeTrack}
-            />
-          </div>
-          <div className="flex gap-15 mx-auto">
-            <button className="default" onClick={onPrev} disabled={page <= 1}>
-              Prev
-            </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-        {mergeTrack && (
-          <TrackMergeModal
-            track={mergeTrack}
-            onClose={() => setMergeTrack(null)}
-          />
-        )}
+          {mergeTrack && <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />}
         </>
       )}
     />

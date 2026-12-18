@@ -1,4 +1,5 @@
 import { type RewindStats } from "api/api";
+
 import RewindStatText from "./RewindStatText";
 import { RewindTopItem } from "./RewindTopItem";
 
@@ -11,11 +12,7 @@ export default function Rewind(props: Props) {
   const artistimg = props.stats.top_artists[0]?.item.image;
   const albumimg = props.stats.top_albums[0]?.item.image;
   const trackimg = props.stats.top_tracks[0]?.item.image;
-  if (
-    !props.stats.top_artists[0] ||
-    !props.stats.top_albums[0] ||
-    !props.stats.top_tracks[0]
-  ) {
+  if (!props.stats.top_artists[0] || !props.stats.top_albums[0] || !props.stats.top_tracks[0]) {
     return <p>Not enough data exists to create a Rewind for this period :(</p>;
   }
   return (
@@ -65,33 +62,15 @@ export default function Rewind(props: Props) {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-y-5">
-        <RewindStatText
-          figure={`${props.stats.minutes_listened}`}
-          text="Minutes"
-        />
+        <RewindStatText figure={`${props.stats.minutes_listened}`} text="Minutes" />
         <RewindStatText figure={`${props.stats.unique_tracks}`} text="Tracks" />
-        <RewindStatText
-          figure={`${props.stats.new_tracks}`}
-          text="New tracks"
-        />
+        <RewindStatText figure={`${props.stats.new_tracks}`} text="New tracks" />
         <RewindStatText figure={`${props.stats.plays}`} text="Plays" />
         <RewindStatText figure={`${props.stats.unique_albums}`} text="Albums" />
-        <RewindStatText
-          figure={`${props.stats.new_albums}`}
-          text="New albums"
-        />
-        <RewindStatText
-          figure={`${props.stats.avg_plays_per_day.toFixed(1)}`}
-          text="Plays / day"
-        />
-        <RewindStatText
-          figure={`${props.stats.unique_artists}`}
-          text="Artists"
-        />
-        <RewindStatText
-          figure={`${props.stats.new_artists}`}
-          text="New artists"
-        />
+        <RewindStatText figure={`${props.stats.new_albums}`} text="New albums" />
+        <RewindStatText figure={`${props.stats.avg_plays_per_day.toFixed(1)}`} text="Plays / day" />
+        <RewindStatText figure={`${props.stats.unique_artists}`} text="Artists" />
+        <RewindStatText figure={`${props.stats.new_artists}`} text="New artists" />
       </div>
     </div>
   );

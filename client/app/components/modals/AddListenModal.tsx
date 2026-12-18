@@ -1,15 +1,22 @@
-import { useState } from "react";
-import { Modal } from "./Modal";
-import { AsyncButton } from "../AsyncButton";
 import { submitListen } from "api/api";
+import { useState } from "react";
 import { useNavigate } from "react-router";
+
+import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
+import { Modal } from "./Modal";
 
 interface Props {
   open: boolean;
   setOpen: Function;
   trackid: number;
 }
+
+const pad = (n: number) => n.toString().padStart(2, "0");
+
+const formatForDatetimeLocal = (d: Date) => {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 export default function AddListenModal({ open, setOpen, trackid }: Props) {
   const [ts, setTS] = useState<Date>(new Date());
@@ -28,17 +35,10 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
         setLoading(false);
         navigate(0);
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
         setLoading(false);
       }
     });
-  };
-
-  const formatForDatetimeLocal = (d: Date) => {
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(
-      d.getDate()
-    )}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
   return (

@@ -1,4 +1,5 @@
 import { ExternalLinkIcon } from "lucide-react";
+
 import pkg from "../../package.json";
 
 export default function Footer() {
@@ -7,13 +8,8 @@ export default function Footer() {
       <ul className="flex flex-col items-center justify-around">
         <li>Koito {import.meta.env.VITE_KOITO_VERSION || pkg.version}</li>
         <li>
-          <a
-            href="https://github.com/gabehf/koito"
-            target="_blank"
-            className="link-underline"
-          >
-            View the source on GitHub{" "}
-            <ExternalLinkIcon className="inline mb-1" size={14} />
+          <a href="https://github.com/gabehf/koito" target="_blank" className="link-underline">
+            View the source on GitHub <ExternalLinkIcon className="inline mb-1" size={14} />
           </a>
         </li>
       </ul>

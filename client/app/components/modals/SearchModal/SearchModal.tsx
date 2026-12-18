@@ -1,8 +1,9 @@
+import { search, type SearchResponse } from "api/api";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { search, type SearchResponse } from "api/api";
-import SearchResults from "./SearchResults";
+
 import SubHeader from "../../primitives/SubHeader";
+import SearchResults from "./SearchResults";
 
 interface Props {
   open: boolean;
@@ -59,9 +60,7 @@ export default function SearchModal({ open, setOpen }: Props) {
           } else if (!e.shiftKey && activeEl === lastEl) {
             e.preventDefault();
             firstEl.focus();
-          } else if (
-            !Array.from(focusableEls).find((node) => node.isEqualNode(activeEl))
-          ) {
+          } else if (!Array.from(focusableEls).find((node) => node.isEqualNode(activeEl))) {
             e.preventDefault();
             firstEl.focus();
           }
@@ -90,11 +89,7 @@ export default function SearchModal({ open, setOpen }: Props) {
         isClosing ? "animate-fade-out" : "animate-fade-in"
       }`}
     >
-      <div
-        ref={modalRef}
-        className="flex flex-col w-full overflow-y-auto max-h-screen"
-        style={{ maxWidth: 600 }}
-      >
+      <div ref={modalRef} className="flex flex-col w-full overflow-y-auto max-h-screen" style={{ maxWidth: 600 }}>
         <SubHeader isOffset>Search</SubHeader>
         <div
           className={`border bg-secondary rounded-(--border-radius) p-6 w-full relative transition-all duration-100 ${

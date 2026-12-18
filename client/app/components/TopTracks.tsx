@@ -1,32 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  type PaginatedResponse,
-  type Ranked,
-  type Track,
-} from "api/api";
-import { Link } from "react-router";
-import TopItemList, { TopItemListSkeleton } from "./TopItemList";
-import CardHeader from "./primitives/CardHeader";
+import { apiFetch, type PaginatedResponse, type Ranked, type Track } from "api/api";
+
 import PeriodSelector from "./PeriodSelector";
+import CardHeader from "./primitives/CardHeader";
+import TopItemList, { TopItemListSkeleton } from "./TopItemList";
 
 interface Props {
   limit: number;
   period: string;
   className?: string;
   showSeeMore?: boolean;
-  artistId?: Number;
-  albumId?: Number;
+  artistId?: number;
+  albumId?: number;
   onPeriodChange?: (period: string) => void;
 }
 
-const getTopTracks = (args: {
-  limit: number;
-  period: string;
-  artist_id?: number;
-  album_id?: number;
-  page: number;
-}) =>
+const getTopTracks = (args: { limit: number; period: string; artist_id?: number; album_id?: number; page: number }) =>
   apiFetch<PaginatedResponse<Ranked<Track>>>("/apis/web/v1/top/tracks", args);
 
 const TopTracks = (props: Props) => {
@@ -44,12 +33,7 @@ const TopTracks = (props: Props) => {
 
   const header = "Top tracks";
   const periodPicker = props.onPeriodChange ? (
-    <PeriodSelector
-      compact
-      current={props.period}
-      setter={props.onPeriodChange}
-      disableCache
-    />
+    <PeriodSelector compact current={props.period} setter={props.onPeriodChange} disableCache />
   ) : undefined;
 
   if (isPending) {
@@ -84,11 +68,7 @@ const TopTracks = (props: Props) => {
   if (!data.items[0]) {
     return (
       <div className={props.className}>
-        <CardHeader
-          isOffset
-          right={periodPicker}
-          to={`/chart/top/tracks?period=${props.period}${params}`}
-        >
+        <CardHeader isOffset right={periodPicker} to={`/chart/top/tracks?period=${props.period}${params}`}>
           {header}
         </CardHeader>
         <p className="ml-6 mt-6">Nothing to show</p>
@@ -98,22 +78,11 @@ const TopTracks = (props: Props) => {
 
   return (
     <div className={props.className}>
-      <CardHeader
-        isOffset
-        right={periodPicker}
-        to={`/chart/top/tracks?period=${props.period}${params}`}
-      >
+      <CardHeader isOffset right={periodPicker} to={`/chart/top/tracks?period=${props.period}${params}`}>
         {header}
       </CardHeader>
       <div className="mt-7">
-        <TopItemList
-          ranked
-          type="track"
-          data={data}
-          separators
-          slug={slug}
-          showSeeMore={props.showSeeMore}
-        />
+        <TopItemList ranked type="track" data={data} separators slug={slug} showSeeMore={props.showSeeMore} />
       </div>
     </div>
   );

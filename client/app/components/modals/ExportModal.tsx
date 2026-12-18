@@ -1,6 +1,6 @@
 import { useState } from "react";
+
 import { AsyncButton } from "../AsyncButton";
-import { getExport } from "api/api";
 import SubHeader from "../primitives/SubHeader";
 
 export default function ExportModal() {
@@ -26,7 +26,7 @@ export default function ExportModal() {
             setLoading(false);
           });
         } else {
-          res.json().then((r) => setError(r.error));
+          res.json().then((body) => setError(body.error));
           setLoading(false);
         }
       })

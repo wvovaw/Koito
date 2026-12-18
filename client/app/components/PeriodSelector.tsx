@@ -7,38 +7,28 @@ interface Props {
   compact?: boolean;
 }
 
-export default function PeriodSelector({
-  setter,
-  current,
-  disableCache = false,
-  compact = false,
-}: Props) {
-  const periods = ["day", "week", "month", "year", "all_time"];
+const periodDisplay = (str: string) => {
+  return str.split("_").map((w) =>
+    w
+      .split("")
+      .map((char, index) => (index === 0 ? char.toUpperCase() : char))
+      .join(""),
+  )[0];
+};
 
-  const periodDisplay = (str: string) => {
-    return str.split("_").map((w) =>
-      w
-        .split("")
-        .map((char, index) => (index === 0 ? char.toUpperCase() : char))
-        .join("")
-    )[0];
-  };
+export default function PeriodSelector({ setter, current, disableCache = false, compact = false }: Props) {
+  const periods = ["day", "week", "month", "year", "all_time"];
 
   const setPeriod = (val: string) => {
     setter(val);
     if (!disableCache) {
-      localStorage.setItem(
-        "period_selection_" + window.location.pathname.split("/")[1],
-        val
-      );
+      localStorage.setItem("period_selection_" + window.location.pathname.split("/")[1], val);
     }
   };
 
   useEffect(() => {
     if (!disableCache) {
-      const cached = localStorage.getItem(
-        "period_selection_" + window.location.pathname.split("/")[1]
-      );
+      const cached = localStorage.getItem("period_selection_" + window.location.pathname.split("/")[1]);
       if (cached) {
         setter(cached);
       }
@@ -70,9 +60,7 @@ export default function PeriodSelector({
         <div key={`period_setter_${p}`}>
           <button
             className={`uppercase period-selector inline-flex items-center min-h-6 ${
-              p === current
-                ? "color-fg underline font-semibold"
-                : "color-fg-tertiary"
+              p === current ? "color-fg underline font-semibold" : "color-fg-tertiary"
             } ${i !== periods.length - 1 ? "pr-8" : ""}`}
             onClick={() => setPeriod(p)}
             aria-pressed={p === current}

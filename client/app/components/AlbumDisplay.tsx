@@ -1,5 +1,6 @@
 import { type Album } from "api/api";
 import { Link } from "react-router";
+
 import { formatPlays } from "~/utils/utils";
 
 interface Props {
@@ -12,23 +13,14 @@ export default function AlbumDisplay({ album, size }: Props) {
     <div className="flex gap-3" key={album.id}>
       <div>
         <Link to={`/album/${album.id}`}>
-          <img
-            src={album.image.large}
-            alt={album.title}
-            style={{ width: size }}
-          />
+          <img src={album.image.large} alt={album.title} style={{ width: size }} />
         </Link>
       </div>
       <div className="flex flex-col items-start" style={{ width: size }}>
-        <Link
-          to={`/album/${album.id}`}
-          className="hover:text-(--color-fg-secondary)"
-        >
+        <Link to={`/album/${album.id}`} className="hover:text-(--color-fg-secondary)">
           <h4>{album.title}</h4>
         </Link>
-        <p className="color-fg-secondary">
-          {formatPlays(album.listen_count)}
-        </p>
+        <p className="color-fg-secondary">{formatPlays(album.listen_count)}</p>
       </div>
     </div>
   );

@@ -1,21 +1,16 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  deleteListen,
-  type Listen,
-  type NowPlaying,
-  type PaginatedResponse,
-} from "api/api";
+import { apiFetch, deleteListen, type Listen, type NowPlaying, type PaginatedResponse } from "api/api";
+import { useState } from "react";
 import { Link } from "react-router";
-import CardHeader from "./primitives/CardHeader";
+
 import ListensTable from "./ListensTable";
 import TrackMergeModal from "./modals/TrackMergeModal";
+import CardHeader from "./primitives/CardHeader";
 
 interface Props {
   limit: number;
-  artistId?: Number;
-  albumId?: Number;
+  artistId?: number;
+  albumId?: number;
   trackId?: number;
   hideArtists?: boolean;
   showNowPlaying?: boolean;
@@ -35,8 +30,7 @@ const getNowPlaying = () => apiFetch<NowPlaying>("/apis/web/v1/now-playing");
 
 const sizeClasses = "w-full";
 
-const columnsClasses =
-  "grid grid-cols-1 @min-[1000px]:grid-cols-2 @min-[1000px]:gap-x-10";
+const columnsClasses = "grid grid-cols-1 @min-[1000px]:grid-cols-2 @min-[1000px]:gap-x-10";
 
 export default function LastPlays(props: Props) {
   const args = {
@@ -110,11 +104,7 @@ export default function LastPlays(props: Props) {
   const isNowPlaying = showNP();
   const splitIndex = Math.min(
     listens.length,
-    Math.max(
-      0,
-      Math.ceil((listens.length + (isNowPlaying ? 1 : 0)) / 2) -
-        (isNowPlaying ? 1 : 0),
-    ),
+    Math.max(0, Math.ceil((listens.length + (isNowPlaying ? 1 : 0)) / 2) - (isNowPlaying ? 1 : 0)),
   );
   const firstColumn = listens.slice(0, splitIndex);
   const secondColumn = listens.slice(splitIndex);
@@ -123,53 +113,48 @@ export default function LastPlays(props: Props) {
     <>
       <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
         <CardHeader to={`/listens?period=all_time${params}`}>{header}</CardHeader>
-      {listens.length < 1 && !isNowPlaying ? (
-        "Nothing to show"
-      ) : (
-        <div className={columnsClasses}>
-          <div className="mt-6">
-            <ListensTable
-              listens={firstColumn}
-              npData={npData}
-              showNP={isNowPlaying}
-              hideArtists={props.hideArtists}
-              onDelete={handleDelete}
-              onMerge={setMergeTrack}
-              className=""
-            />
-          </div>
-          {secondColumn.length > 0 && (
-            <div className="border-t border-(--color-bg-tertiary) @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
+        {listens.length < 1 && !isNowPlaying ? (
+          "Nothing to show"
+        ) : (
+          <div className={columnsClasses}>
+            <div className="mt-6">
               <ListensTable
-                listens={secondColumn}
+                listens={firstColumn}
                 npData={npData}
-                showNP={false}
+                showNP={isNowPlaying}
                 hideArtists={props.hideArtists}
                 onDelete={handleDelete}
                 onMerge={setMergeTrack}
                 className=""
               />
             </div>
-          )}
-        </div>
-      )}
-      {props.showSeeMore && data.has_next_page && (
-        <div className="flex items-center w-full mt-2">
-          <Link
-            to={`/listens?period=all_time${params}`}
-            className="inline-block w-fit mx-auto text-(--color-fg-secondary) hover:text-(--color-fg) hover:cursor-pointer"
-          >
-            SEE MORE →
-          </Link>
-        </div>
-      )}
-    </div>
-    {mergeTrack && (
-      <TrackMergeModal
-        track={mergeTrack}
-        onClose={() => setMergeTrack(null)}
-      />
-    )}
+            {secondColumn.length > 0 && (
+              <div className="border-t border-(--color-bg-tertiary) @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
+                <ListensTable
+                  listens={secondColumn}
+                  npData={npData}
+                  showNP={false}
+                  hideArtists={props.hideArtists}
+                  onDelete={handleDelete}
+                  onMerge={setMergeTrack}
+                  className=""
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {props.showSeeMore && data.has_next_page && (
+          <div className="flex items-center w-full mt-2">
+            <Link
+              to={`/listens?period=all_time${params}`}
+              className="inline-block w-fit mx-auto text-(--color-fg-secondary) hover:text-(--color-fg) hover:cursor-pointer"
+            >
+              SEE MORE →
+            </Link>
+          </div>
+        )}
+      </div>
+      {mergeTrack && <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />}
     </>
   );
 }
@@ -187,17 +172,9 @@ export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
       <CardHeader>Last played</CardHeader>
       <div className={columnsClasses}>
         {counts.map((count, columnIndex) => (
-          <div
-            key={columnIndex}
-            className={`flex flex-col ${
-              columnIndex === 0 ? "mt-6" : "@min-[1000px]:mt-6"
-            }`}
-          >
+          <div key={columnIndex} className={`flex flex-col ${columnIndex === 0 ? "mt-6" : "@min-[1000px]:mt-6"}`}>
             {Array.from({ length: count }).map((_, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-3.5 py-3 last:border-none"
-              >
+              <div key={i} className="flex items-center gap-3.5 py-3 last:border-none">
                 {/* Thumbnail */}
                 <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
                 {/* Track + artist */}

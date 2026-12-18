@@ -1,14 +1,8 @@
-import {
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
 import { search, type SearchResponse } from "api/api";
 import { useCombobox } from "downshift";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
 import Image from "./primitives/Image";
 
 export interface MergeTarget {
@@ -50,9 +44,7 @@ function toOptions(data: SearchResponse): Option[] {
     options.push({
       id: album.id,
       title: album.title,
-      subtitle: album.is_various_artists
-        ? "Various Artists"
-        : album.artists?.[0]?.name,
+      subtitle: album.is_various_artists ? "Various Artists" : album.artists?.[0]?.name,
       image: album.image.small,
     });
   }
@@ -103,28 +95,27 @@ export default function MergeComboBox(props: Props) {
     };
   }, [deferredQuery, currentId]);
 
-  const { isOpen, getMenuProps, getInputProps, getItemProps, highlightedIndex } =
-    useCombobox({
-      items: options,
-      itemToString: (item) => (item ? item.title : ""),
-      onInputValueChange: ({ inputValue }) => {
-        const value = inputValue ?? "";
-        setQuery(value);
-        if (selectedTitleRef.current && value !== selectedTitleRef.current) {
-          selectedTitleRef.current = "";
-          onSelect(null);
-        }
-      },
-      onSelectedItemChange: ({ selectedItem }) => {
-        if (selectedItem) {
-          selectedTitleRef.current = selectedItem.title;
-          onSelect({ id: selectedItem.id, title: selectedItem.title });
-        } else {
-          selectedTitleRef.current = "";
-          onSelect(null);
-        }
-      },
-    });
+  const { isOpen, getMenuProps, getInputProps, getItemProps, highlightedIndex } = useCombobox({
+    items: options,
+    itemToString: (item) => (item ? item.title : ""),
+    onInputValueChange: ({ inputValue }) => {
+      const value = inputValue ?? "";
+      setQuery(value);
+      if (selectedTitleRef.current && value !== selectedTitleRef.current) {
+        selectedTitleRef.current = "";
+        onSelect(null);
+      }
+    },
+    onSelectedItemChange: ({ selectedItem }) => {
+      if (selectedItem) {
+        selectedTitleRef.current = selectedItem.title;
+        onSelect({ id: selectedItem.id, title: selectedItem.title });
+      } else {
+        selectedTitleRef.current = "";
+        onSelect(null);
+      }
+    },
+  });
 
   const article = props.type.toLowerCase()[0] === "a" ? "an" : "a";
   const menuVisible = isOpen && options.length > 0;
@@ -203,11 +194,7 @@ export default function MergeComboBox(props: Props) {
             <Image src={item.image} size={40} alt={item.title} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{item.title}</span>
-              {item.subtitle && (
-                <span className="truncate text-xs color-fg-secondary">
-                  {item.subtitle}
-                </span>
-              )}
+              {item.subtitle && <span className="truncate text-xs color-fg-secondary">{item.subtitle}</span>}
             </span>
           </li>
         ))}

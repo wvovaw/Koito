@@ -1,11 +1,13 @@
-import Rewind from "~/components/rewind/Rewind";
-import { type RewindStats } from "api/api";
-import { useState } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useLocation, useNavigate } from "react-router";
-import { getRewindParams } from "~/utils/utils";
+
+import { type RewindStats } from "api/api";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { useLoaderData, useLocation, useNavigate } from "react-router";
+
+import Rewind from "~/components/rewind/Rewind";
 import { useAppContext } from "~/providers/AppProvider";
+import { getRewindParams } from "~/utils/utils";
 
 const months = [
   "January",
@@ -22,15 +24,12 @@ const months = [
   "December",
 ];
 
-const parseParams = (
-  params: URLSearchParams,
-): { year: number; month?: number } => {
+const parseParams = (params: URLSearchParams): { year: number; month?: number } => {
   const rawYear = params.get("year");
   const rawMonth = params.get("month");
 
   if (!rawYear && !rawMonth) return getRewindParams();
-  if (rawYear && rawMonth)
-    return { year: parseInt(rawYear), month: parseInt(rawMonth) };
+  if (rawYear && rawMonth) return { year: parseInt(rawYear), month: parseInt(rawMonth) };
   if (rawYear) return { year: parseInt(rawYear) };
 
   const month = parseInt(rawMonth!);
@@ -52,27 +51,32 @@ export async function clientLoader({ request }: LoaderFunctionArgs) {
   return { stats };
 }
 
+// month is 0-indexed (array index), matching JS Date convention
+function isFuture(monthIndex: number, yearNum: number) {
+  return new Date(yearNum, monthIndex + 1) > new Date();
+}
+
 export default function RewindPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { stats } = useLoaderData<{ stats: RewindStats }>();
   const { firstActivity } = useAppContext();
 
-  const { year: loadedYear, month: loadedMonth } = parseParams(
-    new URLSearchParams(location.search),
-  );
+  const { year: loadedYear, month: loadedMonth } = parseParams(new URLSearchParams(location.search));
 
   const [year, setYear] = useState(loadedYear);
   const [month, setMonth] = useState(loadedMonth);
-  const [showYearly, setShowYearly] = useState(
-    !loadedMonth || loadedMonth === 0,
-  );
+  const [showYearly, setShowYearly] = useState(!loadedMonth || loadedMonth === 0);
   const [showTime, setShowTime] = useState(false);
 
   const updateParams = (updates: Record<string, string | null>) => {
     const nextParams = new URLSearchParams(location.search);
     for (const [key, val] of Object.entries(updates)) {
-      val !== null ? nextParams.set(key, val) : nextParams.delete(key);
+      if (val !== null) {
+        nextParams.set(key, val);
+      } else {
+        nextParams.delete(key);
+      }
     }
     navigate(`/rewind?${nextParams.toString()}`, { replace: false });
   };
@@ -87,18 +91,12 @@ export default function RewindPage() {
   };
 
   // month is 0-indexed (array index), matching JS Date convention
-  function isFuture(month: number, year: number) {
-    return new Date(year, month + 1) > new Date();
+  function isBeforeFirstActivity(monthIndex: number, yearNum: number) {
+    return !!firstActivity && new Date(yearNum, monthIndex + 1) < firstActivity;
   }
 
-  function isBeforeFirstActivity(month: number, year: number) {
-    return !!firstActivity && new Date(year, month + 1) < firstActivity;
-  }
-
-  function isUnavailable(monthIndex: number, year: number) {
-    return (
-      isFuture(monthIndex, year) || isBeforeFirstActivity(monthIndex, year)
-    );
+  function isUnavailable(monthIndex: number, yearNum: number) {
+    return isFuture(monthIndex, yearNum) || isBeforeFirstActivity(monthIndex, yearNum);
   }
 
   const pgTitle = `${stats.title} - Koito`;
@@ -135,10 +133,7 @@ export default function RewindPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {months.map((m, i) => {
-                    const isSelected =
-                      month !== undefined &&
-                      i === month - 1 &&
-                      loadedYear === year;
+                    const isSelected = month !== undefined && i === month - 1 && loadedYear === year;
                     const unavailable = isUnavailable(i, year);
                     return (
                       <button
@@ -161,8 +156,7 @@ export default function RewindPage() {
               <div className="grid grid-cols-2 gap-2">
                 {Array.from(
                   {
-                    length:
-                      new Date().getFullYear() - firstActivity.getFullYear(),
+                    length: new Date().getFullYear() - firstActivity.getFullYear(),
                   },
                   (_, index) => firstActivity.getFullYear() + index,
                 ).map((y) => (
@@ -196,18 +190,10 @@ export default function RewindPage() {
         </div>
         <div className="flex flex-col items-center gap-4">
           <div className="flex justify-around w-2/3 mb-4">
-            <button
-              className="period-selector"
-              onClick={() => setShowYearly(false)}
-              aria-pressed={!showYearly}
-            >
+            <button className="period-selector" onClick={() => setShowYearly(false)} aria-pressed={!showYearly}>
               MONTHLY
             </button>
-            <button
-              className="period-selector"
-              onClick={() => setShowYearly(true)}
-              aria-pressed={showYearly}
-            >
+            <button className="period-selector" onClick={() => setShowYearly(true)} aria-pressed={showYearly}>
               YEARLY
             </button>
           </div>

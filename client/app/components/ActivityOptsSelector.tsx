@@ -23,30 +23,21 @@ export default function ActivityOptsSelector({
   const setMenuOpen = (val: boolean) => {
     setCollapsed(val);
     if (!disableCache) {
-      localStorage.setItem(
-        "activity_configuring_" + window.location.pathname.split("/")[1],
-        String(!val)
-      );
+      localStorage.setItem("activity_configuring_" + window.location.pathname.split("/")[1], String(!val));
     }
   };
 
   const setStep = (val: string) => {
     stepSetter(val);
     if (!disableCache) {
-      localStorage.setItem(
-        "activity_step_" + window.location.pathname.split("/")[1],
-        val
-      );
+      localStorage.setItem("activity_step_" + window.location.pathname.split("/")[1], val);
     }
   };
 
   const setRange = (val: number) => {
     rangeSetter(val);
     if (!disableCache) {
-      localStorage.setItem(
-        "activity_range_" + window.location.pathname.split("/")[1],
-        String(val)
-      );
+      localStorage.setItem("activity_range_" + window.location.pathname.split("/")[1], String(val));
     }
   };
 
@@ -54,18 +45,12 @@ export default function ActivityOptsSelector({
     if (!disableCache) {
       // TODO: the '182' here overwrites the default range as configured in the ActivityGrid. This is bad. Only one of these should determine the default.
       const cachedRange = parseInt(
-        localStorage.getItem(
-          "activity_range_" + window.location.pathname.split("/")[1]
-        ) ?? "182"
+        localStorage.getItem("activity_range_" + window.location.pathname.split("/")[1]) ?? "182",
       );
       if (cachedRange) rangeSetter(cachedRange);
-      const cachedStep = localStorage.getItem(
-        "activity_step_" + window.location.pathname.split("/")[1]
-      );
+      const cachedStep = localStorage.getItem("activity_step_" + window.location.pathname.split("/")[1]);
       if (cachedStep) stepSetter(cachedStep);
-      const cachedConfiguring = localStorage.getItem(
-        "activity_configuring_" + window.location.pathname.split("/")[1]
-      );
+      const cachedConfiguring = localStorage.getItem("activity_configuring_" + window.location.pathname.split("/")[1]);
       if (cachedStep) setMenuOpen(cachedConfiguring !== "true");
     }
   }, []);
@@ -92,9 +77,7 @@ export default function ActivityOptsSelector({
               <button
                 key={p}
                 className={`px-1 rounded transition ${
-                  p === currentStep
-                    ? "color-fg font-medium"
-                    : "color-fg-secondary hover:color-fg"
+                  p === currentStep ? "color-fg font-medium" : "color-fg-secondary hover:color-fg"
                 }`}
                 onClick={() => setStep(p)}
                 disabled={p === currentStep}
@@ -110,9 +93,7 @@ export default function ActivityOptsSelector({
               <button
                 key={r}
                 className={`px-1 rounded transition ${
-                  r === currentRange
-                    ? "color-fg font-medium"
-                    : "color-fg-secondary hover:color-fg"
+                  r === currentRange ? "color-fg font-medium" : "color-fg-secondary hover:color-fg"
                 }`}
                 onClick={() => setRange(r)}
                 disabled={r === currentRange}

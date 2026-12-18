@@ -1,20 +1,3 @@
-import Timeframe from "~/types/timeframe";
-
-const timeframeToInterval = (timeframe: Timeframe): string => {
-  switch (timeframe) {
-    case Timeframe.Day:
-      return "1 day";
-    case Timeframe.Week:
-      return "1 week";
-    case Timeframe.Month:
-      return "1 month";
-    case Timeframe.Year:
-      return "1 year";
-    case Timeframe.AllTime:
-      return "99 years";
-  }
-};
-
 const getRewindYear = (): number => {
   return new Date().getFullYear() - 1;
 };
@@ -131,15 +114,15 @@ const timeListenedString = (seconds: number) => {
   return `${minutes} minutes listened`;
 };
 
-function blendColors(hex1: string, hex2: string, t: number): string {
-  const parse = (h: string): [number, number, number] => [
-    parseInt(h.slice(1, 3), 16),
-    parseInt(h.slice(3, 5), 16),
-    parseInt(h.slice(5, 7), 16),
-  ];
+const parseHex = (h: string): [number, number, number] => [
+  parseInt(h.slice(1, 3), 16),
+  parseInt(h.slice(3, 5), 16),
+  parseInt(h.slice(5, 7), 16),
+];
 
-  const [r1, g1, b1] = parse(hex1);
-  const [r2, g2, b2] = parse(hex2);
+function blendColors(hex1: string, hex2: string, t: number): string {
+  const [r1, g1, b1] = parseHex(hex1);
+  const [r2, g2, b2] = parseHex(hex2);
 
   const r = Math.round(r1 + (r2 - r1) * t);
   const g = Math.round(g1 + (g2 - g1) * t);
@@ -152,12 +135,5 @@ function formatPlays(n: number): string {
   return `${n} play${n === 1 ? "" : "s"}`;
 }
 
-export {
-  hexToHSL,
-  timeListenedString,
-  getRewindYear,
-  getRewindParams,
-  blendColors,
-  formatPlays,
-};
+export { hexToHSL, timeListenedString, getRewindYear, getRewindParams, blendColors, formatPlays };
 export type { hsl };

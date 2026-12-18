@@ -15,10 +15,7 @@ const ArtistLinks: React.FC<ArtistLinksProps> = ({ artists }) => {
     <>
       {artists.map((artist, index) => (
         <span key={artist.id} className="color-fg-secondary">
-          <Link
-            className="hover:text-(--color-fg-tertiary)"
-            to={`/artist/${artist.id}`}
-          >
+          <Link className="hover:text-(--color-fg-tertiary)" to={`/artist/${artist.id}`}>
             {artist.name}
           </Link>
           {index < artists.length - 1 ? ", " : ""}

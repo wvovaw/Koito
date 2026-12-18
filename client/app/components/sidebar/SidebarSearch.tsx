@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import SidebarItem from "./SidebarItem";
 import { Search } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import SearchModal from "../modals/SearchModal/SearchModal";
+import SidebarItem from "./SidebarItem";
 
 interface Props {
   size: number;
@@ -15,9 +16,7 @@ export default function SidebarSearch({ size }: Props) {
       const active = document.activeElement;
       const isTyping =
         active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          (active as HTMLElement).isContentEditable);
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || (active as HTMLElement).isContentEditable);
 
       if (!isTyping && e.key === "/") {
         e.preventDefault();
@@ -35,8 +34,9 @@ export default function SidebarSearch({ size }: Props) {
       onClick={() => setModalOpen(true)}
       name="Search"
       keyHint="/"
-      children={<Search size={size} />}
       modal={<SearchModal open={open} setOpen={setModalOpen} />}
-    />
+    >
+      <Search size={size} />
+    </SidebarItem>
   );
 }

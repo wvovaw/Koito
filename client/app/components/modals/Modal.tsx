@@ -42,7 +42,7 @@ export function Modal({
       } else if (e.key === "Tab") {
         if (modalRef.current) {
           const focusableEls = modalRef.current.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
           );
           const firstEl = focusableEls[0];
           const lastEl = focusableEls[focusableEls.length - 1];
@@ -54,9 +54,7 @@ export function Modal({
           } else if (!e.shiftKey && activeEl === lastEl) {
             e.preventDefault();
             firstEl.focus();
-          } else if (
-            !Array.from(focusableEls).find((node) => node.isEqualNode(activeEl))
-          ) {
+          } else if (!Array.from(focusableEls).find((node) => node.isEqualNode(activeEl))) {
             e.preventDefault();
             firstEl.focus();
           }
@@ -107,6 +105,6 @@ export function Modal({
         </button>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

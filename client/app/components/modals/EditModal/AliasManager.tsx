@@ -1,15 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  createAlias,
-  deleteAlias,
-  getAliases,
-  setPrimaryAlias,
-  type Alias,
-} from "api/api";
-import { AsyncButton } from "../../AsyncButton";
-import { useEffect, useState } from "react";
+import { createAlias, deleteAlias, getAliases, setPrimaryAlias, type Alias } from "api/api";
 import { Trash } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import SubHeader from "~/components/primitives/SubHeader";
+
+import { AsyncButton } from "../../AsyncButton";
 
 interface Props {
   type: string;
@@ -56,7 +52,7 @@ export default function AliasManager({ type, id }: Props) {
       if (r.ok) {
         window.location.reload();
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -71,12 +67,9 @@ export default function AliasManager({ type, id }: Props) {
     setLoading(true);
     createAlias(type, id, input).then((r) => {
       if (r.ok) {
-        setDisplayData([
-          ...displayData,
-          { alias: input, source: "Manual", is_primary: false, id: id },
-        ]);
+        setDisplayData([...displayData, { alias: input, source: "Manual", is_primary: false, id: id }]);
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -89,7 +82,7 @@ export default function AliasManager({ type, id }: Props) {
       if (r.ok) {
         setDisplayData(displayData.filter((v) => v.alias != alias));
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -100,15 +93,11 @@ export default function AliasManager({ type, id }: Props) {
       <SubHeader>Alias Manager</SubHeader>
       <div className="flex flex-col gap-4">
         {displayData.map((v) => (
-          <div className="flex gap-2">
-            <div className="bg p-3 rounded-md flex-grow" key={v.alias}>
+          <div className="flex gap-2" key={v.alias}>
+            <div className="bg p-3 rounded-md flex-grow">
               {v.alias} (source: {v.source})
             </div>
-            <AsyncButton
-              loading={loading}
-              onClick={() => handleSetPrimary(v.alias)}
-              disabled={v.is_primary}
-            >
+            <AsyncButton loading={loading} onClick={() => handleSetPrimary(v.alias)} disabled={v.is_primary}>
               Set Primary
             </AsyncButton>
             <AsyncButton

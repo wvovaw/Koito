@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import Popup from "../Popup";
+import React from "react";
 import { NavLink } from "react-router";
+
+import Popup from "../Popup";
 
 interface Props {
   name: string;
@@ -15,17 +16,7 @@ interface Props {
   icon?: boolean;
 }
 
-export default function SidebarItem({
-  externalLink,
-  space,
-  keyHint,
-  name,
-  to,
-  children,
-  modal,
-  onClick,
-  icon,
-}: Props) {
+export default function SidebarItem({ externalLink, space, keyHint, name, to, children, modal, onClick, icon }: Props) {
   const classes =
     "hover:cursor-pointer hover:bg-(--color-bg-tertiary) hover:text-(--color-fg) transition duration-100 rounded-md p-2 inline-block";
 
@@ -48,22 +39,11 @@ export default function SidebarItem({
     <>
       <Popup position="right" space={space ?? 20} inner={popupInner}>
         {to ? (
-          <NavLink
-            target={externalLink ? "_blank" : ""}
-            className={classes}
-            to={to}
-            end={to === "/"}
-            aria-label={name}
-          >
+          <NavLink target={externalLink ? "_blank" : ""} className={classes} to={to} end={to === "/"} aria-label={name}>
             {children}
           </NavLink>
         ) : (
-          <button
-            type="button"
-            className={classes}
-            onClick={() => onClick()}
-            aria-label={name}
-          >
+          <button type="button" className={classes} onClick={() => onClick()} aria-label={name}>
             {children}
           </button>
         )}

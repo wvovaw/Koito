@@ -1,25 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  type PaginatedResponse,
-  type Ranked,
-  type Album,
-} from "api/api";
+import { apiFetch, type PaginatedResponse, type Ranked, type Album } from "api/api";
 import { Link } from "react-router";
+
 import TopItemList from "./TopItemList";
 
 interface Props {
   limit: number;
   period: string;
-  artistId?: Number;
+  artistId?: number;
 }
 
-const getTopAlbums = (args: {
-  limit: number;
-  period: string;
-  artist_id?: number;
-  page: number;
-}) =>
+const getTopAlbums = (args: { limit: number; period: string; artist_id?: number; page: number }) =>
   apiFetch<PaginatedResponse<Ranked<Album>>>("/apis/web/v1/top/albums", args);
 
 export default function TopAlbums(props: Props) {
@@ -57,11 +48,7 @@ export default function TopAlbums(props: Props) {
   return (
     <div>
       <h3 className="hover:underline">
-        <Link
-          to={`/chart/top/albums?period=${props.period}${
-            props.artistId ? `&artist_id=${props.artistId}` : ""
-          }`}
-        >
+        <Link to={`/chart/top/albums?period=${props.period}${props.artistId ? `&artist_id=${props.artistId}` : ""}`}>
           {header}
         </Link>
       </h3>

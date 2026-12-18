@@ -1,9 +1,11 @@
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
-import TopTracks from "~/components/TopTracks";
 import { mergeArtists, type Artist } from "api/api";
-import LastPlayed from "~/components/LastPlayed";
-import MediaLayout from "./MediaLayout";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
+
 import ArtistAlbums from "~/components/ArtistAlbums";
+import LastPlayed from "~/components/LastPlayed";
+import TopTracks from "~/components/TopTracks";
+
+import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
   const res = await fetch(`/apis/web/v1/artist/${params.id}`);
@@ -59,20 +61,11 @@ export default function Artist() {
               className="max-w-[750px] lg:max-w-[450px]"
             />
             <div className="min-w-[350px] flex-1">
-              <LastPlayed
-                limit={11}
-                artistId={artist.id}
-                showNowPlaying
-                showSeeMore
-              />
+              <LastPlayed limit={11} artistId={artist.id} showNowPlaying showSeeMore />
             </div>
           </div>
         </div>
-        <ArtistAlbums
-          artistId={artist.id}
-          name={artist.name}
-          period="all_time"
-        />
+        <ArtistAlbums artistId={artist.id} name={artist.name} period="all_time" />
       </div>
     </MediaLayout>
   );

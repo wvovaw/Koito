@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { AsyncButton } from "../components/AsyncButton";
-import AllTimeStats from "~/components/AllTimeStats";
+
 import ActivityGrid from "~/components/ActivityGrid";
+import AllTimeStats from "~/components/AllTimeStats";
 import LastPlayed from "~/components/LastPlayed";
-import TopAlbums from "~/components/TopAlbums";
-import TopArtists from "~/components/TopArtists";
+import TopAlbumsCard from "~/components/TopAlbumsCard";
+import TopArtistsCard from "~/components/TopArtistsCard";
 import TopTracks from "~/components/TopTracks";
 import { useTheme } from "~/hooks/useTheme";
 import { type Theme } from "~/styles/themes.css";
-import TopArtistsCard from "~/components/TopArtistsCard";
-import TopAlbumsCard from "~/components/TopAlbumsCard";
+
+import { AsyncButton } from "../components/AsyncButton";
 
 export default function ThemeHelper() {
   const initialTheme = {
@@ -29,9 +29,7 @@ export default function ThemeHelper() {
     info: "#87b8dd",
   };
 
-  const [custom, setCustom] = useState(
-    JSON.stringify(initialTheme, null, "  ")
-  );
+  const [custom, setCustom] = useState(JSON.stringify(initialTheme, null, "  "));
   const { setCustomTheme } = useTheme();
 
   const handleCustomTheme = () => {
@@ -110,11 +108,7 @@ export default function ThemeHelper() {
             </AsyncButton>
           </div>
           <div className="flex gap-2 mt-3">
-            <input
-              type="checkbox"
-              name="reverse-merge-order"
-              onChange={() => {}}
-            />
+            <input type="checkbox" name="reverse-merge-order" onChange={() => {}} />
             <label htmlFor="reverse-merge-order">Example checkbox</label>
           </div>
           <p className="success">successfully displayed example text</p>

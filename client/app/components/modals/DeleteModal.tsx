@@ -1,9 +1,10 @@
 import { deleteItem } from "api/api";
-import { AsyncButton } from "../AsyncButton";
-import { Modal } from "./Modal";
-import { useNavigate } from "react-router";
 import { useState } from "react";
+import { useNavigate } from "react-router";
+
+import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
+import { Modal } from "./Modal";
 
 interface Props {
   open: boolean;

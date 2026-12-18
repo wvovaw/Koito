@@ -1,7 +1,8 @@
-import { useFetcher, useLocation, useNavigate } from "react-router";
-import { useEffect, useState } from "react";
-import { average } from "color.js";
 import { type PaginatedResponse } from "api/api";
+import { average } from "color.js";
+import { useEffect, useState } from "react";
+import { useFetcher, useLocation, useNavigate } from "react-router";
+
 import PeriodControls from "~/components/PeriodControls";
 
 interface ChartLayoutProps<T> {
@@ -16,12 +17,7 @@ interface ChartLayoutProps<T> {
   }) => React.ReactNode;
 }
 
-export default function ChartLayout<T>({
-  title,
-  initialData,
-  endpoint,
-  render,
-}: ChartLayoutProps<T>) {
+export default function ChartLayout<T>({ title, initialData, endpoint, render }: ChartLayoutProps<T>) {
   const pgTitle = `${title} - Koito`;
 
   const fetcher = useFetcher();
@@ -31,9 +27,7 @@ export default function ChartLayout<T>({
   const currentParams = new URLSearchParams(location.search);
   const currentPage = parseInt(currentParams.get("page") || "1", 10);
 
-  const data: PaginatedResponse<T> = fetcher.data?.[endpoint]
-    ? fetcher.data[endpoint]
-    : initialData;
+  const data: PaginatedResponse<T> = fetcher.data?.[endpoint] ? fetcher.data[endpoint] : initialData;
 
   const [bgColor, setBgColor] = useState<string>("(--color-bg)");
 

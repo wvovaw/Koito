@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useTheme } from "../../hooks/useTheme";
+
 import themes from "~/styles/themes.css";
-import ThemeOption from "./ThemeOption";
+
+import { useTheme } from "../../hooks/useTheme";
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
+import ThemeOption from "./ThemeOption";
 
 export function ThemeSwitcher() {
   const { setTheme } = useTheme();
@@ -25,9 +27,7 @@ export function ThemeSwitcher() {
   };
 
   const { setCustomTheme, getCustomTheme, resetTheme } = useTheme();
-  const [custom, setCustom] = useState(
-    JSON.stringify(getCustomTheme() ?? initialTheme, null, "  ")
-  );
+  const [custom, setCustom] = useState(JSON.stringify(getCustomTheme() ?? initialTheme, null, "  "));
 
   const handleCustomTheme = () => {
     console.log(custom);
@@ -52,12 +52,7 @@ export function ThemeSwitcher() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-2">
           {Object.entries(themes).map(([name, themeData]) => (
-            <ThemeOption
-              setTheme={setTheme}
-              key={name}
-              theme={themeData}
-              themeName={name}
-            />
+            <ThemeOption setTheme={setTheme} key={name} theme={themeData} themeName={name} />
           ))}
         </div>
       </div>

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, type InterestBucket } from "api/api";
-import { useTheme } from "~/hooks/useTheme";
 import { Area, AreaChart } from "recharts";
+
+import { useTheme } from "~/hooks/useTheme";
+
 import CardHeader from "./primitives/CardHeader";
 
 interface Props {
@@ -12,17 +14,9 @@ interface Props {
 }
 
 const getInterest = (args: { buckets: number; type: string; id: number }) =>
-  apiFetch<InterestBucket[]>(
-    `/apis/web/v1/${args.type.toLowerCase()}/${args.id}/interest`,
-    args,
-  );
+  apiFetch<InterestBucket[]>(`/apis/web/v1/${args.type.toLowerCase()}/${args.id}/interest`, args);
 
-export default function InterestGraph({
-  buckets = 16,
-  type,
-  id,
-  variant = "card",
-}: Props) {
+export default function InterestGraph({ buckets = 16, type, id, variant = "card" }: Props) {
   const args = {
     buckets,
     type: type,
@@ -62,9 +56,7 @@ export default function InterestGraph({
         height: isBackground ? "100%" : "120px",
       }}
       data={data}
-      margin={
-        isBackground ? { top: 60, bottom: 0 } : { top: 20, bottom: 15 }
-      }
+      margin={isBackground ? { top: 60, bottom: 0 } : { top: 20, bottom: 15 }}
     >
       <defs>
         <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
@@ -98,10 +90,7 @@ export default function InterestGraph({
 
   if (isBackground) {
     return (
-      <div
-        className="pointer-events-none w-full h-full"
-        aria-hidden="true"
-      >
+      <div className="pointer-events-none w-full h-full" aria-hidden="true">
         {chart}
       </div>
     );
@@ -110,9 +99,7 @@ export default function InterestGraph({
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{title}</CardHeader>
-      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">
-        {chart}
-      </div>
+      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">{chart}</div>
     </div>
   );
 }

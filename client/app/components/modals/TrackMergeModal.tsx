@@ -1,5 +1,7 @@
 import { mergeTracks } from "api/api";
+
 import type { MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
+
 import MergeModal from "./MergeModal";
 
 const cleanTrackMergeResults: MergeSearchCleanerFunc = (r, id) => {

@@ -2,9 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Artist, type SearchResponse } from "api/api";
 import { Trash } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { AsyncButton } from "../../AsyncButton";
+
 import ComboBox from "~/components/ComboBox";
 import SubHeader from "~/components/primitives/SubHeader";
+
+import { AsyncButton } from "../../AsyncButton";
 
 interface Props {
   type: string;
@@ -21,9 +23,7 @@ export default function ArtistManager({ type, id }: Props) {
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
     queryFn: () => {
-      return fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists`).then(
-        (r) => r.json(),
-      ) as Promise<Artist[]>;
+      return fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists`).then((r) => r.json()) as Promise<Artist[]>;
     },
   });
 
@@ -62,7 +62,7 @@ export default function ArtistManager({ type, id }: Props) {
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -87,7 +87,7 @@ export default function ArtistManager({ type, id }: Props) {
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -104,7 +104,7 @@ export default function ArtistManager({ type, id }: Props) {
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -115,15 +115,9 @@ export default function ArtistManager({ type, id }: Props) {
       <SubHeader>Artist Manager</SubHeader>
       <div className="flex flex-col gap-4">
         {displayData.map((v) => (
-          <div className="flex gap-2">
-            <div className="bg p-3 rounded-md flex-grow" key={v.name}>
-              {v.name}
-            </div>
-            <AsyncButton
-              loading={loading}
-              onClick={() => handleSetPrimary(v, true)}
-              disabled={v.is_primary}
-            >
+          <div className="flex gap-2" key={v.name}>
+            <div className="bg p-3 rounded-md flex-grow">{v.name}</div>
+            <AsyncButton loading={loading} onClick={() => handleSetPrimary(v, true)} disabled={v.is_primary}>
               Set Primary
             </AsyncButton>
             {type == "track" && (
@@ -146,8 +140,8 @@ export default function ArtistManager({ type, id }: Props) {
               filterFunction={(r: SearchResponse) => {
                 r.albums = [];
                 r.tracks = [];
-                const ids = displayData.map((d) => d.id);
-                r.artists = r.artists.filter((a) => !ids.includes(a.id));
+                const ids = new Set(displayData.map((d) => d.id));
+                r.artists = r.artists.filter((a) => !ids.has(a.id));
                 return r;
               }}
             />

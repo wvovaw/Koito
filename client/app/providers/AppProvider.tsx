@@ -1,7 +1,8 @@
 import { getCfg, type User } from "api/api";
 import { createContext, useContext, useEffect, useState } from "react";
-import pkg from "../../package.json";
 import semver from "semver";
+
+import pkg from "../../package.json";
 
 function isNewerVersion(current: string, latest: string): boolean {
   if (!semver.valid(current) || !semver.valid(latest)) {
@@ -35,11 +36,8 @@ export const useAppContext = () => {
 
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [defaultTheme, setDefaultTheme] = useState<string | undefined>(
-    undefined,
-  );
-  const [configurableHomeActivity, setConfigurableHomeActivity] =
-    useState<boolean>(false);
+  const [defaultTheme, setDefaultTheme] = useState<string | undefined>(undefined);
+  const [configurableHomeActivity, setConfigurableHomeActivity] = useState<boolean>(false);
   const [homeItems, setHomeItems] = useState<number>(0);
 
   const setUsername = (value: string) => {
@@ -58,7 +56,11 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     fetch("/apis/web/v1/user")
       .then((res) => res.json())
       .then((data) => {
-        data.error ? setUser(null) : setUser(data);
+        if (data.error) {
+          setUser(null);
+        } else {
+          setUser(data);
+        }
       })
       .catch(() => setUser(null));
 
@@ -110,7 +112,5 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setUsername,
   };
 
-  return (
-    <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>
-  );
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 };

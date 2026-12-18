@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { Modal } from "./Modal";
-import { replaceImage, search, type SearchResponse } from "api/api";
-import SearchResults from "./SearchModal/SearchResults";
+import { replaceImage } from "api/api";
+import { useState } from "react";
+
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
+import { Modal } from "./Modal";
 
 interface Props {
   type: string;
@@ -13,13 +13,7 @@ interface Props {
   setOpen: Function;
 }
 
-export default function ImageReplaceModal({
-  musicbrainzId,
-  type,
-  id,
-  open,
-  setOpen,
-}: Props) {
+export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOpen }: Props) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +29,7 @@ export default function ImageReplaceModal({
         if (r.status >= 200 && r.status < 300) {
           window.location.reload();
         } else {
-          r.json().then((r) => setError(r.error));
+          r.json().then((body) => setError(body.error));
           setLoading(false);
         }
       })
@@ -62,10 +56,7 @@ export default function ImageReplaceModal({
         />
         {query != "" ? (
           <div className="flex gap-2 mt-4">
-            <AsyncButton
-              loading={loading}
-              onClick={() => doImageReplace(query)}
-            >
+            <AsyncButton loading={loading} onClick={() => doImageReplace(query)}>
               Submit
             </AsyncButton>
           </div>
@@ -78,11 +69,7 @@ export default function ImageReplaceModal({
             <button
               className="mt-4"
               disabled={loading}
-              onClick={() =>
-                doImageReplace(
-                  `https://coverartarchive.org/release/${musicbrainzId}/front`
-                )
-              }
+              onClick={() => doImageReplace(`https://coverartarchive.org/release/${musicbrainzId}/front`)}
             >
               <div className={`relative`}>
                 {suggestedImgLoading && (

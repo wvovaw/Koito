@@ -1,12 +1,10 @@
 import { type SearchResponse } from "api/api";
 import { useState } from "react";
-import {
-  SearchResultItem,
-  SearchResultArtistItem,
-} from "../../SearchResultItem";
-import SearchResultSelectorItem from "../../SearchResultSelectorItem";
-import SubHeader from "../../primitives/SubHeader";
+
 import CardHeader from "~/components/primitives/CardHeader";
+
+import { SearchResultItem, SearchResultArtistItem } from "../../SearchResultItem";
+import SearchResultSelectorItem from "../../SearchResultSelectorItem";
 
 interface Props {
   data?: SearchResponse;
@@ -32,17 +30,12 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
   const itemClasses = "flex flex-col items-start bg rounded w-full";
   const cardClasses = `border bg-secondary rounded-(--border-radius) p-4 w-full`;
   const albumGridClasses = "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2";
-  const trackGridClasses =
-    "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2 md:grid-cols-3";
+  const trackGridClasses = "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2 md:grid-cols-3";
   const hClasses = "mt-4 mb-2";
 
   const renderSection = (label: string, items: React.ReactNode) => (
     <div className="mt-2 sm:mt-4">
-      {selectorMode ? (
-        <h3 className={hClasses}>{label}</h3>
-      ) : (
-        <CardHeader isOffset>{label}</CardHeader>
-      )}
+      {selectorMode ? <h3 className={hClasses}>{label}</h3> : <CardHeader isOffset>{label}</CardHeader>}
       <div className={selectorMode ? itemClasses : cardClasses}>{items}</div>
     </div>
   );
@@ -78,9 +71,9 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
                   text={artist.name}
                   img={artist.image.small}
                 />
-              )
+              ),
             )}
-          </div>
+          </div>,
         )}
       {data.albums &&
         data.albums.length > 0 &&
@@ -94,11 +87,7 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
                   id={album.id}
                   onClick={() => selectItem(album.title, album.id)}
                   text={album.title}
-                  subtext={
-                    album.is_various_artists
-                      ? "Various Artists"
-                      : album.artists[0].name
-                  }
+                  subtext={album.is_various_artists ? "Various Artists" : album.artists[0].name}
                   img={album.image.small}
                   active={selected === album.id}
                 />
@@ -108,21 +97,13 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
                   to={`/album/${album.id}`}
                   onClick={() => onSelect(album.id)}
                   text={album.title}
-                  subtext={
-                    album.is_various_artists
-                      ? "Various Artists"
-                      : album.artists[0].name
-                  }
+                  subtext={album.is_various_artists ? "Various Artists" : album.artists[0].name}
                   img={album.image.small}
                 />
-              )
+              ),
             );
-            return selectorMode ? (
-              items
-            ) : (
-              <div className={albumGridClasses}>{items}</div>
-            );
-          })()
+            return selectorMode ? items : <div className={albumGridClasses}>{items}</div>;
+          })(),
         )}
       {data.tracks &&
         data.tracks.length > 0 &&
@@ -151,14 +132,10 @@ export default function SearchResults({ data, onSelect, selectorMode }: Props) {
                   imgSize={56}
                   compact
                 />
-              )
+              ),
             );
-            return selectorMode ? (
-              items
-            ) : (
-              <div className={trackGridClasses}>{items}</div>
-            );
-          })()
+            return selectorMode ? items : <div className={trackGridClasses}>{items}</div>;
+          })(),
         )}
     </div>
   );

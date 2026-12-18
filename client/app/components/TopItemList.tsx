@@ -1,14 +1,10 @@
+import { type Album, type Artist, type Track, type PaginatedResponse, type Ranked } from "api/api";
 import { Link } from "react-router";
+
 import { formatPlays } from "~/utils/utils";
+
 import ArtistLinks from "./ArtistLinks";
 import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
-import {
-  type Album,
-  type Artist,
-  type Track,
-  type PaginatedResponse,
-  type Ranked,
-} from "api/api";
 
 type Item = Album | Track | Artist;
 
@@ -36,17 +32,8 @@ export default function TopItemList<T extends Ranked<Item>>({
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
       {data.items.map((item, index) => (
-        <div
-          key={`${type}-${item.item.id}`}
-          style={{ fontSize: 12 }}
-          className="mb-0.5"
-        >
-          <ItemCard
-            ranked={ranked}
-            rank={item.rank}
-            item={item.item}
-            type={type}
-          />
+        <div key={`${type}-${item.item.id}`} style={{ fontSize: 12 }} className="mb-0.5">
+          <ItemCard ranked={ranked} rank={item.rank} item={item.item} type={type} />
           {separators && index !== data.items.length - 1 && (
             <div className="border-b border-(--color-bg-tertiary) mt-2" />
           )}
@@ -97,9 +84,7 @@ function ItemCard({
         <tr>
           {ranked && (
             <td className="w-8 pr-3">
-              <div
-                className={`text-end ${rank === 1 ? "color-primary" : "color-fg-tertiary"}`}
-              >
+              <div className={`text-end ${rank === 1 ? "color-primary" : "color-fg-tertiary"}`}>
                 {rank.toString().padStart(2, "0")}
               </div>
             </td>
@@ -117,9 +102,7 @@ function ItemCard({
             />
           </td>
           <td className="w-[75px]">
-            <div className="color-fg-secondary text-end">
-              {formatPlays(typedItem.listen_count)}
-            </div>
+            <div className="color-fg-secondary text-end">{formatPlays(typedItem.listen_count)}</div>
           </td>
         </tr>
       </tbody>
@@ -135,12 +118,7 @@ interface SkeletonProps {
   className?: string;
 }
 
-export function TopItemListSkeleton({
-  count = 5,
-  ranked,
-  type,
-  className,
-}: SkeletonProps) {
+export function TopItemListSkeleton({ count = 5, ranked, type, className }: SkeletonProps) {
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[350px]`}>
       {Array.from({ length: count }).map((_, i) => (
@@ -154,12 +132,7 @@ export function TopItemListSkeleton({
                   </td>
                 )}
                 <td className="pr-3 py-1 w-full">
-                  <MediaItemSkeleton
-                    size="sm"
-                    className="gap-2"
-                    subtitle={type === "track"}
-                    meta={type === "album"}
-                  />
+                  <MediaItemSkeleton size="sm" className="gap-2" subtitle={type === "track"} meta={type === "album"} />
                 </td>
                 <td className="min-w-[75px]">
                   <div className="flex justify-end">

@@ -1,7 +1,9 @@
+import type { GeometryCollection, Topology } from "topojson-specification";
+
 import { geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
-import type { GeometryCollection, Topology } from "topojson-specification";
 import worldData from "world-atlas/countries-110m.json";
+
 import isoCodesData from "~/data/iso3166-numeric-to-alpha2.json";
 
 export interface MapCountry {

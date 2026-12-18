@@ -1,8 +1,8 @@
 import { Modal } from "../Modal";
 import AliasManager from "./AliasManager";
+import ArtistManager from "./ArtistManager";
 import SetVariousArtists from "./SetVariousArtist";
 import UpdateMbzID from "./UpdateMbzID";
-import ArtistManager from "./ArtistManager";
 
 interface Props {
   type: string;

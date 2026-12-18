@@ -1,6 +1,7 @@
+import { type Artist, type PaginatedResponse, type Ranked } from "api/api";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { type Artist, type PaginatedResponse, type Ranked } from "api/api";
+
 import PeriodControls from "~/components/PeriodControls";
 import TopItemList from "~/components/TopItemList";
 import WorldMap, { artistCountLabel } from "~/components/WorldMap";
@@ -42,19 +43,16 @@ export default function WorldMapPage() {
   const currentPage = parseInt(currentParams.get("page") || "1", 10);
 
   const [mapData, setMapData] = useState<ArtistCountriesResponse | null>(null);
-  const [artistsData, setArtistsData] = useState<
-    PaginatedResponse<Ranked<Artist>> | null
-  >(null);
+  const [artistsData, setArtistsData] = useState<PaginatedResponse<Ranked<Artist>> | null>(null);
   const [search, setSearch] = useState(qParam);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    fetch(
-      `/apis/web/v1/artist-countries${timeframeQuery ? `?${timeframeQuery}` : ""}`,
-      { signal: controller.signal },
-    )
+    fetch(`/apis/web/v1/artist-countries${timeframeQuery ? `?${timeframeQuery}` : ""}`, {
+      signal: controller.signal,
+    })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load artist countries");
         return res.json() as Promise<ArtistCountriesResponse>;
@@ -86,10 +84,9 @@ export default function WorldMapPage() {
     params.set("page", String(currentPage));
     params.set("limit", "20");
 
-    fetch(
-      `/apis/web/v1/artist-countries/${encodeURIComponent(selectedCountry)}/artists?${params.toString()}`,
-      { signal: controller.signal },
-    )
+    fetch(`/apis/web/v1/artist-countries/${encodeURIComponent(selectedCountry)}/artists?${params.toString()}`, {
+      signal: controller.signal,
+    })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load artists");
         return res.json() as Promise<PaginatedResponse<Ranked<Artist>>>;
@@ -128,31 +125,18 @@ export default function WorldMapPage() {
     return result;
   }, [mapData]);
 
-  const shapeCodes = useMemo(
-    () => new Set(getMapCountries().map((c) => c.code)),
-    [],
-  );
+  const shapeCodes = useMemo(() => new Set(getMapCountries().map((c) => c.code)), []);
 
-  const extraCountries = (mapData?.countries ?? []).filter(
-    (c) => !shapeCodes.has(c.country.toUpperCase()),
-  );
+  const extraCountries = (mapData?.countries ?? []).filter((c) => !shapeCodes.has(c.country.toUpperCase()));
 
   const unknownCount = mapData?.unknown_artist_count ?? 0;
-  const selectedName = selectedCountry
-    ? selectedIsUnknown
-      ? "Unknown"
-      : countryName(selectedCountry)
-    : "";
+  const selectedName = selectedCountry ? (selectedIsUnknown ? "Unknown" : countryName(selectedCountry)) : "";
   const selectedCount = selectedIsUnknown
     ? unknownCount
-    : (mapData?.countries.find(
-        (c) => c.country.toUpperCase() === selectedCountry?.toUpperCase(),
-      )?.artist_count ?? 0);
+    : (mapData?.countries.find((c) => c.country.toUpperCase() === selectedCountry?.toUpperCase())?.artist_count ?? 0);
 
   const noArtists =
-    mapData !== null &&
-    unknownCount === 0 &&
-    mapData.countries.reduce((sum, c) => sum + c.artist_count, 0) === 0;
+    mapData !== null && unknownCount === 0 && mapData.countries.reduce((sum, c) => sum + c.artist_count, 0) === 0;
 
   const selectCountry = (code: string) => {
     setSearch("");
@@ -190,11 +174,7 @@ export default function WorldMapPage() {
         <h1>World Map</h1>
         <PeriodControls defaultPeriod="all_time" resetParams={["country", "q"]} />
         <div className="mt-10 sm:mt-16 w-full max-w-[1000px]">
-          <WorldMap
-            counts={counts}
-            selected={selectedCountry}
-            onSelect={selectCountry}
-          />
+          <WorldMap counts={counts} selected={selectedCountry} onSelect={selectCountry} />
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:text-[16px]">
             <button
               type="button"
@@ -216,15 +196,10 @@ export default function WorldMapPage() {
           </div>
           {mapData?.country_backfill_active && (
             <p className="mt-3 text-sm text-(--color-fg-secondary)">
-              Determining countries from MusicBrainz…{" "}
-              {artistCountLabel(mapData.pending_artist_count)} left
+              Determining countries from MusicBrainz… {artistCountLabel(mapData.pending_artist_count)} left
             </p>
           )}
-          {noArtists && (
-            <p className="mt-4 text-sm text-(--color-fg-secondary)">
-              No artists in this period
-            </p>
-          )}
+          {noArtists && <p className="mt-4 text-sm text-(--color-fg-secondary)">No artists in this period</p>}
         </div>
         {selectedCountry && (
           <div className="mt-8 flex flex-col gap-4 text-sm md:text-[16px] w-full max-w-[1000px]">
@@ -241,11 +216,7 @@ export default function WorldMapPage() {
             {artistsData && (
               <div className="flex flex-col gap-5 w-full">
                 <div className="flex gap-15 mx-auto">
-                  <button
-                    className="default"
-                    onClick={() => setPage(currentPage - 1)}
-                    disabled={currentPage <= 1}
-                  >
+                  <button className="default" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
                     Prev
                   </button>
                   <button
@@ -256,20 +227,9 @@ export default function WorldMapPage() {
                     Next
                   </button>
                 </div>
-                <TopItemList
-                  ranked
-                  separators
-                  data={artistsData}
-                  className="w-full"
-                  type="artist"
-                  slug=""
-                />
+                <TopItemList ranked separators data={artistsData} className="w-full" type="artist" slug="" />
                 <div className="flex gap-15 mx-auto">
-                  <button
-                    className="default"
-                    onClick={() => setPage(currentPage - 1)}
-                    disabled={currentPage <= 1}
-                  >
+                  <button className="default" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
                     Prev
                   </button>
                   <button

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+
 import Image from "./primitives/Image";
 
 interface Props {
@@ -20,11 +21,7 @@ function SearchResultItem(props: Props) {
       }`}
       onClick={props.onClick}
     >
-      <Image
-        src={props.img}
-        size={props.imgSize ? props.imgSize : 100}
-        alt={props.text}
-      />
+      <Image src={props.img} size={props.imgSize ? props.imgSize : 100} alt={props.text} />
       <div className="min-w-0 wrap-anywhere">
         {props.text}
         {props.subtext ? (
@@ -42,11 +39,7 @@ function SearchResultItem(props: Props) {
 
 function SearchResultArtistItem(props: Props) {
   return (
-    <Link
-      to={props.to}
-      className="flex gap-3 items-center w-full"
-      onClick={props.onClick}
-    >
+    <Link to={props.to} className="flex gap-3 items-center w-full" onClick={props.onClick}>
       <div className="relative w-full">
         <img
           src={props.img}
@@ -77,9 +70,7 @@ function SearchResultArtistItem(props: Props) {
           }}
         />
         <div className="absolute bottom-3 left-3 pr-2">
-          <h5 className="text-xl font-semibold line-clamp-3 wrap-anywhere text-shadow-lg">
-            {props.text}
-          </h5>
+          <h5 className="text-xl font-semibold line-clamp-3 wrap-anywhere text-shadow-lg">{props.text}</h5>
         </div>
       </div>
     </Link>

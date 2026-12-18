@@ -1,7 +1,9 @@
 import { logout, updateUser } from "api/api";
 import { useState } from "react";
-import { AsyncButton } from "../AsyncButton";
+
 import { useAppContext } from "~/providers/AppProvider";
+
+import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
 export default function Account() {
@@ -20,7 +22,7 @@ export default function Account() {
         if (r.ok) {
           window.location.reload();
         } else {
-          r.json().then((r) => setError(r.error));
+          r.json().then((body) => setError(body.error));
         }
       })
       .catch((err) => setError(err));
@@ -47,7 +49,7 @@ export default function Account() {
           setPassword("");
           setConfirmPw("");
         } else {
-          r.json().then((r) => setError(r.error));
+          r.json().then((body) => setError(body.error));
         }
       })
       .catch((err) => setError(err));
@@ -67,11 +69,7 @@ export default function Account() {
           </AsyncButton>
         </div>
         <SubHeader>Update User</SubHeader>
-        <form
-          action="#"
-          onSubmit={(e) => e.preventDefault()}
-          className="flex flex-col gap-4"
-        >
+        <form action="#" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
           <div className="flex gap-4">
             <input
               name="koito-update-username"
@@ -88,11 +86,7 @@ export default function Account() {
             </AsyncButton>
           </div>
         </form>
-        <form
-          action="#"
-          onSubmit={(e) => e.preventDefault()}
-          className="flex flex-col gap-4"
-        >
+        <form action="#" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
           <div className="flex gap-4">
             <input
               name="koito-update-password"

@@ -1,20 +1,9 @@
+import { deleteTrackRedirect, getRedirects, imageUrl, setTrackRedirectEnabled, type TrackRedirect } from "api/api";
+import { ArrowLeftRight, ArrowRight, CalendarDays, GitMerge, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import {
-  ArrowLeftRight,
-  ArrowRight,
-  CalendarDays,
-  GitMerge,
-  Trash2,
-} from "lucide-react";
+
 import Image from "~/components/primitives/Image";
-import {
-  deleteTrackRedirect,
-  getRedirects,
-  imageUrl,
-  setTrackRedirectEnabled,
-  type TrackRedirect,
-} from "api/api";
 import { useAppContext } from "~/providers/AppProvider";
 
 type Filter = "all" | "active" | "paused";
@@ -71,11 +60,7 @@ export default function RedirectsPage() {
         return;
       }
       setRedirects((prev) =>
-        prev.map((item) =>
-          item.id === redirect.id
-            ? { ...item, enabled: !item.enabled }
-            : item,
-        ),
+        prev.map((item) => (item.id === redirect.id ? { ...item, enabled: !item.enabled } : item)),
       );
     } catch {
       setError("failed to update redirect");
@@ -105,10 +90,7 @@ export default function RedirectsPage() {
     }
   };
 
-  const activeCount = useMemo(
-    () => redirects.filter((item) => item.enabled).length,
-    [redirects],
-  );
+  const activeCount = useMemo(() => redirects.filter((item) => item.enabled).length, [redirects]);
   const pausedCount = redirects.length - activeCount;
 
   const filtered = useMemo(() => {
@@ -138,8 +120,8 @@ export default function RedirectsPage() {
               <h1>Redirects</h1>
             </div>
             <p className="max-w-2xl text-(--color-fg-secondary)">
-              Incoming scrobbles that match a source are saved to the target
-              track instead. Disable a rule to pause it without deleting it.
+              Incoming scrobbles that match a source are saved to the target track instead. Disable a rule to pause it
+              without deleting it.
             </p>
           </div>
           <div className="flex items-center gap-2 text-sm text-(--color-fg-tertiary)">
@@ -162,9 +144,7 @@ export default function RedirectsPage() {
                   }`}
                 >
                   {item.label}
-                  <span className="ml-1.5 text-xs text-(--color-fg-tertiary)">
-                    {item.count}
-                  </span>
+                  <span className="ml-1.5 text-xs text-(--color-fg-tertiary)">{item.count}</span>
                 </button>
               ))}
             </div>
@@ -177,10 +157,7 @@ export default function RedirectsPage() {
         {loading && (
           <div className="flex flex-col gap-3">
             {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="card h-[132px] animate-pulse opacity-70"
-              />
+              <div key={i} className="card h-[132px] animate-pulse opacity-70" />
             ))}
           </div>
         )}
@@ -198,8 +175,8 @@ export default function RedirectsPage() {
             </div>
             <h3 className="mb-2">No redirects yet</h3>
             <p className="max-w-md text-sm text-(--color-fg-secondary)">
-              Merge a track with “Redirect future scrobbles” enabled and the
-              old title will start routing to the kept track.
+              Merge a track with “Redirect future scrobbles” enabled and the old title will start routing to the kept
+              track.
             </p>
           </div>
         )}
@@ -241,9 +218,7 @@ export default function RedirectsPage() {
                       <div className="truncate text-sm text-(--color-fg-secondary)">
                         {redirect.source_artist || "Any artist"}
                       </div>
-                      <div className="truncate text-[17px] font-medium">
-                        {redirect.source_title}
-                      </div>
+                      <div className="truncate text-[17px] font-medium">{redirect.source_title}</div>
                       {redirect.source_album && (
                         <div className="mt-0.5 truncate text-xs text-(--color-fg-tertiary)">
                           Album: {redirect.source_album}
@@ -253,23 +228,14 @@ export default function RedirectsPage() {
 
                     <div className="flex shrink-0 items-center justify-center">
                       <div className="flex h-9 w-9 items-center justify-center rounded-full border border-(--color-bg-tertiary) bg-(--color-bg) text-(--color-primary)">
-                        <ArrowRight
-                          size={16}
-                          className="rotate-90 sm:rotate-0"
-                        />
+                        <ArrowRight size={16} className="rotate-90 sm:rotate-0" />
                       </div>
                     </div>
 
                     <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <Link
-                        to={`/track/${redirect.target_track_id}`}
-                        className="shrink-0"
-                      >
+                      <Link to={`/track/${redirect.target_track_id}`} className="shrink-0">
                         <Image
-                          src={
-                            redirect.target_image?.small ??
-                            imageUrl("", "small")
-                          }
+                          src={redirect.target_image?.small ?? imageUrl("", "small")}
                           size={56}
                           alt={redirect.target_title}
                           lazy
@@ -280,9 +246,7 @@ export default function RedirectsPage() {
                           Saved as
                         </div>
                         {redirect.target_artist && (
-                          <div className="truncate text-sm text-(--color-fg-secondary)">
-                            {redirect.target_artist}
-                          </div>
+                          <div className="truncate text-sm text-(--color-fg-secondary)">{redirect.target_artist}</div>
                         )}
                         <Link
                           to={`/track/${redirect.target_track_id}`}
@@ -299,9 +263,7 @@ export default function RedirectsPage() {
                       <div className="flex items-center gap-2">
                         <span
                           className={`text-xs font-medium ${
-                            redirect.enabled
-                              ? "text-(--color-success)"
-                              : "text-(--color-fg-tertiary)"
+                            redirect.enabled ? "text-(--color-success)" : "text-(--color-fg-tertiary)"
                           }`}
                         >
                           {redirect.enabled ? "Active" : "Paused"}
@@ -310,17 +272,11 @@ export default function RedirectsPage() {
                           type="button"
                           role="switch"
                           aria-checked={redirect.enabled}
-                          aria-label={
-                            redirect.enabled
-                              ? "Pause redirect"
-                              : "Enable redirect"
-                          }
+                          aria-label={redirect.enabled ? "Pause redirect" : "Enable redirect"}
                           disabled={isBusy}
                           onClick={() => toggle(redirect)}
                           className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                            redirect.enabled
-                              ? "bg-(--color-primary)"
-                              : "bg-(--color-bg-tertiary)"
+                            redirect.enabled ? "bg-(--color-primary)" : "bg-(--color-bg-tertiary)"
                           }`}
                         >
                           <span
@@ -334,16 +290,8 @@ export default function RedirectsPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => remove(redirect)}
-                        aria-label={
-                          confirmingDelete
-                            ? "Confirm delete redirect"
-                            : "Delete redirect"
-                        }
-                        title={
-                          confirmingDelete
-                            ? "Click again to delete"
-                            : "Delete redirect"
-                        }
+                        aria-label={confirmingDelete ? "Confirm delete redirect" : "Delete redirect"}
+                        title={confirmingDelete ? "Click again to delete" : "Delete redirect"}
                         className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors disabled:opacity-50 ${
                           confirmingDelete
                             ? "border-(--color-error) bg-(--color-error) text-(--color-bg)"
@@ -362,11 +310,7 @@ export default function RedirectsPage() {
                     <CalendarDays size={13} />
                     Created {formatDate(redirect.created_at)}
                   </span>
-                  <span>
-                    {merged
-                      ? "Created when the duplicate track was merged"
-                      : "Created as a manual redirect"}
-                  </span>
+                  <span>{merged ? "Created when the duplicate track was merged" : "Created as a manual redirect"}</span>
                 </div>
               </article>
             );

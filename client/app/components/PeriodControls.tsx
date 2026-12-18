@@ -1,5 +1,7 @@
 import { useLocation, useNavigate } from "react-router";
+
 import { useAppContext } from "~/providers/AppProvider";
+
 import PeriodSelector from "./PeriodSelector";
 
 interface Props {
@@ -7,10 +9,9 @@ interface Props {
   resetParams?: string[];
 }
 
-export default function PeriodControls({
-  defaultPeriod,
-  resetParams = [],
-}: Props) {
+const NO_RESET_PARAMS: string[] = [];
+
+export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_PARAMS }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -89,8 +90,7 @@ export default function PeriodControls({
 
   const now = new Date();
 
-  const yearLowerLimit =
-    firstActivity?.getFullYear() || now.setFullYear(now.getFullYear() - 10);
+  const yearLowerLimit = firstActivity?.getFullYear() || now.setFullYear(now.getFullYear() - 10);
 
   const yearOptions = Array.from(
     {

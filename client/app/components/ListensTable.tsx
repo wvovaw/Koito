@@ -1,12 +1,14 @@
+import { type Listen, type NowPlaying } from "api/api";
+import { Merge, MoreHorizontal, Trash2 } from "lucide-react";
 // ListensTable.tsx
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
+
+import { useAppContext } from "~/providers/AppProvider";
+import { timeSince } from "~/utils/utils";
+
 import ArtistLinks from "./ArtistLinks";
 import Image from "./primitives/Image";
-import { type Listen, type NowPlaying } from "api/api";
-import { Link } from "react-router";
-import { timeSince } from "~/utils/utils";
-import { useAppContext } from "~/providers/AppProvider";
-import { Merge, MoreHorizontal, Trash2 } from "lucide-react";
 
 interface ListensTableProps {
   listens: Listen[];
@@ -67,14 +69,8 @@ export default function ListensTable({
       <button
         onClick={() => handleDeleteClick(item)}
         className="text-(--color-fg-tertiary) hover:text-(--color-error) inline-flex items-center justify-center min-h-6 min-w-6"
-        aria-label={
-          pendingDeleteId === item.id ? "Confirm delete" : "Delete"
-        }
-        title={
-          pendingDeleteId === item.id
-            ? "Click again to delete this listen"
-            : "Delete this listen"
-        }
+        aria-label={pendingDeleteId === item.id ? "Confirm delete" : "Delete"}
+        title={pendingDeleteId === item.id ? "Click again to delete this listen" : "Delete this listen"}
         hidden={!user}
       >
         {pendingDeleteId === item.id ? "Delete?" : <Trash2 size={16} />}
@@ -89,12 +85,7 @@ export default function ListensTable({
           <tr className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
             <td className={imgColSizeClasses}>
               <Link to={`/track/${npData.track.id}`}>
-                <Image
-                  src={npData.track.image.small}
-                  size={imgSize}
-                  alt={npData.track.title}
-                  lazy
-                />
+                <Image src={npData.track.image.small} size={imgSize} alt={npData.track.title} lazy />
               </Link>
             </td>
             <td className="max-w-0 w-full px-2 py-2">
@@ -105,10 +96,7 @@ export default function ListensTable({
                     {" — "}
                   </>
                 )}
-                <Link
-                  className="hover:text-(--color-fg-secondary)"
-                  to={`/track/${npData.track.id}`}
-                >
+                <Link className="hover:text-(--color-fg-secondary)" to={`/track/${npData.track.id}`}>
                   {npData.track.title}
                 </Link>
               </div>
@@ -122,17 +110,10 @@ export default function ListensTable({
           </tr>
         )}
         {listens.map((item) => (
-          <tr
-            key={item.id}
-            className="group border-b border-(--color-bg-tertiary) relative last:border-b-0"
-          >
+          <tr key={item.id} className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
             <td className={imgColSizeClasses}>
               <Link to={`/track/${item.track.id}`}>
-                <Image
-                  src={item.track.image.small}
-                  size={imgSize}
-                  alt={item.track.title}
-                />
+                <Image src={item.track.image.small} size={imgSize} alt={item.track.title} />
               </Link>
             </td>
             <td className="max-w-0 w-full px-2 py-2">
@@ -143,10 +124,7 @@ export default function ListensTable({
                     {" — "}
                   </>
                 )}
-                <Link
-                  className="hover:text-(--color-fg-secondary)"
-                  to={`/track/${item.track.id}`}
-                >
+                <Link className="hover:text-(--color-fg-secondary)" to={`/track/${item.track.id}`}>
                   {item.track.title}
                 </Link>
               </div>
@@ -165,20 +143,14 @@ export default function ListensTable({
                 {timeSince(new Date(item.time))}
               </span>
               {actionsOpenId === item.id && (
-                <div className="sm:hidden inline-flex items-center gap-1 align-middle">
-                  {actionButtons(item)}
-                </div>
+                <div className="sm:hidden inline-flex items-center gap-1 align-middle">{actionButtons(item)}</div>
               )}
               <button
                 type="button"
                 className="sm:hidden inline-flex h-8 w-8 items-center justify-center align-middle text-(--color-fg-tertiary) hover:text-(--color-fg)"
                 aria-label="More actions"
                 aria-expanded={actionsOpenId === item.id}
-                onClick={() =>
-                  setActionsOpenId((prev) =>
-                    prev === item.id ? null : item.id
-                  )
-                }
+                onClick={() => setActionsOpenId((prev) => (prev === item.id ? null : item.id))}
               >
                 <MoreHorizontal size={18} />
               </button>

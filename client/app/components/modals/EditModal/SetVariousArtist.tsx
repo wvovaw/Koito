@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getAlbum } from "api/api";
 import { useEffect, useState } from "react";
+
 import SubHeader from "~/components/primitives/SubHeader";
 
 interface Props {
@@ -43,7 +44,7 @@ export default function SetVariousArtists({ id }: Props) {
       if (r.ok) {
         setSuccess("Successfully updated album");
       } else {
-        r.json().then((r) => setErr(r.error));
+        r.json().then((body) => setErr(body.error));
       }
     });
   };

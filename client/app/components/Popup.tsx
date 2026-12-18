@@ -8,13 +8,7 @@ interface Props {
   hint?: string;
 }
 
-export default function Popup({
-  inner,
-  position,
-  space,
-  extraClasses,
-  children,
-}: PropsWithChildren<Props>) {
+export default function Popup({ inner, position, space, extraClasses, children }: PropsWithChildren<Props>) {
   const [isVisible, setIsVisible] = useState(false);
   const [showPopup, setShowPopup] = useState(true);
 
@@ -41,11 +35,7 @@ export default function Popup({
   }
 
   return (
-    <div
-      className="relative"
-      onMouseEnter={() => setIsVisible(true)}
-      onMouseLeave={() => setIsVisible(false)}
-    >
+    <div className="relative" onMouseEnter={() => setIsVisible(true)} onMouseLeave={() => setIsVisible(false)}>
       {children}
       {showPopup && (
         <div
@@ -56,11 +46,7 @@ export default function Popup({
                     bg-(--color-bg) color-fg border-1 border-(--color-bg-tertiary)
                     px-3 py-2 rounded-lg
                     transition-opacity duration-100
-                    ${
-                      isVisible
-                        ? "opacity-100"
-                        : "opacity-0 pointer-events-none"
-                    }
+                    ${isVisible ? "opacity-100" : "opacity-0 pointer-events-none"}
                     z-50 text-center
                     flex
                 `}

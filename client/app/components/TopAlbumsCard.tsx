@@ -1,17 +1,14 @@
-import {
-  apiFetch,
-  type PaginatedResponse,
-  type Ranked,
-  type Album,
-} from "api/api";
 import { useQuery } from "@tanstack/react-query";
-import CardHeader from "./primitives/CardHeader";
-import ArtistLinks from "./ArtistLinks";
-import MediaItem from "./primitives/MediaItem";
+import { apiFetch, type PaginatedResponse, type Ranked, type Album } from "api/api";
 import { Link } from "react-router";
-import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
-import PeriodSelector from "./PeriodSelector";
+
 import { formatPlays } from "~/utils/utils";
+
+import ArtistLinks from "./ArtistLinks";
+import PeriodSelector from "./PeriodSelector";
+import CardHeader from "./primitives/CardHeader";
+import MediaItem from "./primitives/MediaItem";
+import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
 
 interface Props {
   period: string;
@@ -32,26 +29,15 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
 
   const header = "Top albums";
   const periodPicker = onPeriodChange ? (
-    <PeriodSelector
-      compact
-      current={period}
-      setter={onPeriodChange}
-      disableCache
-    />
+    <PeriodSelector compact current={period} setter={onPeriodChange} disableCache />
   ) : undefined;
 
   if (isPending) {
-    return (
-      <TopCardSkeleton header={header} numItems={numItems} right={periodPicker} />
-    );
+    return <TopCardSkeleton header={header} numItems={numItems} right={periodPicker} />;
   } else if (isError) {
     return (
       <div className="w-[350px]">
-        <CardHeader
-          to={`/chart/top/albums?period=${period}`}
-          isOffset
-          right={periodPicker}
-        >
+        <CardHeader to={`/chart/top/albums?period=${period}`} isOffset right={periodPicker}>
           {header}
         </CardHeader>
         <p className="error">Error: {error.message}</p>
@@ -62,11 +48,7 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
   if (!data.items[0]) {
     return (
       <div className="w-[350px]">
-        <CardHeader
-          to={`/chart/top/albums?period=${period}`}
-          isOffset
-          right={periodPicker}
-        >
+        <CardHeader to={`/chart/top/albums?period=${period}`} isOffset right={periodPicker}>
           {header}
         </CardHeader>
         <p className="ml-6 mt-6">Nothing to show</p>
@@ -76,11 +58,7 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
 
   return (
     <div className="w-full">
-      <CardHeader
-        to={`/chart/top/albums?period=${period}`}
-        isOffset
-        right={periodPicker}
-      >
+      <CardHeader to={`/chart/top/albums?period=${period}`} isOffset right={periodPicker}>
         {header}
       </CardHeader>
       <div className="w-full card">
@@ -134,23 +112,16 @@ export default function TopAlbumsCard({ period, onPeriodChange }: Props) {
             <div>
               <ArtistLinks
                 artists={
-                  data.items[0]?.item.artists
-                    ? [data.items[0]?.item.artists[0]]
-                    : [{ id: 0, name: "Unknown Artist" }]
+                  data.items[0]?.item.artists ? [data.items[0]?.item.artists[0]] : [{ id: 0, name: "Unknown Artist" }]
                 }
               />
-              <div className="color-fg-secondary">
-                {formatPlays(data.items[0]?.item.listen_count ?? 0)}
-              </div>
+              <div className="color-fg-secondary">{formatPlays(data.items[0]?.item.listen_count ?? 0)}</div>
             </div>
           </div>
         </div>
         <div className="flex flex-col items-start">
           {data.items.slice(1).map((i) => (
-            <div
-              className="px-6 pb-6"
-              key={`top_albums_card_${i.rank}_${i.item.title}`}
-            >
+            <div className="px-6 pb-6" key={`top_albums_card_${i.rank}_${i.item.title}`}>
               <MediaItem
                 image={i.item.image}
                 size="md"

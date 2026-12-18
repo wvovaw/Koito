@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+
 import Image from "./primitives/Image";
 
 interface Props {

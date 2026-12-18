@@ -1,5 +1,7 @@
 import type { Ranked } from "api/api";
+
 import { formatPlays } from "~/utils/utils";
+
 import Image from "../primitives/Image";
 
 type TopItemProps<T> = {
@@ -21,10 +23,7 @@ export function RewindTopItem<
 
   if (!top) return null;
 
-  const titlesizeclass =
-    getLabel(top.item).length > 28
-      ? "text-xl lg:text-2xl"
-      : "text-2xl lg:text-4xl";
+  const titlesizeclass = getLabel(top.item).length > 28 ? "text-xl lg:text-2xl" : "text-2xl lg:text-4xl";
 
   // const titlesizeclass = true ? "text-xl lg:text-2xl" : "text-2xl lg:text-4xl";
 
@@ -39,16 +38,10 @@ export function RewindTopItem<
 
         <div className="flex items-center gap-2">
           <div className="flex flex-col items-start mb-2">
-            <h5
-              className={`${titlesizeclass} font-semibold mb-2 mt-2 max-w-100 wrap-normal`}
-            >
-              {getLabel(top.item)}
-            </h5>
+            <h5 className={`${titlesizeclass} font-semibold mb-2 mt-2 max-w-100 wrap-normal`}>{getLabel(top.item)}</h5>
             <span className="text-(--color-fg-secondary) -mt-2 text-sm">
               {formatPlays(top.item.listen_count)}
-              {includeTime
-                ? ` (${Math.floor(top.item.time_listened / 60)} minutes)`
-                : ``}
+              {includeTime ? ` (${Math.floor(top.item.time_listened / 60)} minutes)` : ``}
             </span>
           </div>
         </div>
@@ -58,9 +51,7 @@ export function RewindTopItem<
             {getLabel(e.item)}
             <span className="text-(--color-fg-secondary)">
               {` - ${formatPlays(e.item.listen_count)}`}
-              {includeTime
-                ? ` (${Math.floor(e.item.time_listened / 60)} minutes)`
-                : ``}
+              {includeTime ? ` (${Math.floor(e.item.time_listened / 60)} minutes)` : ``}
             </span>
           </div>
         ))}

@@ -1,8 +1,10 @@
 import { Settings2 } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { useAppContext } from "~/providers/AppProvider";
+
 import SettingsModal from "../modals/SettingsModal";
 import SidebarItem from "./SidebarItem";
-import { useEffect, useState } from "react";
-import { useAppContext } from "~/providers/AppProvider";
 
 interface Props {
   size: number;
@@ -17,9 +19,7 @@ export default function SidebarSettings({ size }: Props) {
       const active = document.activeElement;
       const isTyping =
         active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          (active as HTMLElement).isContentEditable);
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || (active as HTMLElement).isContentEditable);
 
       if (!isTyping && e.key === "\\") {
         e.preventDefault();
@@ -40,9 +40,7 @@ export default function SidebarSettings({ size }: Props) {
       modal={<SettingsModal open={open} setOpen={setOpen} />}
     >
       <Settings2 size={size} />
-      {updateAvailable && (
-        <div className="h-1.5 w-1.5 rounded-full bg-(--color-info) absolute top-1 right-1" />
-      )}
+      {updateAvailable && <div className="h-1.5 w-1.5 rounded-full bg-(--color-info) absolute top-1 right-1" />}
     </SidebarItem>
   );
 }

@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Earth, History, Home } from "lucide-react";
-import SidebarSearch from "./SidebarSearch";
+
 import SidebarItem from "./SidebarItem";
+import SidebarSearch from "./SidebarSearch";
 import SidebarSettings from "./SidebarSettings";
 
 export default function Sidebar() {
@@ -38,42 +39,18 @@ export default function Sidebar() {
       <div className="flex gap-4 sm:flex-col">
         <SidebarSearch size={iconSize} />
         <div className="hidden sm:flex"></div>
-        <SidebarItem
-          space={10}
-          to="/"
-          name="Home"
-          onClick={() => {}}
-          modal={<></>}
-        >
+        <SidebarItem space={10} to="/" name="Home" onClick={() => {}} modal={<></>}>
           <Home size={iconSize} />
         </SidebarItem>
-        <SidebarItem
-          space={10}
-          to="/world-map"
-          name="World map"
-          onClick={() => {}}
-          modal={<></>}
-        >
+        <SidebarItem space={10} to="/world-map" name="World map" onClick={() => {}} modal={<></>}>
           <Earth size={iconSize} />
         </SidebarItem>
-        <SidebarItem
-          space={10}
-          to="/rewind"
-          name="Rewind"
-          onClick={() => {}}
-          modal={<></>}
-        >
+        <SidebarItem space={10} to="/rewind" name="Rewind" onClick={() => {}} modal={<></>}>
           <History size={iconSize} />
         </SidebarItem>
       </div>
       <div className="flex gap-4 sm:flex-col">
-        <SidebarItem
-          space={10}
-          to="/redirects"
-          name="Redirects"
-          onClick={() => {}}
-          modal={<></>}
-        >
+        <SidebarItem space={10} to="/redirects" name="Redirects" onClick={() => {}} modal={<></>}>
           <ArrowLeftRight size={iconSize} />
         </SidebarItem>
         <SidebarSettings size={iconSize} />

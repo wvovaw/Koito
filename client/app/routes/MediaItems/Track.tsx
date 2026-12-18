@@ -1,6 +1,8 @@
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { mergeTracks, type Album, type Artist, type Track } from "api/api";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+
 import LastPlayed from "~/components/LastPlayed";
+
 import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
@@ -21,7 +23,6 @@ export async function clientLoader({ params }: LoaderFunctionArgs) {
 
 export default function Track() {
   const { track, album } = useLoaderData();
-  const period = "all_time";
 
   return (
     <MediaLayout
@@ -54,9 +55,7 @@ export default function Track() {
               {track.artists.map((artist: Artist, i: number) => (
                 <span key={artist.id}>
                   {i > 0 && i !== track.artists.length - 1 && ", "}
-                  {i === track.artists.length - 1 && track.artists.length > 1
-                    ? " and "
-                    : ""}
+                  {i === track.artists.length - 1 && track.artists.length > 1 ? " and " : ""}
                   <Link className="hover:underline" to={`/artist/${artist.id}`}>
                     {artist.name}
                   </Link>

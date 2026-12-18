@@ -1,19 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  type PaginatedResponse,
-  type Ranked,
-  type Artist,
-} from "api/api";
+import { apiFetch, type PaginatedResponse, type Ranked, type Artist } from "api/api";
 import { Link } from "react-router";
+
 import TopItemList from "./TopItemList";
 
 interface Props {
   limit: number;
   period: string;
   startIndex?: number;
-  artistId?: Number;
-  albumId?: Number;
+  artistId?: number;
+  albumId?: number;
 }
 
 const getTopArtists = (args: { limit: number; period: string; page: number }) =>

@@ -1,14 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { createApiKey, deleteApiKey, getApiKeys, type ApiKey } from "api/api";
-import { AsyncButton } from "../AsyncButton";
-import { useEffect, useRef, useState } from "react";
 import { Copy, Trash } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
 type CopiedState = {
   x: number;
   y: number;
   visible: boolean;
+};
+
+const fallbackCopy = (text: string) => {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed"; // prevent scroll to bottom
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  try {
+    document.execCommand("copy");
+  } catch (e) {
+    console.error("Fallback: Copy failed", e);
+  }
+  document.body.removeChild(textarea);
 };
 
 export default function ApiKeysModal() {
@@ -61,9 +77,7 @@ export default function ApiKeysModal() {
       fallbackCopy(text);
     }
 
-    const parentRect = (
-      e.currentTarget.closest(".relative") as HTMLElement
-    ).getBoundingClientRect();
+    const parentRect = (e.currentTarget.closest(".relative") as HTMLElement).getBoundingClientRect();
     const buttonRect = e.currentTarget.getBoundingClientRect();
 
     setCopied({
@@ -73,21 +87,6 @@ export default function ApiKeysModal() {
     });
 
     setTimeout(() => setCopied(null), 1500);
-  };
-
-  const fallbackCopy = (text: string) => {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.style.position = "fixed"; // prevent scroll to bottom
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    try {
-      document.execCommand("copy");
-    } catch (err) {
-      console.error("Fallback: Copy failed", err);
-    }
-    document.body.removeChild(textarea);
   };
 
   const handleCreateApiKey = () => {
@@ -102,7 +101,7 @@ export default function ApiKeysModal() {
         setDisplayData([r, ...displayData]);
         setInput("");
       })
-      .catch((err) => setError(err.message));
+      .catch((e) => setError(e.message));
     setLoading(false);
   };
 
@@ -113,7 +112,7 @@ export default function ApiKeysModal() {
       if (r.ok) {
         setDisplayData(displayData.filter((v) => v.id != id));
       } else {
-        r.json().then((r) => setError(r.error));
+        r.json().then((body) => setError(body.error));
       }
     });
     setLoading(false);
@@ -124,7 +123,7 @@ export default function ApiKeysModal() {
       <SubHeader>API Keys</SubHeader>
       <div className="flex flex-col gap-4 relative">
         {displayData.map((v) => (
-          <div className="flex gap-2">
+          <div className="flex gap-2" key={v.key}>
             <div
               key={v.key}
               ref={(el) => {
@@ -137,22 +136,12 @@ export default function ApiKeysModal() {
               style={{ whiteSpace: "nowrap" }}
               title={v.key} // optional tooltip
             >
-              {expandedKey === v.key
-                ? v.key
-                : `${v.key.slice(0, 8)}... ${v.label}`}
+              {expandedKey === v.key ? v.key : `${v.key.slice(0, 8)}... ${v.label}`}
             </div>
-            <button
-              onClick={(e) => handleCopy(e, v.key)}
-              className="large-button px-5 rounded-md"
-            >
+            <button onClick={(e) => handleCopy(e, v.key)} className="large-button px-5 rounded-md">
               <Copy size={16} />
             </button>
-            <AsyncButton
-              loading={loading}
-              onClick={() => handleDeleteApiKey(v.id)}
-              confirm
-              danger
-            >
+            <AsyncButton loading={loading} onClick={() => handleDeleteApiKey(v.id)} confirm danger>
               <Trash size={16} />
             </AsyncButton>
           </div>

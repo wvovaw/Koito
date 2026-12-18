@@ -1,14 +1,13 @@
-import { useState } from "react";
-import { Modal } from "./Modal";
-import type {
-  MergeFunc,
-  MergeSearchCleanerFunc,
-} from "~/routes/MediaItems/MediaLayout";
-import { useNavigate } from "react-router";
 import { ArrowLeftRight } from "lucide-react";
-import SubHeader from "../primitives/SubHeader";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+
+import type { MergeFunc, MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
+
 import { AsyncButton } from "../AsyncButton";
 import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
+import SubHeader from "../primitives/SubHeader";
+import { Modal } from "./Modal";
 
 interface Props {
   open: boolean;
@@ -70,8 +69,7 @@ export default function MergeModal(props: Props) {
     try {
       const r = await props.mergeFunc(from.id, to.id, {
         replaceImage,
-        createRedirect:
-          props.type.toLowerCase() === "track" ? createRedirect : false,
+        createRedirect: props.type.toLowerCase() === "track" ? createRedirect : false,
       });
       setLoading(false);
       if (!r.ok) {
@@ -112,9 +110,7 @@ export default function MergeModal(props: Props) {
       <SubHeader>Merge {props.type}s</SubHeader>
       <div className="flex flex-col items-center">
         <p className="mt-5 mb-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-center">
-          <strong className={mergeOrderReversed ? "order-3" : "order-1"}>
-            {props.currentTitle}
-          </strong>
+          <strong className={mergeOrderReversed ? "order-3" : "order-1"}>{props.currentTitle}</strong>
           <span className="order-2">will be merged into</span>
           {combobox}
         </p>
@@ -135,18 +131,12 @@ export default function MergeModal(props: Props) {
                 className="large-button flex items-center hover:cursor-pointer"
                 style={{
                   padding: "0.8rem 0.9rem",
-                  background: mergeOrderReversed
-                    ? "var(--color-bg-tertiary)"
-                    : undefined,
+                  background: mergeOrderReversed ? "var(--color-bg-tertiary)" : undefined,
                 }}
               >
                 <ArrowLeftRight size={18} />
               </button>
-              <AsyncButton
-                onClick={doMerge}
-                loading={loading}
-                disabled={mergeTarget.id === 0}
-              >
+              <AsyncButton onClick={doMerge} loading={loading} disabled={mergeTarget.id === 0}>
                 Merge Items
               </AsyncButton>
             </div>
@@ -160,13 +150,10 @@ export default function MergeModal(props: Props) {
                 checked={createRedirect}
                 onChange={() => setCreateRedirect(!createRedirect)}
               />
-              <label htmlFor="create-redirect">
-                Redirect future scrobbles to the kept track
-              </label>
+              <label htmlFor="create-redirect">Redirect future scrobbles to the kept track</label>
             </div>
           )}
-          {(props.type.toLowerCase() === "album" ||
-            props.type.toLowerCase() === "artist") && (
+          {(props.type.toLowerCase() === "album" || props.type.toLowerCase() === "artist") && (
             <div className="flex items-center gap-2 mt-3">
               <input
                 type="checkbox"

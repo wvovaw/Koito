@@ -1,5 +1,6 @@
 import { login } from "api/api";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
@@ -18,7 +19,7 @@ export default function LoginForm() {
           if (r.status >= 200 && r.status < 300) {
             window.location.reload();
           } else {
-            r.json().then((r) => setError(r.error));
+            r.json().then((body) => setError(body.error));
           }
         })
         .catch((err) => setError(err));
@@ -33,14 +34,10 @@ export default function LoginForm() {
       <SubHeader>Log In</SubHeader>
       <div className="flex flex-col items-center gap-4 w-full">
         <p>
-          Logging in gives you access to <strong>admin tools</strong>, such as
-          updating images, merging items, deleting items, and more.
+          Logging in gives you access to <strong>admin tools</strong>, such as updating images, merging items, deleting
+          items, and more.
         </p>
-        <form
-          action="#"
-          className="flex flex-col items-center gap-4 w-3/4"
-          onSubmit={(e) => e.preventDefault()}
-        >
+        <form action="#" className="flex flex-col items-center gap-4 w-3/4" onSubmit={(e) => e.preventDefault()}>
           <input
             name="koito-username"
             type="text"
@@ -56,12 +53,7 @@ export default function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex gap-2 items-center">
-            <input
-              type="checkbox"
-              name="koito-remember"
-              id="koito-remember"
-              onChange={() => setRemember(!remember)}
-            />
+            <input type="checkbox" name="koito-remember" id="koito-remember" onChange={() => setRemember(!remember)} />
             <label htmlFor="kotio-remember">Remember me</label>
           </div>
           <AsyncButton loading={loading} onClick={loginHandler}>

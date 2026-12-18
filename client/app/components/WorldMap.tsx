@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+
 import { getMapCountries, MAP_VIEW_BOX } from "~/utils/worldMap";
 
 interface Props {
@@ -27,25 +28,16 @@ function fillOpacityFor(count: number, max: number): number {
 
 export default function WorldMap({ counts, selected, onSelect }: Props) {
   const countries = useMemo(() => getMapCountries(), []);
-  const maxCount = useMemo(
-    () => Math.max(0, ...Object.values(counts)),
-    [counts],
-  );
+  const maxCount = useMemo(() => Math.max(0, ...Object.values(counts)), [counts]);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
 
   return (
     <div className="relative w-full">
-      <svg
-        viewBox={MAP_VIEW_BOX}
-        className="w-full h-auto"
-        aria-label="World map"
-      >
+      <svg viewBox={MAP_VIEW_BOX} className="w-full h-auto" aria-label="World map">
         {countries.map((country) => {
           const count = counts[country.code] ?? 0;
           const hasArtists = count > 0;
-          const fillOpacity = hasArtists
-            ? fillOpacityFor(count, maxCount)
-            : undefined;
+          const fillOpacity = hasArtists ? fillOpacityFor(count, maxCount) : undefined;
           const isSelected = selected?.toUpperCase() === country.code;
           const label = `${country.name} — ${artistCountLabel(count)}`;
 
@@ -57,11 +49,7 @@ export default function WorldMap({ counts, selected, onSelect }: Props) {
             <path
               key={country.code}
               d={country.path}
-              fill={
-                hasArtists
-                  ? "var(--color-primary)"
-                  : "var(--color-bg-tertiary)"
-              }
+              fill={hasArtists ? "var(--color-primary)" : "var(--color-bg-tertiary)"}
               fillOpacity={fillOpacity}
               stroke={isSelected ? "var(--color-fg)" : "var(--color-bg)"}
               strokeWidth={isSelected ? 1.5 : 0.5}

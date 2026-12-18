@@ -1,17 +1,9 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  type ListenActivityResponse,
-} from "api/api";
+import { apiFetch, type ListenActivityResponse } from "api/api";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+
 import { formatPlays } from "~/utils/utils";
+
 import CardHeader from "./primitives/CardHeader";
 
 interface Props {
@@ -69,13 +61,7 @@ function useContainerWidth() {
   return [setNode, width] as const;
 }
 
-export default function ActivityGrid({
-  month = 0,
-  year = 0,
-  artistId = 0,
-  albumId = 0,
-  trackId = 0,
-}: Props) {
+export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumId = 0, trackId = 0 }: Props) {
   const args = {
     step: "day",
     range: NUM_WEEKS * 7,
@@ -125,9 +111,7 @@ export default function ActivityGrid({
   today.setHours(0, 0, 0, 0);
   const daysSinceMonday = (today.getDay() + (7 - firstDay)) % 7; // Mon=0 … Sun=6
   const gridStart = new Date(today);
-  gridStart.setDate(
-    gridStart.getDate() - daysSinceMonday - (NUM_WEEKS - 1) * 7,
-  );
+  gridStart.setDate(gridStart.getDate() - daysSinceMonday - (NUM_WEEKS - 1) * 7);
 
   const allCells: ActivityCell[] = [];
   for (let col = 0; col < NUM_WEEKS; col++) {
@@ -140,32 +124,24 @@ export default function ActivityGrid({
     }
   }
 
-  const isCompact =
-    containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH;
+  const isCompact = containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH;
   // remove 10 oldest weeks so cells stay readable in narrow containers
   const cells = isCompact ? allCells.slice(10 * 7) : allCells;
 
   const maxListens = cells.reduce((max, c) => Math.max(max, c.listens), 0);
   const safeShownIdx =
-    (hoverIdx ?? activeIdx) !== null && (hoverIdx ?? activeIdx)! < cells.length
-      ? (hoverIdx ?? activeIdx)
-      : null;
+    (hoverIdx ?? activeIdx) !== null && (hoverIdx ?? activeIdx)! < cells.length ? (hoverIdx ?? activeIdx) : null;
   const shownCell = safeShownIdx !== null ? cells[safeShownIdx] : undefined;
 
   useLayoutEffect(() => {
     if (safeShownIdx === null) return;
     const wrap = gridWrapRef.current;
-    const cellEl = wrap?.querySelector<HTMLElement>(
-      `[data-activity-index="${safeShownIdx}"]`,
-    );
+    const cellEl = wrap?.querySelector<HTMLElement>(`[data-activity-index="${safeShownIdx}"]`);
     if (!wrap || !cellEl) return;
     const rawX = cellEl.offsetLeft + cellEl.offsetWidth / 2;
     const half = 72;
     const wrapWidth = wrap.clientWidth;
-    const x =
-      wrapWidth > half * 2
-        ? Math.min(Math.max(rawX, half), wrapWidth - half)
-        : wrapWidth / 2;
+    const x = wrapWidth > half * 2 ? Math.min(Math.max(rawX, half), wrapWidth - half) : wrapWidth / 2;
     const below = cellEl.offsetTop < 40;
     setTooltipPos({
       x,
@@ -189,9 +165,7 @@ export default function ActivityGrid({
   const CELL_RADIUS = "rounded-[2px]";
   const weeksCount = cells.length / 7;
   const DAY_LABELS =
-    firstDay == 1
-      ? ["Mon", "", "Wed", "", "Fri", "", "Sun"]
-      : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
+    firstDay == 1 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"] : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 
   const daysWithListens = cells.filter((c) => c.listens > 0).length;
   const totalPlays = cells.reduce((sum, c) => sum + c.listens, 0);
@@ -204,13 +178,9 @@ export default function ActivityGrid({
       ? `No listens in the last ${weeksCount} weeks. Use arrow keys to explore days.`
       : `${daysWithListens} ${daysWithListens === 1 ? "day" : "days"} with listens, ${totalPlays} total plays. Busiest day: ${busiest.date.toLocaleDateString()} with ${formatPlays(busiest.listens)}. Use arrow keys to explore days.`;
 
-  const gridWidth = Math.max(
-    0,
-    containerWidth - (containerWidth >= 640 ? 56 : 32),
-  );
+  const gridWidth = Math.max(0, containerWidth - (containerWidth >= 640 ? 56 : 32));
   const dayColWidth = containerWidth >= 640 ? 24 : 20;
-  const colPitch =
-    weeksCount > 0 ? (gridWidth - dayColWidth) / weeksCount : 0;
+  const colPitch = weeksCount > 0 ? (gridWidth - dayColWidth) / weeksCount : 0;
   let lastLabelCol = -1;
   let prevMonth = -1;
   const monthLabels: { col: number; label: string }[] = [];
@@ -234,19 +204,11 @@ export default function ActivityGrid({
       setHoverIdx(null);
       return;
     }
-    if (
-      e.key !== "ArrowLeft" &&
-      e.key !== "ArrowRight" &&
-      e.key !== "ArrowUp" &&
-      e.key !== "ArrowDown"
-    ) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowDown") {
       return;
     }
     e.preventDefault();
-    const current =
-      activeIdx !== null && activeIdx < cells.length
-        ? activeIdx
-        : defaultActiveIdx;
+    const current = activeIdx !== null && activeIdx < cells.length ? activeIdx : defaultActiveIdx;
     let next = current;
     if (e.key === "ArrowLeft") next = current - 7;
     else if (e.key === "ArrowRight") next = current + 7;
@@ -259,15 +221,10 @@ export default function ActivityGrid({
     setActiveIdx(next);
   };
 
-  const legendSteps = [1, 2, 3, 4, 5].map((i) =>
-    getBlendAmount((maxListens * i) / 5, maxListens),
-  );
+  const legendSteps = [1, 2, 3, 4, 5].map((i) => getBlendAmount((maxListens * i) / 5, maxListens));
 
   return (
-    <div
-      ref={containerRef}
-      className="flex flex-col items-start w-full max-w-[550px]"
-    >
+    <div ref={containerRef} className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{header}</CardHeader>
       <div className="flex flex-col w-full min-w-0 items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div ref={gridWrapRef} className="relative flex flex-col gap-1 w-full">
@@ -278,10 +235,7 @@ export default function ActivityGrid({
               gridTemplateColumns: `auto repeat(${weeksCount}, minmax(0, 1fr))`,
             }}
           >
-            <div
-              style={{ gridColumn: 1, gridRow: 1 }}
-              className="w-5 sm:w-6 h-[10px]"
-            />
+            <div style={{ gridColumn: 1, gridRow: 1 }} className="w-5 sm:w-6 h-[10px]" />
             {monthLabels.map(({ col, label }) => (
               <div
                 key={`${col}-${label}`}
@@ -317,12 +271,7 @@ export default function ActivityGrid({
             }}
           >
             {DAY_LABELS.map((label, i) => (
-              <div
-                key={i}
-                aria-hidden="true"
-                style={{ gridColumn: 1, gridRow: i + 1 }}
-                className="relative w-5 sm:w-6"
-              >
+              <div key={i} aria-hidden="true" style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
                 <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-(--color-fg-secondary)">
                   {label}
                 </span>
@@ -350,14 +299,8 @@ export default function ActivityGrid({
                   <div
                     style={{
                       display: "block",
-                      background:
-                        cell.listens > 0
-                          ? "var(--color-primary)"
-                          : "var(--color-bg-secondary)",
-                      opacity:
-                        cell.listens > 0
-                          ? getBlendAmount(cell.listens, maxListens)
-                          : 1,
+                      background: cell.listens > 0 ? "var(--color-primary)" : "var(--color-bg-secondary)",
+                      opacity: cell.listens > 0 ? getBlendAmount(cell.listens, maxListens) : 1,
                     }}
                     className={`w-full aspect-square ${CELL_RADIUS}`}
                   />
@@ -373,20 +316,16 @@ export default function ActivityGrid({
               style={{
                 left: tooltipPos.x,
                 top: tooltipPos.y,
-                transform: tooltipPos.below
-                  ? "translate(-50%, 8px)"
-                  : "translate(-50%, calc(-100% - 8px))",
+                transform: tooltipPos.below ? "translate(-50%, 8px)" : "translate(-50%, calc(-100% - 8px))",
               }}
             >
-              {shownCell.date.toLocaleDateString()} ·{" "}
-              {formatPlays(shownCell.listens)}
+              {shownCell.date.toLocaleDateString()} · {formatPlays(shownCell.listens)}
             </div>
           )}
         </div>
         <div className="flex justify-around w-full">
           <div className="text-[11px] color-fg-secondary">
-            Streak ·{" "}
-            <span className="text-(--color-primary)">{data.streak}</span>
+            Streak · <span className="text-(--color-primary)">{data.streak}</span>
           </div>
           <div className="flex items-center gap-2 text-[11px] color-fg-secondary">
             <div>Less</div>
@@ -417,15 +356,10 @@ function ActivityGridSkeleton() {
   const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
 
   const [containerRef, containerWidth] = useContainerWidth();
-  const weeks =
-    NUM_WEEKS -
-    (containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH ? 10 : 0);
+  const weeks = NUM_WEEKS - (containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH ? 10 : 0);
 
   return (
-    <div
-      ref={containerRef}
-      className="flex flex-col items-start w-full max-w-[550px]"
-    >
+    <div ref={containerRef} className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{header}</CardHeader>
       <div className="flex flex-col w-full min-w-0 items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5">
         <div className="flex flex-col gap-1 w-full">
@@ -435,14 +369,8 @@ function ActivityGridSkeleton() {
               gridTemplateColumns: `auto repeat(${weeks}, minmax(0, 1fr))`,
             }}
           >
-            <div
-              style={{ gridColumn: 1, gridRow: 1 }}
-              className="w-5 sm:w-6 h-[10px]"
-            />
-            <div
-              style={{ gridColumn: "2 / -1", gridRow: 1 }}
-              className="h-[10px]"
-            />
+            <div style={{ gridColumn: 1, gridRow: 1 }} className="w-5 sm:w-6 h-[10px]" />
+            <div style={{ gridColumn: "2 / -1", gridRow: 1 }} className="h-[10px]" />
           </div>
           <div
             className={`grid w-full ${CELL_GAP}`}
@@ -451,11 +379,7 @@ function ActivityGridSkeleton() {
             }}
           >
             {DAY_LABELS.map((label, i) => (
-              <div
-                key={i}
-                style={{ gridColumn: 1, gridRow: i + 1 }}
-                className="relative w-5 sm:w-6"
-              >
+              <div key={i} style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
                 <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-(--color-fg-secondary)">
                   {label}
                 </span>
@@ -479,10 +403,7 @@ function ActivityGridSkeleton() {
             <div className="w-8 h-3 bg animate-pulse rounded-(--border-radius)" />
             <div className="grid grid-cols-5 gap-1">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg animate-pulse`}
-                />
+                <div key={i} className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg animate-pulse`} />
               ))}
             </div>
             <div className="w-8 h-3 bg animate-pulse rounded-(--border-radius)" />

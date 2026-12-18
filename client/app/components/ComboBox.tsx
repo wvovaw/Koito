@@ -1,6 +1,6 @@
-import { useDeferredValue, useEffect, useState } from "react";
 import { search, type SearchResponse } from "api/api";
 import { useCombobox } from "downshift";
+import { useDeferredValue, useEffect, useState } from "react";
 
 interface Props {
   onSelection: (selection: any) => void;
@@ -21,22 +21,21 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
     }
   }, [deferredQuery]);
 
-  const { isOpen, getMenuProps, getInputProps, getItemProps, selectedItem } =
-    useCombobox({
-      items: data,
-      itemToString(item) {
-        return item ? item.title || item.name : "";
-      },
-      onInputValueChange: ({ inputValue }) => {
-        setQuery(inputValue);
-      },
-      onSelectedItemChange: ({ selectedItem: newSelectedItem }) => {
-        if (newSelectedItem) {
-          setQuery(newSelectedItem.name);
-          onSelection(selectedItem);
-        }
-      },
-    });
+  const { isOpen, getMenuProps, getInputProps, getItemProps, selectedItem } = useCombobox({
+    items: data,
+    itemToString(item) {
+      return item ? item.title || item.name : "";
+    },
+    onInputValueChange: ({ inputValue }) => {
+      setQuery(inputValue);
+    },
+    onSelectedItemChange: ({ selectedItem: newSelectedItem }) => {
+      if (newSelectedItem) {
+        setQuery(newSelectedItem.name);
+        onSelection(selectedItem);
+      }
+    },
+  });
 
   return (
     <div className="flex-grow">
@@ -46,12 +45,7 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
         placeholder="Add an artist"
         className="mx-auto fg bg rounded-md p-3 w-full"
       />
-      <ul
-        {...getMenuProps()}
-        className={`bg rounded-b-md p-3 absolute ${
-          !(isOpen && data.length) && "hidden"
-        }`}
-      >
+      <ul {...getMenuProps()} className={`bg rounded-b-md p-3 absolute ${!(isOpen && data.length) && "hidden"}`}>
         {isOpen &&
           data &&
           data.map((item, index) => (

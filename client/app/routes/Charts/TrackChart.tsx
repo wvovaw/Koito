@@ -1,16 +1,16 @@
-import TopItemList from "~/components/TopItemList";
-import ChartLayout from "./ChartLayout";
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { type Track, type PaginatedResponse, type Ranked } from "api/api";
+import { useLoaderData, type LoaderFunctionArgs } from "react-router";
+
+import TopItemList from "~/components/TopItemList";
+
+import ChartLayout from "./ChartLayout";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const page = url.searchParams.get("page") || "0";
   url.searchParams.set("page", page);
 
-  const res = await fetch(
-    `/apis/web/v1/top/tracks?${url.searchParams.toString()}`,
-  );
+  const res = await fetch(`/apis/web/v1/top/tracks?${url.searchParams.toString()}`);
   if (!res.ok) {
     throw new Response("Failed to load top tracks", { status: 500 });
   }
@@ -35,31 +35,16 @@ export default function TrackChart() {
             <button className="default" onClick={onPrev} disabled={page <= 1}>
               Prev
             </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
+            <button className="default" onClick={onNext} disabled={!data.has_next_page}>
               Next
             </button>
           </div>
-          <TopItemList
-            ranked
-            separators
-            data={data}
-            className="w-full"
-            type="track"
-            slug=""
-          />
+          <TopItemList ranked separators data={data} className="w-full" type="track" slug="" />
           <div className="flex gap-15 mx-auto">
             <button className="default" onClick={onPrev} disabled={page <= 1}>
               Prev
             </button>
-            <button
-              className="default"
-              onClick={onNext}
-              disabled={!data.has_next_page}
-            >
+            <button className="default" onClick={onNext} disabled={!data.has_next_page}>
               Next
             </button>
           </div>

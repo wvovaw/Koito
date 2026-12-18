@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
-import Image from "./Image";
-import { Link } from "react-router";
 import type { ImageList } from "api/api";
+
+import { type ReactNode } from "react";
+import { Link } from "react-router";
+
+import Image from "./Image";
 
 interface Props {
   image: ImageList;
@@ -27,12 +29,7 @@ const sizeToPx = (size: "sm" | "md" | "lg") => {
   }
 };
 
-const sizeToImage = (
-  size: "sm" | "md" | "lg",
-  img: ImageList,
-  alt: string,
-  lazy: boolean,
-): ReactNode => {
+const sizeToImage = (size: "sm" | "md" | "lg", img: ImageList, alt: string, lazy: boolean): ReactNode => {
   const px = sizeToPx(size); // 56, 90, 125
 
   let srcset = "";
@@ -53,58 +50,21 @@ const sizeToImage = (
       break;
   }
 
-  return (
-    <Image
-      src={img.medium}
-      size={px}
-      lazy={lazy}
-      alt={alt}
-      srcset={srcset}
-      sizes={sizes}
-    />
-  );
+  return <Image src={img.medium} size={px} lazy={lazy} alt={alt} srcset={srcset} sizes={sizes} />;
 };
 
-export default function MediaItem({
-  image,
-  size,
-  title,
-  link,
-  subtitle,
-  meta,
-  alt,
-  className,
-  alignTop,
-  lazy,
-}: Props) {
+export default function MediaItem({ image, size, title, link, subtitle, meta, alt, className, alignTop, lazy }: Props) {
   return (
-    <div
-      className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${
-        className ?? ""
-      }`}
-    >
+    <div className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${className ?? ""}`}>
       <Link to={link} style={{ minWidth: sizeToPx(size) }}>
         {sizeToImage(size, image, alt, lazy || false)}
       </Link>
-      <div
-        className="flex flex-col items-start"
-        style={alignTop ? { marginTop: 6 } : undefined}
-      >
+      <div className="flex flex-col items-start" style={alignTop ? { marginTop: 6 } : undefined}>
         <Link to={link} style={{ minWidth: sizeToPx(size) }}>
-          <div className="line-clamp-2 wrap-anywhere hover:text-(--color-fg-secondary)">
-            {title}
-          </div>
+          <div className="line-clamp-2 wrap-anywhere hover:text-(--color-fg-secondary)">{title}</div>
         </Link>
-        {subtitle !== undefined && (
-          <div className="text-[12px] sm:text-[14px] wrap-anywhere">
-            {subtitle}
-          </div>
-        )}
-        {meta !== undefined && (
-          <div className="color-fg-secondary text-[12px] sm:text-[14px]">
-            {meta}
-          </div>
-        )}
+        {subtitle !== undefined && <div className="text-[12px] sm:text-[14px] wrap-anywhere">{subtitle}</div>}
+        {meta !== undefined && <div className="color-fg-secondary text-[12px] sm:text-[14px]">{meta}</div>}
       </div>
     </div>
   );
@@ -119,47 +79,24 @@ interface SkeletonProps {
   alignTop?: boolean;
 }
 
-export function MediaItemSkeleton({
-  size,
-  subtitle,
-  meta,
-  className,
-  bgColor,
-  alignTop,
-}: SkeletonProps) {
+export function MediaItemSkeleton({ size, subtitle, meta, className, bgColor, alignTop }: SkeletonProps) {
   const px = sizeToPx(size);
   const titleW = size === "sm" ? 100 : size === "md" ? 140 : 180;
   const bgClass = bgColor || "bg-secondary";
 
   return (
-    <div
-      className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${
-        className ?? ""
-      }`}
-    >
+    <div className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${className ?? ""}`}>
       <div
         className={`rounded-(--border-radius) ${bgClass} animate-pulse shrink-0`}
         style={{ width: px, height: px }}
       />
-      <div
-        className="flex flex-col items-start gap-2"
-        style={alignTop ? { marginTop: 6 } : undefined}
-      >
-        <div
-          className={`h-4 ${bgClass} animate-pulse rounded-(--border-radius)`}
-          style={{ width: titleW }}
-        />
+      <div className="flex flex-col items-start gap-2" style={alignTop ? { marginTop: 6 } : undefined}>
+        <div className={`h-4 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW }} />
         {subtitle && (
-          <div
-            className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`}
-            style={{ width: titleW * 0.7 }}
-          />
+          <div className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW * 0.7 }} />
         )}
         {meta && (
-          <div
-            className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`}
-            style={{ width: titleW * 0.5 }}
-          />
+          <div className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW * 0.5 }} />
         )}
       </div>
     </div>

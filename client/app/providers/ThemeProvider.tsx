@@ -1,12 +1,8 @@
-import {
-  createContext,
-  useEffect,
-  useState,
-  useCallback,
-  type ReactNode,
-} from "react";
+import { createContext, useEffect, useState, useCallback, type ReactNode } from "react";
+
 import { type Theme, themes } from "~/styles/themes.css";
 import { themeVars } from "~/styles/vars.css";
+
 import { useAppContext } from "./AppProvider";
 
 interface ThemeContextValue {
@@ -43,7 +39,7 @@ function getStoredCustomTheme(): Theme | undefined {
   if (!themeStr) return undefined;
   try {
     const parsed = JSON.parse(themeStr);
-    const { name, ...theme } = parsed;
+    const { name: _name, ...theme } = parsed;
     return theme as Theme;
   } catch {
     return undefined;
@@ -54,11 +50,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   let defaultTheme = useAppContext().defaultTheme;
   let initialTheme = localStorage.getItem("theme") ?? defaultTheme;
   //keep a saved custom theme on reload instead of falling back to the default
-  const hasCustomTheme =
-    initialTheme === "custom" && getStoredCustomTheme() !== undefined;
-  const [themeName, setThemeName] = useState(
-    themes[initialTheme] || hasCustomTheme ? initialTheme : defaultTheme,
-  );
+  const hasCustomTheme = initialTheme === "custom" && getStoredCustomTheme() !== undefined;
+  const [themeName, setThemeName] = useState(themes[initialTheme] || hasCustomTheme ? initialTheme : defaultTheme);
   const [currentTheme, setCurrentTheme] = useState<Theme>(() => {
     if (initialTheme === "custom") {
       const customTheme = getStoredCustomTheme();

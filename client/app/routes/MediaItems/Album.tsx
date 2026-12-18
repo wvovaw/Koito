@@ -1,7 +1,9 @@
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
-import TopTracks from "~/components/TopTracks";
 import { mergeAlbums, type Album } from "api/api";
+import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+
 import LastPlayed from "~/components/LastPlayed";
+import TopTracks from "~/components/TopTracks";
+
 import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
@@ -49,10 +51,7 @@ export default function Album() {
               By{" "}
               {
                 <span key={album.artists[0].id}>
-                  <Link
-                    className="hover:underline"
-                    to={`/artist/${album.artists[0].id}`}
-                  >
+                  <Link className="hover:underline" to={`/artist/${album.artists[0].id}`}>
                     {album.artists[0].name}
                   </Link>
                 </span>
@@ -73,12 +72,7 @@ export default function Album() {
             className="max-w-[750px] lg:max-w-[450px]"
           />
           <div className="min-w-[350px] flex-1">
-            <LastPlayed
-              limit={11}
-              albumId={album.id}
-              showNowPlaying
-              showSeeMore
-            />
+            <LastPlayed limit={11} albumId={album.id} showNowPlaying showSeeMore />
           </div>
         </div>
       </div>

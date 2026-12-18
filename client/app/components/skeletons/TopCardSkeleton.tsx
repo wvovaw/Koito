@@ -7,11 +7,7 @@ interface TopCardSkeletonProps {
   right?: React.ReactNode;
 }
 
-export function TopCardSkeleton({
-  header,
-  numItems = 5,
-  right,
-}: TopCardSkeletonProps) {
+export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeletonProps) {
   return (
     <div className="w-full">
       <CardHeader isOffset right={right}>

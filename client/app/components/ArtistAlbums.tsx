@@ -1,13 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  apiFetch,
-  type PaginatedResponse,
-  type Ranked,
-  type Album,
-} from "api/api";
+import { apiFetch, type PaginatedResponse, type Ranked, type Album } from "api/api";
+
 import { formatPlays } from "~/utils/utils";
-import MediaItem from "./primitives/MediaItem";
+
 import CardHeader from "./primitives/CardHeader";
+import MediaItem from "./primitives/MediaItem";
 
 const getArtistAlbums = (artistId: number) =>
   apiFetch<PaginatedResponse<Ranked<Album>>>("/apis/web/v1/top/albums", {

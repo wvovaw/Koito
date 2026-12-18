@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, type Stats } from "api/api";
+
 import CardHeader from "./primitives/CardHeader";
 
-const getStats = (period: string) =>
-  apiFetch<Stats>("/apis/web/v1/stats", { period });
+const getStats = (period: string) => apiFetch<Stats>("/apis/web/v1/stats", { period });
 
 export default function AllTimeStats() {
   const { isPending, isError, data, error } = useQuery({
@@ -34,10 +34,7 @@ export default function AllTimeStats() {
       <div className="flex gap-6">
         <div>
           <div className="mt-6">
-            <span
-              className={numberClasses}
-              title={Math.floor(data.minutes_listened / 60) + " hours"}
-            >
+            <span className={numberClasses} title={Math.floor(data.minutes_listened / 60) + " hours"}>
               {data.minutes_listened}
             </span>{" "}
             Minutes
@@ -57,30 +54,19 @@ export default function AllTimeStats() {
         </div>
         <div>
           <div className="mt-6">
-            <span className={numberClasses}>{data.days_active}</span> Days
-            Active
+            <span className={numberClasses}>{data.days_active}</span> Days Active
           </div>
           <div>
-            <span className={numberClasses}>{data.longest_streak}</span> Longest
-            Streak
+            <span className={numberClasses}>{data.longest_streak}</span> Longest Streak
           </div>
           <div>
-            <span className={numberClasses}>
-              {data.avg_daily_plays.toFixed(1)}
-            </span>{" "}
-            Avg. Daily Plays
+            <span className={numberClasses}>{data.avg_daily_plays.toFixed(1)}</span> Avg. Daily Plays
           </div>
           <div>
-            <span className={numberClasses}>
-              {data.tracks_per_artist.toFixed(1)}
-            </span>{" "}
-            Avg. Tracks / Artist
+            <span className={numberClasses}>{data.tracks_per_artist.toFixed(1)}</span> Avg. Tracks / Artist
           </div>
           <div>
-            <span className={numberClasses}>
-              {data.albums_per_artist.toFixed(1)}
-            </span>{" "}
-            Avg. Albums / Artist
+            <span className={numberClasses}>{data.albums_per_artist.toFixed(1)}</span> Avg. Albums / Artist
           </div>
         </div>
       </div>
@@ -97,28 +83,16 @@ export function AllTimeStatsSkeleton() {
         <div className="mt-6 flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
-              <div
-                className="h-5 bg-secondary animate-pulse rounded-(--border-radius)"
-                style={{ width: 40 }}
-              />
-              <div
-                className="h-3 bg-secondary animate-pulse rounded-(--border-radius)"
-                style={{ width: w }}
-              />
+              <div className="h-5 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: 40 }} />
+              <div className="h-3 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: w }} />
             </div>
           ))}
         </div>
         <div className="mt-6 flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
-              <div
-                className="h-5 bg-secondary animate-pulse rounded-(--border-radius)"
-                style={{ width: 40 }}
-              />
-              <div
-                className="h-3 bg-secondary animate-pulse rounded-(--border-radius)"
-                style={{ width: w }}
-              />
+              <div className="h-5 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: 40 }} />
+              <div className="h-3 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: w }} />
             </div>
           ))}
         </div>
