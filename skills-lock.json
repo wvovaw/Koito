@@ -1,0 +1,159 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "frontend-react-router-best-practices": {
+      "commit": "40e21b46189d5c7de6610b68a25280af863f8775",
+      "computedHash": "05786a846e4e5f62418a3af3fe097f3a42dab1bb3d9ccc1999a82e4806b6dfe4",
+      "skillPath": "skills/frontend-react-router-best-practices/SKILL.md",
+      "source": "sergiodxa/agent-skills",
+      "sourceType": "github"
+    },
+    "golang-code-style": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "8013e3aeeb53e66e8dd52a1dd2d2f622ed59cde7426fad7f42c77de7fca424f8",
+      "skillPath": "skills/golang-code-style/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-context": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "b3d709c734ef05f0ad6a48719d64f2b942f1ae1ef11e5d77975201c95c2a06e0",
+      "skillPath": "skills/golang-context/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-database": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "d56ece0241eacc7a15cd3679300b80100d527c3a83d5b475f631bb8c7ddd8bff",
+      "skillPath": "skills/golang-database/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-design-patterns": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "d3e4f4be5506709261b6fa43eee3d52f968c37ca5d83f4408c43a1d1f9c0da86",
+      "skillPath": "skills/golang-design-patterns/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-error-handling": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "81f5c3fcd0324c4ed9b8ee50d3375b0f3074b0308ee9b5c0778d6cbf32bedf9c",
+      "skillPath": "skills/golang-error-handling/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-lint": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "a1aec81b2c6b8441dd8e5bba762ea1b679bd01cd88879730edc2404af0601503",
+      "skillPath": "skills/golang-lint/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-naming": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "81ff21a879a65ded0f26cd2f71edf913f07bcd4f4c4521b260875fd15df8fc94",
+      "skillPath": "skills/golang-naming/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-project-layout": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "bd8ad6f0fd05ba05a135af9eb766fdf7d838c33cb07aa4625bfd16a9fbe76903",
+      "skillPath": "skills/golang-project-layout/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-refactoring": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "afcb3185fb37cddc213ed99c4cd4bbb2459b78048de5b59503537e79ca220eb3",
+      "skillPath": "skills/golang-refactoring/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-security": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "050d04076da4c392e80620b26688de64aab74da46f486f1fc784fa8a2f3b0444",
+      "skillPath": "skills/golang-security/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-stretchr-testify": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "d3d9d426c156fba7e3c1c2271a1fa18aa26d148d9d90ff1f1a25d7de6db00c03",
+      "skillPath": "skills/golang-stretchr-testify/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-structs-interfaces": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "1620e9c6087f4dc3014c356a341f3458484d2f22783bb1ef4cf04d7b3c3484a0",
+      "skillPath": "skills/golang-structs-interfaces/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "golang-testing": {
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "computedHash": "adfaf95d45383e8e579de1770ea0f25d0729b3e94e0b003ea08d1646646f7247",
+      "skillPath": "skills/golang-testing/SKILL.md",
+      "source": "samber/cc-skills-golang",
+      "sourceType": "github"
+    },
+    "react-router": {
+      "commit": "0cdfce8f8ce17b8cacf7fdc5ce1cdb09d16237ea",
+      "computedHash": "06bbe1a320650078d6ad064c38ebe71589bde0775fe2d4417c38929a198c4d60",
+      "skillPath": ".agents/skills/react-router/SKILL.md",
+      "source": "remix-run/react-router",
+      "sourceType": "github"
+    },
+    "react-router-framework-mode": {
+      "commit": "33578aae4aa36a90c9f8f602105a1ccb0f4efe45",
+      "computedHash": "aee6b24c178c335eb9eb65a8b06a2a0df69bc8a9ecf3a38111e9ca902b7d26d0",
+      "skillPath": "skills/react-router-framework-mode/SKILL.md",
+      "source": "remix-run/agent-skills",
+      "sourceType": "github"
+    },
+    "tdd": {
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
+      "skillPath": "skills/engineering/tdd/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "ui-taste": {
+      "computedHash": "85da37a788dc4b5b63411e5681403d930b1077604a20497739fa05c8d21f01fc",
+      "source": "uizze.sh",
+      "sourceType": "well-known",
+      "sourceUrl": "https://uizze.sh",
+      "wellKnownDigest": "sha256:f26d607ceb3f3a6fa8c98f8dbcb2b1aeb0392de1953e826bb8893d9e49983bf9"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "33347c73b1227a4e15ee653fc4d617ac2e820b86",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
