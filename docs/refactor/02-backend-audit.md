@@ -371,7 +371,7 @@ cmd/api (composition root: config, logger, db adapter, providers, services, rout
   └── adapters
           ├── sqlite repositories (models ↔ entities, migrations, tx/unit-of-work)
           ├── mbz HTTP client (queue + http client)
-          ├── images providers + imagecache filesystem/libvips
+          ├── images providers + imagecache filesystem + image processor (libvips до этапа 7)
           ├── memkv cache adapter
           └── fs/exporter/importer readers
 ```
@@ -484,6 +484,18 @@ cmd/api (composition root: config, logger, db adapter, providers, services, rout
 
 Критерий: внешние вызовы не блокируют shutdown, нет утечек тел/горутин, дублирование устранено, CI зелёный с расширенными проверками.
 
+### Этап 7. Отказ от CGO/bimg/libvips (2–4 дня после PoC)
+
+CGO в проекте нужен только из-за `bimg`/libvips в `imagecache/imagecache.go:17,184-215` (SQLite — `modernc.org/sqlite`, чистый Go; `go mod why github.com/h2non/bimg` указывает на `imagecache`). Освобождение от него упрощает сборку, CI, Docker и тесты; делать после стабилизации imagecache/провайдеров (этап 6).
+
+1. Зафиксировать тестами/бенчмарками поведение `compressImage`/`GetImage`/`DownloadImage`: размеры `64/128/300/640/1000` и source `1200`, квадратный кроп, качество, `StripMetadata`, формат/MIME, обработка ошибок.
+2. PoC замены за интерфейсом `ImageProcessor`: декод JPEG/PNG/GIF и WebP через `golang.org/x/image/webp`, размеры через `image.DecodeConfig`, ресайз/кроп через `golang.org/x/image/draw` или `disintegration/imaging`/`bild`. Отдельно решить кодирование WebP (проверенный pure-Go энкодер) или перейти на JPEG/PNG.
+3. При смене формата обновить зашитые `.webp` в `internal/catalog/images.go:186-190`, MIME/путь кэша в `imagecache`, предусмотреть миграцию/перегенерацию существующего кэша (старые `source.webp` декодируются через `x/image/webp`) и проверить `Content-Type`/фронт.
+4. Убрать `bimg` из `go.mod` (`go mod tidy`), удалить CGO-обвязку: `CGO_ENABLED=1`/`CGO_CFLAGS` и `build/cgo` в `Makefile`, `libvips-dev`/`libvips42`/`pkg-config` в `Dockerfile`, `.github/workflows/ci.yml`, `scripts/doctor.sh` и документации; проверить `CGO_ENABLED=0 make check`, сборку и статичность бинарника (`ldd`).
+5. Если PoC показывает неприемлемое качество/скорость/поддержку форматов — явно зафиксировать отказ от этапа и оставить libvips.
+
+Критерий: `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0` build/test/CI зелёные; Makefile/CI/Docker/doctor не требуют libvips; тесты imagecache/handler и бенчмарк подтверждают паритет; URL и кэш согласованы.
+
 ---
 
 <a id="e"></a>
@@ -501,3 +513,4 @@ cmd/api (composition root: config, logger, db adapter, providers, services, rout
 10. **Статика и cwd:** как деплой задаёт `workDir`/`webDir`? Должен ли `fileServer` работать при другом cwd и содержать ли защиту от `..` в URL (проверить `engine/routes.go:176-190`)?
 11. **SQLite-режим:** нужен ли `MaxOpenConns(1)` постоянно или это обход багов? Планируется ли возврат Postgres или поддержка других СУБД (сейчас `DATABASE_URL_ENV` запрещён, `cfg.go:120-124`)?
 12. **Тесты и моки:** допустимо ли ввести тестовые fake-репозитории и объект `Config` в конструкторах, или требуется сохранить совместимость с текущими интеграционными тестами через `NewInMemory`? Нужны ли тесты на path traversal/CORS/HTTP-контракт в CI?
+13. **Формат изображений после отказа от libvips:** какой формат готовы отдавать — WebP через проверенный pure-Go энкодер или JPEG/PNG с миграцией URL/кэша? Есть ли требования к качеству/скорости/размеру файлов и допустима ли перегенерация кэша?
