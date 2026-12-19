@@ -17,6 +17,7 @@
 
 | Документ | Содержание |
 | --- | --- |
+| [TASKS.md](TASKS.md) | Трекер задач по этапам M0–M6 (чекбоксы, зависимости, DoD) |
 | [00-skills-and-guardrails.md](00-skills-and-guardrails.md) | Подобранные скиллы, способ установки, guardrails |
 | [01-architecture-map-before.md](01-architecture-map-before.md) | Карта архитектуры ДО изменений (baseline) |
 | [02-backend-audit.md](02-backend-audit.md) | Аудит Go: границы, нарушения, риски, этапы 0–6 |
