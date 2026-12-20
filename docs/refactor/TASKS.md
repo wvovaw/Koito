@@ -63,7 +63,7 @@
 
 ### API-контракт: решения и спецификация
 
-- [ ] **T09** · `M1` · API — матрица решений «операция → статусы → тело»: `[]` vs `null`,
+- [x] **T09** · `M1` · API — матрица решений «операция → статусы → тело»: `[]` vs `null`,
   `now-playing` zero-value, deprecated `DELETE /listens`, валидация query/body, LoginGate/публичные чтения,
   формат ошибок. Оформить короткий `docs/refactor/api-contract-decisions.md` для агентов.
   depends: —; ∥ backend-тестам M0/M1.
@@ -73,10 +73,10 @@
   (`Error`, `ImageList`, `User`, `ApiKey`, security schemes cookieAuth/apiKeyAuth `Token <key>`),
   paths публичных/служебных/auth/user/apikeys + скрипт/тест сверки путей с `engine/routes.go`.
   depends: T09.
-- [ ] **T12** · `M1` · API — добавить в `api/openapi.yaml` 22 LoginGate-операции чтения с явным
+- [ ] **T12** · `M1` · API — добавить в `api/openapi.yaml` 24 LoginGate-операции чтения с явным
   security/`x-koito-auth-mode`, параметрами и схемами. depends: T11; acceptance: файл валиден.
 - [ ] **T13** · `M1` · API — добавить в `api/openapi.yaml` 37 SessionOrAPIKey-мутаций + 2 LBZ-операции,
-  multipart/export/204/201/headers; покрыть все 66 операций. depends: T12; acceptance: валидатор + route coverage.
+  multipart/export/204/201/headers; покрыть все 68 операций. depends: T12; acceptance: валидатор + route coverage.
 
 ### Backend: безопасность, корректность, ресурсы
 
@@ -145,7 +145,7 @@
   `parseParams`, `RewindPage`); depends: T31.
 
 **GATE M1**: [ ] high-риски `02` закрыты/покрыты тестами; `WriteError` и статусы согласованы;
-`api/openapi.yaml` покрывает 66 операций; фронтовый P0 исправлен; `make check` зелёный.
+`api/openapi.yaml` покрывает 68 операций; фронтовый P0 исправлен; `make check` зелёный.
 
 ---
 
@@ -408,6 +408,6 @@ coverage и документация закрыты; `make check` зелёный
 - [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
   проверить SPA-сборку и решить до T120.
 - [ ] **D04** — формы: вводить ли `react-hook-form`/`zod`; решить до T99.
-- [ ] **D05** — публичные чтения при выключенном `LoginGate`: подтвердить осознанность до T09/T73.
+- [x] **D05** — публичные чтения при выключенном `LoginGate`: подтверждено осознанно (T09): модель сохраняется, предупреждение о приватности — в контракте.
 - [ ] **D06** — API-ключи в БД: подтвердить хеширование и политику `Secure` cookie за reverse proxy до T15.
 - [ ] **D07** — формат изображений после libvips: WebP pure-Go vs JPEG/PNG; решить до T124.
