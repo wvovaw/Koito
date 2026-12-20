@@ -155,7 +155,7 @@
 
 - [x] **T42** · `M2` · BE — разорвать `sqlite → catalog`: вынести `BuildImageList`/URL-логику в
   domain/отдельный пакет/маппер; тесты. depends: GATE M0/M1.
-- [ ] **T43** · `M2` · BE — разорвать `importer → handlers`: вынести DTO ListenBrainz/парсер,
+- [x] **T43** · `M2` · BE — разорвать `importer → handlers`: вынести DTO ListenBrainz/парсер,
   переписать `importer/listenbrainz.go`; тесты.
 - [ ] **T44** · `M2` · BE — DI конфигурации: `Config`/поля в конструкторы `sqlite`, `mbz`, `images`,
   `catalog`, `imagecache`, `logger`; убрать `cfg.*` из адаптеров/домена, оставить composition root.

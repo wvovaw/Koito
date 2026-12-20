@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/singleflight"
 
@@ -16,61 +15,27 @@ import (
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type LbzListenType string
-
-const (
-	ListenTypeSingle     LbzListenType = "single"
-	ListenTypePlayingNow LbzListenType = "playing_now"
-	ListenTypeImport     LbzListenType = "import"
+type (
+	LbzListenType          = lbz.ListenType
+	LbzSubmitListenRequest = lbz.SubmitListenRequest
+	LbzSubmitListenPayload = lbz.SubmitListenPayload
+	LbzTrackMeta           = lbz.TrackMeta
+	LbzArtist              = lbz.Artist
+	LbzMBIDMapping         = lbz.MBIDMapping
+	LbzAdditionalInfo      = lbz.AdditionalInfo
 )
 
-type LbzSubmitListenRequest struct {
-	ListenType LbzListenType            `json:"listen_type,omitempty"`
-	Payload    []LbzSubmitListenPayload `json:"payload,omitempty"`
-}
-
-type LbzSubmitListenPayload struct {
-	ListenedAt int64        `json:"listened_at,omitempty"`
-	TrackMeta  LbzTrackMeta `json:"track_metadata"`
-}
-
-type LbzTrackMeta struct {
-	ArtistName     string            `json:"artist_name"` // required
-	TrackName      string            `json:"track_name"`  // required
-	ReleaseName    string            `json:"release_name,omitempty"`
-	MBIDMapping    LbzMBIDMapping    `json:"mbid_mapping"`
-	AdditionalInfo LbzAdditionalInfo `json:"additional_info,omitempty"`
-}
-type LbzArtist struct {
-	ArtistMBID string `json:"artist_mbid"`
-	ArtistName string `json:"artist_credit_name"`
-}
-type LbzMBIDMapping struct {
-	ReleaseMBID   string      `json:"release_mbid"`
-	RecordingMBID string      `json:"recording_mbid"`
-	ArtistMBIDs   []string    `json:"artist_mbids"`
-	Artists       []LbzArtist `json:"artists"`
-}
-
-type LbzAdditionalInfo struct {
-	MediaPlayer             string   `json:"media_player,omitempty"`
-	SubmissionClient        string   `json:"submission_client,omitempty"`
-	SubmissionClientVersion string   `json:"submission_client_version,omitempty"`
-	ReleaseMBID             string   `json:"release_mbid,omitempty"`
-	ReleaseGroupMBID        string   `json:"release_group_mbid,omitempty"`
-	ArtistMBIDs             []string `json:"artist_mbids,omitempty"`
-	ArtistNames             []string `json:"artist_names,omitempty"`
-	RecordingMBID           string   `json:"recording_mbid,omitempty"`
-	DurationMs              int32    `json:"duration_ms,omitempty"`
-	Duration                int32    `json:"duration,omitempty"`
-	Tags                    []string `json:"tags,omitempty"`
-	AlbumArtist             string   `json:"albumartist,omitempty"`
-}
+const (
+	ListenTypeSingle     = lbz.ListenTypeSingle
+	ListenTypePlayingNow = lbz.ListenTypePlayingNow
+	ListenTypeImport     = lbz.ListenTypeImport
+)
 
 const (
 	maxListensPerRequest   = 1000
@@ -148,85 +113,11 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		}
 
 		for _, payload := range req.Payload {
-			artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
-			if err != nil {
-				l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Failed to parse one or more UUIDs")
-			}
-			if len(artistMbzIDs) < 1 {
-				l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Attempting to parse artist UUIDs from mbid_mapping")
-				artistMbzIDs, err = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
-				if err != nil {
-					l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Failed to parse one or more UUIDs")
-				}
-			}
-			rgMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.ReleaseGroupMBID)
-			if err != nil {
-				rgMbzID = uuid.Nil
-			}
-			releaseMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.ReleaseMBID)
-			if err != nil {
-				releaseMbzID, err = uuid.Parse(payload.TrackMeta.MBIDMapping.ReleaseMBID)
-				if err != nil {
-					releaseMbzID = uuid.Nil
-				}
-			}
-			recordingMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.RecordingMBID)
-			if err != nil {
-				recordingMbzID, err = uuid.Parse(payload.TrackMeta.MBIDMapping.RecordingMBID)
-				if err != nil {
-					recordingMbzID = uuid.Nil
-				}
-			}
-
-			var client string
-			if payload.TrackMeta.AdditionalInfo.MediaPlayer != "" {
-				client = payload.TrackMeta.AdditionalInfo.MediaPlayer
-			} else if payload.TrackMeta.AdditionalInfo.SubmissionClient != "" {
-				client = payload.TrackMeta.AdditionalInfo.SubmissionClient
-			}
-
-			var duration int32
-			if payload.TrackMeta.AdditionalInfo.Duration != 0 {
-				duration = payload.TrackMeta.AdditionalInfo.Duration
-			} else if payload.TrackMeta.AdditionalInfo.DurationMs != 0 {
-				duration = payload.TrackMeta.AdditionalInfo.DurationMs / 1000
-			}
-
-			var listenedAt = time.Now()
-			if payload.ListenedAt != 0 {
-				listenedAt = time.Unix(payload.ListenedAt, 0)
-			}
-
-			var artistMbidMap []catalog.ArtistMbidMap
-			for _, a := range payload.TrackMeta.MBIDMapping.Artists {
-				if a.ArtistMBID == "" || a.ArtistName == "" {
-					continue
-				}
-				mbid, err := uuid.Parse(a.ArtistMBID)
-				if err != nil {
-					l.Debug().AnErr("error", err).Msgf("LbzSubmitListenHandler: Failed to parse UUID for artist '%s'", a.ArtistName)
-				}
-				artistMbidMap = append(artistMbidMap, catalog.ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
-			}
-
-			opts := catalog.SubmitListenOpts{
-				MbzCaller:          mbzc,
-				ArtistNames:        payload.TrackMeta.AdditionalInfo.ArtistNames,
-				Artist:             payload.TrackMeta.ArtistName,
-				ArtistMbzIDs:       artistMbzIDs,
-				TrackTitle:         payload.TrackMeta.TrackName,
-				RecordingMbzID:     recordingMbzID,
-				ReleaseTitle:       payload.TrackMeta.ReleaseName,
-				ReleaseMbzID:       releaseMbzID,
-				ReleaseGroupMbzID:  rgMbzID,
-				ArtistMbidMappings: artistMbidMap,
-				Duration:           duration,
-				Time:               listenedAt,
-				UserID:             u.ID,
-				Client:             client,
-				IsNowPlaying:       req.ListenType == ListenTypePlayingNow,
-				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,
-			}
+			opts := lbz.ToSubmitListenOpts(r.Context(), payload, time.Now())
+			opts.MbzCaller = mbzc
+			opts.UserID = u.ID
+			opts.IsNowPlaying = req.ListenType == ListenTypePlayingNow
+			opts.SkipSaveListen = req.ListenType == ListenTypePlayingNow
 
 			_, err, shared := sfGroup.Do(buildCaolescingKey(payload), func() (interface{}, error) {
 				return 0, catalog.SubmitListen(r.Context(), store, opts)

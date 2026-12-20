@@ -667,3 +667,20 @@
   UUID, все 5 размеров) и `internal/db/sqlite/arch_test.go` (парсит импорты пакета и
   запрещает `internal/catalog`). `go list` подтверждает отсутствие catalog в sqlite;
   `make check` зелёный.
+
+### T43 — разрыв зависимости importer → handlers
+
+- DTO ListenBrainz вынесены в новый пакет `internal/lbz` (`types.go`: `ListenType`,
+  `SubmitListenRequest`, `SubmitListenPayload`, `TrackMeta`, `Artist`, `MBIDMapping`,
+  `AdditionalInfo`); в `handlers` оставлены type/const-алиасы для совместимости.
+- Общий маппер `lbz.ToSubmitListenOpts` (`parse.go`) переносит разбор payload в
+  `catalog.SubmitListenOpts` с сохранением fallback-веток MBID, client, duration и
+  маппинга артистов; время передаётся вызывающей стороной (`defaultTime` при нулевом
+  `ListenedAt`), поля `MbzCaller`/`UserID`/`IsNowPlaying`/`SkipSaveListen`/
+  `SkipCacheImage` заполняют handler/importer. `ImportListenBrainzFile` использует
+  `internal/lbz`, импорт `engine/handlers` удалён.
+- Добавлены `internal/lbz/lbz_test.go` (unmarshal, приоритеты/fallback, invalid UUID,
+  время), `internal/importer/listenbrainz_test.go` (импорт строк, пропуск битого JSON,
+  проброс ошибки SubmitListen) и `internal/importer/arch_test.go` (запрет импорта
+  `engine/handlers`). `go list` подтверждает отсутствие handlers в importer; `make check`
+  зелёный, oxlint 42 warnings.

@@ -11,14 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
-	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
-	"github.com/gabehf/koito/internal/utils"
 )
 
 func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, filename string) error {
@@ -71,7 +68,7 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 	count := 0
 	for scanner.Scan() {
 		line := scanner.Bytes()
-		payload := new(handlers.LbzSubmitListenPayload)
+		payload := new(lbz.SubmitListenPayload)
 		err := json.Unmarshal(line, payload)
 		if err != nil {
 			l.Err(err).Msg("Error unmarshaling JSON")
@@ -82,79 +79,10 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			l.Debug().Msgf("Skipping import due to import time rules")
 			continue
 		}
-		artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
-		if err != nil {
-			l.Debug().AnErr("error", err).Msg("ImportListenBrainzFile: Failed to parse one or more UUIDs")
-		}
-		if len(artistMbzIDs) < 1 {
-			l.Debug().AnErr("error", err).Msg("ImportListenBrainzFile: Attempting to parse artist UUIDs from mbid_mapping")
-			artistMbzIDs, err = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
-			if err != nil {
-				l.Debug().AnErr("error", err).Msg("ImportListenBrainzFile: Failed to parse one or more UUIDs")
-			}
-		}
-		rgMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.ReleaseGroupMBID)
-		if err != nil {
-			rgMbzID = uuid.Nil
-		}
-		releaseMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.ReleaseMBID)
-		if err != nil {
-			releaseMbzID, err = uuid.Parse(payload.TrackMeta.MBIDMapping.ReleaseMBID)
-			if err != nil {
-				releaseMbzID = uuid.Nil
-			}
-		}
-		recordingMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.RecordingMBID)
-		if err != nil {
-			recordingMbzID, err = uuid.Parse(payload.TrackMeta.MBIDMapping.RecordingMBID)
-			if err != nil {
-				recordingMbzID = uuid.Nil
-			}
-		}
-
-		var client string
-		if payload.TrackMeta.AdditionalInfo.MediaPlayer != "" {
-			client = payload.TrackMeta.AdditionalInfo.MediaPlayer
-		} else if payload.TrackMeta.AdditionalInfo.SubmissionClient != "" {
-			client = payload.TrackMeta.AdditionalInfo.SubmissionClient
-		}
-
-		var duration int32
-		if payload.TrackMeta.AdditionalInfo.Duration != 0 {
-			duration = payload.TrackMeta.AdditionalInfo.Duration
-		} else if payload.TrackMeta.AdditionalInfo.DurationMs != 0 {
-			duration = payload.TrackMeta.AdditionalInfo.DurationMs / 1000
-		}
-
-		var artistMbidMap []catalog.ArtistMbidMap
-		for _, a := range payload.TrackMeta.MBIDMapping.Artists {
-			if a.ArtistMBID == "" || a.ArtistName == "" {
-				continue
-			}
-			mbid, err := uuid.Parse(a.ArtistMBID)
-			if err != nil {
-				l.Err(err).Msgf("LbzSubmitListenHandler: Failed to parse UUID for artist '%s'", a.ArtistName)
-			}
-			artistMbidMap = append(artistMbidMap, catalog.ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
-		}
-
-		opts := catalog.SubmitListenOpts{
-			MbzCaller:          mbzc,
-			ArtistNames:        payload.TrackMeta.AdditionalInfo.ArtistNames,
-			Artist:             payload.TrackMeta.ArtistName,
-			ArtistMbzIDs:       artistMbzIDs,
-			TrackTitle:         payload.TrackMeta.TrackName,
-			RecordingMbzID:     recordingMbzID,
-			ReleaseTitle:       payload.TrackMeta.ReleaseName,
-			ReleaseMbzID:       releaseMbzID,
-			ReleaseGroupMbzID:  rgMbzID,
-			ArtistMbidMappings: artistMbidMap,
-			Duration:           duration,
-			Time:               ts,
-			UserID:             1,
-			Client:             client,
-			SkipCacheImage:     !cfg.FetchImagesDuringImport(),
-		}
+		opts := lbz.ToSubmitListenOpts(ctx, *payload, ts)
+		opts.MbzCaller = mbzc
+		opts.UserID = 1
+		opts.SkipCacheImage = !cfg.FetchImagesDuringImport()
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import LastFM playback item")
