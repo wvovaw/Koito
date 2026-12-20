@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import "./themes.css";
 import "./app.css";
@@ -6,9 +6,7 @@ import type { Route } from "./+types/root";
 
 import Footer from "./components/Footer";
 import Sidebar from "./components/sidebar/Sidebar";
-import { AppProvider } from "./providers/AppProvider";
 import { AppProviders } from "./providers/AppProviders";
-import { ThemeProvider } from "./providers/ThemeProvider";
 import { initTimezoneCookie } from "./tz";
 
 initTimezoneCookie();
@@ -82,47 +80,4 @@ export function HydrateFallback() {
   return null;
 }
 
-export function ErrorBoundary() {
-  const error = useRouteError();
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details = error.status === 404 ? "The requested page could not be found." : error.statusText || details;
-  } else if (import.meta.env.DEV && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
-  const title = `${message} - Koito`;
-
-  return (
-    <AppProvider>
-      <ThemeProvider>
-        <title>{title}</title>
-        <Sidebar />
-        <div className="flex">
-          <div className="w-full flex flex-col">
-            <main className="pt-16 p-4 w-4/5 min-w-[350px] mx-auto flex-grow">
-              <div className="md:flex gap-4">
-                <img className="w-[200px] rounded mb-3" src="../yuu.jpg" />
-                <div>
-                  <h1>{message}</h1>
-                  <p>{details}</p>
-                </div>
-              </div>
-              {stack && (
-                <pre className="w-full p-4 overflow-x-auto">
-                  <code>{stack}</code>
-                </pre>
-              )}
-            </main>
-            <Footer />
-          </div>
-        </div>
-      </ThemeProvider>
-    </AppProvider>
-  );
-}
+export { ErrorBoundary } from "./components/ErrorBoundary";

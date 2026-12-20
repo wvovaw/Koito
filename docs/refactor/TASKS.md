@@ -126,7 +126,7 @@
   трека, зависимости эффекта, отображение ошибки; тест. depends: T07.
 - [x] **T33** · `M1` · FE — `AppProvider`: error state + retry при ошибке `getCfg()`, проверка `res.ok`
   `/user`, убрать/реализовать мёртвые поля; тесты. depends: T27.
-- [ ] **T34** · `M1` · FE — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `/yuu.jpg`,
+- [x] **T34** · `M1` · FE — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `/yuu.jpg`,
   проверить открытие Settings/API Keys из ошибки; тест. depends: T27.
 - [ ] **T35** · `M1` · FE — убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый
   `TopArtists`), `setLoading`-гонки, `RedirectsPage` `property→name`, отладочные `console.log`; тесты.

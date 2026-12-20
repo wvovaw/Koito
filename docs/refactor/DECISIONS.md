@@ -535,3 +535,17 @@
   ошибка/успех, счётчик запросов), `/user` 401/500 non-JSON → `null`, `/first-activity` 500 не
   ломает загрузку. Vitest 15 файлов / 77 тестов; oxlint warnings 49 → 45; build и `make check`
   зелёные.
+
+### T34 — ErrorBoundary в общих провайдерах
+
+- `ErrorBoundary` вынесен из `root.tsx` в `app/components/ErrorBoundary.tsx` и обёрнут в
+  `AppProviders` (`AppProvider → ThemeProvider → QueryClientProvider`), поэтому Sidebar/
+  SettingsModal/ApiKeysModal получают QueryClient; `root.tsx` реэкспортирует его.
+- Исправлена картинка ошибки: `../yuu.jpg` → `/yuu.jpg` (публичный ассет). Содержимое
+  ошибки/title/Sidebar/Footer сохранены.
+- `test/integration/errorBoundary.test.tsx`: через `createRoutesStub` с бросающим компонентом и
+  `ErrorBoundary` проверяет «Oops!»/текст ошибки/`src="/yuu.jpg"`, затем Settings → API Keys
+  (локальный MSW-хендлер `/user/apikeys`) открывает ApiKeysModal без «No QueryClient set».
+  Vitest 16 файлов / 78 тестов; oxlint 45; build и `make check` зелёные.
+- ErrorBoundary использует собственный свежий QueryClient (через AppProviders), не разделяя
+  клиент успешного App — осознанно.
