@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -192,7 +191,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		if err != nil {
 			return nil, err
 		}
-		l.Track.Image = catalog.BuildImageList(imgid)
+		l.Track.Image = models.BuildImageList(imgid)
 		listens = append(listens, l)
 	}
 

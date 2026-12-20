@@ -653,3 +653,17 @@
   покрывает 68 операций с exact route coverage, P0-баги фронта закрыты, `make check` зелёный
   (Go + web: Vitest 29 файлов / 183 теста; oxlint 42 warnings / 0 errors). Baseline M0: Go
   coverage 25.3%, oxlint 54; после M1 oxlint 42.
+
+### T42 — разрыв зависимости sqlite → catalog
+
+- `BuildImageList` перенесена из `internal/catalog` в `internal/models/images.go`
+  (рядом с `ImageList`), туда же вынесены константы размеров изображений
+  `models.ImageSizeXS..XL`; `imagecache.ImageSize*` оставлены алиасами на них, чтобы
+  сохранить совместимость и не дублировать значения. Формат URL и поведение для
+  `nil`/`uuid.Nil` (zero UUID) не изменены.
+- Все вызовы в `internal/db/sqlite` переведены на `models.BuildImageList`, импорт
+  `internal/catalog` из sqlite удалён; `internal/catalog` больше не содержит
+  `BuildImageList`. Добавлены `internal/models/images_test.go` (nil/uuid.Nil/валидный
+  UUID, все 5 размеров) и `internal/db/sqlite/arch_test.go` (парсит импорты пакета и
+  запрещает `internal/catalog`). `go list` подтверждает отсутствие catalog в sqlite;
+  `make check` зелёный.

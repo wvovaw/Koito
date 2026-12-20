@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
@@ -294,7 +293,7 @@ func scanTrackRedirect(row redirectScanner) (*models.TrackRedirect, error) {
 	}
 	redirect.Enabled = enabled == 1
 	redirect.CreatedAt = time.Unix(createdAt, 0).UTC()
-	redirect.TargetImage = catalog.BuildImageList(parseNullableUUID(image))
+	redirect.TargetImage = models.BuildImageList(parseNullableUUID(image))
 	return &redirect, nil
 }
 

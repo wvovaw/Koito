@@ -153,7 +153,7 @@
 
 ### Backend: циклы, DI, application-слой
 
-- [ ] **T42** · `M2` · BE — разорвать `sqlite → catalog`: вынести `BuildImageList`/URL-логику в
+- [x] **T42** · `M2` · BE — разорвать `sqlite → catalog`: вынести `BuildImageList`/URL-логику в
   domain/отдельный пакет/маппер; тесты. depends: GATE M0/M1.
 - [ ] **T43** · `M2` · BE — разорвать `importer → handlers`: вынести DTO ListenBrainz/парсер,
   переписать `importer/listenbrainz.go`; тесты.

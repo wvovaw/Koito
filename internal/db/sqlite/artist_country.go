@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -153,7 +152,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 			return nil, err
 		}
 		a.MbzID = parseNullableUUID(mbzID)
-		a.Image = catalog.BuildImageList(parseNullableUUID(image))
+		a.Image = models.BuildImageList(parseNullableUUID(image))
 		item.Item = &a
 		artists = append(artists, item)
 	}

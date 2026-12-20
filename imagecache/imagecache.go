@@ -20,16 +20,17 @@ import (
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/images"
+	"github.com/gabehf/koito/internal/models"
 )
 
 type ImageSize string
 
 const (
-	ImageSizeXS     ImageSize = "64x64"
-	ImageSizeSmall  ImageSize = "128x128"
-	ImageSizeMedium ImageSize = "300x300"
-	ImageSizeLarge  ImageSize = "640x640"
-	ImageSizeXL     ImageSize = "1000x1000"
+	ImageSizeXS     ImageSize = models.ImageSizeXS
+	ImageSizeSmall  ImageSize = models.ImageSizeSmall
+	ImageSizeMedium ImageSize = models.ImageSizeMedium
+	ImageSizeLarge  ImageSize = models.ImageSizeLarge
+	ImageSizeXL     ImageSize = models.ImageSizeXL
 	ImageSizeSource ImageSize = "source"
 
 	ImageCacheDir = "image_cache"
