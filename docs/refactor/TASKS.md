@@ -1,209 +1,413 @@
 # Трекер задач рефакторинга Koito
 
 Статус: активен; ветка `refactor/architecture`.
-Источники: [PLAN.md](PLAN.md), [01-architecture-map-before.md](01-architecture-map-before.md), отчёты `02`–`06`.
-Артефакты `docs/refactor/` временные и удаляются после завершения цикла (M6).
+Источники: [PLAN.md](PLAN.md), отчёты `01`–`06` в этом каталоге.
 
-## Как вести
+## Как пользоваться
 
-- `[ ]` — todo, `[x]` — done, `[ ] **в работе**` — выполняется сейчас.
-- Одна задача — один небольшой PR/коммит; в сообщении коммита указывать ID, например `M0-BE-1: add API key ownership tests`.
-- Задачи с `depends:` не начинать до закрытия зависимости.
-- Чекбокс обновляется в том же PR, что и задача. Критерий закрытия — `make check` зелёный (или явно указанная проверка для док-задачи).
-- Дефект, найденный по ходу, заводится новой строкой с ID следующего свободного номера в своем треке.
+- **T01…T132 — единицы делегирования.** Одна задача = один субагент = один PR/коммит; в сообщении
+  коммита указывать ID, например `T14: scope API key deletion by owner`.
+- Если в задаче не сказано «только тесты», тесты и проверки входят в неё. После задачи —
+  целевые тесты и `make check` (или явно указанная проверка для док-задач).
+- `depends:` — не начинать до закрытия зависимости. `∥` — можно вести параллельно с указанными
+  задачами в отдельном worktree, если не пересекаются файлы.
+- Задачи идут в рекомендуемом порядке номеров. Ранее пронумерованные задачи можно брать
+  параллельно, если их зависимости уже закрыты и файлы не пересекаются.
+- Чекбоксы и `TASKS.md` обновляет **ведущий** после мержа PR, чтобы параллельные агенты не
+  конфликтовали за файл. Субагент возвращает отчёт: изменённые файлы, тесты/команды, результат.
+- `GATE Mx` — это не задача для делегирования, а проверка ведущего перед переходом к следующему
+  milestone. Все высокорисковые и спорные решения (`D01…D07`) подтверждаются ведущим/пользователем.
+- Дефект, найденный по ходу, заводится ведущим новым ID в конце соответствующего milestone.
 
-## Следующие шаги (M0)
+## Выполнено до старта очереди
 
-1. `M0-BE-1` — тесты ownership API-ключей (IDOR); красный тест → сразу `M1-BE-1`.
-2. `M0-BE-2`–`M0-BE-4` — middleware/auth, routes/rate limit, export.
-3. `M0-FE-1`–`M0-FE-2` — Vitest + RTL + MSW spike, smoke boot/Home.
-4. `M0-INFRA-1` — `make web.test` и шаг CI, зафиксировать baseline.
+- [x] `DONE-1` — 22 внешних скилла установлены project-local в `.agents/skills` + `skills-lock.json`
+  через `npx skills add -p`; собственные `koito-*` скиллы не создавались, `AGENTS.md` не менялся.
+- [x] `DONE-2` — исследования `00`–`06`, карта «до» `01`, план `PLAN.md`, аудит `02`.
+- [x] `DONE-3` — в план и аудит добавлен отдельный этап отказа от bimg/libvips/CGO (M5/этап 7).
 
 ---
 
 ## M0. Guardrails и страховка
 
-### Уже сделано
+- [ ] **T01** · `M0` · BE · только тесты — `internal/db/sqlite/user_test.go`: валидация username/пароля,
+  SaveUser/GetUserByUsername/GetAdminUser/UpdateUser, сессии, базовые API-ключи (свои ключи).
+  depends: —; acceptance: пакет зелёный, тесты детерминированы/изолированы.
+- [ ] **T02** · `M0` · BE · только тесты — `engine/handlers/apikeys_test.go`: свои ключи
+  generate/get/update/delete, 400/401/201/204/500, пустой/битый payload, ошибки store.
+  depends: —; ∥ T01; acceptance: тесты через `httptest`/in-memory SQLite.
+- [ ] **T03** · `M0` · BE · только тесты — `engine/middleware/authenticate_test.go`: cookie/API key/
+  SessionOrAPIKey/LoginGate, невалидные токены, ошибка БД, `GetUserFromContext`, `next` не вызван при 401.
+  depends: —; ∥ T01/T02/T04; acceptance: покров режимов 0%.
+- [ ] **T04** · `M0` · BE · только тесты — `engine/handlers/auth_test.go` + `route_auth_test.go`:
+  login/logout/me/update user/reset password, 401 защищённых групп, rate limit `/login` (11-й → 429),
+  `/health` 503/200, LoginGate off/on. depends: —; ∥ T03; acceptance: маршруты/статусы зафиксированы.
+- [ ] **T05** · `M0` · BE · только тесты — `internal/export/export_test.go` + `export` handler:
+  пустой/многостраничный экспорт, ошибки, `Content-Disposition`, round-trip экспорт → `ImportKoitoFile`.
+  depends: —; ∥ T03/T04; acceptance: тесты зелёные без сети.
+- [ ] **T06** · `M0` · FE — test spike: devDeps (`vitest`, `@vitest/coverage-v8`, `jsdom`,
+  `@testing-library/react`, `@testing-library/jest-dom`, `user-event`, `msw`), отдельный
+  `apps/web/vitest.config.ts` без `reactRouter()`, `test/setup.ts`, MSW-инфраструктура и фикстуры.
+  depends: —; acceptance: пробный тест запускается, версии совместимы с Vite 8/React 19/TS 6.
+- [ ] **T07** · `M0` · FE — smoke boot/Home через MSW (провайдеры, React Query, vanilla-extract,
+  базовые запросы); убрать реальные сетевые запросы из теста. depends: T06.
+- [ ] **T08** · `M0` · INFRA — цели `make web.test` / `web.test.coverage`, добавить `web.test` в
+  `web.check` и CI, `.gitignore` для coverage; зафиксировать baseline (Go coverage, 54 oxlint-warning).
+  depends: T07; acceptance: `make check` зелёный с новым тестом.
 
-- [x] `M0-GUARD-1` — 22 внешних скилла project-local в `.agents/skills` + `skills-lock.json` (через `npx skills add -p`), без собственных `koito-*` скиллов.
-- [x] `M0-GUARD-2` — исследования `00`–`06`, карта «до» `01`, план `PLAN.md` и аудит `02` (включая этап отказа от CGO).
+**GATE M0**: [ ] T01–T08 закрыты; `make check` зелёный; базовые метрики записаны.
 
-### Backend
-
-- [ ] `M0-BE-1` — P0-тесты ownership API-ключей: `internal/db/sqlite/user_test.go` (валидация, пользователи, сессии, API-ключи, включая удаление чужого ключа) и `engine/handlers/apikeys_test.go` (generate/get/update/delete, 401/400/201/204/500, чужой ключ). `depends: нет`; красный тест IDOR закрыть сразу `M1-BE-1`.
-- [ ] `M0-BE-2` — `engine/middleware/authenticate_test.go`: режимы cookie/API key/оба/LoginGate, невалидные токены, ошибка БД, `GetUserFromContext`, `next` не вызывается при 401.
-- [ ] `M0-BE-3` — `engine/handlers/auth_test.go` + `route_auth_test.go`: login/logout/me/update user, reset password, 401 для защищённых групп, rate limit `/login` (11-й запрос → 429), `/health` 503/200, LoginGate off/on.
-- [ ] `M0-BE-4` — `internal/export/export_test.go` + `engine/handlers/export_test.go`: пустой/многостраничный экспорт, ошибки, `Content-Disposition`, round-trip экспорт → `ImportKoitoFile` → те же listens.
-
-### Frontend
-
-- [ ] `M0-FE-1` — test spike: добавить devDeps (`vitest`, `@vitest/coverage-v8`, `jsdom`, `@testing-library/react`, `jest-dom`, `user-event`, `msw`), `apps/web/vitest.config.ts` без `reactRouter()`, `test/setup.ts` и MSW-инфраструктуру; проверить совместимость версий с Vite 8/React 19/TS 6.
-- [ ] `M0-FE-2` — smoke-тест boot/Home на MSW (провайдеры, React Query, vanilla-extract, базовые запросы); убедиться, что тест детерминирован и не требует реальной сети.
-
-### Инфраструктура
-
-- [ ] `M0-INFRA-1` — цели `make web.test` / `web.test.coverage` (по мере готовности), добавить `web.test` в `web.check`/CI, `.gitignore` для `coverage`; зафиксировать baseline (покрытие Go-пакетов, 54 oxlint-warning, размеры бандла/тестов).
+---
 
 ## M1. Критические исправления и стабилизация контракта
 
-### Backend
+### API-контракт: решения и спецификация
 
-- [ ] `M1-BE-1` — закрыть IDOR API-ключей: `DeleteApiKey` (и update/get) scoped по владельцу, 404/403 для чужого ключа; тест из `M0-BE-1` зелёный (`engine/handlers/apikeys.go:56-84`, `internal/db/sqlite/user.go:210-213`). `depends: M0-BE-1`.
-- [ ] `M1-BE-2` — сессии/cookie: `Secure` по конфигу/HTTPS, `SameSite`, политика `remember_me`/30 дней, защита `POST /logout` от CSRF/аутентификация; тесты.
-- [ ] `M1-BE-3` — LBZ: декодировать/валидировать/аутентифицировать до relay; лимит relay-горутин; `doLbzRelay` закрывает тело/пересоздаёт запрос на ретрай; починить `WriteHeader`/`Content-Type`; тесты валидации/частичного батча/relay.
-- [ ] `M1-BE-4` — ответы/ошибки: убрать `return`-баги (`get_first_activity.go`, `now_playing.go`, `lbz_validate.go`), корректные заголовки экспорта после auth, `WriteError` → `application/json` `{"error": ...}` через `json.NewEncoder`, не отдавать `err.Error()`, маппить ошибки `UpdateUser` в 400/409; тесты.
-- [ ] `M1-BE-5` — SQLite: переписать `UpdateTrack` без пуловых методов внутри tx; закрыть `rows`/проверить `rows.Err` в `GetUserUploadedImageIDs` и остальных методах; обернуть `SaveAlbum/SaveArtist/SaveTrack` + алиасы в одну транзакцию; тесты на deadlock/откат.
-- [ ] `M1-BE-6` — изображения/провайдеры: `http.Client{Timeout}`, лимит тела `io.LimitReader`, закрытие `Body` на всех ветках, проверка `resp != nil`/`err` и длины слайсов, `return` после non-2xx в Deezer/Subsonic; починить `queue` (context, `Shutdown`, закрытие канала) и `memkv.Close` через `sync.Once`.
-- [ ] `M1-BE-7` — CORS (полные методы/заголовки web API) и статика (`fileServer` уважает `root`/`workDir`, защита от traversal); тесты/проверка.
+- [ ] **T09** · `M1` · API — матрица решений «операция → статусы → тело»: `[]` vs `null`,
+  `now-playing` zero-value, deprecated `DELETE /listens`, валидация query/body, LoginGate/публичные чтения,
+  формат ошибок. Оформить короткий `docs/refactor/api-contract-decisions.md` для агентов.
+  depends: —; ∥ backend-тестам M0/M1.
+- [ ] **T10** · `M1` · API — `utils.WriteError` → `application/json` `{"error": ...}` через
+  `json.NewEncoder`; то же для 429 limiter; тесты экранирования/Content-Type. depends: T09.
+- [ ] **T11** · `M1` · API — bootstrap `api/openapi.yaml` (OpenAPI 3.1.0): info, components
+  (`Error`, `ImageList`, `User`, `ApiKey`, security schemes cookieAuth/apiKeyAuth `Token <key>`),
+  paths публичных/служебных/auth/user/apikeys + скрипт/тест сверки путей с `engine/routes.go`.
+  depends: T09.
+- [ ] **T12** · `M1` · API — добавить в `api/openapi.yaml` 22 LoginGate-операции чтения с явным
+  security/`x-koito-auth-mode`, параметрами и схемами. depends: T11; acceptance: файл валиден.
+- [ ] **T13** · `M1` · API — добавить в `api/openapi.yaml` 37 SessionOrAPIKey-мутаций + 2 LBZ-операции,
+  multipart/export/204/201/headers; покрыть все 66 операций. depends: T12; acceptance: валидатор + route coverage.
 
-### API / контракт
+### Backend: безопасность, корректность, ресурсы
 
-- [ ] `M1-API-1` — зафиксировать матрицу «операция → статусы → тело» для всех 66 операций; решить вопросы: пустые коллекции `[]` vs `null`, `now-playing` zero-value, deprecated `DELETE /listens`, валидация query/body. `depends: нет`.
-- [ ] `M1-API-2` — нормализация ошибок: JSON `application/json`, единый `Error`, тесты на `WriteError`/429/401/404/500 (координировать с `M1-BE-4`).
-- [ ] `M1-API-3` — создать `api/openapi.yaml` (OpenAPI 3.1.0) на все 66 операций: `operationId`, tags, security (`cookieAuth`, `apiKeyAuth` `Token <key>`, LoginGate, публичные), схемы `components`, multipart, `/export`, LBZ, 204 без content; проверить покрытие маршрутов `engine/routes.go`. `depends: M1-API-1`.
+- [ ] **T14** · `M1` · BE — IDOR API-ключей: regression-тест на чужой ключ + scoped fix
+  `DeleteApiKey`/update/get по владельцу, 404/403 для чужого. depends: T01, T02.
+- [ ] **T15** · `M1` · BE — сессии/cookie: `Secure` по конфигу/HTTPS, `SameSite`, политика
+  remember_me/30 дней, CSRF/аутентификация `POST /logout`; проверить/решить хеширование API-ключей в БД
+  (`D06`). depends: T03.
+- [ ] **T16** · `M1` · BE — LBZ: декодировать/валидировать/аутентифицировать до relay; не релеить
+  ошибки; ограничить число relay-горутин; тесты валидации/частичного батча/401. depends: T04.
+- [ ] **T17** · `M1` · BE — `doLbzRelay`: закрытие тела в каждом цикле, пересоздание запроса на ретрай,
+  корректные `WriteHeader`/`Content-Type`; httptest-тесты. depends: T16.
+- [ ] **T18** · `M1` · BE — убрать `return`-баги (`get_first_activity`, `now_playing`, `lbz_validate`),
+  проверить статусы/тела; тесты. depends: T04.
+- [ ] **T19** · `M1` · BE — заголовки экспорта после auth/подготовки, не отдавать `err.Error()` в
+  merge, маппить ошибки `UpdateUser` в 400/409; тесты. depends: T05.
+- [ ] **T20** · `M1` · BE — SQLite deadlock/rows: `UpdateTrack` без вызовов пула внутри tx,
+  закрыть `rows`/проверить `rows.Err` в `GetUserUploadedImageIDs`; тесты на `MaxOpenConns(1)`.
+  depends: T01.
+- [ ] **T21** · `M1` · BE — атомарные `SaveAlbum`/`SaveArtist`/`SaveTrack` + алиасы в одной транзакции;
+  тесты отката. depends: T01.
+- [ ] **T22** · `M1` · BE — изображения/провайдеры: `http.Client{Timeout}`, `io.LimitReader`, закрытие
+  `Body` на всех ветках, проверки `resp != nil`/`err`/длины слайсов, `return` после non-2xx; тесты httptest.
+  depends: —; ∥ T20/T21.
+- [ ] **T23** · `M1` · BE — очередь: context-aware вызовы, безопасное закрытие канала, `Shutdown`,
+  без потери задач; тесты. depends: —.
+- [ ] **T24** · `M1` · BE — `memkv.Close` идемпотентный (`sync.Once`), тесты TTL/истечения/DeletePrefix/
+  повторного Close. depends: —.
+- [ ] **T25** · `M1` · BE — CORS web API (полные методы/заголовки) и LBZ CORS; тесты preflight/headers.
+  depends: —.
+- [ ] **T26** · `M1` · BE — статический сервер: уважать `root`/`workDir`, кэш-заголовки, защита от
+  `..`/path traversal; тесты. depends: —.
 
-### Frontend
+### Frontend: тестируемость и P0-баги
 
-- [ ] `M1-FE-1` — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать двойной `fetcher.load`/неверный ключ `fetcher.data?.[endpoint]`, выровнять `page` по умолчанию, убрать `as any`.
-- [ ] `M1-FE-2` — `PeriodControls`: исправить `yearLowerLimit` (не мутировать `Date`/не использовать результат `setFullYear`), вынести расчёт дат в чистую функцию; убрать impure-вызовы в рендере.
-- [ ] `M1-FE-3` — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id` (включая track), зависимости эффекта, показ ошибки загрузки, корректный endpoint обложки трека.
-- [ ] `M1-FE-4` — `AppProvider`: обработать ошибку `getCfg()` (error state + retry вместо вечного `null`), проверять `res.ok` у `/user`, убрать/реализовать мёртвые `configurableHomeActivity`/`homeItems`.
-- [ ] `M1-FE-5` — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `src` на `/yuu.jpg`, проверить сценарий ошибки маршрута + открытие Settings/API Keys.
-- [ ] `M1-FE-6` — мутации/перезагрузки: убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый `TopArtists`), починить инвалидацию `SetVariousArtist`, заменить `window.location.reload()` на обёртку/инвалидацию, исправить `setLoading`-гонки, `RedirectsPage` `name`, убрать `console.log`.
-- [ ] `M1-FE-7` — удалить подтверждённый мёртвый код/ассеты/зависимости (`react-is`, `@recharts/devtools`, `vite-tsconfig-paths`, мёртвые компоненты/иконки/утилиты, неиспользуемые `public/*.svg`, `types/timeframe.ts`, `THEME_KEYS`; `@react-router/serve`/Dockerfile — по проверке в `M4-FE-5`).
-- [ ] `M1-FE-8` — тестируемость: API-обёртка с абсолютным URL/базовым URL, `createQueryClient()`/вынос провайдеров из `root.tsx`, обёртка `reloadPage()`, изоляция `color.js`, доступные имена кнопок/`htmlFor` в `LoginForm`.
+- [ ] **T27** · `M1` · FE — API-обёртка с абсолютным/base URL + `createQueryClient()`/вынос
+  `AppProviders` из `root.tsx`; unit-тесты обёртки. depends: T06/T07; можно ∥ backend M1.
+- [ ] **T28** · `M1` · FE — обёртка `reloadPage()` вместо прямых `window.location.reload()`;
+  изоляция `color.js.average` в util/хук; тесты через мок обёртки. depends: —.
+- [ ] **T29** · `M1` · FE — доступные имена: `aria-label` иконочным кнопкам, исправить
+  `htmlFor`/`id` в `LoginForm`; проверить основные интерактивные элементы. depends: —.
+- [ ] **T30** · `M1` · FE — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать
+  двойной `fetcher.load`/неверный ключ, выровнять `page`, убрать `as any`; тест. depends: T06/T07.
+- [ ] **T31** · `M1` · FE — `PeriodControls`: исправить `yearLowerLimit`, чистые функции дат без
+  мутации `Date`, убрать impure-вызовы в рендере; unit-тесты. depends: T06.
+- [ ] **T32** · `M1` · FE — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id`, endpoint обложки
+  трека, зависимости эффекта, отображение ошибки; тест. depends: T07.
+- [ ] **T33** · `M1` · FE — `AppProvider`: error state + retry при ошибке `getCfg()`, проверка `res.ok`
+  `/user`, убрать/реализовать мёртвые поля; тесты. depends: T27.
+- [ ] **T34** · `M1` · FE — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `/yuu.jpg`,
+  проверить открытие Settings/API Keys из ошибки; тест. depends: T27.
+- [ ] **T35** · `M1` · FE — убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый
+  `TopArtists`), `setLoading`-гонки, `RedirectsPage` `property→name`, отладочные `console.log`; тесты.
+  depends: T07.
+- [ ] **T36** · `M1` · FE — заменить reload-вызовы на `reloadPage()`/инвалидацию, исправить
+  инвалидацию `SetVariousArtist` (`["get-album", id]`); тесты. depends: T28.
+- [ ] **T37** · `M1` · FE — удалить неиспользуемые зависимости `react-is`, `@recharts/devtools`,
+  `vite-tsconfig-paths`; обновить lockfile, проверить build.
+- [ ] **T38** · `M1` · FE — удалить подтверждённый мёртвый код: компоненты/иконки/утилиты/
+  `types/timeframe.ts`/`THEME_KEYS`; предварительный grep-аудит, отдельный PR. depends: T37.
+- [ ] **T39** · `M1` · FE — удалить неиспользуемые `public/*` ассеты после проверки ссылок.
+  depends: T38.
+- [ ] **T40** · `M1` · FE · тесты — дополнить тесты API-слоя/clientLoader/парсеров после миграции
+  на обёртку T27; depends: T27.
+- [ ] **T41** · `M1` · FE · тесты — unit-тесты дат/URL/чистых утилит (включая `PeriodControls`,
+  `parseParams`, `RewindPage`); depends: T31.
 
-### Тесты
+**GATE M1**: [ ] high-риски `02` закрыты/покрыты тестами; `WriteError` и статусы согласованы;
+`api/openapi.yaml` покрывает 66 операций; фронтовый P0 исправлен; `make check` зелёный.
 
-- [ ] `M1-TEST-1` — тесты к каждому фиксу `M1-BE-*`: characterization/regression, ownership, ошибки валидации, отсутствие побочных эффектов при ошибке.
-- [ ] `M1-TEST-2` — первые фронтовые тесты: API-обёртка/утилиты дат/URL, чистые парсеры, smoke-тесты после тестируемости; `make check` зелёный.
-
-### DoD M1
-
-- [ ] high-риски B из `02` закрыты или явно помечены регрессионными тестами.
-- [ ] формат ошибок единый (`application/json`), статусы/заголовки последовательны, `api/openapi.yaml` создан и валиден.
-- [ ] фронтовый P0 исправлен, мёртвый код/зависимости удалены, тестовый фундамент работает в CI.
+---
 
 ## M2. Границы backend + типизированный клиент
 
-### Backend
+### Backend: циклы, DI, application-слой
 
-- [ ] `M2-BE-1` — разорвать `internal/db/sqlite → internal/catalog`: вынести `BuildImageList`/URL-логику из catalog в domain/маппер; sqlite зависит только от domain/портов. `depends: M0/M1 тесты`.
-- [ ] `M2-BE-2` — разорвать `internal/importer → engine/handlers`: вынести DTO ListenBrainz (`LbzSubmitListenPayload` и т.п.) в отдельный пакет, переписать `importer/listenbrainz.go` на общий парсер/сервис.
-- [ ] `M2-BE-3` — DI конфигурации: передавать `Config`/нужные поля в конструкторы `sqlite`, `mbz`, `images`, `imagecache`, `catalog`, `logger`; убрать чтение `cfg.*` из адаптеров/домена (composition root — только `cmd/api`/`engine`).
-- [ ] `M2-BE-4` — убрать глобалы/`sync.Once`: `memkv.Store`, `images.imgsrc`, logger-глобал, goose-глобалы, `artistCountryBackfillActive`; создавать в composition root/сервисе.
-- [ ] `M2-BE-5` — выделить `internal/application` сервисы (Catalog, Stats/Analytics, Auth, Images, Import/Export) и порты; handlers становятся тонкими; единая инвалидация кэша из сервисов, долгоживущий `singleflight`.
+- [ ] **T42** · `M2` · BE — разорвать `sqlite → catalog`: вынести `BuildImageList`/URL-логику в
+  domain/отдельный пакет/маппер; тесты. depends: GATE M0/M1.
+- [ ] **T43** · `M2` · BE — разорвать `importer → handlers`: вынести DTO ListenBrainz/парсер,
+  переписать `importer/listenbrainz.go`; тесты.
+- [ ] **T44** · `M2` · BE — DI конфигурации: `Config`/поля в конструкторы `sqlite`, `mbz`, `images`,
+  `catalog`, `imagecache`, `logger`; убрать `cfg.*` из адаптеров/домена, оставить composition root.
+  depends: T42, T43.
+- [ ] **T45** · `M2` · BE — убрать глобальный `images.imgsrc`/`sync.Once`, внедрять image providers;
+  тесты с mock/fake. depends: T44.
+- [ ] **T46** · `M2` · BE — убрать глобальный logger и goose-глобалы, настроить в composition root/
+  адаптере; тесты. depends: T44.
+- [ ] **T47** · `M2` · BE — убрать `memkv`-глобал и `artistCountryBackfillActive`, внедрять cache/state
+  в сервис; тесты. depends: T44.
+- [ ] **T48** · `M2` · BE — каркас `internal/application` + порты (`Clock`, `TxManager`, репозитории,
+  MBZ, ImageProvider, ImageCache) и сборка графа в composition root. depends: T44–T47.
+- [ ] **T49** · `M2` · BE — `CatalogService`: submit listen, ассоциации, merge/delete/redirects, MBZ;
+  handlers тонкие; unit-тесты с fake-портами. depends: T48.
+- [ ] **T50** · `M2` · BE — `StatsService`/`AnalyticsService`: top/summary/activity/countries/interest,
+  единая инвалидация кэша, долгоживущий `singleflight`; тесты. depends: T48.
+- [ ] **T51** · `M2` · BE — `AuthService`: пользователи, сессии, API-ключи, login gate; тонкие handlers;
+  тесты. depends: T48.
+- [ ] **T52** · `M2` · BE — `ImageService`: получение/загрузка/удаление/замена изображений, кэш;
+  тесты с fake-провайдерами/кэшем. depends: T48.
+- [ ] **T53** · `M2` · BE — `ImportExportService`: импортёры/экспорт, оркестрация; тонкие handlers;
+  тесты. depends: T48.
 
-### API / клиент
+### API-клиент и frontend
 
-- [ ] `M2-API-1` — добавить зависимости `openapi-typescript` (dev) + `openapi-fetch` (runtime), скрипт генерации `schema.d.ts`/`client.ts` (пути `app/shared/api/...`), проверить совместимость с TS 6 и игноры oxlint/oxfmt.
-- [ ] `M2-API-2` — `shared/api/client.ts`: единый экземпляр `openapi-fetch`, helper ошибок/`ApiError`/204/JSON, типы из `schema.d.ts`; `make api.gen.ts`.
+- [ ] **T54** · `M2` · API/FE — `api.gen.ts`: добавить `openapi-typescript` (dev) + `openapi-fetch`
+  (runtime), скрипт генерации `schema.d.ts` → `apps/web/app/shared/api/generated/`, Make/CI-цель
+  `api.gen.ts`; проверить совместимость TS 6/oxlint/oxfmt. depends: T13.
+- [ ] **T55** · `M2` · API/FE — `shared/api/client.ts`: единый `createClient`, `ApiError`, разбор
+  ошибок/204/JSON, DOM-типы; smoke-тест клиента. depends: T54.
+- [ ] **T56** · `M2` · FE — мигрировать простые React Query-чтения (артист/альбом/топы/interest/чарты)
+  на сгенерированный клиент; сохранить поведение. depends: T55, T27.
+- [ ] **T57** · `M2` · FE — мигрировать прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`,
+  `ArtistManager`, `SetVariousArtist`, `ExportModal` и др.) на сгенерированный клиент/React Query.
+  depends: T55.
+- [ ] **T58** · `M2` · FE — `clientLoader` → `queryClient.ensureQueryData`/`useQuery`; убрать
+  `useEffect(fetch)`/ручной `setLoading`; мутации через `useMutation` + инвалидация. depends: T56, T57.
+- [ ] **T59** · `M2` · FE — удалить старый `api/api.ts`, ручные типы и `handleJson` после миграции;
+  проверить пустой `grep fetch(` вне `shared/api`. depends: T58.
+- [ ] **T60** · `M2` · FE · тесты — тесты API-клиента/loader-ов и медиа-маршрутов
+  (`/artist/:id`, `/album/:id`, `/track/:id`) на MSW. depends: T55, T58.
+- [ ] **T61** · `M2` · FE · тесты — сценарные тесты Rewind (фиксированное время), поиска и настроек/
+  темы на MSW. depends: T58.
+- [ ] **T62** · `M2` · BE · тесты — unit-тесты application-сервисов с fake-портами + расширение
+  handler-контрактных тестов по матрице `04`. depends: T49–T53.
 
-### Frontend
+**GATE M2**: [ ] `go list` без запрещённых импортов; handlers не ходят в домен/адаптеры напрямую;
+на фронте один API-клиент и один слой данных; `make check` зелёный.
 
-- [ ] `M2-FE-1` — мигрировать `apps/web/api/api.ts` (фасад на время) и все прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`, `ArtistManager`, `SetVariousArtist`, `ExportModal` и др.) на сгенерированный клиент + React Query.
-- [ ] `M2-FE-2` — перевести `clientLoader` на `queryClient.ensureQueryData` или `useQuery`; убрать ручные `useEffect(fetch)`/`setLoading`; мутации через `useMutation` + `invalidateQueries`.
-- [ ] `M2-FE-3` — после миграции удалить ручные типы/`handleJson`/дубли `api.ts`; проверить, что `grep fetch(` вне `shared/api` пуст.
-
-### Тесты
-
-- [ ] `M2-TEST-1` — фронтовые тесты API-слоя/`clientLoader`, медиа-маршрутов (`/artist/:id`, `/album/:id`, `/track/:id`), Rewind, поиска, настроек на MSW.
-- [ ] `M2-TEST-2` — backend: unit-тесты сервисов с fake-портами, контрактные тесты handlers; продолжить матрицу `04` (P0/P1).
-
-### DoD M2
-
-- [ ] `go list` без запрещённых импортов; handlers не ходят в БД/домен/инфраструктуру напрямую.
-- [ ] на фронте один API-клиент и один слой серверных данных; прямых `fetch`/`window.location.reload()` нет.
+---
 
 ## M3. Данные/транзакции, HTTP-контракт, фронтовые фичи и стили
 
-### Backend
+### Backend: репозитории, контракт, качество
 
-- [ ] `M3-BE-1` — узкие репозитории/порты и `UnitOfWork`/`TxManager`; убрать вызовы пула внутри транзакций; атомарные save/merge/import.
-- [ ] `M3-BE-2` — консистентные ошибки `ErrNotFound`/`ErrConflict`, `RowsAffected`, `rows.Err`, `QueryRowContext` везде; тесты откатов.
-- [ ] `M3-BE-3` — single-user alignment: явно зафиксировать single-user модель, убрать/задокументировать противоречия `user_id`, не добавлять multi-user изоляцию/миграции; проверить ownership/экспорт.
-- [ ] `M3-BE-4` — устранить N+1 в summary/списках/топах; `GetActiveDays` с учётом tz; `OptsFromRequest`/`parseTZ`; оценить `MaxOpenConns(1)`/WAL.
-- [ ] `M3-BE-5` — DTO-пакет `transport/http/dto` и мапперы; прекратить отдавать `internal/models`/БД-структуры как HTTP-контракт.
-- [ ] `M3-BE-6` — централизованный error middleware (типизированные ошибки → статус/JSON), валидация query/body, единые 400, порядок заголовков/статусов, CORS/auth-группы, статический сервер.
-- [ ] `M3-BE-7` — исправить `GetActiveDays`/остальные найденные баги контракта и покрыть тестами.
+- [ ] **T63** · `M3` · BE — узкие repository-порты + `Querier`/`TxManager`/`UnitOfWork` и реализация
+  в sqlite; тесты. depends: GATE M2.
+- [ ] **T64** · `M3` · BE — атомарные составные операции (save/merge/delete/import) через UnitOfWork,
+  без вызовов пула внутри tx; тесты отката. depends: T63.
+- [ ] **T65** · `M3` · BE — консистентные ошибки `ErrNotFound`/`ErrConflict`, `RowsAffected`,
+  `QueryRowContext`, аудит `rows.Err`/закрытия `rows` по sqlite; тесты. depends: T63.
+- [ ] **T66** · `M3` · BE — single-user alignment (`D01`): убрать/задокументировать противоречия
+  `user_id`, без multi-user изоляции; тесты ownership/export. depends: T65.
+- [ ] **T67** · `M3` · BE — устранить N+1 в summary/списках/топах батчевыми запросами; тесты
+  фиксированного числа запросов. depends: T65.
+- [ ] **T68** · `M3` · BE — `GetActiveDays` с учётом `tz`, проверка `rows.Err`; тесты на фиксированных
+  датах/зонах. depends: T65.
+- [ ] **T69** · `M3` · BE — `OptsFromRequest` (лимиты/пагинация/period) и `parseTZ` (валидация/fallback),
+  единые 400; табличные тесты.
+- [ ] **T70** · `M3` · BE — оценка `MaxOpenConns(1)`/WAL под нагрузкой: бенчмарк/вывод, не ломать
+  тесты; зафиксировать решение. depends: T64.
+- [ ] **T71** · `M3` · BE — DTO-пакет `transport/http/dto` + мапперы domain → DTO для catalog/media/
+  listens/stats/errors.
+- [ ] **T72** · `M3` · BE — перевести handlers на DTO, прекратить отдавать `internal/models`/БД-структуры
+  в JSON; контрактные тесты. depends: T71.
+- [ ] **T73** · `M3` · BE — централизованный error middleware + валидация query/body с едиными 400;
+  убрать ручную сборку JSON/заголовков; тесты. depends: T72.
 
-### API / Go
+### OpenAPI Go и проверки drift
 
-- [ ] `M3-API-1` — `oapi-codegen` **v2.8.2** (не latest): модели/embedded-spec в `internal/api/openapi`, контрактные тесты `kin-openapi` (успех, 204/201, 400/401/404/500, multipart, `/export`, LBZ, login gate).
-- [ ] `M3-API-2` — PoC `chi-server`/`strict-server` на одной группе (например `/user/apikeys` или чтения артиста/альбома/трека); решение о масштабировании зафиксировать.
-- [ ] `M3-API-3` — `make api.gen.go`, read-only `make api.check` (генерация во временный файл + diff), включить в `make check`/CI.
+- [ ] **T74** · `M3` · API — `oapi-codegen` **v2.8.2** в `./bin` + конфиг: генерация models/
+  embedded-spec в `internal/api/openapi`; `go vet`/build. depends: T13, T54.
+- [ ] **T75** · `M3` · API · тесты — контрактные тесты `kin-openapi`: успешные JSON-чтения/пагинация/
+  nullable, 201/204, ошибки 400/401/404/500. depends: T74, T10.
+- [ ] **T76** · `M3` · API · тесты — контрактные тесты special: multipart-загрузка, `/export`,
+  LBZ, LoginGate off/on. depends: T74, T75.
+- [ ] **T77** · `M3` · API — PoC `chi-server`/`strict-server` на одной группе (например API keys или
+  чтение артиста/альбома/трека), оценить объём/риски и зафиксировать решение. depends: T75, T76.
+- [ ] **T78** · `M3` · API/INFRA — `make api.gen.go`, read-only `make api.check` (Go+TS drift),
+  включить в `make check`/CI и документацию PR. depends: T54, T74.
 
-### Frontend
+### Frontend: структура, примитивы, фичи
 
-- [ ] `M3-FE-1` — ввести `app/features/*` и `app/shared/{ui,hooks,lib,providers}`; переносить фичи по одной: redirects → rewind → world-map → charts → media → listens → search → auth/theme.
-- [ ] `M3-FE-2` — вынести UI-примитивы: `Modal` (один focus-trap/portal), `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton`, `Combobox` (обёртка downshift), `useAverageGradient`.
-- [ ] `M3-FE-3` — декомпозировать god-компоненты (`MediaLayout`, `RedirectsPage`, `WorldMapPage`, `RewindPage`, `ActivityGrid`, `ApiKeysModal`, `ListensTable`, `ArtistManager`, `MergeModal`) и убрать дубли (`Top*Card`/`TopTracks`, `AlbumChart`/`ArtistChart`/`TrackChart`, `SearchModal`).
-- [ ] `M3-FE-4` — стили: Tailwind v4 + CSS-переменные из одного источника; удалить legacy `app/themes.css`/неопределённые классы/`.border`; вынести inline-градиенты; удалить vanilla-extract после переноса тем; унифицировать шрифты.
-- [ ] `M3-FE-5` — `React.lazy`/`Suspense` (или route lazy) для тяжёлых `InterestGraph`/recharts и `WorldMap`/world-atlas; проверить бандл.
-- [ ] `M3-FE-6` — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen (`Route.ComponentProps`, `+types`), включить `noUnusedLocals`/`noUnusedParameters`.
-- [ ] `M3-FE-7` — oxlint: перевести правила Tech debt в `error`, починить 54 warning, добавить правила границ импортов/`no-explicit-any`/`no-console` (доступными средствами oxlint/TS).
-- [ ] `M3-FE-8` — формы/URL/состояние: типизировать колбэки, убрать `action="#"`, решить вопрос `react-hook-form`/`zod` только при необходимости; URL как источник `period`/фильтров; удалить неиспользуемые пропсы/компоненты.
+- [ ] **T79** · `M3` · FE — scaffold `app/features/*` и `app/shared/{ui,hooks,lib,providers,api,styles}`;
+  пилотная миграция `redirects` (route только композиция). depends: GATE M2.
+- [ ] **T80** · `M3` · FE — UI-примитивы batch 1: `Modal` (portal/focus/escape/outside), `Button`,
+  `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton` + тесты. depends: T79.
+- [ ] **T81** · `M3` · FE — UI-примитивы batch 2: `Combobox` (обёртка downshift), `useAverageGradient`
+  + тесты; заменить дублирующие обёртки. depends: T79.
+- [ ] **T82** · `M3` · FE — мигрировать `rewind` в `features/rewind` (+ декомпозиция/тесты). depends: T79, T80.
+- [ ] **T83** · `M3` · FE — мигрировать `world-map` в `features/world-map`. depends: T79, T80.
+- [ ] **T84** · `M3` · FE — мигрировать `charts` (+ `listens`? только charts) и унифицировать
+  `AlbumChart`/`ArtistChart`/`TrackChart` через конфигурируемый компонент. depends: T79, T80.
+- [ ] **T85** · `M3` · FE — мигрировать `media` (album/artist/track), разбить `MediaLayout` и
+  вынести селекторы/URL-парсеры. depends: T79, T80, T81.
+- [ ] **T86** · `M3` · FE — мигрировать `listens`/activity (`ActivityGrid`, `ListensTable`,
+  `ActivityOptsSelector`) и удалить неиспользуемые пропсы/файлы. depends: T79, T80.
+- [ ] **T87** · `M3` · FE — мигрировать `search`, объединить `SearchModal` с `Modal`, типизировать
+  результат/навигацию. depends: T79, T80.
+- [ ] **T88** · `M3` · FE — мигрировать `auth/account/apikeys` (+ confirm-механизмы), вынести формы/
+  мутации в feature. depends: T79, T80.
+- [ ] **T89** · `M3` · FE — мигрировать `theme/settings`, убрать `ThemeHelper` из прод-маршрута/
+  оставить dev-only. depends: T79, T80.
+- [ ] **T90** · `M3` · FE — дедупликация Top-компонентов (`TopAlbumsCard`/`TopArtistsCard`/`TopTracks`/
+  `TopItemList`) после миграций. depends: T84–T89.
+
+### Frontend: стили, производительность, типы и линтер
+
+- [ ] **T91** · `M3` · FE — единый источник токенов: CSS-переменные/Tailwind-темы, удалить
+  неопределённые классы/конфликт `.border`, проверить визуально ключевые страницы. depends: T90.
+- [ ] **T92** · `M3` · FE — удалить legacy `app/themes.css`, перенести темы, убрать vanilla-extract
+  (плагин/зависимость), унифицировать шрифты (`D02`). depends: T91.
+- [ ] **T93** · `M3` · FE — lazy-load `InterestGraph`/recharts через `React.lazy`/`Suspense`
+  (или route lazy) + fallback. depends: T90.
+- [ ] **T94** · `M3` · FE — lazy-load `WorldMap`/world-atlas + проверить бандл/страницу.
+  depends: T90.
+- [ ] **T95** · `M3` · FE — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen
+  (`Route.ComponentProps`, `+types`). depends: T90.
+- [ ] **T96** · `M3` · FE — включить `noUnusedLocals`/`noUnusedParameters` и исправить ошибки.
+  depends: T95.
+- [ ] **T97** · `M3` · FE — исправить oxlint-предупреждения по эффектам/зависимостям/`set-state-in-effect`/
+  purity/refs/context/memo. depends: T95.
+- [ ] **T98** · `M3` · FE — исправить `no-array-index-key`, перевести Tech debt правила в `error`,
+  добавить правила границ импортов/`no-explicit-any`/`no-console` (по доступности oxlint/TS).
+  depends: T97.
+- [ ] **T99** · `M3` · FE — формы/состояние: типизировать колбэки, убрать `action="#"`/неиспользуемые
+  пропсы, URL как источник периода/фильтров; решить вопрос `react-hook-form`/`zod` (`D04`).
+  depends: T90.
 
 ### Тесты
 
-- [ ] `M3-TEST-1` — расширить Vitest: чарты/пагинация, world map, redirects, админ-модалки, компоненты с логикой и формами.
-- [ ] `M3-TEST-2` — backend: store/migrations/imagecache/export/importer/summary/mbz/queue и fuzz по приоритетам `04`.
+- [ ] **T100** · `M3` · FE · тесты — Vitest: чарты/пагинация. depends: T84, T98.
+- [ ] **T101** · `M3` · FE · тесты — Vitest: world map/redirects. depends: T82, T83, T98.
+- [ ] **T102** · `M3` · FE · тесты — Vitest: админ-модалки, формы, auth-сценарии. depends: T88, T98.
+- [ ] **T103** · `M3` · FE · тесты — Vitest: компоненты/хуки с логикой. depends: T90, T98.
+- [ ] **T104** · `M3` · BE · тесты — sqlite catalog/listens/CRUD/merge/migrations (включая upgrade
+  схемы 001–005 и откаты). depends: T64, T65.
+- [ ] **T105** · `M3` · BE · тесты — catalog images/FetchMissing/Prune/миграция imagecache.
+  depends: T52, T64.
+- [ ] **T106** · `M3` · BE · тесты — импортёры (все 5) + окно импорта/повторный запуск.
+  depends: T53.
+- [ ] **T107** · `M3` · BE · тесты — summary (убрать `TestMain`-хак) + ошибки store/handler.
+  depends: T50.
+- [ ] **T108** · `M3` · BE · тесты — MBZ-клиент и очередь через `httptest`/`-race`, shutdown.
+  depends: T23, T43.
+- [ ] **T109** · `M3` · BE · тесты — utils/memkv + fuzz (`ParseArtists`, `DecodeBody`, `ParseIDParam`,
+  `OptsFromRequest`, `ParseImageSize`/URL). depends: T24, T69.
+- [ ] **T110** · `M3` · BE · тесты — разбить `long_test.go` на детерминированные integration-сценарии
+  через экспортируемую сборку роутера + route smoke. depends: T49–T53.
 
-### DoD M3
+**GATE M3**: [ ] транзакции атомарны и ошибки типизированы; spec ↔ код проверяются в CI; фронт в
+`routes → features → shared`, стили единые, `oxlint` без предупреждений, strict TS включён.
 
-- [ ] транзакции атомарны, ошибки типизированы; API spec ↔ код проверяются в CI.
-- [ ] фронт соответствует `routes → features → shared`; стили единые; `oxlint` без предупреждений, strict TS включён.
+---
 
 ## M4. Внешние интеграции и фронтовая финализация
 
 ### Backend
 
-- [ ] `M4-BE-1` — единый HTTP-клиент/транспорт: таймауты, `User-Agent`, лимиты тела, `NewRequestWithContext` везде, retry с пересозданием запроса и закрытием тела.
-- [ ] `M4-BE-2` — context-aware очередь: лимит конкурентности, отмена, graceful shutdown без утечек; провайдеры изображений: валидация опций, HEAD/GET с контекстом, закрытие тел, лимиты размера/пикселей.
-- [ ] `M4-BE-3` — удалить мёртвый код (`internal/summary/image.go`), дублирование парсинга LBZ/алиасов/interest/counts, устаревшие env-флаги; расширить тесты, включить `-race`/`-shuffle` там, где полезно.
+- [ ] **T111** · `M4` · BE — единый HTTP-клиент/транспорт: таймауты, `User-Agent`, лимиты тела,
+  `NewRequestWithContext` везде; unit-тесты. depends: GATE M3.
+- [ ] **T112** · `M4` · BE — retry с пересозданием запроса/закрытием тела + context-aware очередь:
+  ограничение конкурентности, отмена, graceful shutdown; тесты. depends: T111, T23.
+- [ ] **T113** · `M4` · BE — полный аудит провайдеров изображений: валидация опций, контекстные
+  HEAD/GET, закрытие тел, лимиты пикселей/размера, единый интерфейс; тесты. depends: T111, T22.
+- [ ] **T114** · `M4` · BE — удалить мёртвый код (`internal/summary/image.go`), дубли парсинга
+  LBZ/алиасов/interest/counts, устаревшие env-флаги (`sqliteEnabled`). depends: GATE M3.
+- [ ] **T115** · `M4` · BE · тесты — финальный backend test sweep: `-race`/`-shuffle=on`, покрытие
+  критичных пакетов, устранение флаков/пустых тестов. depends: T104–T110, T111–T114.
 
 ### Frontend
 
-- [ ] `M4-FE-1` — `export const meta` во всех маршрутах, убрать JSX `<title>/<meta>`, исправить description в redirects.
-- [ ] `M4-FE-2` — обработка 401/403 и обновления сессии, единый логгер/тосты, убрать оставшиеся `console.*`, поведение при `user === null`.
-- [ ] `M4-FE-3` — производительность: code splitting тяжёлых страниц, проверка бандла, prefetch данных по hover/навигации при необходимости.
-- [ ] `M4-FE-4` — тесты фаз 3–4 из `06`: coverage-пороги/ratchet, артефакты coverage в CI, обновление документации.
-- [ ] `M4-FE-5` — финальная ревизия `entry.server.tsx`, `@react-router/node`/`isbot`, `@react-router/serve`/скрипт `start`, `apps/web/Dockerfile`, шрифтов; удалить/оставить осознанно и проверить сборку.
+- [ ] **T116** · `M4` · FE — метаданные: `export const meta` во всех маршрутах, убрать JSX
+  `<title>/<meta>`, исправить description redirects. depends: GATE M3.
+- [ ] **T117** · `M4` · FE — обработка 401/403/обновления сессии, единый логгер/тосты, убрать
+  оставшиеся `console.*`, поведение при `user === null`. depends: GATE M3.
+- [ ] **T118** · `M4` · FE — производительность: code splitting тяжёлых страниц, анализ бандла,
+  prefetch данных по hover/навигации при пользе; проверить ключевые страницы. depends: T93, T94.
+- [ ] **T119** · `M4` · FE · тесты/CI — coverage-пороги/ratchet, артефакты coverage в CI,
+  документация тестов/команд. depends: T100–T103.
+- [ ] **T120** · `M4` · FE — ревизия `entry.server.tsx`, `@react-router/node`/`isbot`,
+  `@react-router/serve`/`start`, `D03`; удалить/оставить осознанно, проверить SPA build.
+- [ ] **T121** · `M4` · FE — ревизия `apps/web/Dockerfile`, остатков шрифтов/ассетов и документации;
+  удалить устаревшее/обновить инструкции. depends: T120, T92.
 
-### DoD M4
+**GATE M4**: [ ] внешние вызовы не блокируют shutdown и не течут тела/горутины; фронтовые P4-задачи,
+coverage и документация закрыты; `make check` зелёный.
 
-- [ ] внешние вызовы не блокируют shutdown, нет утечек тел/горутин.
-- [ ] фронтовые P4-задачи и документация закрыты.
+---
 
 ## M5. Отказ от bimg/libvips/CGO
 
-- [ ] `M5-IMG-1` — тесты/бенчмарки `imagecache`: размеры `64/128/300/640/1000` и source `1200`, квадратный кроп, качество, `StripMetadata`/EXIF, MIME, ошибки; замеры размера файла/скорости/памяти.
-- [ ] `M5-IMG-2` — PoC pure-Go процессора за интерфейсом `ImageProcessor`: декод JPEG/PNG/GIF + `golang.org/x/image/webp`, `image.DecodeConfig`, ресайз/кроп через `golang.org/x/image/draw` или `imaging`/`bild`.
-- [ ] `M5-IMG-3` — решение по WebP-энкодеру: проверенный pure-Go энкодер или переход на JPEG/PNG; при смене формата обновить `internal/catalog/images.go` (`.webp`), MIME/путь кэша, миграцию/перегенерацию `source.webp`, проверить `Content-Type`/фронт.
-- [ ] `M5-INFRA-1` — убрать `bimg` из `go.mod` (`go mod tidy`); удалить CGO-обвязку: `CGO_ENABLED=1`/`CGO_CFLAGS` в `Makefile`, `build/cgo`, `libvips-dev`/`libvips42`/`pkg-config` в `Dockerfile`, `.github/workflows/ci.yml`, `scripts/doctor.sh`, документации/`AGENTS.md` (строку libvips).
-- [ ] `M5-INFRA-2` — проверить `CGO_ENABLED=0 make check`, сборку и статичность бинарника (`ldd`/`file`); убедиться, что Docker/CI/doctor работают без libvips.
-- [ ] `M5-TEST-1` — тесты `imagecache` и HTTP-выдачи изображений, регрессия существующего кэша; визуальное сравнение и бенчмарк против libvips.
-- [ ] `M5-DECIDE` — если PoC не даёт приемлемого качества/скорости/формата: явно зафиксировать отказ от этапа и оставить libvips с обоснованием.
+- [ ] **T122** · `M5` · BE · тесты/бенчмарки — характеризовать `imagecache`: размеры `64/128/300/640/1000`
+  и source `1200`, центр-кроп, качество, `StripMetadata`/EXIF, MIME, ошибки; baseline размера/скорости/памяти.
+  depends: GATE M4.
+- [ ] **T123** · `M5` · BE — PoC pure-Go `ImageProcessor` за интерфейсом: stdlib + `golang.org/x/image/webp`,
+  `image.DecodeConfig`, ресайз/кроп `x/image/draw` или `imaging`/`bild`; сравнительные бенчмарки.
+  depends: T122.
+- [ ] **T124** · `M5` · BE — решение по WebP (`D07`): проверить зрелый pure-Go WebP-энкодер или перейти
+  на JPEG/PNG; зафиксировать выбор/отказ в `docs/refactor/PLAN.md`/decision-заметке. depends: T123.
+- [ ] **T125** · `M5` · BE/FE — реализовать выбранный процессор; если формат изменился — обновить
+  `.webp` в `internal/catalog/images.go`, MIME/путь кэша, миграцию/перегенерацию `source.webp`,
+  `Content-Type`/фронт; тесты. depends: T124.
+- [ ] **T126** · `M5` · INFRA — убрать `bimg` из `go.mod` (`go mod tidy`), CGO-флаги/`build/cgo` из
+  Makefile, `libvips-dev`/`libvips42`/`pkg-config` из Docker/CI/`doctor.sh`/документации; обновить
+  `AGENTS.md` (убрать строку libvips). depends: T125.
+- [ ] **T127** · `M5` · INFRA — проверить `CGO_ENABLED=0 make check`, сборку и статичность бинарника
+  (`ldd`/`file`); убедиться, что Docker/CI/doctor работают без libvips. depends: T126.
+- [ ] **T128** · `M5` · BE · тесты — тесты `imagecache`/HTTP-выдачи изображений, регрессия старого
+  кэша, визуальное/бенчмарк-сравнение с libvips. depends: T125, T127.
+- [ ] **T129** · `M5` · BE · решение — если PoC неприемлем: зафиксировать отказ от этапа, оставить
+  libvips, закрыть T125–T127 как cancelled и отметить в PLAN/аудите. depends: T123/T124 (альтернативная ветка).
 
-### DoD M5
+**GATE M5**: [ ] `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0` build/tests/CI зелёные;
+изображения/кэш согласованы; Docker/CI/doctor без libvips (или зафиксирован отказ от этапа).
 
-- [ ] `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0` build/tests/CI зелёные.
-- [ ] изображения всех размеров корректны (размер/MIME/визуал/бенчмарк); миграция кэша/URL проверена.
-- [ ] Docker, CI и `doctor` не требуют libvips/pkg-config.
+---
 
 ## M6. Финальная проверка и карта «после»
 
-- [ ] `M6-FINAL-1` — финальный `make check` (включая `CGO_ENABLED=0`, drift-проверки и все тесты); убедиться, что CI зелёный и high-риски закрыты.
-- [ ] `M6-ARCH-1` — `docs/refactor/07-architecture-map-after.md` в той же структуре, что `01-architecture-map-before.md` (пакеты, маршруты, потоки, интеграции), + таблица «было / стало».
-- [ ] `M6-DOC-1` — постоянные конвенции/скиллы и возможные правки `AGENTS.md` — только отдельным решением (по умолчанию не добавлять); временные артефакты `docs/refactor/` удалить после фиксации итогов.
-- [ ] `M6-CLOSE-1` — закрыть оставшиеся задачи/риски, проверить DoD всех этапов.
+- [ ] **T130** · `M6` · FINAL — финальный `make check` (Go/web тесты, `CGO_ENABLED=0`, drift-проверки,
+  coverage, build) и проверка зелёного CI; подтвердить закрытие high-рисков.
+- [ ] **T131** · `M6` · DOC — `docs/refactor/07-architecture-map-after.md` в той же структуре, что
+  `01-architecture-map-before.md` (пакеты, маршруты, потоки, интеграции) + таблица «было / стало».
+- [ ] **T132** · `M6` · DOC — решение по постоянным конвенциям/скиллам и правкам `AGENTS.md` (по
+  умолчанию не добавлять); зафиксировать итоги и удалить временные артефакты `docs/refactor/` после
+  сохранения нужного (карта after/решения).
+- [ ] **T133** · `M6` · CLOSE — закрыть оставшиеся задачи/риски, проверить DoD всех этапов и
+  освободить ветку/план.
 
-## Открытые решения (из PLAN.md)
+**GATE M6**: [ ] все проверки и тесты зелёные в CI; карта «до/после» показывает достигнутые
+границы; isolation/security high-риски закрыты; временные артефакты закрыты/удалены по решению.
 
-- [ ] `DECIDE-1` — мультиюзерность: решено single-user; детали чистки `user_id` зафиксировать до `M3-BE-3`.
-- [ ] `DECIDE-2` — шрифты: Inter vs Jost/League Spartan (до `M3-FE-4`/`M4-FE-5`).
-- [ ] `DECIDE-3` — `entry.server.tsx`/`@react-router/serve`/`start`/Dockerfile: проверить SPA-сборку (до `M4-FE-5`).
-- [ ] `DECIDE-4` — формы: добавлять ли `react-hook-form`/`zod` (после P2/M3-FE-8).
-- [ ] `DECIDE-5` — публичные чтения при выключенном `LoginGate`: подтвердить осознанность (до `M3-BE-6`).
-- [ ] `DECIDE-6` — API-ключи в БД и `Secure` cookie за reverse proxy: подтвердить хеширование/политику (до `M1-BE-2`).
-- [ ] `DECIDE-7` — формат изображений после libvips: WebP pure-Go vs JPEG/PNG (до `M5-IMG-3`).
+---
+
+## Открытые решения ведущего/пользователя
+
+- [ ] **D01** — мультиюзерность: решено single-user; детали чистки `user_id` подтвердить до T66.
+- [ ] **D02** — шрифты: Inter vs Jost/League Spartan; подтвердить до T92.
+- [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
+  проверить SPA-сборку и решить до T120.
+- [ ] **D04** — формы: вводить ли `react-hook-form`/`zod`; решить до T99.
+- [ ] **D05** — публичные чтения при выключенном `LoginGate`: подтвердить осознанность до T09/T73.
+- [ ] **D06** — API-ключи в БД: подтвердить хеширование и политику `Secure` cookie за reverse proxy до T15.
+- [ ] **D07** — формат изображений после libvips: WebP pure-Go vs JPEG/PNG; решить до T124.
