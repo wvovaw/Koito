@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gabehf/koito/engine/middleware"
@@ -72,7 +73,11 @@ func DeleteApiKeyHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		if err := store.DeleteApiKey(ctx, apiKeyID); err != nil {
+		if err := store.DeleteApiKey(ctx, user.ID, apiKeyID); errors.Is(err, db.ErrNotFound) {
+			l.Debug().Msgf("DeleteApiKeyHandler: API key ID %d not found for user %d", apiKeyID, user.ID)
+			utils.WriteError(w, "api key not found", http.StatusNotFound)
+			return
+		} else if err != nil {
 			l.Error().Err(err).Msg("DeleteApiKeyHandler: Failed to delete API key")
 			utils.WriteError(w, "failed to delete api key", http.StatusInternalServerError)
 			return
@@ -139,7 +144,11 @@ func UpdateApiKeyLabelHandler(store db.UserStore) http.HandlerFunc {
 			UserID: user.ID,
 			ID:     apiKeyID,
 			Label:  body.Label,
-		}); err != nil {
+		}); errors.Is(err, db.ErrNotFound) {
+			l.Debug().Msgf("UpdateApiKeyLabelHandler: API key ID %d not found for user %d", apiKeyID, user.ID)
+			utils.WriteError(w, "api key not found", http.StatusNotFound)
+			return
+		} else if err != nil {
 			l.Error().Err(err).Msg("UpdateApiKeyLabelHandler: Failed to update API key label")
 			utils.WriteError(w, "failed to update api key label", http.StatusInternalServerError)
 			return

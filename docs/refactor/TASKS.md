@@ -80,7 +80,7 @@
 
 ### Backend: безопасность, корректность, ресурсы
 
-- [ ] **T14** · `M1` · BE — IDOR API-ключей: regression-тест на чужой ключ + scoped fix
+- [x] **T14** · `M1` · BE — IDOR API-ключей: regression-тест на чужой ключ + scoped fix
   `DeleteApiKey`/update/get по владельцу, 404/403 для чужого. depends: T01, T02.
 - [ ] **T15** · `M1` · BE — сессии/cookie: `Secure` по конфигу/HTTPS, `SameSite`, политика
   remember_me/30 дней, CSRF/аутентификация `POST /logout`; проверить/решить хеширование API-ключей в БД

@@ -389,10 +389,13 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	ctx := context.Background()
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
+	otherUser := saveTestUser(t, s, "bob", "secret123", "")
 
 	first, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-1", UserID: u.ID, Label: "one"})
 	require.NoError(t, err)
 	second, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-2", UserID: u.ID, Label: "two"})
+	require.NoError(t, err)
+	foreign, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "foreign-key", UserID: otherUser.ID, Label: "foreign"})
 	require.NoError(t, err)
 
 	keys, err := s.GetApiKeysByUserID(ctx, u.ID)
@@ -405,6 +408,7 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	}
 	require.Contains(t, byID, first.ID)
 	require.Contains(t, byID, second.ID)
+	assert.NotContains(t, byID, foreign.ID)
 	assert.Equal(t, "key-1", byID[first.ID].Key)
 	assert.Equal(t, "one", byID[first.ID].Label)
 	assert.Equal(t, u.ID, byID[first.ID].UserID)
@@ -415,12 +419,18 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	other, err := s.GetApiKeysByUserID(ctx, u.ID+1000)
 	require.NoError(t, err)
 	assert.Empty(t, other)
+
+	otherKeys, err := s.GetApiKeysByUserID(ctx, otherUser.ID)
+	require.NoError(t, err)
+	require.Len(t, otherKeys, 1)
+	assert.Equal(t, foreign.ID, otherKeys[0].ID)
 }
 
 func TestUpdateApiKeyLabel(t *testing.T) {
 	ctx := context.Background()
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
+	otherUser := saveTestUser(t, s, "bob", "secret123", "")
 	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "old"})
 	require.NoError(t, err)
 
@@ -435,24 +445,57 @@ func TestUpdateApiKeyLabel(t *testing.T) {
 	require.Len(t, keys, 1)
 	assert.Equal(t, key.ID, keys[0].ID)
 	assert.Equal(t, "new label", keys[0].Label)
+
+	err = s.UpdateApiKeyLabel(ctx, db.UpdateApiKeyLabelOpts{
+		UserID: otherUser.ID,
+		ID:     key.ID,
+		Label:  "hijacked",
+	})
+	require.ErrorIs(t, err, db.ErrNotFound)
+
+	keys, err = s.GetApiKeysByUserID(ctx, u.ID)
+	require.NoError(t, err)
+	require.Len(t, keys, 1)
+	assert.Equal(t, "new label", keys[0].Label)
+
+	err = s.UpdateApiKeyLabel(ctx, db.UpdateApiKeyLabelOpts{
+		UserID: u.ID,
+		ID:     key.ID + 1000,
+		Label:  "missing",
+	})
+	require.ErrorIs(t, err, db.ErrNotFound)
 }
 
 func TestDeleteApiKey(t *testing.T) {
 	ctx := context.Background()
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
+	otherUser := saveTestUser(t, s, "bob", "secret123", "")
 	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "laptop"})
 	require.NoError(t, err)
 
-	require.NoError(t, s.DeleteApiKey(ctx, key.ID))
+	err = s.DeleteApiKey(ctx, otherUser.ID, key.ID)
+	require.ErrorIs(t, err, db.ErrNotFound)
 
 	owner, err := s.GetUserByApiKey(ctx, "key-123")
+	require.NoError(t, err)
+	require.NotNil(t, owner)
+
+	err = s.DeleteApiKey(ctx, u.ID, key.ID+1000)
+	require.ErrorIs(t, err, db.ErrNotFound)
+
+	require.NoError(t, s.DeleteApiKey(ctx, u.ID, key.ID))
+
+	owner, err = s.GetUserByApiKey(ctx, "key-123")
 	require.NoError(t, err)
 	assert.Nil(t, owner)
 
 	keys, err := s.GetApiKeysByUserID(ctx, u.ID)
 	require.NoError(t, err)
 	assert.Empty(t, keys)
+
+	err = s.DeleteApiKey(ctx, u.ID, key.ID)
+	require.ErrorIs(t, err, db.ErrNotFound)
 }
 
 func TestSaveSessionAndGetUserBySession(t *testing.T) {

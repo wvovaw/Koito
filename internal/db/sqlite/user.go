@@ -201,15 +201,36 @@ func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.Api
 }
 
 func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabelOpts) error {
-	_, err := s.db.ExecContext(ctx,
+	res, err := s.db.ExecContext(ctx,
 		`UPDATE api_keys SET label = ? WHERE id = ? AND user_id = ?`,
 		opts.Label, opts.ID, opts.UserID)
-	return err
+	if err != nil {
+		return fmt.Errorf("UpdateApiKeyLabel: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("UpdateApiKeyLabel: rows affected: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("UpdateApiKeyLabel: %w", db.ErrNotFound)
+	}
+	return nil
 }
 
-func (s *Sqlite) DeleteApiKey(ctx context.Context, id int32) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM api_keys WHERE id = ?`, id)
-	return err
+func (s *Sqlite) DeleteApiKey(ctx context.Context, userID, id int32) error {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM api_keys WHERE id = ? AND user_id = ?`, id, userID)
+	if err != nil {
+		return fmt.Errorf("DeleteApiKey: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("DeleteApiKey: rows affected: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("DeleteApiKey: %w", db.ErrNotFound)
+	}
+	return nil
 }
 
 func (s *Sqlite) CountUsers(ctx context.Context) (int64, error) {

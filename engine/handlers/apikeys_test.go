@@ -89,7 +89,7 @@ func (s failingUserStore) UpdateApiKeyLabel(_ context.Context, _ db.UpdateApiKey
 	return s.err
 }
 
-func (s failingUserStore) DeleteApiKey(_ context.Context, _ int32) error {
+func (s failingUserStore) DeleteApiKey(_ context.Context, _, _ int32) error {
 	return s.err
 }
 
@@ -298,6 +298,35 @@ func TestUpdateApiKeyLabelHandler(t *testing.T) {
 		assert.Equal(t, "new label", keys[0].Label)
 	})
 
+	t.Run("returns 404 for foreign key", func(t *testing.T) {
+		store := newAPIKeyTestStore(t)
+		alice := newAPIKeyTestUser(t, store, "alice")
+		bob := newAPIKeyTestUser(t, store, "bob")
+		bobKey := newAPIKeyTestKey(t, store, bob.ID, "bob-key", "bob label")
+		r := newAPIKeyTestRouter(store)
+
+		rec := apiKeyRequest(r, alice.ID, http.MethodPatch, "/user/apikeys/"+itoa(bobKey.ID), `{"label":"hijacked"}`)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Contains(t, rec.Body.String(), `"error":"api key not found"`)
+
+		keys, err := store.GetApiKeysByUserID(context.Background(), bob.ID)
+		require.NoError(t, err)
+		require.Len(t, keys, 1)
+		assert.Equal(t, bobKey.ID, keys[0].ID)
+		assert.Equal(t, "bob label", keys[0].Label)
+	})
+
+	t.Run("returns 404 for missing key", func(t *testing.T) {
+		store := newAPIKeyTestStore(t)
+		alice := newAPIKeyTestUser(t, store, "alice")
+		r := newAPIKeyTestRouter(store)
+
+		rec := apiKeyRequest(r, alice.ID, http.MethodPatch, "/user/apikeys/999999", `{"label":"new"}`)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Contains(t, rec.Body.String(), `"error":"api key not found"`)
+	})
+
 	t.Run("store error returns 500", func(t *testing.T) {
 		store := newAPIKeyTestStore(t)
 		user := newAPIKeyTestUser(t, store, "alice")
@@ -356,6 +385,38 @@ func TestDeleteApiKeyHandler(t *testing.T) {
 		owner, err := store.GetUserByApiKey(context.Background(), "alice-key")
 		require.NoError(t, err)
 		assert.Nil(t, owner)
+	})
+
+	t.Run("returns 404 for foreign key", func(t *testing.T) {
+		store := newAPIKeyTestStore(t)
+		alice := newAPIKeyTestUser(t, store, "alice")
+		bob := newAPIKeyTestUser(t, store, "bob")
+		bobKey := newAPIKeyTestKey(t, store, bob.ID, "bob-key", "bob label")
+		r := newAPIKeyTestRouter(store)
+
+		rec := apiKeyRequest(r, alice.ID, http.MethodDelete, "/user/apikeys/"+itoa(bobKey.ID), "")
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Contains(t, rec.Body.String(), `"error":"api key not found"`)
+
+		keys, err := store.GetApiKeysByUserID(context.Background(), bob.ID)
+		require.NoError(t, err)
+		require.Len(t, keys, 1)
+		assert.Equal(t, bobKey.ID, keys[0].ID)
+		owner, err := store.GetUserByApiKey(context.Background(), "bob-key")
+		require.NoError(t, err)
+		require.NotNil(t, owner)
+		assert.Equal(t, bob.ID, owner.ID)
+	})
+
+	t.Run("returns 404 for missing key", func(t *testing.T) {
+		store := newAPIKeyTestStore(t)
+		alice := newAPIKeyTestUser(t, store, "alice")
+		r := newAPIKeyTestRouter(store)
+
+		rec := apiKeyRequest(r, alice.ID, http.MethodDelete, "/user/apikeys/999999", "")
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Contains(t, rec.Body.String(), `"error":"api key not found"`)
 	})
 
 	t.Run("store error returns 500", func(t *testing.T) {

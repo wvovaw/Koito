@@ -195,3 +195,20 @@
   не-`import`); `LbzValidateResponse` содержит `error` (`omitempty`); 401 `validate-token`
   неоднозначен (middleware `Error` vs handler `LbzValidateResponse`) — согласовать в T16/T18.
   Документ T09 поправлен в части экспорта/изображений/LBZ.
+
+
+## M1. Backend
+
+### T14 — IDOR API-ключей
+
+- `db.UserStore.DeleteApiKey` теперь принимает `userID` (`DeleteApiKey(ctx, userID, id)`);
+  SQL удаляет только `WHERE id = ? AND user_id = ?`. `UpdateApiKeyLabel` уже фильтровал по
+  `user_id`, но теперь проверяет `RowsAffected`; обе операции возвращают обёрнутый
+  `db.ErrNotFound` при 0 строках.
+- `DeleteApiKeyHandler`/`UpdateApiKeyLabelHandler` передают `user.ID` и маппят `db.ErrNotFound`
+  в `404` `{"error":"api key not found"}`; прочие ошибки остаются `500`, успех `204`.
+- Для чужого и несуществующего ключа выбран `404` (не `403`), чтобы не раскрывать существование
+  чужого ID — согласовано с OpenAPI T11/T13.
+- Добавлены store- и handler-regression-тесты: чужой пользователь не может изменить/удалить
+  ключ (метка/ключ не меняются), отсутствующий/повторно удалённый ключ даёт `ErrNotFound`/404,
+  `GetApiKeysByUserID` не возвращает чужие ключи.
