@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 
@@ -69,16 +68,24 @@ func (c *SubsonicClient) queue(ctx context.Context, req *http.Request) ([]byte, 
 	resultChan := c.requestQueue.Enqueue(func(client *http.Client, done chan<- queue.RequestResult) {
 		resp, err := client.Do(req)
 		if err != nil {
-			l.Debug().Err(err).Str("url", req.RequestURI).Msg("Failed to contact ImageSrc")
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
+			l.Debug().Err(err).Str("url", req.URL.String()).Msg("Failed to contact ImageSrc")
 			done <- queue.RequestResult{Err: err}
 			return
-		} else if resp.StatusCode >= 300 || resp.StatusCode < 200 {
-			err = fmt.Errorf("received non-ok status from Subsonic: %s", resp.Status)
-			done <- queue.RequestResult{Body: nil, Err: err}
+		}
+		if resp == nil {
+			done <- queue.RequestResult{Err: fmt.Errorf("subsonic: nil response")}
+			return
 		}
 		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from Subsonic: %s", resp.Status)}
+			return
+		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := readLimited(resp.Body, maxProviderResponseBytes)
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
@@ -122,12 +129,13 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 			return "", fmt.Errorf("GetAlbumImage: %w", err)
 		}
 		l.Debug().Any("subsonic_response", resp).Msg("")
-		if len(resp.SubsonicResponse.SearchResult3.Album) >= 1 {
-			return cfg.SubsonicUrl() + fmt.Sprintf(subsonicCoverArtFmtStr, c.authParams, url.QueryEscape(resp.SubsonicResponse.SearchResult3.Album[0].CoverArt)), nil
+		if len(resp.SubsonicResponse.SearchResult3.Album) >= 1 && resp.SubsonicResponse.SearchResult3.Album[0].CoverArt != "" {
+			return c.url + fmt.Sprintf(subsonicCoverArtFmtStr, c.authParams, url.QueryEscape(resp.SubsonicResponse.SearchResult3.Album[0].CoverArt)), nil
 		}
 	}
 	// else do artist match
 	l.Debug().Str("title", album).Str("artist", artist).Msg("Searching album image by title and artist")
+	resp = new(SubsonicAlbumResponse)
 	err := c.getEntity(ctx, fmt.Sprintf(subsonicAlbumSearchFmtStr, c.authParams, url.QueryEscape(album)), resp)
 	if err != nil {
 		return "", fmt.Errorf("GetAlbumImage: %w", err)
@@ -137,8 +145,8 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 		return "", fmt.Errorf("GetAlbumImage: failed to get album art from subsonic")
 	}
 	for _, album := range resp.SubsonicResponse.SearchResult3.Album {
-		if album.Artist == artist {
-			return cfg.SubsonicUrl() + fmt.Sprintf(subsonicCoverArtFmtStr, c.authParams, url.QueryEscape(resp.SubsonicResponse.SearchResult3.Album[0].CoverArt)), nil
+		if album.Artist == artist && album.CoverArt != "" {
+			return c.url + fmt.Sprintf(subsonicCoverArtFmtStr, c.authParams, url.QueryEscape(album.CoverArt)), nil
 		}
 	}
 	return "", fmt.Errorf("GetAlbumImage: failed to get album art from subsonic")
@@ -165,6 +173,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 		}
 	}
 	l.Debug().Str("artist", artist).Msg("Searching artist image by name")
+	resp = new(SubsonicArtistResponse)
 	err := c.getEntity(ctx, fmt.Sprintf(subsonicArtistSearchFmtStr, c.authParams, url.QueryEscape(artist)), resp)
 	if err != nil {
 		return "", fmt.Errorf("GetArtistImage: %w", err)

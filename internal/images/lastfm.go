@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -71,8 +70,15 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 	resultChan := c.requestQueue.Enqueue(func(client *http.Client, done chan<- queue.RequestResult) {
 		resp, err := client.Do(req)
 		if err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			l.Debug().Err(err).Str("url", req.URL.String()).Msg("Failed to contact LastFM")
 			done <- queue.RequestResult{Err: err}
+			return
+		}
+		if resp == nil {
+			done <- queue.RequestResult{Err: fmt.Errorf("lastfm: nil response")}
 			return
 		}
 		defer func() { _ = resp.Body.Close() }()
@@ -81,12 +87,11 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 		// so we rely on parsing the JSON body for logic errors later,
 		// but we still check for HTTP protocol failures here.
 		if resp.StatusCode >= 500 {
-			err = fmt.Errorf("received server error from LastFM: %s", resp.Status)
-			done <- queue.RequestResult{Body: nil, Err: err}
+			done <- queue.RequestResult{Err: fmt.Errorf("received server error from LastFM: %s", resp.Status)}
 			return
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := readLimited(resp.Body, maxProviderResponseBytes)
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
@@ -102,7 +107,10 @@ func (c *LastFMClient) getEntity(ctx context.Context, params url.Values, result 
 	params.Set("format", "json")
 
 	// Construct URL
-	reqUrl, _ := url.Parse(c.baseUrl)
+	reqUrl, err := url.Parse(c.baseUrl)
+	if err != nil {
+		return fmt.Errorf("getEntity: %w", err)
+	}
 	reqUrl.RawQuery = params.Encode()
 
 	l.Debug().Msgf("Sending request to LastFM: GET %s", reqUrl.String())

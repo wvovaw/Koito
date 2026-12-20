@@ -327,3 +327,23 @@
 - Тесты `artist_test.go`/`album_test.go`/`track_test.go` и round-trip export проверяют успешное
   сохранение canonical/доп. алиасов (source/is_primary/trim/dedupe) и откат при пустом алиасе:
   не остаётся ни сущности, ни алиасов, ни связей. Deadlock на `MaxOpenConns(1)` не возникает.
+
+### T22 — таймауты/лимиты и безопасность HTTP в изображениях
+
+- `internal/images`: пакетный `http.Client{Timeout: 10s}` для `ValidateImageURL` и CAA HEAD;
+  `caaHead` проверяет err/`resp != nil` и закрывает Body на всех ветках, CAA не читает
+  `StatusCode` при ошибке. `GetArtistImage`/`GetAlbumImage` не индексируют пустые
+  `Aliases`/`Artists`; Subsonic/LastFM пропускаются без артиста, Deezer получает весь slice.
+- Провайдеры Deezer/Subsonic/LastFM: `queue` после non-2xx закрывает Body и делает `return`
+  (устранена двойная отправка в `done` и вечная блокировка горутины), проверяет `resp == nil`,
+  читает ответ через `readLimited` (`io.LimitReader`, лимит `1 MiB`); исправлены URL/`c.url`,
+  `album.CoverArt` в цикле, пересоздание response между запросами.
+- `imagecache`: `DownloadImage` использует `http.Client{Timeout: 30s}`, закрывает Body на всех
+  ветках; `compressImage` читает через `readAllLimited` с лимитом `20 MiB` (покрывает download и
+  upload). `images.Shutdown` защищён от nil `deezerC`.
+- Добавлены httptest/roundtripper-тесты `internal/images/imagesrc_test.go` и
+  `imagecache/imagecache_test.go`: статусы/Content-Type, закрытие Body, CAA fallback/ошибки,
+  пустые слайсы, non-2xx/connection error у Deezer/Subsonic/LastFM, успешный download JPEG в
+  temp config dir, превышение лимита. `go test -race` для images/imagecache зелёный.
+- Вне T22: `queue/queue.go` (T23) и обработчики replace/image не менялись; лимит 20 MiB может
+  отсекать очень большие исходники (осознанно).

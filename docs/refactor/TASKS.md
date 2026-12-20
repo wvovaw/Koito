@@ -98,7 +98,7 @@
   depends: T01.
 - [x] **T21** · `M1` · BE — атомарные `SaveAlbum`/`SaveArtist`/`SaveTrack` + алиасы в одной транзакции;
   тесты отката. depends: T01.
-- [ ] **T22** · `M1` · BE — изображения/провайдеры: `http.Client{Timeout}`, `io.LimitReader`, закрытие
+- [x] **T22** · `M1` · BE — изображения/провайдеры: `http.Client{Timeout}`, `io.LimitReader`, закрытие
   `Body` на всех ветках, проверки `resp != nil`/`err`/длины слайсов, `return` после non-2xx; тесты httptest.
   depends: —; ∥ T20/T21.
 - [ ] **T23** · `M1` · BE — очередь: context-aware вызовы, безопасное закрытие канала, `Shutdown`,

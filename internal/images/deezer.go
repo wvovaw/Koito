@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -69,16 +68,24 @@ func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 	resultChan := c.requestQueue.Enqueue(func(client *http.Client, done chan<- queue.RequestResult) {
 		resp, err := client.Do(req)
 		if err != nil {
-			l.Debug().Err(err).Str("url", req.RequestURI).Msg("Failed to contact ImageSrc")
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
+			l.Debug().Err(err).Str("url", req.URL.String()).Msg("Failed to contact ImageSrc")
 			done <- queue.RequestResult{Err: err}
 			return
-		} else if resp.StatusCode >= 300 || resp.StatusCode < 200 {
-			err = fmt.Errorf("received non-ok status from Deezer: %s", resp.Status)
-			done <- queue.RequestResult{Body: nil, Err: err}
+		}
+		if resp == nil {
+			done <- queue.RequestResult{Err: errors.New("deezer: nil response")}
+			return
 		}
 		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from Deezer: %s", resp.Status)}
+			return
+		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := readLimited(resp.Body, maxProviderResponseBytes)
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
@@ -88,7 +95,7 @@ func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 
 func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result any) error {
 	l := logger.FromContext(ctx)
-	url := deezerBaseUrl + endpoint
+	url := c.url + endpoint
 	l.Debug().Msgf("Sending request to ImageSrc: GET %s", url)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -115,13 +122,13 @@ func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result an
 // I don't know how to fix this yet.
 func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (string, error) {
 	l := logger.FromContext(ctx)
-	resp := new(DeezerArtistResponse)
 
 	aliasesUniq := utils.UniqueIgnoringCase(aliases)
 	aliasesAscii := utils.RemoveNonAscii(aliasesUniq)
 
 	// Deezer very often uses romanized names for foreign artists, so check those first
 	for _, a := range aliasesAscii {
+		resp := new(DeezerArtistResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(a)), resp)
 		if err != nil {
 			return "", fmt.Errorf("GetArtistImages: %w", err)
@@ -140,6 +147,7 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 
 	// if no romanized name exists or couldn't be found, check the rest
 	for _, a := range utils.RemoveInBoth(aliasesUniq, aliasesAscii) {
+		resp := new(DeezerArtistResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(a)), resp)
 		if err != nil {
 			return "", fmt.Errorf("GetArtistImages: %w", err)
@@ -160,10 +168,10 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 
 func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, album string) (string, error) {
 	l := logger.FromContext(ctx)
-	resp := new(DeezerAlbumResponse)
 	l.Debug().Msgf("Finding album image for %s from artist(s) %v", album, artists)
 	// try to find artist + album match for all artists
 	for _, alias := range artists {
+		resp := new(DeezerAlbumResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(fmt.Sprintf("artist:\"%s\"album:\"%s\"", alias, album))), resp)
 		if err != nil {
 			return "", fmt.Errorf("GetAlbumImages: %w", err)
@@ -180,6 +188,7 @@ func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, alb
 	}
 
 	// if none are found, try to find an album just by album title
+	resp := new(DeezerAlbumResponse)
 	err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(album)), resp)
 	if err != nil {
 		return "", fmt.Errorf("GetAlbumImages: %w", err)

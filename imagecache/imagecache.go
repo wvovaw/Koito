@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/h2non/bimg"
@@ -32,7 +33,12 @@ const (
 	ImageSizeSource ImageSize = "source"
 
 	ImageCacheDir = "image_cache"
+
+	maxImageBytes       int64 = 20 << 20
+	downloadHTTPTimeout       = 30 * time.Second
 )
+
+var httpClient = &http.Client{Timeout: downloadHTTPTimeout}
 
 func (s ImageSize) Width() int {
 	switch s {
@@ -63,9 +69,15 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
-	resp, err := http.Get(url)
+	resp, err := httpClient.Get(url)
 	if err != nil {
+		if resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
 		return fmt.Errorf("DownloadImage: http.Get: %w", err)
+	}
+	if resp == nil {
+		return fmt.Errorf("DownloadImage: nil response")
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -181,10 +193,22 @@ func saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
 	return nil
 }
 
-func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
-	imgBytes, err := io.ReadAll(data)
+// readAllLimited reads at most limit bytes and reports an error if the stream is larger.
+func readAllLimited(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("compressImage: io.ReadAll: %w", err)
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("image exceeds %d bytes", limit)
+	}
+	return data, nil
+}
+
+func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
+	imgBytes, err := readAllLimited(data, maxImageBytes)
+	if err != nil {
+		return nil, fmt.Errorf("compressImage: %w", err)
 	}
 	px := size.Width()
 
