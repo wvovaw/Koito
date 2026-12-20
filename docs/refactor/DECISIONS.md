@@ -895,3 +895,32 @@
 - Breaking change: клиенты, ожидавшие `key` в list-ответе, должны брать raw-ключ только
   из `POST /user/apikeys`; миграция при открытии хеширует любое значение в
   `api_keys.key`, не являющееся 64-hex.
+
+### T52 — ImageService и тонкие image-handlers
+
+- `application.ImageService` реализует замену изображений артиста/альбома (URL/upload,
+  валидация, кэш, обновление БД, удаление старого, `ImageSourceUserUpload="User Upload"`),
+  получение изображения (cache hit; miss → `GetImageSource` → долгоживущий
+  `singleflight.Group` → `DownloadImage` → повторный `GetImage`; ошибка загрузки → default
+  SVG; `ErrNotFound`), а также фоновые задачи `PruneOrphanedImages`,
+  `FetchMissingArtistImages`, `FetchMissingAlbumImages`, `MigrateImageCache`.
+  Ошибки с HTTP-сообщениями/статусами представлены `ImageError{Message, Internal}`.
+- Порты расширены: `ImageProvider.ValidateImageURL`; `ImageCache.Dir`,
+  `BuildImagePath`, `ForEachCachedImageID`, `ParseImageSize`; добавлен `ports.ImageSize`
+  с `Width()`; адаптеры в `engine/app.go` обновлены.
+- `engine/handlers/replace_image.go`/`image_handler.go` стали тонкими (только HTTP/
+  multipart/ответы/заголовки), без импортов `db`/`catalog`/`imagecache`/`images`;
+  `bindRoutes` больше не принимает `imageCache` (db оставлен для ExportHandler до T53);
+  startup-задачи `engine` вызывают `app.Images.*`, `imageProvider.Shutdown` сохранён.
+- `internal/catalog` удалён полностью; arch-проверки перенесены в
+  `internal/application/arch_production_test.go` и `engine/handlers/arch_test.go`.
+  Добавлены `image_service_test.go` (fake repo/provider/cache на все сценарии) и
+  `engine/handlers/image_handlers_test.go` (multipart URL/upload, ошибки, default SVG,
+  cache headers). `make check`, `go build ./...`, race по application/engine зелёные;
+  web 31 файл / 188 тестов; oxlint 42 warnings.
+- Замечания: логирование перенесённой catalog-логики опущено (arch-запрет logger в
+  application); `PruneOrphanedImages` сохраняет исходное поведение — ошибка
+  `ImageHasAssociation` трактуется как отсутствие ассоциации и удаляет файл (риск при
+  временном сбое БД, зафиксировано тестом); `sqlite.GetImageSource` при отсутствии
+  строки возвращает `("", nil)`, поэтому путь miss приводит к ошибке download/fallback
+  SVG, как и раньше.

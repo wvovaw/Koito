@@ -49,6 +49,8 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"search.go",
 		"auth.go",
 		"apikeys.go",
+		"replace_image.go",
+		"image_handler.go",
 	}
 
 	forbidden := []string{

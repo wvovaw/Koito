@@ -17,7 +17,6 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -36,13 +35,12 @@ func bindRoutes(
 	r *chi.Mux,
 	ready *atomic.Bool,
 	db db.DB,
-	imageCache *imagecache.Cache,
 	app *application.App,
 ) {
 	r.Use(chimiddleware.GetHead)
 
 	r.With(chimiddleware.RequestSize(5<<20)).
-		Get("/image/{image_id}/{filename}", handlers.ImageHandler(db, imageCache))
+		Get("/image/{image_id}/{filename}", handlers.ImageHandler(app.Images))
 
 	r.Route("/apis/web/v1", func(r chi.Router) {
 		if origins := cfg.AllowedOrigins(); len(origins) != 0 && origins[0] != "" {
@@ -111,7 +109,7 @@ func bindRoutes(
 			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(app.Catalog))
 			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(app.Catalog))
 			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(app.Catalog))
-			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db, imageCache))
+			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(app.Images))
 			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(app.Catalog))
 
 			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(app.Catalog))
@@ -119,7 +117,7 @@ func bindRoutes(
 			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(app.Catalog))
 			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(app.Catalog))
 			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(app.Catalog))
-			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db, imageCache))
+			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(app.Images))
 			r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(app.Catalog))
 			r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(app.Catalog))
 

@@ -22,7 +22,6 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/application"
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
@@ -224,7 +223,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, imageCache, app)
+	bindRoutes(mux, &ready, store, app)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -250,13 +249,13 @@ func Run(
 
 	l.Info().Msg("Engine: Pruning orphaned images")
 	go func() {
-		if err := catalog.PruneOrphanedImages(logger.NewContext(l), store, imageCache); err != nil {
+		if err := app.Images.PruneOrphanedImages(logger.NewContext(l)); err != nil {
 			l.Err(err).Msg("Engine: Failed to prune orphaned images")
 		}
 	}()
 	l.Info().Msg("Engine: Checking image cache migration status")
 	go func() {
-		if err := catalog.MigrateImageCache(logger.NewContext(l), store, imageCache); err != nil {
+		if err := app.Images.MigrateImageCache(logger.NewContext(l)); err != nil {
 			l.Err(err).Msg("Engine: Failed to migrate image cache")
 		}
 	}()
@@ -276,13 +275,13 @@ func Run(
 	}
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
 	go func() {
-		if err := catalog.FetchMissingArtistImages(ctx, store, imageProvider); err != nil {
+		if err := app.Images.FetchMissingArtistImages(ctx); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing artist images")
 		}
 	}()
 	l.Info().Msg("Engine: Attempting to fetch missing album images")
 	go func() {
-		if err := catalog.FetchMissingAlbumImages(ctx, store, imageProvider); err != nil {
+		if err := app.Images.FetchMissingAlbumImages(ctx); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing album images")
 		}
 	}()

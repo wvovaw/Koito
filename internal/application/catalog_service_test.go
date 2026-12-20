@@ -139,6 +139,16 @@ func (c *fakeImageCache) GetImage(uuid.UUID, string) (*ports.ImageInfo, error) {
 
 func (c *fakeImageCache) DeleteImage(uuid.UUID) error { return nil }
 
+func (c *fakeImageCache) Dir() string { return "" }
+
+func (c *fakeImageCache) BuildImagePath(uuid.UUID, ports.ImageSize) string { return "" }
+
+func (c *fakeImageCache) ForEachCachedImageID(func(uuid.UUID)) error { return nil }
+
+func (c *fakeImageCache) ParseImageSize(string) (ports.ImageSize, error) {
+	return "", errors.New("not implemented")
+}
+
 type fakeCatalogRepository struct {
 	ports.CatalogRepository
 

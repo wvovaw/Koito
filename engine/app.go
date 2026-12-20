@@ -101,6 +101,10 @@ func (a imageProviderAdapter) GetAlbumImage(ctx context.Context, opts ports.Albu
 	})
 }
 
+func (a imageProviderAdapter) ValidateImageURL(url string) error {
+	return images.ValidateImageURL(url)
+}
+
 func (a imageProviderAdapter) Shutdown() {
 	if a.provider != nil {
 		a.provider.Shutdown()
@@ -132,4 +136,24 @@ func (a imageCacheAdapter) GetImage(imgid uuid.UUID, image string) (*ports.Image
 
 func (a imageCacheAdapter) DeleteImage(imgid uuid.UUID) error {
 	return a.cache.DeleteImage(imgid)
+}
+
+func (a imageCacheAdapter) Dir() string {
+	return a.cache.Dir()
+}
+
+func (a imageCacheAdapter) BuildImagePath(imageid uuid.UUID, size ports.ImageSize) string {
+	return a.cache.BuildImagePath(imageid, imagecache.ImageSize(size))
+}
+
+func (a imageCacheAdapter) ForEachCachedImageID(foreach func(imageID uuid.UUID)) error {
+	return a.cache.ForEachCachedImageID(foreach)
+}
+
+func (a imageCacheAdapter) ParseImageSize(s string) (ports.ImageSize, error) {
+	size, err := imagecache.ParseImageSize(s)
+	if err != nil {
+		return "", err
+	}
+	return ports.ImageSize(size), nil
 }

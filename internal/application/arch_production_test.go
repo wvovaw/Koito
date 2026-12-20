@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"go/ast"
@@ -22,7 +22,6 @@ func TestProductionPackagesDoNotImportCfg(t *testing.T) {
 		"internal/db/sqlite",
 		"internal/mbz",
 		"internal/images",
-		"internal/catalog",
 		"imagecache",
 		"internal/logger",
 	}
@@ -120,47 +119,6 @@ func TestImagesPackageHasNoGlobalImageState(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Fatal("no production Go files found in internal/images")
-	}
-}
-
-func TestCatalogDoesNotUsePackageLevelImageLookups(t *testing.T) {
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	dir := filepath.Dir(thisFile)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("read dir %s: %v", dir, err)
-	}
-	fset := token.NewFileSet()
-	checked := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		checked++
-		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, 0)
-		if err != nil {
-			t.Fatalf("parse %s: %v", name, err)
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			sel, ok := n.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			if x, ok := sel.X.(*ast.Ident); ok && x.Name == "images" {
-				switch sel.Sel.Name {
-				case "GetArtistImage", "GetAlbumImage", "Initialize", "Shutdown":
-					t.Errorf("internal/catalog/%s calls images.%s", name, sel.Sel.Name)
-				}
-			}
-			return true
-		})
-	}
-	if checked == 0 {
-		t.Fatal("no production Go files found in internal/catalog")
 	}
 }
 
@@ -268,5 +226,23 @@ func TestProductionCodeHasNoGlobalMemkvStoreOrBackfillFlag(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Fatal("no production Go files found")
+	}
+}
+
+func TestLegacyCatalogPackageRemoved(t *testing.T) {
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	root := filepath.Join(filepath.Dir(thisFile), "..", "..")
+	dir := filepath.Join(root, "internal", "catalog")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go") {
+			t.Errorf("legacy internal/catalog production file %s still exists", entry.Name())
+		}
 	}
 }

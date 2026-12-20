@@ -81,6 +81,10 @@ func (a lbzTestImageProviderAdapter) GetAlbumImage(ctx context.Context, opts por
 	})
 }
 
+func (a lbzTestImageProviderAdapter) ValidateImageURL(url string) error {
+	return images.ValidateImageURL(url)
+}
+
 func (a lbzTestImageProviderAdapter) Shutdown() {
 	if a.provider != nil {
 		a.provider.Shutdown()

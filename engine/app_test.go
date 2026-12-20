@@ -113,6 +113,8 @@ func TestImageProviderAdapterForwardsOptions(t *testing.T) {
 	adapter := imageProviderAdapter{provider: fake}
 	ctx := context.Background()
 
+	require.Error(t, adapter.ValidateImageURL("://bad"))
+
 	url, err := adapter.GetArtistImage(ctx, ports.ArtistImageOpts{
 		Aliases: []string{"Artist"},
 		MBID:    &mbid,
@@ -178,4 +180,17 @@ func TestImageCacheAdapterForwardsToCache(t *testing.T) {
 	require.NoError(t, adapter.DeleteImage(id))
 	require.Error(t, adapter.DownloadImage(id, "://bad"))
 	require.Error(t, adapter.SaveImage(id, strings.NewReader("")))
+
+	assert.Equal(t, cache.Dir(), adapter.Dir())
+	assert.Equal(t, cache.BuildImagePath(id, imagecache.ImageSizeSource), adapter.BuildImagePath(id, ports.ImageSizeSource))
+
+	size, err := adapter.ParseImageSize("128x128.webp")
+	require.NoError(t, err)
+	assert.Equal(t, ports.ImageSizeSmall, size)
+	_, err = adapter.ParseImageSize("bogus.webp")
+	require.Error(t, err)
+
+	called := false
+	require.NoError(t, adapter.ForEachCachedImageID(func(uuid.UUID) { called = true }))
+	assert.False(t, called)
 }

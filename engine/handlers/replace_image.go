@@ -1,18 +1,11 @@
 package handlers
 
 import (
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
-	"strings"
 
-	"github.com/google/uuid"
-	"github.com/rs/zerolog"
-
-	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/catalog"
-	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/images"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -24,7 +17,7 @@ type ReplaceImageResponse struct {
 }
 
 // ReplaceArtistImageHandler replaces the image for a given artist.
-func ReplaceArtistImageHandler(store db.ArtistStore, cache *imagecache.Cache) http.HandlerFunc {
+func ReplaceArtistImageHandler(images *application.ImageService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -36,43 +29,24 @@ func ReplaceArtistImageHandler(store db.ArtistStore, cache *imagecache.Cache) ht
 			return
 		}
 
-		artist, err := store.GetArtist(ctx, db.GetArtistOpts{ID: artistID})
+		input, closer := imageInputFromRequest(r)
+		if closer != nil {
+			defer func() { _ = closer.Close() }()
+		}
+
+		result, err := images.ReplaceArtistImage(ctx, artistID, input)
 		if err != nil {
-			l.Err(err).Msg("ReplaceArtistImageHandler: Artist with specified ID could not be found")
-			utils.WriteError(w, "artist with specified id could not be found", http.StatusBadRequest)
+			l.Err(err).Msg("ReplaceArtistImageHandler: Artist image could not be replaced")
+			writeImageServiceError(w, err)
 			return
 		}
 
-		id, imgsrc, err := resolveImage(r, l, cache)
-		if err != nil {
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-
-		if err = store.UpdateArtist(ctx, db.UpdateArtistOpts{
-			ID:       artistID,
-			Image:    id,
-			ImageSrc: imgsrc,
-		}); err != nil {
-			l.Err(err).Msg("ReplaceArtistImageHandler: Artist image could not be updated")
-			utils.WriteError(w, "artist image could not be updated", http.StatusInternalServerError)
-			return
-		}
-
-		if artist.Image.Small != "" {
-			if err = cache.DeleteImage(*parseOldImage(artist.Image.Small)); err != nil {
-				l.Err(err).Msg("ReplaceArtistImageHandler: Failed to delete old image file")
-				utils.WriteError(w, "could not delete old image file", http.StatusInternalServerError)
-				return
-			}
-		}
-
-		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: id.String()})
+		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
 	}
 }
 
 // ReplaceAlbumImageHandler replaces the image for a given album.
-func ReplaceAlbumImageHandler(store db.AlbumStore, cache *imagecache.Cache) http.HandlerFunc {
+func ReplaceAlbumImageHandler(images *application.ImageService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -84,100 +58,42 @@ func ReplaceAlbumImageHandler(store db.AlbumStore, cache *imagecache.Cache) http
 			return
 		}
 
-		album, err := store.GetAlbum(ctx, db.GetAlbumOpts{ID: albumID})
+		input, closer := imageInputFromRequest(r)
+		if closer != nil {
+			defer func() { _ = closer.Close() }()
+		}
+
+		result, err := images.ReplaceAlbumImage(ctx, albumID, input)
 		if err != nil {
-			l.Err(err).Msg("ReplaceAlbumImageHandler: Album with specified ID could not be found")
-			utils.WriteError(w, "album with specified id could not be found", http.StatusBadRequest)
+			l.Err(err).Msg("ReplaceAlbumImageHandler: Album image could not be replaced")
+			writeImageServiceError(w, err)
 			return
 		}
 
-		id, imgsrc, err := resolveImage(r, l, cache)
-		if err != nil {
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-
-		if err = store.UpdateAlbum(ctx, db.UpdateAlbumOpts{
-			ID:       albumID,
-			Image:    id,
-			ImageSrc: imgsrc,
-		}); err != nil {
-			l.Err(err).Msg("ReplaceAlbumImageHandler: Album image could not be updated")
-			utils.WriteError(w, "album image could not be updated", http.StatusInternalServerError)
-			return
-		}
-
-		if album.Image.Small != "" {
-			if err = cache.DeleteImage(*parseOldImage(album.Image.Small)); err != nil {
-				l.Err(err).Msg("ReplaceAlbumImageHandler: Failed to delete old image file")
-				utils.WriteError(w, "could not delete old image file", http.StatusInternalServerError)
-				return
-			}
-		}
-
-		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: id.String()})
+		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
 	}
 }
 
-// resolveImage extracts and caches an image from either a URL or file upload in the request.
-// Returns the new image UUID and source string.
-func resolveImage(r *http.Request, l *zerolog.Logger, cache *imagecache.Cache) (uuid.UUID, string, error) {
-	id := uuid.New()
-
-	fileUrl := r.FormValue("image_url")
-	if fileUrl != "" {
-		l.Debug().Msg("resolveImage: Image identified as remote file")
-		if err := images.ValidateImageURL(fileUrl); err != nil {
-			l.Debug().AnErr("error", err).Msg("resolveImage: Invalid image URL")
-			return uuid.UUID{}, "", fmt.Errorf("url is invalid or not an image file")
-		}
-		l.Debug().Msg("resolveImage: Downloading image from source")
-		if err := cache.DownloadImage(id, fileUrl); err != nil {
-			l.Err(err).Msg("resolveImage: Failed to cache image")
-			return uuid.UUID{}, "", fmt.Errorf("failed to cache image")
-		}
-		return id, fileUrl, nil
+func imageInputFromRequest(r *http.Request) (application.ImageInput, io.Closer) {
+	if fileURL := r.FormValue("image_url"); fileURL != "" {
+		return application.ImageInput{URL: fileURL}, nil
 	}
-
-	l.Debug().Msg("resolveImage: Image identified as uploaded file")
 	file, _, err := r.FormFile("image")
 	if err != nil {
-		l.Err(err).Msg("resolveImage: Invalid file upload")
-		return uuid.UUID{}, "", fmt.Errorf("invalid file")
+		return application.ImageInput{}, nil
 	}
-	defer func() { _ = file.Close() }()
-
-	buf := make([]byte, 512)
-	if _, err := file.Read(buf); err != nil {
-		l.Err(err).Msg("resolveImage: Could not read file")
-		return uuid.UUID{}, "", fmt.Errorf("could not read file")
-	}
-	if !strings.HasPrefix(http.DetectContentType(buf), "image/") {
-		l.Debug().Msg("resolveImage: Uploaded file is not an image")
-		return uuid.UUID{}, "", fmt.Errorf("only image uploads are allowed")
-	}
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		l.Err(err).Msg("resolveImage: Could not seek file")
-		return uuid.UUID{}, "", fmt.Errorf("could not seek file")
-	}
-
-	l.Debug().Msg("resolveImage: Saving image to cache")
-	if err := cache.SaveImage(id, file); err != nil {
-		l.Err(err).Msg("resolveImage: Could not save file")
-		return uuid.UUID{}, "", fmt.Errorf("could not save file")
-	}
-	return id, catalog.ImageSourceUserUpload, nil
+	return application.ImageInput{File: file}, file
 }
 
-// parses the image id from /image/{uuid}/size.webp style links
-func parseOldImage(link string) *uuid.UUID {
-	ss := strings.Split(link, "/")
-	if len(ss) < 4 {
-		return nil
+func writeImageServiceError(w http.ResponseWriter, err error) {
+	var imageErr *application.ImageError
+	if errors.As(err, &imageErr) {
+		status := http.StatusBadRequest
+		if imageErr.Internal {
+			status = http.StatusInternalServerError
+		}
+		utils.WriteError(w, imageErr.Message, status)
+		return
 	}
-	if parsed, err := uuid.Parse(ss[2]); err != nil {
-		return nil
-	} else {
-		return &parsed
-	}
+	utils.WriteError(w, err.Error(), http.StatusInternalServerError)
 }
