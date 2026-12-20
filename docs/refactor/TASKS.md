@@ -51,11 +51,11 @@
   depends: —; acceptance: пробный тест запускается, версии совместимы с Vite 8/React 19/TS 6.
 - [x] **T07** · `M0` · FE — smoke boot/Home через MSW (провайдеры, React Query, vanilla-extract,
   базовые запросы); убрать реальные сетевые запросы из теста. depends: T06.
-- [ ] **T08** · `M0` · INFRA — цели `make web.test` / `web.test.coverage`, добавить `web.test` в
+- [x] **T08** · `M0` · INFRA — цели `make web.test` / `web.test.coverage`, добавить `web.test` в
   `web.check` и CI, `.gitignore` для coverage; зафиксировать baseline (Go coverage, 54 oxlint-warning).
   depends: T07; acceptance: `make check` зелёный с новым тестом.
 
-**GATE M0**: [ ] T01–T08 закрыты; `make check` зелёный; базовые метрики записаны.
+**GATE M0**: [x] T01–T08 закрыты; `make check` зелёный; базовые метрики записаны.
 
 ---
 

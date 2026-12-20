@@ -86,3 +86,19 @@
 - Проверяются блокирующий boot AppProvider, shell/sidebar/footer, тема (`data-theme="yuu"`,
   `bgcolor` из vanilla-extract), данные всех блоков Home и отсутствие необработанных запросов
   (`onUnhandledFrame: "error"`); production-код не менялся.
+
+### T08 — Make/CI для веб-тестов и baseline M0
+
+- В `Makefile` добавлены цели `web.test` и `web.test.coverage`; `web.check` зависит от
+  `web.test`, поэтому `make check` запускает Vitest. `lefthook.yml` не менялся.
+- CI job `web` запускает `make web.test.coverage` и загружает артефакт `web-coverage` из
+  `apps/web/coverage/`; в `.gitignore` добавлен `coverage/`.
+- Пороги coverage в T08 не вводились (отложены до T119); фиксируется baseline.
+- **Baseline M0 (зафиксировано):**
+  - Go coverage: **25.3%** statements
+    (`make go.test GO_TEST_FLAGS="-timeout 120s -coverprofile=coverage.out -covermode=count"` +
+    `go tool cover -func=coverage.out | tail -n 1`);
+  - oxlint: **54 warnings / 0 errors** (`pnpm --filter @koito/web lint`);
+  - web coverage (справочно, 2 файла / 4 теста): statements 21.35% (467/2187),
+    branches 18.09% (249/1376), functions 18.97% (122/643), lines 21.7% (437/2013).
+- **GATE M0 пройден:** T01–T08 закрыты, `make check` зелёный, baseline записан.

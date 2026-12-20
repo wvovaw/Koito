@@ -1,5 +1,6 @@
 test_config_dir
 .env
 coverage.out
+coverage/
 bin/
 node_modules/

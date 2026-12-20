@@ -8,7 +8,7 @@ endif
 .PHONY: help all clean build \
 	check go.check web.check fmt.check \
 	go.vet go.lint go.test go.fmt.check \
-	web.typecheck web.lint web.fmt.check \
+	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
 	go.dev go.build web.dev web.build docs.dev
@@ -85,7 +85,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 check: go.check web.check fmt.check ## run every check
 go.check: go.vet go.lint go.test ## go: vet, lint, tests
-web.check: web.typecheck web.lint ## web: typecheck, lint
+web.check: web.typecheck web.lint web.test ## web: typecheck, lint, tests
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
 
 go.vet: ## go vet
@@ -105,6 +105,12 @@ web.typecheck: ## react-router typegen + tsc
 
 web.lint: ## oxlint
 	$(PNPM) --filter $(WEB) lint
+
+web.test: ## vitest run
+	$(PNPM) --filter $(WEB) test
+
+web.test.coverage: ## vitest run with coverage
+	$(PNPM) --filter $(WEB) test:coverage
 
 web.fmt.check: ## oxfmt check
 	$(PNPM) --filter $(WEB) fmt:check
