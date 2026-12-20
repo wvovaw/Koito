@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError } from "react-router";
 
 import "./themes.css";
@@ -8,13 +7,11 @@ import type { Route } from "./+types/root";
 import Footer from "./components/Footer";
 import Sidebar from "./components/sidebar/Sidebar";
 import { AppProvider } from "./providers/AppProvider";
+import { AppProviders } from "./providers/AppProviders";
 import { ThemeProvider } from "./providers/ThemeProvider";
 import { initTimezoneCookie } from "./tz";
 
 initTimezoneCookie();
-
-// Create a client
-const queryClient = new QueryClient();
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -69,21 +66,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <>
-      <AppProvider>
-        <ThemeProvider>
-          <QueryClientProvider client={queryClient}>
-            <div className="flex-col flex sm:flex-row">
-              <Sidebar />
-              <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
-                <Outlet />
-                <Footer />
-              </div>
-            </div>
-          </QueryClientProvider>
-        </ThemeProvider>
-      </AppProvider>
-    </>
+    <AppProviders>
+      <div className="flex-col flex sm:flex-row">
+        <Sidebar />
+        <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
+          <Outlet />
+          <Footer />
+        </div>
+      </div>
+    </AppProviders>
   );
 }
 

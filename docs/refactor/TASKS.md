@@ -112,7 +112,7 @@
 
 ### Frontend: тестируемость и P0-баги
 
-- [ ] **T27** · `M1` · FE — API-обёртка с абсолютным/base URL + `createQueryClient()`/вынос
+- [x] **T27** · `M1` · FE — API-обёртка с абсолютным/base URL + `createQueryClient()`/вынос
   `AppProviders` из `root.tsx`; unit-тесты обёртки. depends: T06/T07; можно ∥ backend M1.
 - [ ] **T28** · `M1` · FE — обёртка `reloadPage()` вместо прямых `window.location.reload()`;
   изоляция `color.js.average` в util/хук; тесты через мок обёртки. depends: —.

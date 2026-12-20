@@ -411,3 +411,27 @@
 - Новый `engine/route_static_test.go` на `t.TempDir()` проверяет workDir/SPA fallback, cache,
   gzip, Content-Type, HEAD, unicode/пробелы, traversal для build/public. Удаление directory
   listing/redirect для каталогов — осознанное изменение (404/fallback).
+
+
+## M1. Frontend
+
+### T27 — API-обёртка, createQueryClient и AppProviders
+
+- Создан `apps/web/api/client.ts`: `resolveApiUrl`/`getApiBaseUrl` (`VITE_API_BASE_URL` →
+  `window.location.origin` → SSR fallback `http://localhost:3000`; абсолютные `http(s)` не
+  меняются), `appendQueryParams` (пропуск `undefined`, сохранение существующего query/hash),
+  `apiRequest`, `apiFetch`, `parseJsonResponse`, `HttpError` (status/body). Ошибки: JSON
+  `{error}` → message, не-JSON/пустое тело → raw/HTTP status без `SyntaxError`; `204`/пустое
+  тело → `undefined`.
+- Все 28 `fetch` внутри `apps/web/api/api.ts` переведены на `apiRequest`/`apiFetch`; публичные
+  экспорты/сигнатуры сохранены (мутации по-прежнему возвращают `Promise<Response>`), `imageUrl`
+  остался относительным. Прямые `fetch` вне `api.ts` (AppProvider/loaders/components) не
+  трогались — это T33/T57/T58.
+- Созданы `createQueryClient()` (`staleTime: 30_000`, `retry: 1` по умолчанию, override через
+  `QueryClientConfig`) и `AppProviders` (опциональный `queryClient`, порядок
+  `AppProvider → ThemeProvider → QueryClientProvider`). В `root.tsx` убран module-level
+  `QueryClient`; `App` использует `AppProviders`; `ErrorBoundary` оставлен для T34.
+- `test/render.tsx` использует `createQueryClient`/`AppProviders`; unit-тесты
+  `api/client.test.ts` и `AppProviders.test.tsx` покрывают URL/query/ошибки/204/представителей
+  `api.ts` и фабрику QueryClient. `pnpm --filter @koito/web test` — 4 файла / 25 тестов; build и
+  `make check` зелёные.

@@ -6,12 +6,12 @@ import { createRoutesStub, Outlet } from "react-router";
 
 import Footer from "~/components/Footer";
 import Sidebar from "~/components/sidebar/Sidebar";
-import { AppProvider } from "~/providers/AppProvider";
-import { ThemeProvider } from "~/providers/ThemeProvider";
+import { AppProviders } from "~/providers/AppProviders";
+import { createQueryClient } from "~/providers/queryClient";
 import Home from "~/routes/Home";
 
 export function createTestQueryClient() {
-  return new QueryClient({
+  return createQueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity } },
   });
 }
@@ -46,19 +46,15 @@ export function renderWithRouter(
 
 function AppShell({ queryClient }: { queryClient: QueryClient }) {
   return (
-    <AppProvider>
-      <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <div className="flex-col flex sm:flex-row">
-            <Sidebar />
-            <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
-              <Outlet />
-              <Footer />
-            </div>
-          </div>
-        </QueryClientProvider>
-      </ThemeProvider>
-    </AppProvider>
+    <AppProviders queryClient={queryClient}>
+      <div className="flex-col flex sm:flex-row">
+        <Sidebar />
+        <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
+          <Outlet />
+          <Footer />
+        </div>
+      </div>
+    </AppProviders>
   );
 }
 
