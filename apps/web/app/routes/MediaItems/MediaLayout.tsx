@@ -68,7 +68,7 @@ export default function MediaLayout(props: Props) {
 
   let iconSize = vw > 768 ? normalIconSize : mobileIconSize;
 
-  const mobileTopMarginClass = user || props.musicbrainzId != null ? "mt-12" : "mt-4";
+  const mobileTopMarginClass = user || props.musicbrainzId ? "mt-12" : "mt-4";
 
   const headersizeclass = props.title.length > 28 ? "text-2xl lg:text-5xl" : "text-3xl lg:text-7xl";
 
@@ -83,7 +83,8 @@ export default function MediaLayout(props: Props) {
         <InterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
       </div>
       <ImageDropHandler
-        itemType={props.type.toLowerCase() === "artist" ? "artist" : "album"}
+        itemType={props.type === "Artist" ? "artist" : "album"}
+        id={props.imgItemId}
         onComplete={replaceImageCallback}
       />
       <title>{title}</title>

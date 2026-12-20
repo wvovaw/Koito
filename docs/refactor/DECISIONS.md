@@ -498,3 +498,22 @@
 - Тесты `periods.test.ts` (лимит/опции/диапазоны/високосный февраль/переходы месяцев/годов,
   отсутствие мутации `now`) и `PeriodControls.test.tsx` (yearOptions с firstActivity 2024,
   обновление URL). Vitest 12 файлов / 61 тест; build и `make check` зелёные.
+
+### T32 — ImageDropHandler: явная цель загрузки и ошибки
+
+- `ImageDropHandler` принимает явные `itemType: "artist" | "album"`, `id: number`,
+  `onComplete: () => void`; вычисление id из `window.location.pathname` и `Function`/debug
+  `console.log` удалены. `MediaLayout` передаёт `itemType` (`artist` для Artist, `album` для
+  Album/Track) и `id={imgItemId}`: для Track это `album_id`, поэтому обложка трека идёт на
+  `/album/{album_id}/image` (отдельного track-image endpoint нет). `ImageReplaceModal` уже
+  получал те же type/id.
+- `useEffect` зависит от `[itemType, id, onComplete]`, cleanup снимает listeners и защищает от
+  setState после unmount; `onComplete` в MediaLayout — стабильная module-level ссылка.
+  Ошибки non-2xx (JSON `error`/HTTP fallback) и сетевые показываются через `<p role="alert">`
+  с фиксированным позиционированием; успех очищает ошибку и вызывает `onComplete`.
+- `replaceImage` в `api.ts` принимает `string | number` id. `MediaLayout` попутно заменил
+  `props.musicbrainzId != null` на truthy-проверку.
+- Тесты `ImageDropHandler.test.tsx` (album/artist с произвольным URL, FormData, JSON/non-JSON/
+  network ошибки, non-image, rerender dependencies, unmount) и `MediaLayout.test.tsx`
+  (маппинг Artist/Album/Track, стабильность onComplete). Vitest 14 файлов / 72 теста; lint
+  warnings 51 → 49; build и `make check` зелёные.

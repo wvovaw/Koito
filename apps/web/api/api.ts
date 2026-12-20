@@ -53,7 +53,7 @@ function imageUrl(id: string, size: string) {
   }
   return `/image/${size}/${id}`;
 }
-function replaceImage(type: string, id: string, form: FormData): Promise<Response> {
+function replaceImage(type: string, id: string | number, form: FormData): Promise<Response> {
   return apiRequest(`/apis/web/v1/${type}/${id}/image`, {
     method: "PATCH",
     body: form,

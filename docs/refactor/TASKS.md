@@ -122,7 +122,7 @@
   двойной `fetcher.load`/неверный ключ, выровнять `page`, убрать `as any`; тест. depends: T06/T07.
 - [x] **T31** · `M1` · FE — `PeriodControls`: исправить `yearLowerLimit`, чистые функции дат без
   мутации `Date`, убрать impure-вызовы в рендере; unit-тесты. depends: T06.
-- [ ] **T32** · `M1` · FE — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id`, endpoint обложки
+- [x] **T32** · `M1` · FE — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id`, endpoint обложки
   трека, зависимости эффекта, отображение ошибки; тест. depends: T07.
 - [ ] **T33** · `M1` · FE — `AppProvider`: error state + retry при ошибке `getCfg()`, проверка `res.ok`
   `/user`, убрать/реализовать мёртвые поля; тесты. depends: T27.
