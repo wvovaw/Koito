@@ -125,8 +125,13 @@ paths:
       description: |
         Public endpoint; no authentication required.
 
-        Sets the `koito_session` cookie (`HttpOnly`, `Path=/`; 24 hours, or 30 days
-        when `remember_me` is true). Rate limited to 10 requests per minute unless
+        Sets the `koito_session` cookie (`HttpOnly`, `Path=/`, `SameSite=Lax`;
+        `Secure` is controlled by `KOITO_COOKIE_SECURE`: `auto` (default) sets it
+        when the request is TLS or `X-Forwarded-Proto: https`, `true` forces it,
+        `false` disables it). Without `remember_me` the session lasts 24 hours and
+        is not extended by subsequent requests. With `remember_me: true` a
+        persistent session lasts 30 days and is extended (sliding 30-day window)
+        on authenticated requests. Rate limited to 10 requests per minute unless
         `KOITO_DISABLE_RATE_LIMIT` is set; the 11th request returns 429.
       security: []
       requestBody:
@@ -140,7 +145,7 @@ paths:
           description: Login successful; session cookie set.
           headers:
             Set-Cookie:
-              description: '`koito_session=<uuid>; Path=/; HttpOnly; Expires=...` (24 hours, or 30 days with `remember_me: true`; `Secure` is currently false, see T15).'
+              description: '`koito_session=<uuid>; Path=/; HttpOnly; SameSite=Lax; Expires=...` (24 hours, or 30 days with `remember_me: true`). `Secure` is set per `KOITO_COOKIE_SECURE` (`auto` by default: true over TLS or when `X-Forwarded-Proto: https`; force with `true`/`false`).'
               schema:
                 type: string
         "400":
@@ -174,17 +179,30 @@ paths:
         - auth
       summary: Log out and clear the session cookie
       description: |
-        Public endpoint; no authentication required. Always returns 204 and clears
+        Public endpoint; no authentication required. Returns 204 and clears
         the `koito_session` cookie, deleting the session when a valid cookie is present.
+
+        Cross-origin protection: when `Origin` is present (otherwise `Referer`),
+        its host must match the request `Host` case-insensitively (the port is part
+        of the host comparison; scheme is not compared). A missing/malformed header
+        or a foreign host returns 403 `Error` and leaves the session and cookie
+        untouched. Requests with neither header are allowed for non-browser clients;
+        the cookie's `SameSite=Lax` mitigates browser CSRF.
       security: []
       responses:
         "204":
           description: Logged out; session cookie cleared.
           headers:
             Set-Cookie:
-              description: '`koito_session=; Path=/; HttpOnly; Max-Age=0` (clears the cookie).'
+              description: '`koito_session=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax` (clears the cookie). `Secure` follows `KOITO_COOKIE_SECURE` the same way as login.'
               schema:
                 type: string
+        "403":
+          description: Cross-origin logout request rejected by the Origin/Referer host check.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/user:
     get:
       operationId: getCurrentUser
@@ -3530,7 +3548,7 @@ components:
       type: apiKey
       in: cookie
       name: koito_session
-      description: Session cookie set by `POST /apis/web/v1/login` (`HttpOnly`, `Path=/`).
+      description: 'Session cookie set by `POST /apis/web/v1/login` (`HttpOnly`, `Path=/`, `SameSite=Lax`). `Secure` follows `KOITO_COOKIE_SECURE` (`auto` by default: true over TLS or `X-Forwarded-Proto: https`; `true`/`false` force it).'
     apiKeyAuth:
       type: apiKey
       in: header
@@ -3600,7 +3618,7 @@ components:
           format: int32
         key:
           type: string
-          description: API key value. Currently returned by both list and create responses; hashing/redaction policy is tracked in T15 (D06).
+          description: API key value. Per the D06 decision for M1, keys are stored and returned as-is by both list and create responses so the existing UI can display and copy them; hashing and one-time reveal are planned for M2 (T51).
         label:
           type: string
         user_id:
@@ -3631,7 +3649,7 @@ components:
         remember_me:
           type: boolean
           default: false
-          description: When true, the session lasts 30 days instead of 24 hours.
+          description: When true, creates a persistent session that lasts 30 days and is extended (sliding 30-day window) on authenticated requests; when false, the session lasts 24 hours and is not extended.
     UpdateUserRequest:
       type: object
       description: At least one of `username` or `password` must be provided.

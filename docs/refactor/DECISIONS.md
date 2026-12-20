@@ -212,3 +212,24 @@
 - Добавлены store- и handler-regression-тесты: чужой пользователь не может изменить/удалить
   ключ (метка/ключ не меняются), отсутствующий/повторно удалённый ключ даёт `ErrNotFound`/404,
   `GetApiKeysByUserID` не возвращает чужие ключи.
+
+### T15 — сессии, cookie и CSRF logout
+
+- Добавлен `KOITO_COOKIE_SECURE` (`auto` по умолчанию / `true` / `false`); неизвестное значение
+  трактуется как `auto`. В `auto` cookie получает `Secure=true` при TLS (`r.TLS != nil`) или
+  `X-Forwarded-Proto: https` (первый токен, case-insensitive); `true`/`false` принудительно.
+- Login и clearing-cookie logout выставляют `SameSite=Lax`, `HttpOnly`, `Path=/`, вычисляемый
+  `Secure`; logout сохраняет `MaxAge=-1`.
+- Политика сессий: `remember_me=false` — 24 часа, `persistent=0`, не продлевается (SQL
+  `RefreshSession ... AND persistent = 1`); `remember_me=true` — 30 дней, `persistent=1`,
+  скользящее продление на 30 дней при запросах сохранено. Store- и handler-тесты обновлены.
+- `POST /logout` остаётся публичным, но проверяет `Origin` (или `Referer` при отсутствии
+  `Origin`): host должен совпасть с `r.Host` без учёта регистра и без сравнения схемы.
+  Несовпадение/malformed/`Origin: null` → `403` `{"error":"cross-origin request forbidden"}`
+  без удаления сессии и очистки cookie; запросы без обоих заголовков разрешены (не-браузерные
+  клиенты), браузерная CSRF закрыта Origin/Referer + SameSite=Lax. OpenAPI обновлён (403,
+  описания cookie/login/logout).
+- **D06 решено:** хеширование API-ключей в M1 не выполняется: list-контракт и `ApiKeysModal`
+  показывают/копируют ключ, поэтому переход на SHA-256 + одноразовый показ ключа — осознанный
+  breaking-change в M2/T51 вместе с изменением API и UI. `ApiKey.key` в OpenAPI помечен как
+  решение M1; хранение в T15 не менялось.

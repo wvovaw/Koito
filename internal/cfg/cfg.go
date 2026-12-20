@@ -49,7 +49,16 @@ const (
 	FETCH_IMAGES_DURING_IMPORT_ENV = "KOITO_FETCH_IMAGES_DURING_IMPORT"
 	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
 	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
+	COOKIE_SECURE_ENV              = "KOITO_COOKIE_SECURE"
 	FORCE_TZ                       = "KOITO_FORCE_TZ"
+)
+
+type CookieSecureSetting int
+
+const (
+	SecureCookieAuto CookieSecureSetting = iota
+	SecureCookieAlways
+	SecureCookieNever
 )
 
 type config struct {
@@ -88,6 +97,7 @@ type config struct {
 	importAfter            time.Time
 	artistSeparators       []*regexp.Regexp
 	loginGate              bool
+	cookieSecureMode       CookieSecureSetting
 	forceTZ                *time.Location
 }
 
@@ -219,6 +229,7 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 	if strings.ToLower(getenv(LOGIN_GATE_ENV)) == "true" {
 		cfg.loginGate = true
 	}
+	cfg.cookieSecureMode = parseCookieSecureMode(getenv(COOKIE_SECURE_ENV))
 
 	if getenv(FORCE_TZ) != "" {
 		cfg.forceTZ, err = time.LoadLocation(getenv(FORCE_TZ))
@@ -247,5 +258,18 @@ func parseBool(s string) bool {
 		return true
 	} else {
 		return false
+	}
+}
+
+// parseCookieSecureMode maps env values to a mode; unknown values fall back to
+// auto so cookies still get Secure over HTTPS/TLS.
+func parseCookieSecureMode(s string) CookieSecureSetting {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true":
+		return SecureCookieAlways
+	case "false":
+		return SecureCookieNever
+	default:
+		return SecureCookieAuto
 	}
 }

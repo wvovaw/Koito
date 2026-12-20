@@ -199,6 +199,12 @@ func LoginGate() bool {
 	return globalConfig.loginGate
 }
 
+func CookieSecureMode() CookieSecureSetting {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.cookieSecureMode
+}
+
 func ForceTZ() *time.Location {
 	lock.RLock()
 	defer lock.RUnlock()

@@ -82,7 +82,7 @@
 
 - [x] **T14** · `M1` · BE — IDOR API-ключей: regression-тест на чужой ключ + scoped fix
   `DeleteApiKey`/update/get по владельцу, 404/403 для чужого. depends: T01, T02.
-- [ ] **T15** · `M1` · BE — сессии/cookie: `Secure` по конфигу/HTTPS, `SameSite`, политика
+- [x] **T15** · `M1` · BE — сессии/cookie: `Secure` по конфигу/HTTPS, `SameSite`, политика
   remember_me/30 дней, CSRF/аутентификация `POST /logout`; проверить/решить хеширование API-ключей в БД
   (`D06`). depends: T03.
 - [ ] **T16** · `M1` · BE — LBZ: декодировать/валидировать/аутентифицировать до relay; не релеить
@@ -173,7 +173,7 @@
 - [ ] **T50** · `M2` · BE — `StatsService`/`AnalyticsService`: top/summary/activity/countries/interest,
   единая инвалидация кэша, долгоживущий `singleflight`; тесты. depends: T48.
 - [ ] **T51** · `M2` · BE — `AuthService`: пользователи, сессии, API-ключи, login gate; тонкие handlers;
-  тесты. depends: T48.
+  тесты; хеширование API-ключей (SHA-256) и одноразовый показ ключа (D06/T15). depends: T48.
 - [ ] **T52** · `M2` · BE — `ImageService`: получение/загрузка/удаление/замена изображений, кэш;
   тесты с fake-провайдерами/кэшем. depends: T48.
 - [ ] **T53** · `M2` · BE — `ImportExportService`: импортёры/экспорт, оркестрация; тонкие handlers;
@@ -409,5 +409,5 @@ coverage и документация закрыты; `make check` зелёный
   проверить SPA-сборку и решить до T120.
 - [ ] **D04** — формы: вводить ли `react-hook-form`/`zod`; решить до T99.
 - [x] **D05** — публичные чтения при выключенном `LoginGate`: подтверждено осознанно (T09): модель сохраняется, предупреждение о приватности — в контракте.
-- [ ] **D06** — API-ключи в БД: подтвердить хеширование и политику `Secure` cookie за reverse proxy до T15.
+- [x] **D06** — API-ключи в БД: решено (T15) — в M1 ключи остаются как есть (совместимость list/UI); хеширование SHA-256 и одноразовый показ ключа — в T51 (M2). `Secure` cookie — `KOITO_COOKIE_SECURE=auto|true|false`, SameSite=Lax.
 - [ ] **D07** — формат изображений после libvips: WebP pure-Go vs JPEG/PNG; решить до T124.

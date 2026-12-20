@@ -37,7 +37,7 @@ func (s *Sqlite) SaveSession(ctx context.Context, userID int32, expiresAt time.T
 
 func (s *Sqlite) RefreshSession(ctx context.Context, sessionId uuid.UUID, expiresAt time.Time) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE sessions SET expires_at = ? WHERE id = ?`,
+		`UPDATE sessions SET expires_at = ? WHERE id = ? AND persistent = 1`,
 		expiresAt.Unix(), sessionId.String())
 	return err
 }

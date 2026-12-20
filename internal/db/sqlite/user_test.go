@@ -569,26 +569,50 @@ func TestSaveSessionAndGetUserBySession(t *testing.T) {
 
 func TestRefreshSession(t *testing.T) {
 	ctx := context.Background()
-	s := newUserTestDB(t)
-	u := saveTestUser(t, s, "alice", "secret123", "")
 
-	sess, err := s.SaveSession(ctx, u.ID, time.Now().Add(-time.Hour), false)
-	require.NoError(t, err)
-	got, err := s.GetUserBySession(ctx, sess.ID)
-	require.NoError(t, err)
-	require.Nil(t, got, "expired session must not authenticate")
+	t.Run("persistent session is refreshed", func(t *testing.T) {
+		s := newUserTestDB(t)
+		u := saveTestUser(t, s, "alice", "secret123", "")
 
-	newExpiry := time.Now().Add(24 * time.Hour).Truncate(time.Second)
-	require.NoError(t, s.RefreshSession(ctx, sess.ID, newExpiry))
+		sess, err := s.SaveSession(ctx, u.ID, time.Now().Add(-time.Hour), true)
+		require.NoError(t, err)
+		got, err := s.GetUserBySession(ctx, sess.ID)
+		require.NoError(t, err)
+		require.Nil(t, got, "expired session must not authenticate")
 
-	var storedExpiry int64
-	require.NoError(t, s.QueryRow(`SELECT expires_at FROM sessions WHERE id = ?`, sess.ID.String()).Scan(&storedExpiry))
-	assert.Equal(t, newExpiry.Unix(), storedExpiry)
+		newExpiry := time.Now().Add(30 * 24 * time.Hour).Truncate(time.Second)
+		require.NoError(t, s.RefreshSession(ctx, sess.ID, newExpiry))
 
-	got, err = s.GetUserBySession(ctx, sess.ID)
-	require.NoError(t, err)
-	require.NotNil(t, got)
-	assert.Equal(t, u.ID, got.ID)
+		var storedExpiry int64
+		require.NoError(t, s.QueryRow(`SELECT expires_at FROM sessions WHERE id = ?`, sess.ID.String()).Scan(&storedExpiry))
+		assert.Equal(t, newExpiry.Unix(), storedExpiry)
+
+		got, err = s.GetUserBySession(ctx, sess.ID)
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, u.ID, got.ID)
+	})
+
+	t.Run("non-persistent session is not refreshed", func(t *testing.T) {
+		s := newUserTestDB(t)
+		u := saveTestUser(t, s, "alice", "secret123", "")
+
+		expiresAt := time.Now().Add(-time.Hour).Truncate(time.Second)
+		sess, err := s.SaveSession(ctx, u.ID, expiresAt, false)
+		require.NoError(t, err)
+
+		require.NoError(t, s.RefreshSession(ctx, sess.ID, time.Now().Add(30*24*time.Hour)))
+
+		var storedExpiry int64
+		var persistent int
+		require.NoError(t, s.QueryRow(`SELECT expires_at, persistent FROM sessions WHERE id = ?`, sess.ID.String()).Scan(&storedExpiry, &persistent))
+		assert.Equal(t, expiresAt.Unix(), storedExpiry)
+		assert.Zero(t, persistent)
+
+		got, err := s.GetUserBySession(ctx, sess.ID)
+		require.NoError(t, err)
+		assert.Nil(t, got, "expired non-persistent session must not authenticate after refresh")
+	})
 }
 
 func TestDeleteSession(t *testing.T) {

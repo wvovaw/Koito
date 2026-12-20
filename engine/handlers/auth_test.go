@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
@@ -66,6 +68,13 @@ func findAuthCookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 		}
 	}
 	return nil
+}
+
+func setCookieSecureMode(t *testing.T, mode cfg.CookieSecureSetting) {
+	t.Helper()
+	prev := cfg.CookieSecureMode()
+	cfg.SetCookieSecureMode(mode)
+	t.Cleanup(func() { cfg.SetCookieSecureMode(prev) })
 }
 
 type authFailingUserStore struct {
@@ -166,6 +175,8 @@ func TestLoginHandler(t *testing.T) {
 		require.NotNil(t, cookie)
 		assert.True(t, cookie.HttpOnly)
 		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+		assert.False(t, cookie.Secure)
 		assert.WithinDuration(t, time.Now().Add(24*time.Hour), cookie.Expires, time.Minute)
 
 		sessionID, err := uuid.Parse(cookie.Value)
@@ -193,6 +204,7 @@ func TestLoginHandler(t *testing.T) {
 		require.NotNil(t, cookie)
 		assert.True(t, cookie.HttpOnly)
 		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
 		assert.WithinDuration(t, time.Now().Add(30*24*time.Hour), cookie.Expires, time.Minute)
 
 		sessionID, err := uuid.Parse(cookie.Value)
@@ -205,6 +217,49 @@ func TestLoginHandler(t *testing.T) {
 		var persistent int
 		require.NoError(t, store.QueryRow(`SELECT persistent FROM sessions WHERE id = ?`, sessionID.String()).Scan(&persistent))
 		assert.Equal(t, 1, persistent)
+	})
+
+	t.Run("cookie Secure follows config and request scheme", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			mode       cfg.CookieSecureSetting
+			useTLS     bool
+			xfp        string
+			wantSecure bool
+		}{
+			{name: "auto plain http", mode: cfg.SecureCookieAuto, wantSecure: false},
+			{name: "auto tls", mode: cfg.SecureCookieAuto, useTLS: true, wantSecure: true},
+			{name: "auto x-forwarded-proto https", mode: cfg.SecureCookieAuto, xfp: "HTTPS", wantSecure: true},
+			{name: "auto first x-forwarded-proto token", mode: cfg.SecureCookieAuto, xfp: "https, http", wantSecure: true},
+			{name: "auto http first x-forwarded-proto token", mode: cfg.SecureCookieAuto, xfp: "http, https", wantSecure: false},
+			{name: "force true over plain http", mode: cfg.SecureCookieAlways, wantSecure: true},
+			{name: "force false over tls and https proxy", mode: cfg.SecureCookieNever, useTLS: true, xfp: "https", wantSecure: false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				setCookieSecureMode(t, tc.mode)
+				store := newAuthTestStore(t)
+				saveAuthTestUser(t, store, "alice", "password123")
+				r := chi.NewRouter()
+				r.Post("/login", handlers.LoginHandler(store))
+
+				req := newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123"}`, nil)
+				if tc.useTLS {
+					req.TLS = &tls.ConnectionState{}
+				}
+				if tc.xfp != "" {
+					req.Header.Set("X-Forwarded-Proto", tc.xfp)
+				}
+				rec := serveAuthRequest(r, req)
+				require.Equal(t, http.StatusNoContent, rec.Code)
+
+				cookie := findAuthCookie(rec, "koito_session")
+				require.NotNil(t, cookie)
+				assert.Equal(t, tc.wantSecure, cookie.Secure)
+				assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+				assert.True(t, cookie.HttpOnly)
+			})
+		}
 	})
 
 	t.Run("user lookup store error returns 500", func(t *testing.T) {
@@ -258,6 +313,8 @@ func TestLogoutHandler(t *testing.T) {
 		assert.Equal(t, -1, cookie.MaxAge)
 		assert.True(t, cookie.HttpOnly)
 		assert.Equal(t, "/", cookie.Path)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+		assert.False(t, cookie.Secure)
 	})
 
 	t.Run("missing or malformed cookie still clears cookie", func(t *testing.T) {
@@ -305,6 +362,132 @@ func TestLogoutHandler(t *testing.T) {
 		require.NotNil(t, cookie)
 		assert.Empty(t, cookie.Value)
 		assert.Equal(t, -1, cookie.MaxAge)
+	})
+
+	t.Run("clearing cookie Secure follows config and request scheme", func(t *testing.T) {
+		cases := []struct {
+			name       string
+			mode       cfg.CookieSecureSetting
+			useTLS     bool
+			xfp        string
+			wantSecure bool
+		}{
+			{name: "auto plain http", mode: cfg.SecureCookieAuto, wantSecure: false},
+			{name: "auto tls", mode: cfg.SecureCookieAuto, useTLS: true, wantSecure: true},
+			{name: "auto x-forwarded-proto https", mode: cfg.SecureCookieAuto, xfp: "https", wantSecure: true},
+			{name: "force true over plain http", mode: cfg.SecureCookieAlways, wantSecure: true},
+			{name: "force false over tls", mode: cfg.SecureCookieNever, useTLS: true, xfp: "https", wantSecure: false},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				setCookieSecureMode(t, tc.mode)
+				store := newAuthTestStore(t)
+				r := chi.NewRouter()
+				r.Post("/logout", handlers.LogoutHandler(store))
+
+				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
+				if tc.useTLS {
+					req.TLS = &tls.ConnectionState{}
+				}
+				if tc.xfp != "" {
+					req.Header.Set("X-Forwarded-Proto", tc.xfp)
+				}
+				rec := serveAuthRequest(r, req)
+				require.Equal(t, http.StatusNoContent, rec.Code)
+
+				cookie := findAuthCookie(rec, "koito_session")
+				require.NotNil(t, cookie)
+				assert.Equal(t, tc.wantSecure, cookie.Secure)
+				assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+				assert.Equal(t, -1, cookie.MaxAge)
+			})
+		}
+	})
+
+	t.Run("cross-origin requests are rejected without deleting session or cookie", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			host   string
+			origin string
+			refer  string
+		}{
+			{name: "foreign Origin", origin: "https://evil.example"},
+			{name: "foreign Origin with different port", origin: "https://example.com:8443"},
+			{name: "foreign Referer", refer: "https://evil.example/logout"},
+			{name: "malformed Origin", origin: "http://[::1"},
+			{name: "null Origin", origin: "null"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				store := newAuthTestStore(t)
+				user := saveAuthTestUser(t, store, "alice", "password123")
+				session, err := store.SaveSession(context.Background(), user.ID, time.Now().Add(time.Hour), false)
+				require.NoError(t, err)
+				r := chi.NewRouter()
+				r.Post("/logout", handlers.LogoutHandler(store))
+
+				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
+				if tc.host != "" {
+					req.Host = tc.host
+				}
+				if tc.origin != "" {
+					req.Header.Set("Origin", tc.origin)
+				}
+				if tc.refer != "" {
+					req.Header.Set("Referer", tc.refer)
+				}
+				req.AddCookie(&http.Cookie{Name: "koito_session", Value: session.ID.String()})
+
+				rec := serveAuthRequest(r, req)
+				require.Equal(t, http.StatusForbidden, rec.Code)
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				assert.JSONEq(t, `{"error":"cross-origin request forbidden"}`, rec.Body.String())
+				assert.Nil(t, findAuthCookie(rec, "koito_session"))
+
+				count, err := store.Count(`SELECT COUNT(*) FROM sessions WHERE id = ?`, session.ID.String())
+				require.NoError(t, err)
+				assert.Equal(t, 1, count)
+
+				got, err := store.GetUserBySession(context.Background(), session.ID)
+				require.NoError(t, err)
+				assert.NotNil(t, got)
+			})
+		}
+	})
+
+	t.Run("same-origin Origin deletes session and clears cookie", func(t *testing.T) {
+		cases := []struct {
+			name   string
+			host   string
+			origin string
+		}{
+			{name: "case insensitive host", host: "example.com", origin: "https://EXAMPLE.com"},
+			{name: "http scheme ignored", host: "example.com", origin: "http://example.com"},
+			{name: "matching port with case insensitive host", host: "Example.com:4110", origin: "https://example.com:4110"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				store := newAuthTestStore(t)
+				user := saveAuthTestUser(t, store, "alice", "password123")
+				session, err := store.SaveSession(context.Background(), user.ID, time.Now().Add(time.Hour), false)
+				require.NoError(t, err)
+				r := chi.NewRouter()
+				r.Post("/logout", handlers.LogoutHandler(store))
+
+				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
+				req.Host = tc.host
+				req.Header.Set("Origin", tc.origin)
+				req.AddCookie(&http.Cookie{Name: "koito_session", Value: session.ID.String()})
+
+				rec := serveAuthRequest(r, req)
+				require.Equal(t, http.StatusNoContent, rec.Code)
+				assert.NotNil(t, findAuthCookie(rec, "koito_session"))
+
+				count, err := store.Count(`SELECT COUNT(*) FROM sessions WHERE id = ?`, session.ID.String())
+				require.NoError(t, err)
+				assert.Zero(t, count)
+			})
+		}
 	})
 }
 

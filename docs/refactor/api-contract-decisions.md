@@ -140,8 +140,9 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
   `header` name `Authorization`, формат `Token <key>` (префикс `token ` case-insensitive, не
   Bearer). Cookie ставится `HttpOnly`, `Path=/`; `Secure=false`, `SameSite` не задан (T15).
   `POST /login` — 204 + `Set-Cookie`, срок 24 ч или 30 дней при `remember_me: true`;
-  `POST /logout` — 204 + очистка cookie (`MaxAge=-1`). **D06** (хеширование API-ключей,
-  `Secure`/`SameSite`/политика cookie за прокси) не решается в T09 и остаётся на T15.
+  `POST /logout` — 204 + очистка cookie (`MaxAge=-1`), проверка Origin/Referer (403 при
+  cross-origin). T15: `Secure` по `KOITO_COOKIE_SECURE` (`auto`/`true`/`false`) или HTTPS,
+  `SameSite=Lax`; **D06** решено — хеширование ключей и одноразовый показ — в M2/T51.
 - `POST /login` ограничен `httprate` 10 запросов/мин (если не `KOITO_DISABLE_RATE_LIMIT`);
   11-й → `429`; тело — `Error` JSON (T10).
 
@@ -200,8 +201,8 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
 | `GET /image/{image_id}/{filename}` | public | 200 `image/webp`, `Cache-Control: public, max-age=2592000`; дефолт SVG 200 `image/svg+xml`, `no-store`; 404/500 | ошибки сейчас plain/пустые → `Error` (T73); 5 MiB `RequestSize` висит тут, но не на multipart; filename/размеры — `64x64/128x128/300x300/640x640/1000x1000` + `.webp` (T11: `ParseImageSize` не принимает `source.webp`) |
 | `GET /apis/web/v1/config` | public | 200 `{"default_theme": string}` | — |
 | `GET /apis/web/v1/health` | public | 200 пустое тело; 503 plain text `not ready` | 503 — явное исключение из JSON-ошибок; 200 без `Content-Type`/тела |
-| `POST /apis/web/v1/login` | public | body `{username, password, remember_me?}`; 204 + `Set-Cookie: koito_session` (`HttpOnly; Path=/`; 24 ч/30 дн); 400; 401; 429; 500 | 11-й запрос/мин → 429; 429 body → `Error` (T10); 400/401/500 сейчас `text/plain` → `Error`; cookie `Secure`/`SameSite` — T15 |
-| `POST /apis/web/v1/logout` | public | 204 + очистка `koito_session` (`MaxAge=-1`); всегда 204 | публичный по текущей модели; CSRF/атрибуты cookie — T15 |
+| `POST /apis/web/v1/login` | public | body `{username, password, remember_me?}`; 204 + `Set-Cookie: koito_session` (`HttpOnly; Path=/; SameSite=Lax`; 24 ч/30 дн); 400; 401; 429; 500 | 11-й запрос/мин → 429; 429 body → `Error` (T10); 400/401/500 сейчас `text/plain` → `Error`; T15: `Secure` по `KOITO_COOKIE_SECURE`/HTTPS; non-persistent не продлевается |
+| `POST /apis/web/v1/logout` | public | 204 + очистка `koito_session` (`MaxAge=-1`); 403 при cross-origin Origin/Referer | T15: SameSite=Lax, Secure по конфигу/HTTPS, CSRF по Origin/Referer |
 
 ### LoginGate — чтения (24)
 
