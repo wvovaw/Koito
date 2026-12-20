@@ -107,7 +107,7 @@
   повторного Close. depends: —.
 - [x] **T25** · `M1` · BE — CORS web API (полные методы/заголовки) и LBZ CORS; тесты preflight/headers.
   depends: —.
-- [ ] **T26** · `M1` · BE — статический сервер: уважать `root`/`workDir`, кэш-заголовки, защита от
+- [x] **T26** · `M1` · BE — статический сервер: уважать `root`/`workDir`, кэш-заголовки, защита от
   `..`/path traversal; тесты. depends: —.
 
 ### Frontend: тестируемость и P0-баги

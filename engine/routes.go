@@ -1,9 +1,10 @@
 package engine
 
 import (
-	"mime"
+	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -163,14 +164,16 @@ func bindRoutes(
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})
 
-	// serve react client
 	workDir, _ := os.Getwd()
-	filesDir := http.Dir(filepath.Join(workDir, webBuildDir))
-	fileServer(r, "/", filesDir)
+	registerStaticRoutes(r, workDir)
+}
+
+func registerStaticRoutes(r chi.Router, workDir string) {
+	// serve react client
+	fileServer(r, "/", filepath.Join(workDir, webBuildDir))
 
 	// serve client public files
-	filesDir = http.Dir(filepath.Join(workDir, webPublicDir))
-	publicServer(r, "/public", filesDir)
+	publicServer(r, "/public", filepath.Join(workDir, webPublicDir))
 }
 
 func webCORSOptions(origins []string) cors.Options {
@@ -190,55 +193,154 @@ func webCORSOptions(origins []string) cors.Options {
 	}
 }
 
-func fileServer(r chi.Router, path string, root http.FileSystem) {
-	if strings.ContainsAny(path, "{}*") {
+func fileServer(r chi.Router, routePrefix, rootDir string) {
+	if strings.ContainsAny(routePrefix, "{}*") {
 		panic("FileServer does not permit any URL parameters.")
 	}
 
-	fs := http.FileServer(root)
-
-	r.Get(path+"*", func(w http.ResponseWriter, r *http.Request) {
-		filePath := filepath.Join(webBuildDir, strings.TrimPrefix(r.URL.Path, path))
-
-		if _, err := os.Stat(filePath); os.IsNotExist(err) {
-			w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
-			http.ServeFile(w, r, filepath.Join(webBuildDir, "index.html"))
+	r.Get(routePrefix+"*", func(w http.ResponseWriter, r *http.Request) {
+		rel, ok := safeRelPath(r.URL.Path, routePrefix)
+		if !ok {
+			http.NotFound(w, r)
 			return
 		}
-
-		ext := strings.ToLower(filepath.Ext(filePath))
-		switch ext {
-		case ".js", ".css", ".woff", ".woff2", ".ttf", ".eot",
-			".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico":
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		default:
-			w.Header().Set("Cache-Control", "no-cache")
+		root, err := os.OpenRoot(rootDir)
+		if err != nil {
+			http.NotFound(w, r)
+			return
 		}
+		defer func() { _ = root.Close() }()
 
-		// Serve pre-compressed file if the client accepts gzip and it exists
-		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
-			gzPath := filePath + ".gz"
-			if _, err := os.Stat(gzPath); err == nil {
-				w.Header().Set("Content-Encoding", "gzip")
-				w.Header().Set("Vary", "Accept-Encoding")
-				// Set the correct Content-Type for the original file, not .gz
-				w.Header().Set("Content-Type", mime.TypeByExtension(ext))
-				http.ServeFile(w, r, gzPath)
-				return
-			}
+		if rel != "" && serveStatic(w, r, root, staticFile{
+			rel:          rel,
+			cacheControl: buildCacheControl(rel),
+			gzip:         true,
+		}) {
+			return
 		}
-
-		fs.ServeHTTP(w, r)
+		serveIndex(w, r, root)
 	})
 }
 
-func publicServer(r chi.Router, path string, root http.FileSystem) {
-	if strings.ContainsAny(path, "{}*") {
+func publicServer(r chi.Router, routePrefix, rootDir string) {
+	if strings.ContainsAny(routePrefix, "{}*") {
 		panic("FileServer does not permit any URL parameters.")
 	}
-	fs := http.FileServer(root)
-	r.Get(path+"*", func(w http.ResponseWriter, r *http.Request) {
-		r.URL.Path = strings.TrimPrefix(r.URL.Path, path)
-		fs.ServeHTTP(w, r)
+
+	r.Get(routePrefix+"*", func(w http.ResponseWriter, r *http.Request) {
+		rel, ok := safeRelPath(r.URL.Path, routePrefix)
+		if !ok || rel == "" {
+			http.NotFound(w, r)
+			return
+		}
+		root, err := os.OpenRoot(rootDir)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer func() { _ = root.Close() }()
+
+		if !serveStatic(w, r, root, staticFile{
+			rel:          rel,
+			cacheControl: publicCacheControl(rel),
+			gzip:         false,
+		}) {
+			http.NotFound(w, r)
+		}
 	})
+}
+
+func serveIndex(w http.ResponseWriter, r *http.Request, root *os.Root) {
+	f, info, ok := openRegular(root, "index.html")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	http.ServeContent(w, r, "index.html", info.ModTime(), f)
+}
+
+type staticFile struct {
+	rel          string
+	cacheControl string
+	gzip         bool
+}
+
+func serveStatic(w http.ResponseWriter, r *http.Request, root *os.Root, file staticFile) bool {
+	f, info, ok := openRegular(root, file.rel)
+	if !ok {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	w.Header().Set("Cache-Control", file.cacheControl)
+
+	if file.gzip {
+		if gz, gzInfo, ok := openRegular(root, file.rel+".gz"); ok {
+			defer func() { _ = gz.Close() }()
+			w.Header().Add("Vary", "Accept-Encoding")
+			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				w.Header().Set("Content-Encoding", "gzip")
+				// Pass the original name so ServeContent picks the real Content-Type.
+				http.ServeContent(w, r, file.rel, gzInfo.ModTime(), gz)
+				return true
+			}
+		}
+	}
+
+	http.ServeContent(w, r, file.rel, info.ModTime(), f)
+	return true
+}
+
+func openRegular(root *os.Root, name string) (*os.File, fs.FileInfo, bool) {
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, nil, false
+	}
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		_ = f.Close()
+		return nil, nil, false
+	}
+	return f, info, true
+}
+
+// safeRelPath rejects traversal attempts and returns a root-relative slash path.
+func safeRelPath(requestPath, routePrefix string) (string, bool) {
+	if routePrefix != "/" && requestPath != routePrefix && !strings.HasPrefix(requestPath, routePrefix+"/") {
+		return "", false
+	}
+	rel, ok := strings.CutPrefix(requestPath, routePrefix)
+	if !ok {
+		return "", false
+	}
+	if strings.ContainsRune(rel, '\\') || strings.ContainsRune(rel, 0) {
+		return "", false
+	}
+	for _, seg := range strings.Split(rel, "/") {
+		if seg == ".." {
+			return "", false
+		}
+	}
+	return strings.TrimPrefix(path.Clean("/"+rel), "/"), true
+}
+
+func buildCacheControl(rel string) string {
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".js", ".css", ".woff", ".woff2", ".ttf", ".eot",
+		".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico":
+		return "public, max-age=31536000, immutable"
+	default:
+		return "no-cache"
+	}
+}
+
+func publicCacheControl(rel string) string {
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
+		".woff", ".woff2", ".ttf", ".eot":
+		return "public, max-age=3600"
+	default:
+		return "no-cache"
+	}
 }

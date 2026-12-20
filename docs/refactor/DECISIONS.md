@@ -392,3 +392,22 @@
   preflight всех методов, отказ для чужого origin/method/header, actual GET `/config`,
   wildcard без credentials, пустые origins, LBZ preflight и authenticated GET `/validate-token`.
   Обновлено описание env в `apps/docs/.../configuration.md`.
+
+### T26 — статический сервер: root/workDir, traversal, cache/gzip
+
+- `bindRoutes` вычисляет `workDir` и вызывает `registerStaticRoutes`; `fileServer`/`publicServer`
+  получают каталоги `filepath.Join(workDir, webBuildDir/webPublicDir)`, глобальный `webBuildDir`
+  внутри обработчиков не используется. Доступ к файлам идёт через `os.OpenRoot(rootDir)` (Go 1.25),
+  что защищает и от symlink-выхода за root.
+- `safeRelPath` до обращения к ФС отклоняет `\x00`, `\`, сегменты `..` (включая encoded
+  `%2e%2e`/`..%2f`), нормализует путь; traversal и отсутствующие public-файлы дают 404 без
+  SPA-fallback. `publicServer` больше не мутирует `r.URL.Path`.
+- Кэш: build-ассеты (`js/css/woff*/ttf/eot/png/jpg/jpeg/gif/webp/svg/ico`) —
+  `public, max-age=31536000, immutable`; прочие существующие файлы — `no-cache`; SPA fallback
+  `index.html` — `no-cache, no-store, must-revalidate`. Gzip: при наличии `<file>.gz` добавляется
+  `Vary: Accept-Encoding`, с `Accept-Encoding: gzip` отдаётся `.gz` с `Content-Encoding: gzip` и
+  `Content-Type` исходного файла. Public: изображения/иконки/svg/шрифты —
+  `public, max-age=3600`, манифест/прочее — `no-cache`.
+- Новый `engine/route_static_test.go` на `t.TempDir()` проверяет workDir/SPA fallback, cache,
+  gzip, Content-Type, HEAD, unicode/пробелы, traversal для build/public. Удаление directory
+  listing/redirect для каталогов — осознанное изменение (404/fallback).
