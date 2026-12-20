@@ -32,7 +32,6 @@ import (
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/gabehf/koito/internal/utils"
 )
 
 func initLogger(getenv func(string) string, version string, w io.Writer) (*zerolog.Logger, context.Context, error) {
@@ -123,34 +122,6 @@ func Run(
 	store := connectDB(l, cfg.ConfigDir())
 	defer store.Close(ctx)
 
-	l.Debug().Msg("Engine: Checking for default user")
-	userCount, _ := store.CountUsers(ctx)
-	if userCount < 1 {
-		l.Info().Msg("Engine: Creating default user")
-		user, err := store.SaveUser(ctx, db.SaveUserOpts{
-			Username: cfg.DefaultUsername(),
-			Password: cfg.DefaultPassword(),
-			Role:     models.UserRoleAdmin,
-		})
-		if err != nil {
-			l.Fatal().Err(err).Msg("Engine: Failed to save default user in database")
-		}
-		apikey, err := utils.GenerateRandomString(48)
-		if err != nil {
-			l.Fatal().Err(err).Msg("Engine: Failed to generate default API key")
-		}
-		label := "Default"
-		_, err = store.SaveApiKey(ctx, db.SaveApiKeyOpts{
-			Key:    apikey,
-			UserID: user.ID,
-			Label:  label,
-		})
-		if err != nil {
-			l.Fatal().Err(err).Msg("Engine: Failed to save default API key in database")
-		}
-		l.Info().Msgf("Engine: Default user created. Login: %s : %s", cfg.DefaultUsername(), cfg.DefaultPassword())
-	}
-
 	if cfg.ForceTZ() != nil {
 		l.Debug().Msgf("Engine: Forcing the use of timezone '%s'", cfg.ForceTZ().String())
 	}
@@ -228,6 +199,24 @@ func Run(
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
 	app := buildApplication(store, mbzC, imageProvider, imageCache, cache)
+
+	l.Debug().Msg("Engine: Checking for default user")
+	userCount, _ := store.CountUsers(ctx)
+	if userCount < 1 {
+		l.Info().Msg("Engine: Creating default user")
+		user, err := store.SaveUser(ctx, db.SaveUserOpts{
+			Username: cfg.DefaultUsername(),
+			Password: cfg.DefaultPassword(),
+			Role:     models.UserRoleAdmin,
+		})
+		if err != nil {
+			l.Fatal().Err(err).Msg("Engine: Failed to save default user in database")
+		}
+		if _, err := app.Auth.CreateAPIKey(ctx, user.ID, "Default"); err != nil {
+			l.Fatal().Err(err).Msg("Engine: Failed to save default API key in database")
+		}
+		l.Info().Msgf("Engine: Default user created. Login: %s : %s", cfg.DefaultUsername(), cfg.DefaultPassword())
+	}
 
 	var ready atomic.Bool
 	mux := chi.NewRouter()

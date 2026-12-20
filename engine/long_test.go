@@ -58,17 +58,32 @@ func makeAuthRequest(t *testing.T, session, method, endpoint string, body io.Rea
 	return http.DefaultClient.Do(req)
 }
 
-// Expects a valid session
+// Expects a valid session. The raw key is returned only by the create call.
 func getApiKey(t *testing.T, session string) {
 	apikeyOnce.Do(func() {
-		resp, err := makeAuthRequest(t, session, "GET", "/apis/web/v1/user/apikeys", nil)
+		resp, err := makeAuthRequest(t, session, "POST", "/apis/web/v1/user/apikeys", strings.NewReader(`{"label":"long-test"}`))
 		require.NoError(t, err)
-		var keys []models.ApiKey
-		err = json.NewDecoder(resp.Body).Decode(&keys)
+		require.Equal(t, http.StatusCreated, resp.StatusCode)
+		var created models.ApiKey
+		err = json.NewDecoder(resp.Body).Decode(&created)
 		require.NoError(t, err)
-		require.GreaterOrEqual(t, len(keys), 1)
-		apikey = keys[0].Key
+		require.NotEmpty(t, created.Key)
+		apikey = created.Key
 	})
+}
+
+func TestDefaultAPIKeyStoredHashed(t *testing.T) {
+	var stored string
+	err := store.QueryRow(`SELECT key FROM api_keys WHERE label = 'Default' ORDER BY id LIMIT 1`).Scan(&stored)
+	require.NoError(t, err)
+	require.Len(t, stored, 64)
+	require.Regexp(t, `^[0-9a-f]{64}$`, stored)
+	owner, err := store.GetUserByApiKey(context.Background(), stored)
+	require.NoError(t, err)
+	require.NotNil(t, owner)
+	rawOwner, err := store.GetUserByApiKey(context.Background(), "Default")
+	require.NoError(t, err)
+	require.Nil(t, rawOwner)
 }
 
 // truncateTestData removes all music data from the server's database, leaving

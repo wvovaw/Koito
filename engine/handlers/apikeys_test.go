@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
@@ -28,11 +29,12 @@ func newAPIKeyTestStore(t *testing.T) *sqlite.Sqlite {
 }
 
 func newAPIKeyTestRouter(store db.UserStore) http.Handler {
+	auth := newHandlerAuthService(store)
 	r := chi.NewRouter()
-	r.Get("/user/apikeys", handlers.GetApiKeysHandler(store))
-	r.Post("/user/apikeys", handlers.GenerateApiKeyHandler(store))
-	r.Patch("/user/apikeys/{id}", handlers.UpdateApiKeyLabelHandler(store))
-	r.Delete("/user/apikeys/{id}", handlers.DeleteApiKeyHandler(store))
+	r.Get("/user/apikeys", handlers.GetApiKeysHandler(auth))
+	r.Post("/user/apikeys", handlers.GenerateApiKeyHandler(auth))
+	r.Patch("/user/apikeys/{id}", handlers.UpdateApiKeyLabelHandler(auth))
+	r.Delete("/user/apikeys/{id}", handlers.DeleteApiKeyHandler(auth))
 	return r
 }
 
@@ -46,11 +48,11 @@ func newAPIKeyTestUser(t *testing.T, store *sqlite.Sqlite, username string) *mod
 	return u
 }
 
-func newAPIKeyTestKey(t *testing.T, store *sqlite.Sqlite, userID int32, key, label string) *models.ApiKey {
+func newAPIKeyTestKey(t *testing.T, store *sqlite.Sqlite, userID int32, rawKey, label string) *models.ApiKey {
 	t.Helper()
 	k, err := store.SaveApiKey(context.Background(), db.SaveApiKeyOpts{
 		UserID: userID,
-		Key:    key,
+		Key:    application.HashAPIKey(rawKey),
 		Label:  label,
 	})
 	require.NoError(t, err)
@@ -148,11 +150,25 @@ func TestGenerateApiKeyHandler(t *testing.T) {
 		assert.Equal(t, user.ID, got.UserID)
 		assert.False(t, got.CreatedAt.IsZero())
 
+		var storedKey string
+		require.NoError(t, store.QueryRow(`SELECT key FROM api_keys WHERE id = ?`, got.ID).Scan(&storedKey))
+		assert.Equal(t, application.HashAPIKey(got.Key), storedKey)
+		assert.NotEqual(t, got.Key, storedKey)
+
+		owner, err := store.GetUserByApiKey(context.Background(), storedKey)
+		require.NoError(t, err)
+		require.NotNil(t, owner)
+		assert.Equal(t, user.ID, owner.ID)
+
+		rawOwner, err := store.GetUserByApiKey(context.Background(), got.Key)
+		require.NoError(t, err)
+		assert.Nil(t, rawOwner)
+
 		keys, err := store.GetApiKeysByUserID(context.Background(), user.ID)
 		require.NoError(t, err)
 		require.Len(t, keys, 1)
 		assert.Equal(t, got.ID, keys[0].ID)
-		assert.Equal(t, got.Key, keys[0].Key)
+		assert.Empty(t, keys[0].Key)
 		assert.Equal(t, got.Label, keys[0].Label)
 		assert.Equal(t, got.UserID, keys[0].UserID)
 		assert.True(t, got.CreatedAt.Equal(keys[0].CreatedAt))
@@ -196,8 +212,10 @@ func TestGetApiKeysHandler(t *testing.T) {
 		rec := apiKeyRequest(r, alice.ID, http.MethodGet, "/user/apikeys", "")
 		require.Equal(t, http.StatusOK, rec.Code)
 
+		rawBody := rec.Body.String()
+		assert.NotContains(t, rawBody, `"key"`)
 		var keys []models.ApiKey
-		require.NoError(t, json.NewDecoder(rec.Body).Decode(&keys))
+		require.NoError(t, json.Unmarshal([]byte(rawBody), &keys))
 		require.Len(t, keys, 2)
 
 		byID := make(map[int32]models.ApiKey, len(keys))
@@ -206,13 +224,13 @@ func TestGetApiKeysHandler(t *testing.T) {
 		}
 		gotFirst, ok := byID[first.ID]
 		require.True(t, ok)
-		assert.Equal(t, first.Key, gotFirst.Key)
+		assert.Empty(t, gotFirst.Key)
 		assert.Equal(t, first.Label, gotFirst.Label)
 		assert.Equal(t, alice.ID, gotFirst.UserID)
 
 		gotSecond, ok := byID[second.ID]
 		require.True(t, ok)
-		assert.Equal(t, second.Key, gotSecond.Key)
+		assert.Empty(t, gotSecond.Key)
 		assert.Equal(t, second.Label, gotSecond.Label)
 		assert.Equal(t, alice.ID, gotSecond.UserID)
 	})
@@ -354,7 +372,7 @@ func TestDeleteApiKeyHandler(t *testing.T) {
 		rec := apiKeyRequest(r, 0, http.MethodDelete, "/user/apikeys/"+itoa(key.ID), "")
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 
-		owner, err := store.GetUserByApiKey(context.Background(), "alice-key")
+		owner, err := store.GetUserByApiKey(context.Background(), application.HashAPIKey("alice-key"))
 		require.NoError(t, err)
 		require.NotNil(t, owner)
 	})
@@ -382,7 +400,7 @@ func TestDeleteApiKeyHandler(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, keys)
 
-		owner, err := store.GetUserByApiKey(context.Background(), "alice-key")
+		owner, err := store.GetUserByApiKey(context.Background(), application.HashAPIKey("alice-key"))
 		require.NoError(t, err)
 		assert.Nil(t, owner)
 	})
@@ -403,7 +421,7 @@ func TestDeleteApiKeyHandler(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, keys, 1)
 		assert.Equal(t, bobKey.ID, keys[0].ID)
-		owner, err := store.GetUserByApiKey(context.Background(), "bob-key")
+		owner, err := store.GetUserByApiKey(context.Background(), application.HashAPIKey("bob-key"))
 		require.NoError(t, err)
 		require.NotNil(t, owner)
 		assert.Equal(t, bob.ID, owner.ID)

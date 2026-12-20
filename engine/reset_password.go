@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -32,10 +33,11 @@ func ResetPassword(getenv func(string) string, w io.Writer, version string) erro
 		return fmt.Errorf("ResetPassword: failed to generate password: %w", err)
 	}
 
-	if err := store.UpdateUser(ctx, db.UpdateUserOpts{
-		ID:       user.ID,
-		Password: newPassword,
-	}); err != nil {
+	auth := application.NewAuthService(application.AuthDeps{
+		Repository: store,
+		Clock:      ports.SystemClock{},
+	})
+	if err := auth.UpdateUser(ctx, user.ID, nil, &newPassword); err != nil {
 		return fmt.Errorf("ResetPassword: failed to update password: %w", err)
 	}
 

@@ -16,7 +16,7 @@ describe("ErrorBoundary", () => {
   it("renders the error UI and allows opening Settings → API Keys", async () => {
     server.use(
       http.get("*/apis/web/v1/user/apikeys", () =>
-        HttpResponse.json([{ id: 1, label: "fixture key", key: "abcdefgh12345678" }]),
+        HttpResponse.json([{ id: 1, label: "fixture key", created_at: "2026-01-01T00:00:00Z" }]),
       ),
     );
 

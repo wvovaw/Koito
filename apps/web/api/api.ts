@@ -129,8 +129,8 @@ function submitListen(id: string, ts: Date): Promise<Response> {
 function getApiKeys(): Promise<ApiKey[]> {
   return apiFetch<ApiKey[]>(`/apis/web/v1/user/apikeys`);
 }
-const createApiKey = (label: string): Promise<ApiKey> => {
-  return apiFetch<ApiKey>(`/apis/web/v1/user/apikeys`, undefined, {
+const createApiKey = (label: string): Promise<CreatedApiKey> => {
+  return apiFetch<CreatedApiKey>(`/apis/web/v1/user/apikeys`, undefined, {
     method: "POST",
     body: JSON.stringify({ label: label }),
     headers: {
@@ -403,9 +403,11 @@ type User = {
 };
 type ApiKey = {
   id: number;
-  key: string;
   label: string;
-  created_at: Date;
+  created_at: string;
+};
+type CreatedApiKey = ApiKey & {
+  key: string;
 };
 type ApiError = {
   error: string;
@@ -453,6 +455,7 @@ export type {
   TrackRedirect,
   MergeOptions,
   ApiKey,
+  CreatedApiKey,
   ApiError,
   Config,
   NowPlaying,

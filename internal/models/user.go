@@ -21,8 +21,10 @@ type User struct {
 }
 
 type ApiKey struct {
-	ID        int32     `json:"id"`
-	Key       string    `json:"key"`
+	ID int32 `json:"id"`
+	// Key is populated with the raw key only in the create response; list
+	// responses carry metadata and never expose the key or its stored hash.
+	Key       string    `json:"key,omitempty"`
 	Label     string    `json:"label"`
 	UserID    int32     `json:"user_id"`
 	CreatedAt time.Time `json:"created_at"`

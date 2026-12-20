@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createApiKey, deleteApiKey, getApiKeys, type ApiKey } from "api/api";
+import { createApiKey, deleteApiKey, getApiKeys, type ApiKey, type CreatedApiKey } from "api/api";
 import { Copy, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -27,28 +27,19 @@ const fallbackCopy = (text: string) => {
   document.body.removeChild(textarea);
 };
 
+function formatCreatedAt(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+}
+
 export default function ApiKeysModal() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [err, setError] = useState<string>();
   const [displayData, setDisplayData] = useState<ApiKey[]>([]);
+  const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState<CopiedState | null>(null);
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const textRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  const handleRevealAndSelect = (key: string) => {
-    setExpandedKey(key);
-    setTimeout(() => {
-      const el = textRefs.current[key];
-      if (el) {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const sel = window.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-      }
-    }, 0);
-  };
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["api-keys"],
@@ -77,7 +68,11 @@ export default function ApiKeysModal() {
       fallbackCopy(text);
     }
 
-    const parentRect = (e.currentTarget.closest(".relative") as HTMLElement).getBoundingClientRect();
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const parentRect = container.getBoundingClientRect();
     const buttonRect = e.currentTarget.getBoundingClientRect();
 
     setCopied({
@@ -98,7 +93,9 @@ export default function ApiKeysModal() {
     setLoading(true);
     try {
       const r = await createApiKey(input);
-      setDisplayData((prev) => [r, ...prev]);
+      const metadata: ApiKey = { id: r.id, label: r.label, created_at: r.created_at };
+      setCreatedKey(r);
+      setDisplayData((prev) => [metadata, ...prev]);
       setInput("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -114,6 +111,9 @@ export default function ApiKeysModal() {
       const r = await deleteApiKey(id);
       if (r.ok) {
         setDisplayData((prev) => prev.filter((v) => v.id != id));
+        if (createdKey?.id === id) {
+          setCreatedKey(null);
+        }
       } else {
         const body = await r.json();
         setError(body.error);
@@ -128,31 +128,31 @@ export default function ApiKeysModal() {
   return (
     <div className="">
       <SubHeader>API Keys</SubHeader>
-      <div className="flex flex-col gap-4 relative">
-        {displayData.map((v) => (
-          <div className="flex gap-2" key={v.key}>
-            <div
-              key={v.key}
-              ref={(el) => {
-                textRefs.current[v.key] = el;
-              }}
-              onClick={() => handleRevealAndSelect(v.key)}
-              className={`bg p-3 rounded-md flex-grow cursor-pointer select-text ${
-                expandedKey === v.key ? "" : "truncate"
-              }`}
-              style={{ whiteSpace: "nowrap" }}
-              title={v.key} // optional tooltip
-            >
-              {expandedKey === v.key ? v.key : `${v.key.slice(0, 8)}... ${v.label}`}
+      <div ref={containerRef} className="flex flex-col gap-4 relative">
+        {createdKey && (
+          <div role="status" className="bg rounded-md p-3 flex flex-col gap-2">
+            <p className="text-sm">Copy this API key now. It will not be shown again after you close this dialog.</p>
+            <div className="flex gap-2 items-center">
+              <code className="bg p-2 rounded-md flex-grow select-all break-all">{createdKey.key}</code>
+              <button
+                type="button"
+                aria-label="Copy new API key"
+                onClick={(e) => handleCopy(e, createdKey.key)}
+                className="large-button px-5 rounded-md"
+              >
+                <Copy size={16} />
+              </button>
             </div>
-            <button
-              type="button"
-              aria-label="Copy API key"
-              onClick={(e) => handleCopy(e, v.key)}
-              className="large-button px-5 rounded-md"
-            >
-              <Copy size={16} />
-            </button>
+          </div>
+        )}
+        {displayData.map((v) => (
+          <div className="flex gap-2" key={v.id}>
+            <div className="bg p-3 rounded-md flex-grow min-w-0">
+              <div className="truncate font-medium">{v.label}</div>
+              <div className="text-xs opacity-70">
+                #{v.id} · {formatCreatedAt(v.created_at)}
+              </div>
+            </div>
             <AsyncButton
               loading={loading}
               onClick={() => handleDeleteApiKey(v.id)}

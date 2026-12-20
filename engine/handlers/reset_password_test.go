@@ -104,7 +104,7 @@ func TestResetPassword(t *testing.T) {
 			body := fmt.Sprintf(`{"username":%q,"password":%q}`, admin.Username, password)
 			req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(body))
 			rec := httptest.NewRecorder()
-			handlers.LoginHandler(store).ServeHTTP(rec, req)
+			handlers.LoginHandler(newHandlerAuthService(store)).ServeHTTP(rec, req)
 			return rec.Code
 		}
 		require.Equal(t, http.StatusUnauthorized, login(oldPassword))

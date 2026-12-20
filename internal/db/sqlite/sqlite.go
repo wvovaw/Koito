@@ -87,6 +87,9 @@ func migrateDB(db *sql.DB) error {
 	if _, err := provider.Up(context.Background()); err != nil {
 		return err
 	}
+	if err := hashLegacyAPIKeys(context.Background(), db); err != nil {
+		return err
+	}
 	return nil
 }
 

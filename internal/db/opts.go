@@ -76,6 +76,7 @@ type SaveUserOpts struct {
 }
 
 type SaveApiKeyOpts struct {
+	// Key is the SHA-256 hex hash of the raw API key, not the raw key itself.
 	Key    string
 	UserID int32
 	Label  string

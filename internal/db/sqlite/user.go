@@ -2,7 +2,9 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"regexp"
@@ -184,9 +186,9 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 		return nil, fmt.Errorf("SaveApiKey: %w", err)
 	}
 	id64, _ := res.LastInsertId()
+	// The stored value is a hash supplied by the caller; never echo it back.
 	return &models.ApiKey{
 		ID:        int32(id64),
-		Key:       opts.Key,
 		UserID:    opts.UserID,
 		Label:     opts.Label,
 		CreatedAt: time.Unix(now, 0).UTC(),
@@ -195,16 +197,16 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 
 func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, key, user_id, label, created_at FROM api_keys WHERE user_id = ?`, id)
+		`SELECT id, user_id, label, created_at FROM api_keys WHERE user_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetApiKeysByUserID: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var keys []models.ApiKey
+	keys := make([]models.ApiKey, 0)
 	for rows.Next() {
 		var k models.ApiKey
 		var createdAt int64
-		if err := rows.Scan(&k.ID, &k.Key, &k.UserID, &k.Label, &createdAt); err != nil {
+		if err := rows.Scan(&k.ID, &k.UserID, &k.Label, &createdAt); err != nil {
 			return nil, err
 		}
 		k.CreatedAt = time.Unix(createdAt, 0).UTC()
@@ -250,4 +252,74 @@ func (s *Sqlite) CountUsers(ctx context.Context) (int64, error) {
 	var count int64
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
 	return count, err
+}
+
+const apiKeyHashLength = 64
+
+func isAPIKeyHash(s string) bool {
+	if len(s) != apiKeyHashLength {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+			return false
+		}
+	}
+	return true
+}
+
+func hashAPIKey(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
+
+// hashLegacyAPIKeys converts pre-T51 plaintext API keys to SHA-256 hex hashes.
+// It is idempotent: values already shaped like a 64-char hex digest are skipped.
+func hashLegacyAPIKeys(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `SELECT id, key FROM api_keys`)
+	if err != nil {
+		return fmt.Errorf("hashLegacyAPIKeys: query: %w", err)
+	}
+	type update struct {
+		id   int32
+		hash string
+	}
+	var updates []update
+	for rows.Next() {
+		var id int32
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("hashLegacyAPIKeys: scan: %w", err)
+		}
+		if isAPIKeyHash(key) {
+			continue
+		}
+		updates = append(updates, update{id: id, hash: hashAPIKey(key)})
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("hashLegacyAPIKeys: rows: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("hashLegacyAPIKeys: close rows: %w", err)
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("hashLegacyAPIKeys: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, u := range updates {
+		if _, err := tx.ExecContext(ctx, `UPDATE api_keys SET key = ? WHERE id = ?`, u.hash, u.id); err != nil {
+			return fmt.Errorf("hashLegacyAPIKeys: update %d: %w", u.id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("hashLegacyAPIKeys: commit: %w", err)
+	}
+	return nil
 }

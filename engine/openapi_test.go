@@ -231,7 +231,7 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 
 		schemas, ok := components["schemas"].(map[string]any)
 		require.True(t, ok, "components.schemas must be an object")
-		for _, name := range []string{"Error", "ImageList", "User", "ApiKey"} {
+		for _, name := range []string{"Error", "ImageList", "User", "ApiKey", "CreatedApiKey"} {
 			assert.Contains(t, schemas, name)
 		}
 
@@ -407,6 +407,28 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 			}
 		}
 		assert.Len(t, seen, openAPIOperationCount)
+	})
+
+	t.Run("api key one-time reveal contract", func(t *testing.T) {
+		schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
+		apiKeyProps := schemas["ApiKey"].(map[string]any)["properties"].(map[string]any)
+		assert.NotContains(t, apiKeyProps, "key", "list metadata schema must not expose key")
+		createdProps := schemas["CreatedApiKey"].(map[string]any)["properties"].(map[string]any)
+		assert.Contains(t, createdProps, "key")
+		createdRequired, ok := schemas["CreatedApiKey"].(map[string]any)["required"].([]any)
+		require.True(t, ok)
+		assert.Contains(t, createdRequired, "key")
+
+		listOp := ops["GET /apis/web/v1/user/apikeys"]
+		listResp := listOp["responses"].(map[string]any)["200"].(map[string]any)
+		listSchema := listResp["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+		itemSchema := resolveOpenAPIObject(t, spec, listSchema["items"])
+		assert.NotContains(t, itemSchema["properties"], "key")
+
+		createOp := ops["POST /apis/web/v1/user/apikeys"]
+		createResp := createOp["responses"].(map[string]any)["201"].(map[string]any)
+		createSchema := resolveOpenAPIObject(t, spec, createResp["content"].(map[string]any)["application/json"].(map[string]any)["schema"])
+		assert.Contains(t, createSchema["properties"], "key")
 	})
 
 	t.Run("deprecated delete listens", func(t *testing.T) {

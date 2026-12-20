@@ -52,7 +52,7 @@ func bindRoutes(
 		r.Get("/config", handlers.GetCfgHandler())
 
 		r.Group(func(r chi.Router) {
-			r.Use(middleware.Authenticate(db, middleware.AuthModeLoginGate))
+			r.Use(middleware.Authenticate(app.Auth, middleware.AuthModeLoginGate, cfg.LoginGate))
 			r.Get("/artist/{id}", handlers.GetArtistHandler(app.Analytics))
 			r.Get("/artist/{id}/aliases", handlers.GetArtistAliasesHandler(app.Analytics))
 			r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(app.Analytics))
@@ -82,7 +82,7 @@ func bindRoutes(
 			r.Get("/search", handlers.SearchHandler(app.Analytics))
 			r.Get("/summary", handlers.SummaryHandler(app.Analytics))
 		})
-		r.Post("/logout", handlers.LogoutHandler(db))
+		r.Post("/logout", handlers.LogoutHandler(app.Auth))
 		if !cfg.RateLimitDisabled() {
 			r.With(httprate.Limit(
 				10,
@@ -90,9 +90,9 @@ func bindRoutes(
 				httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 					utils.WriteError(w, "too many requests", http.StatusTooManyRequests)
 				}),
-			)).Post("/login", handlers.LoginHandler(db))
+			)).Post("/login", handlers.LoginHandler(app.Auth))
 		} else {
-			r.Post("/login", handlers.LoginHandler(db))
+			r.Post("/login", handlers.LoginHandler(app.Auth))
 		}
 
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +104,7 @@ func bindRoutes(
 		})
 
 		r.Group(func(r chi.Router) {
-			r.Use(middleware.Authenticate(db, middleware.AuthModeSessionOrAPIKey))
+			r.Use(middleware.Authenticate(app.Auth, middleware.AuthModeSessionOrAPIKey, nil))
 
 			r.Delete("/artist/{id}", handlers.DeleteArtistHandler(app.Catalog))
 			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(app.Catalog))
@@ -140,13 +140,13 @@ func bindRoutes(
 			// Deprecated: addressed by track id and timestamp; kept for older clients.
 			r.Delete("/listens", handlers.DeleteListenHandler(app.Catalog))
 
-			r.Get("/user/apikeys", handlers.GetApiKeysHandler(db))
-			r.Post("/user/apikeys", handlers.GenerateApiKeyHandler(db))
-			r.Patch("/user/apikeys/{id}", handlers.UpdateApiKeyLabelHandler(db))
-			r.Delete("/user/apikeys/{id}", handlers.DeleteApiKeyHandler(db))
+			r.Get("/user/apikeys", handlers.GetApiKeysHandler(app.Auth))
+			r.Post("/user/apikeys", handlers.GenerateApiKeyHandler(app.Auth))
+			r.Patch("/user/apikeys/{id}", handlers.UpdateApiKeyLabelHandler(app.Auth))
+			r.Delete("/user/apikeys/{id}", handlers.DeleteApiKeyHandler(app.Auth))
 
 			r.Get("/user", handlers.MeHandler())
-			r.Patch("/user", handlers.UpdateUserHandler(db))
+			r.Patch("/user", handlers.UpdateUserHandler(app.Auth))
 
 			r.Get("/export", handlers.ExportHandler(db))
 			r.Delete("/data", handlers.PurgeAllDataHandler(app.Catalog))
@@ -160,9 +160,9 @@ func bindRoutes(
 			AllowedHeaders: []string{"Content-Type", "Authorization"},
 		}))
 
-		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
+		r.With(middleware.Authenticate(app.Auth, middleware.AuthModeAPIKey, nil)).
 			Post("/submit-listens", handlers.LbzSubmitListenHandler(app.Catalog))
-		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
+		r.With(middleware.Authenticate(app.Auth, middleware.AuthModeAPIKey, nil)).
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})
 

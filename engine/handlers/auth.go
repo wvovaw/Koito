@@ -5,19 +5,17 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func LoginHandler(store db.UserStore) http.HandlerFunc {
+func LoginHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -35,52 +33,34 @@ func LoginHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		user, err := store.GetUserByUsername(ctx, body.Username)
+		result, err := auth.Login(ctx, body.Username, body.Password, body.RememberMe)
 		if err != nil {
-			l.Error().Err(err).Msg("LoginHandler: Database error fetching user")
-			utils.WriteError(w, "authentication failed", http.StatusInternalServerError)
-			return
-		}
-		if user == nil {
-			l.Debug().Msg("LoginHandler: User not found")
-			utils.WriteError(w, "invalid credentials", http.StatusUnauthorized)
-			return
-		}
-
-		if err := bcrypt.CompareHashAndPassword(user.Password, []byte(body.Password)); err != nil {
-			l.Debug().Msg("LoginHandler: Invalid password")
-			utils.WriteError(w, "invalid credentials", http.StatusUnauthorized)
-			return
-		}
-
-		expiresAt := time.Now().Add(24 * time.Hour)
-		if body.RememberMe {
-			expiresAt = time.Now().Add(30 * 24 * time.Hour)
-		}
-
-		session, err := store.SaveSession(ctx, user.ID, expiresAt, body.RememberMe)
-		if err != nil {
-			l.Error().Err(err).Msg("LoginHandler: Failed to create session")
+			if errors.Is(err, application.ErrInvalidCredentials) {
+				l.Debug().Msg("LoginHandler: Invalid credentials")
+				utils.WriteError(w, "invalid credentials", http.StatusUnauthorized)
+				return
+			}
+			l.Error().Err(err).Msg("LoginHandler: Authentication failed")
 			utils.WriteError(w, "authentication failed", http.StatusInternalServerError)
 			return
 		}
 
 		http.SetCookie(w, &http.Cookie{
 			Name:     "koito_session",
-			Value:    session.ID.String(),
-			Expires:  expiresAt,
+			Value:    result.Session.ID.String(),
+			Expires:  result.ExpiresAt,
 			Path:     "/",
 			HttpOnly: true,
 			Secure:   cookieSecure(r),
 			SameSite: http.SameSiteLaxMode,
 		})
 
-		l.Debug().Msgf("LoginHandler: User %d authenticated", user.ID)
+		l.Debug().Msgf("LoginHandler: User %d authenticated", result.User.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func LogoutHandler(store db.UserStore) http.HandlerFunc {
+func LogoutHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -98,7 +78,7 @@ func LogoutHandler(store db.UserStore) http.HandlerFunc {
 			sid, err := uuid.Parse(cookie.Value)
 			if err != nil {
 				l.Debug().AnErr("error", err).Msg("LogoutHandler: Invalid session ID")
-			} else if err := store.DeleteSession(ctx, sid); err != nil {
+			} else if err := auth.Logout(ctx, sid); err != nil {
 				l.Error().Err(err).Msg("LogoutHandler: Failed to delete session")
 			}
 		}
@@ -172,7 +152,7 @@ func MeHandler() http.HandlerFunc {
 	}
 }
 
-func UpdateUserHandler(store db.UserStore) http.HandlerFunc {
+func UpdateUserHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -202,20 +182,12 @@ func UpdateUserHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		opts := db.UpdateUserOpts{ID: user.ID}
-		if body.Username != nil {
-			opts.Username = *body.Username
-		}
-		if body.Password != nil {
-			opts.Password = *body.Password
-		}
-
-		if err := store.UpdateUser(ctx, opts); err != nil {
+		if err := auth.UpdateUser(ctx, user.ID, body.Username, body.Password); err != nil {
 			l.Error().Err(err).Msg("UpdateUserHandler: Update failed")
 			switch {
-			case errors.Is(err, db.ErrInvalidInput):
+			case errors.Is(err, application.ErrInvalidInput):
 				utils.WriteError(w, "invalid username or password", http.StatusBadRequest)
-			case errors.Is(err, db.ErrConflict):
+			case errors.Is(err, application.ErrConflict):
 				utils.WriteError(w, "username already taken", http.StatusConflict)
 			default:
 				utils.WriteError(w, "update failed", http.StatusInternalServerError)

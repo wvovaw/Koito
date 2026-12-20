@@ -2,6 +2,8 @@ package sqlite
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"testing"
@@ -16,6 +18,11 @@ import (
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 )
+
+func testAPIKeyHash(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
 
 func newUserTestDB(t *testing.T) *Sqlite {
 	t.Helper()
@@ -382,32 +389,42 @@ func TestSaveApiKey(t *testing.T) {
 	ctx := context.Background()
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
+	rawKey := "key-123"
+	hash := testAPIKeyHash(rawKey)
 
 	before := time.Now().Add(-2 * time.Second)
-	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "laptop"})
+	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: hash, UserID: u.ID, Label: "laptop"})
 	require.NoError(t, err)
 	require.NotNil(t, key)
 	after := time.Now().Add(2 * time.Second)
 
 	assert.Positive(t, key.ID)
-	assert.Equal(t, "key-123", key.Key)
+	assert.Empty(t, key.Key, "store must not echo stored hash/key")
 	assert.Equal(t, u.ID, key.UserID)
 	assert.Equal(t, "laptop", key.Label)
 	assert.Equal(t, time.UTC, key.CreatedAt.Location())
 	assert.False(t, key.CreatedAt.Before(before))
 	assert.False(t, key.CreatedAt.After(after))
 
-	owner, err := s.GetUserByApiKey(ctx, "key-123")
+	var stored string
+	require.NoError(t, s.QueryRow(`SELECT key FROM api_keys WHERE id = ?`, key.ID).Scan(&stored))
+	assert.Equal(t, hash, stored)
+
+	owner, err := s.GetUserByApiKey(ctx, hash)
 	require.NoError(t, err)
 	require.NotNil(t, owner)
 	assert.Equal(t, u.ID, owner.ID)
 	assert.Equal(t, "alice", owner.Username)
 
-	missing, err := s.GetUserByApiKey(ctx, "unknown-key")
+	rawOwner, err := s.GetUserByApiKey(ctx, rawKey)
+	require.NoError(t, err)
+	assert.Nil(t, rawOwner, "raw key must not match a hashed key row")
+
+	missing, err := s.GetUserByApiKey(ctx, testAPIKeyHash("unknown-key"))
 	require.NoError(t, err)
 	assert.Nil(t, missing)
 
-	_, err = s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "duplicate"})
+	_, err = s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: hash, UserID: u.ID, Label: "duplicate"})
 	require.Error(t, err)
 }
 
@@ -417,11 +434,11 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	u := saveTestUser(t, s, "alice", "secret123", "")
 	otherUser := saveTestUser(t, s, "bob", "secret123", "")
 
-	first, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-1", UserID: u.ID, Label: "one"})
+	first, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: testAPIKeyHash("key-1"), UserID: u.ID, Label: "one"})
 	require.NoError(t, err)
-	second, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-2", UserID: u.ID, Label: "two"})
+	second, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: testAPIKeyHash("key-2"), UserID: u.ID, Label: "two"})
 	require.NoError(t, err)
-	foreign, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "foreign-key", UserID: otherUser.ID, Label: "foreign"})
+	foreign, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: testAPIKeyHash("foreign-key"), UserID: otherUser.ID, Label: "foreign"})
 	require.NoError(t, err)
 
 	keys, err := s.GetApiKeysByUserID(ctx, u.ID)
@@ -435,11 +452,11 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	require.Contains(t, byID, first.ID)
 	require.Contains(t, byID, second.ID)
 	assert.NotContains(t, byID, foreign.ID)
-	assert.Equal(t, "key-1", byID[first.ID].Key)
+	assert.Empty(t, byID[first.ID].Key)
 	assert.Equal(t, "one", byID[first.ID].Label)
 	assert.Equal(t, u.ID, byID[first.ID].UserID)
 	assert.Equal(t, first.CreatedAt, byID[first.ID].CreatedAt)
-	assert.Equal(t, "key-2", byID[second.ID].Key)
+	assert.Empty(t, byID[second.ID].Key)
 	assert.Equal(t, "two", byID[second.ID].Label)
 
 	other, err := s.GetApiKeysByUserID(ctx, u.ID+1000)
@@ -450,6 +467,7 @@ func TestGetApiKeysByUserID(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, otherKeys, 1)
 	assert.Equal(t, foreign.ID, otherKeys[0].ID)
+	assert.Empty(t, otherKeys[0].Key)
 }
 
 func TestUpdateApiKeyLabel(t *testing.T) {
@@ -457,7 +475,8 @@ func TestUpdateApiKeyLabel(t *testing.T) {
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
 	otherUser := saveTestUser(t, s, "bob", "secret123", "")
-	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "old"})
+	hash := testAPIKeyHash("key-123")
+	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: hash, UserID: u.ID, Label: "old"})
 	require.NoError(t, err)
 
 	require.NoError(t, s.UpdateApiKeyLabel(ctx, db.UpdateApiKeyLabelOpts{
@@ -471,6 +490,7 @@ func TestUpdateApiKeyLabel(t *testing.T) {
 	require.Len(t, keys, 1)
 	assert.Equal(t, key.ID, keys[0].ID)
 	assert.Equal(t, "new label", keys[0].Label)
+	assert.Empty(t, keys[0].Key)
 
 	err = s.UpdateApiKeyLabel(ctx, db.UpdateApiKeyLabelOpts{
 		UserID: otherUser.ID,
@@ -497,13 +517,14 @@ func TestDeleteApiKey(t *testing.T) {
 	s := newUserTestDB(t)
 	u := saveTestUser(t, s, "alice", "secret123", "")
 	otherUser := saveTestUser(t, s, "bob", "secret123", "")
-	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: "key-123", UserID: u.ID, Label: "laptop"})
+	hash := testAPIKeyHash("key-123")
+	key, err := s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: hash, UserID: u.ID, Label: "laptop"})
 	require.NoError(t, err)
 
 	err = s.DeleteApiKey(ctx, otherUser.ID, key.ID)
 	require.ErrorIs(t, err, db.ErrNotFound)
 
-	owner, err := s.GetUserByApiKey(ctx, "key-123")
+	owner, err := s.GetUserByApiKey(ctx, hash)
 	require.NoError(t, err)
 	require.NotNil(t, owner)
 
@@ -512,7 +533,7 @@ func TestDeleteApiKey(t *testing.T) {
 
 	require.NoError(t, s.DeleteApiKey(ctx, u.ID, key.ID))
 
-	owner, err = s.GetUserByApiKey(ctx, "key-123")
+	owner, err = s.GetUserByApiKey(ctx, hash)
 	require.NoError(t, err)
 	assert.Nil(t, owner)
 
@@ -522,6 +543,55 @@ func TestDeleteApiKey(t *testing.T) {
 
 	err = s.DeleteApiKey(ctx, u.ID, key.ID)
 	require.ErrorIs(t, err, db.ErrNotFound)
+}
+
+func TestLegacyAPIKeyHashMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+
+	store, err := New(dir)
+	require.NoError(t, err)
+	u := saveTestUser(t, store, "alice", "secret123", "")
+	existingHash := testAPIKeyHash("existing-raw-key")
+	require.NoError(t, store.Exec(
+		`INSERT INTO api_keys (key, user_id, created_at, label) VALUES (?,?,?,?)`,
+		"legacy-raw-key", u.ID, int64(1), "legacy",
+	))
+	require.NoError(t, store.Exec(
+		`INSERT INTO api_keys (key, user_id, created_at, label) VALUES (?,?,?,?)`,
+		existingHash, u.ID, int64(2), "already-hashed",
+	))
+	store.Close(ctx)
+
+	store, err = New(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(ctx) })
+
+	var legacyStored string
+	require.NoError(t, store.QueryRow(`SELECT key FROM api_keys WHERE label = 'legacy'`).Scan(&legacyStored))
+	assert.Equal(t, testAPIKeyHash("legacy-raw-key"), legacyStored)
+	assert.Len(t, legacyStored, 64)
+
+	var existingStored string
+	require.NoError(t, store.QueryRow(`SELECT key FROM api_keys WHERE label = 'already-hashed'`).Scan(&existingStored))
+	assert.Equal(t, existingHash, existingStored, "already hashed keys must not be re-hashed")
+
+	owner, err := store.GetUserByApiKey(ctx, legacyStored)
+	require.NoError(t, err)
+	require.NotNil(t, owner)
+	assert.Equal(t, u.ID, owner.ID)
+
+	rawOwner, err := store.GetUserByApiKey(ctx, "legacy-raw-key")
+	require.NoError(t, err)
+	assert.Nil(t, rawOwner)
+
+	store.Close(ctx)
+	store, err = New(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(ctx) })
+	var afterReopen string
+	require.NoError(t, store.QueryRow(`SELECT key FROM api_keys WHERE label = 'legacy'`).Scan(&afterReopen))
+	assert.Equal(t, legacyStored, afterReopen, "migration must be idempotent across reopen")
 }
 
 func TestSaveSessionAndGetUserBySession(t *testing.T) {

@@ -54,7 +54,7 @@ describe("api.ts GET endpoints", () => {
       name: "getApiKeys",
       invoke: getApiKeys,
       url: "http://localhost:3000/apis/web/v1/user/apikeys",
-      payload: [{ id: 1, key: "secret", label: "laptop", created_at: "2026-01-01T00:00:00Z" }],
+      payload: [{ id: 1, label: "laptop", created_at: "2026-01-01T00:00:00Z" }],
     },
     {
       name: "getAliases",

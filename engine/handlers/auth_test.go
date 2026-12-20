@@ -19,11 +19,20 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
 )
+
+func newHandlerAuthService(repo ports.AuthRepository) *application.AuthService {
+	return application.NewAuthService(application.AuthDeps{
+		Repository: repo,
+		Clock:      ports.SystemClock{},
+	})
+}
 
 func newAuthTestStore(t *testing.T) *sqlite.Sqlite {
 	t.Helper()
@@ -118,7 +127,7 @@ func TestLoginHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(store))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 		cases := []struct {
 			name string
@@ -146,7 +155,7 @@ func TestLoginHandler(t *testing.T) {
 	t.Run("unknown user returns 401", func(t *testing.T) {
 		store := newAuthTestStore(t)
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(store))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"nobody","password":"password123"}`, nil))
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
@@ -156,7 +165,7 @@ func TestLoginHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(store))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"wrongpassword"}`, nil))
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
@@ -166,7 +175,7 @@ func TestLoginHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(store))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123"}`, nil))
 		require.Equal(t, http.StatusNoContent, rec.Code)
@@ -195,7 +204,7 @@ func TestLoginHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(store))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123","remember_me":true}`, nil))
 		require.Equal(t, http.StatusNoContent, rec.Code)
@@ -241,7 +250,7 @@ func TestLoginHandler(t *testing.T) {
 				store := newAuthTestStore(t)
 				saveAuthTestUser(t, store, "alice", "password123")
 				r := chi.NewRouter()
-				r.Post("/login", handlers.LoginHandler(store))
+				r.Post("/login", handlers.LoginHandler(newHandlerAuthService(store)))
 
 				req := newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123"}`, nil)
 				if tc.useTLS {
@@ -267,7 +276,7 @@ func TestLoginHandler(t *testing.T) {
 		saveAuthTestUser(t, store, "alice", "password123")
 		failing := authFailingUserStore{UserStore: store, getUserErr: errors.New("store failure")}
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(failing))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(failing)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123"}`, nil))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
@@ -278,7 +287,7 @@ func TestLoginHandler(t *testing.T) {
 		saveAuthTestUser(t, store, "alice", "password123")
 		failing := authFailingUserStore{UserStore: store, saveSessionErr: errors.New("store failure")}
 		r := chi.NewRouter()
-		r.Post("/login", handlers.LoginHandler(failing))
+		r.Post("/login", handlers.LoginHandler(newHandlerAuthService(failing)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPost, "/login", `{"username":"alice","password":"password123"}`, nil))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
@@ -296,7 +305,7 @@ func TestLogoutHandler(t *testing.T) {
 		session, err := store.SaveSession(context.Background(), user.ID, time.Now().Add(time.Hour), false)
 		require.NoError(t, err)
 		r := chi.NewRouter()
-		r.Post("/logout", handlers.LogoutHandler(store))
+		r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(store)))
 
 		req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: session.ID.String()})
@@ -330,7 +339,7 @@ func TestLogoutHandler(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				store := newAuthTestStore(t)
 				r := chi.NewRouter()
-				r.Post("/logout", handlers.LogoutHandler(store))
+				r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(store)))
 
 				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 				if tc.hasCookie {
@@ -351,7 +360,7 @@ func TestLogoutHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		failing := authFailingUserStore{UserStore: store, deleteSessionErr: errors.New("store failure")}
 		r := chi.NewRouter()
-		r.Post("/logout", handlers.LogoutHandler(failing))
+		r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(failing)))
 
 		req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: uuid.New().String()})
@@ -383,7 +392,7 @@ func TestLogoutHandler(t *testing.T) {
 				setCookieSecureMode(t, tc.mode)
 				store := newAuthTestStore(t)
 				r := chi.NewRouter()
-				r.Post("/logout", handlers.LogoutHandler(store))
+				r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(store)))
 
 				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 				if tc.useTLS {
@@ -424,7 +433,7 @@ func TestLogoutHandler(t *testing.T) {
 				session, err := store.SaveSession(context.Background(), user.ID, time.Now().Add(time.Hour), false)
 				require.NoError(t, err)
 				r := chi.NewRouter()
-				r.Post("/logout", handlers.LogoutHandler(store))
+				r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(store)))
 
 				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 				if tc.host != "" {
@@ -472,7 +481,7 @@ func TestLogoutHandler(t *testing.T) {
 				session, err := store.SaveSession(context.Background(), user.ID, time.Now().Add(time.Hour), false)
 				require.NoError(t, err)
 				r := chi.NewRouter()
-				r.Post("/logout", handlers.LogoutHandler(store))
+				r.Post("/logout", handlers.LogoutHandler(newHandlerAuthService(store)))
 
 				req := newAuthRequest(http.MethodPost, "/logout", "", nil)
 				req.Host = tc.host
@@ -531,7 +540,7 @@ func TestUpdateUserHandler(t *testing.T) {
 	t.Run("unauthorized without user", func(t *testing.T) {
 		store := newAuthTestStore(t)
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(store))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"newalice"}`, nil))
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
@@ -551,7 +560,7 @@ func TestUpdateUserHandler(t *testing.T) {
 				store := newAuthTestStore(t)
 				user := saveAuthTestUser(t, store, "alice", "password123")
 				r := chi.NewRouter()
-				r.Patch("/user", handlers.UpdateUserHandler(store))
+				r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 				rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", tc.body, user))
 				require.Equal(t, http.StatusBadRequest, rec.Code)
@@ -568,7 +577,7 @@ func TestUpdateUserHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "oldpassword123")
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(store))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"newalice","password":"newpassword123"}`, user))
 		require.Equal(t, http.StatusNoContent, rec.Code)
@@ -592,7 +601,7 @@ func TestUpdateUserHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(store))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"bad name"}`, user))
 		require.Equal(t, http.StatusBadRequest, rec.Code)
@@ -609,7 +618,7 @@ func TestUpdateUserHandler(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "password123")
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(store))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"password":"short"}`, user))
 		require.Equal(t, http.StatusBadRequest, rec.Code)
@@ -627,7 +636,7 @@ func TestUpdateUserHandler(t *testing.T) {
 		saveAuthTestUser(t, store, "alice", "alicepass123")
 		bob := saveAuthTestUser(t, store, "bob", "bobpass123")
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(store))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(store)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"alice"}`, bob))
 		require.Equal(t, http.StatusConflict, rec.Code)
@@ -650,7 +659,7 @@ func TestUpdateUserHandler(t *testing.T) {
 		user := saveAuthTestUser(t, store, "alice", "password123")
 		failing := authFailingUserStore{UserStore: store, updateUserErr: errors.New("store failure")}
 		r := chi.NewRouter()
-		r.Patch("/user", handlers.UpdateUserHandler(failing))
+		r.Patch("/user", handlers.UpdateUserHandler(newHandlerAuthService(failing)))
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"newalice"}`, user))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)

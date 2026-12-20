@@ -857,3 +857,41 @@
 - Наблюдения: singleflight использует контекст первого запроса (отмена лидера отменяет
   ожидающих — стандартное поведение); широкий `ports.StatsRepository` будет сужен в T63;
   `bindRoutes` можно дальше упрощать при T51–T53 (оставшиеся auth/image/export handler'ы).
+
+### T51 — AuthService и хеширование API-ключей
+
+- Реализован `application.AuthService`: `Login` (bcrypt, TTL 24ч/30д через `ports.Clock`),
+  `Logout`, `AuthenticateSession`/`ValidateSession` (best-effort продление только
+  persistent-сессий в репозитории), `AuthenticateAPIKey`/`ValidateAPIKey` (разбор
+  `Token <key>`, SHA-256 hex перед lookup), `UpdateUser` (ErrInvalidInput/ErrConflict),
+  `ListAPIKeys` (принудительно очищает `Key`), `CreateAPIKey` (48-символьный raw через
+  crypto/rand, в БД SHA-256 hex, raw возвращается один раз), `UpdateAPIKeyLabel`,
+  `DeleteAPIKey` (ownership/404), `HashAPIKey`.
+- `internal/models.ApiKey.Key` стал `json:"key,omitempty"`; store не выбирает/не
+  возвращает хеш в list/save, list отдаёт только metadata; создание возвращает raw key
+  один раз. OpenAPI: `ApiKey` (metadata, без key) + `CreatedApiKey` (с key) для
+  `POST /user/apikeys`; описания ownership/404/one-time reveal обновлены, контрактный
+  тест обновлён.
+- Legacy-совместимость: после goose-миграций `migrateDB` вызывает идемпотентный
+  `hashLegacyAPIKeys` (конвертирует значения, не похожие на 64-hex SHA-256, в хеш;
+  существующие сырые ключи продолжают работать). Добавлен тест миграции.
+- `engine` создаёт default API key через `AuthService.CreateAPIKey` (в БД хеш, raw не
+  логируется); `ResetPassword` использует `AuthService.UpdateUser`.
+- Handlers `auth.go`/`apikeys.go` переведены на `AuthService` (без импорта db);
+  middleware `Authenticate` принимает `Authenticator` и `loginGate func() bool` из
+  composition root, без импорта db/cfg; cookie/CSRF/статусы/сообщения и login-gate
+  поведение сохранены. Arch-тесты обновлены (`engine/handlers`, новый
+  `engine/middleware/arch_test.go`).
+- Frontend D06: `ApiKey` metadata и `CreatedApiKey`; `ApiKeysModal` показывает только
+  label/id/created для списка, после создания выводит raw-ключ один раз в отдельном
+  блоке с Copy и предупреждением (исчезает при закрытии/перезагрузке), не раскрывает
+  старые ключи. Обновлены `apps/web/api/api.ts`, тесты и MSW; добавлен
+  `ApiKeysModal.test.tsx`.
+- Тесты: `internal/application/auth_service_test.go` (login/session/refresh/API key
+  hash/list/ownership/login gate/update user), store миграция legacy, обновлены
+  handler/middleware/engine/long/route/openapi/CORS тесты. `make check`, `go build ./...`,
+  `go test -race` по application/sqlite/engine зелёные; web 31 файл / 188 тестов,
+  oxlint 42 warnings; Redocly valid (3 warnings).
+- Breaking change: клиенты, ожидавшие `key` в list-ответе, должны брать raw-ключ только
+  из `POST /user/apikeys`; миграция при открытии хеширует любое значение в
+  `api_keys.key`, не являющееся 64-hex.

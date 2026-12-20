@@ -3,71 +3,41 @@ package middleware_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
 )
 
-func TestMain(m *testing.M) {
-	if err := cfg.Load(func(string) string { return "" }, "test"); err != nil {
-		fmt.Fprintf(os.Stderr, "cfg.Load: %v\n", err)
-		os.Exit(1)
-	}
-	os.Exit(m.Run())
-}
+type fakeAuthenticator struct {
+	sessionFn func(ctx context.Context, cookieValue string) (*models.User, error)
+	apiKeyFn  func(ctx context.Context, authorizationHeader string) (*models.User, error)
 
-type refreshCall struct {
-	sessionID uuid.UUID
-	expiresAt time.Time
-}
-
-type fakeAuthUserStore struct {
-	db.UserStore
-	userBySession map[uuid.UUID]*models.User
-	userByAPIKey  map[string]*models.User
-
-	sessionErr error
-	apiKeyErr  error
-	refreshErr error
-
-	sessionCalls int
+	sessionCalls []string
 	apiKeyCalls  []string
-	refreshCalls []refreshCall
 }
 
-func (s *fakeAuthUserStore) GetUserBySession(_ context.Context, sessionID uuid.UUID) (*models.User, error) {
-	s.sessionCalls++
-	if s.sessionErr != nil {
-		return nil, s.sessionErr
+func (f *fakeAuthenticator) AuthenticateSession(ctx context.Context, cookieValue string) (*models.User, error) {
+	f.sessionCalls = append(f.sessionCalls, cookieValue)
+	if f.sessionFn == nil {
+		return nil, errors.New("unexpected session call")
 	}
-	return s.userBySession[sessionID], nil
+	return f.sessionFn(ctx, cookieValue)
 }
 
-func (s *fakeAuthUserStore) GetUserByApiKey(_ context.Context, key string) (*models.User, error) {
-	s.apiKeyCalls = append(s.apiKeyCalls, key)
-	if s.apiKeyErr != nil {
-		return nil, s.apiKeyErr
+func (f *fakeAuthenticator) AuthenticateAPIKey(ctx context.Context, authorizationHeader string) (*models.User, error) {
+	f.apiKeyCalls = append(f.apiKeyCalls, authorizationHeader)
+	if f.apiKeyFn == nil {
+		return nil, errors.New("unexpected api key call")
 	}
-	return s.userByAPIKey[key], nil
-}
-
-func (s *fakeAuthUserStore) RefreshSession(_ context.Context, sessionID uuid.UUID, expiresAt time.Time) error {
-	s.refreshCalls = append(s.refreshCalls, refreshCall{sessionID: sessionID, expiresAt: expiresAt})
-	return s.refreshErr
+	return f.apiKeyFn(ctx, authorizationHeader)
 }
 
 type nextRecorder struct {
@@ -87,468 +57,310 @@ func newAuthRequest(method, target string) *http.Request {
 	return logger.Inject(req, &nop)
 }
 
-func serveAuth(store db.UserStore, mode middleware.AuthMode, req *http.Request) (*httptest.ResponseRecorder, *nextRecorder) {
+func serveAuth(auth middleware.Authenticator, mode middleware.AuthMode, loginGate func() bool, req *http.Request) (*httptest.ResponseRecorder, *nextRecorder) {
 	rec := httptest.NewRecorder()
 	next := &nextRecorder{}
-	middleware.Authenticate(store, mode)(next).ServeHTTP(rec, req)
+	middleware.Authenticate(auth, mode, loginGate)(next).ServeHTTP(rec, req)
 	return rec, next
 }
 
-func setLoginGate(t *testing.T, enabled bool) {
-	t.Helper()
-	cfg.SetLoginGate(enabled)
-	t.Cleanup(func() {
-		cfg.SetLoginGate(false)
-	})
+func gateFunc(enabled bool) func() bool {
+	return func() bool { return enabled }
 }
 
 func TestAuthenticate_SessionCookie(t *testing.T) {
-	t.Run("valid session cookie authenticates and refreshes session", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
+	t.Run("valid session cookie authenticates and injects user", func(t *testing.T) {
 		user := &models.User{ID: 1, Username: "alice", Role: models.UserRoleUser}
-		sid := uuid.New()
-		store := &fakeAuthUserStore{userBySession: map[uuid.UUID]*models.User{sid: user}}
-
-		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: sid.String()})
-
-		rec, next := serveAuth(store, middleware.AuthModeSessionCookie, req)
-
-		must.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(user, next.user)
-		is.Equal(1, store.sessionCalls)
-		must.Len(store.refreshCalls, 1)
-		is.Equal(sid, store.refreshCalls[0].sessionID)
-		is.WithinDuration(time.Now().Add(30*24*time.Hour), store.refreshCalls[0].expiresAt, time.Minute)
-	})
-
-	t.Run("missing cookie returns 401 without calling next", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
-
-		rec, next := serveAuth(store, middleware.AuthModeSessionCookie, newAuthRequest(http.MethodGet, "/protected"))
-
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Zero(store.sessionCalls)
-		is.Empty(store.refreshCalls)
-	})
-
-	t.Run("malformed uuid cookie returns 401 without querying store", func(t *testing.T) {
-		cases := []struct {
-			name  string
-			value string
-		}{
-			{name: "not a uuid", value: "not-a-uuid"},
-			{name: "empty value", value: ""},
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return user, nil },
 		}
-		for _, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				is := assert.New(t)
-				store := &fakeAuthUserStore{}
+		req := newAuthRequest(http.MethodGet, "/protected")
+		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "session-value"})
 
-				req := newAuthRequest(http.MethodGet, "/protected")
-				req.AddCookie(&http.Cookie{Name: "koito_session", Value: tc.value})
+		rec, next := serveAuth(auth, middleware.AuthModeSessionCookie, nil, req)
 
-				rec, next := serveAuth(store, middleware.AuthModeSessionCookie, req)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, user, next.user)
+		assert.Equal(t, []string{"session-value"}, auth.sessionCalls)
+	})
 
-				is.Equal(http.StatusUnauthorized, rec.Code)
-				is.False(next.called)
-				is.Zero(store.sessionCalls)
-				is.Empty(store.refreshCalls)
-			})
+	t.Run("missing cookie returns 401 without calling service", func(t *testing.T) {
+		auth := &fakeAuthenticator{}
+
+		rec, next := serveAuth(auth, middleware.AuthModeSessionCookie, nil, newAuthRequest(http.MethodGet, "/protected"))
+
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Empty(t, auth.sessionCalls)
+	})
+
+	t.Run("invalid or unknown cookie returns 401", func(t *testing.T) {
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return nil, errors.New("unauthorized") },
 		}
-	})
-
-	t.Run("unknown session returns 401 without refreshing", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
-
 		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: uuid.New().String()})
+		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "not-a-uuid"})
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionCookie, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionCookie, nil, req)
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Equal(1, store.sessionCalls)
-		is.Empty(store.refreshCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Equal(t, []string{"not-a-uuid"}, auth.sessionCalls)
 	})
 
-	t.Run("store session lookup error returns 401", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{sessionErr: errors.New("database unavailable")}
-
-		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: uuid.New().String()})
-
-		rec, next := serveAuth(store, middleware.AuthModeSessionCookie, req)
-
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Equal(1, store.sessionCalls)
-		is.Empty(store.refreshCalls)
-	})
-
-	t.Run("refresh session error does not prevent authentication", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
-		user := &models.User{ID: 1, Username: "alice", Role: models.UserRoleUser}
-		sid := uuid.New()
-		store := &fakeAuthUserStore{
-			userBySession: map[uuid.UUID]*models.User{sid: user},
-			refreshErr:    errors.New("refresh failed"),
+	t.Run("nil user without error returns 401", func(t *testing.T) {
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return nil, nil },
 		}
-
 		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: sid.String()})
+		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "session-value"})
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionCookie, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionCookie, nil, req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(user, next.user)
-		must.Len(store.refreshCalls, 1)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
 	})
 }
 
 func TestAuthenticate_APIKey(t *testing.T) {
-	t.Run("missing authorization header returns 401 without querying store", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
+	t.Run("missing authorization header returns 401 without calling service", func(t *testing.T) {
+		auth := &fakeAuthenticator{}
 
-		rec, next := serveAuth(store, middleware.AuthModeAPIKey, newAuthRequest(http.MethodGet, "/protected"))
+		rec, next := serveAuth(auth, middleware.AuthModeAPIKey, nil, newAuthRequest(http.MethodGet, "/protected"))
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Empty(store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 
-	t.Run("valid token header authenticates", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
+	t.Run("authorization header is forwarded to the service", func(t *testing.T) {
 		user := &models.User{ID: 2, Username: "bob", Role: models.UserRoleAdmin}
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": user}}
-
+		auth := &fakeAuthenticator{
+			apiKeyFn: func(context.Context, string) (*models.User, error) { return user, nil },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.Header.Set("Authorization", "Token valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeAPIKey, nil, req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(user, next.user)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, user, next.user)
+		assert.Equal(t, []string{"Token valid-key"}, auth.apiKeyCalls)
 	})
 
-	t.Run("token prefix is case insensitive", func(t *testing.T) {
-		user := &models.User{ID: 2, Username: "bob", Role: models.UserRoleAdmin}
-		cases := []struct {
-			name   string
-			header string
-		}{
-			{name: "lowercase token", header: "token valid-key"},
-			{name: "mixed case token", header: "ToKeN valid-key"},
+	t.Run("invalid header or unknown key returns 401", func(t *testing.T) {
+		auth := &fakeAuthenticator{
+			apiKeyFn: func(context.Context, string) (*models.User, error) { return nil, errors.New("unauthorized") },
 		}
-		for _, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				is := assert.New(t)
-				must := require.New(t)
-
-				store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": user}}
-				req := newAuthRequest(http.MethodGet, "/protected")
-				req.Header.Set("Authorization", tc.header)
-
-				rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
-
-				is.Equal(http.StatusOK, rec.Code)
-				must.True(next.called)
-				is.Same(user, next.user)
-				is.Equal([]string{"valid-key"}, store.apiKeyCalls)
-			})
-		}
-	})
-
-	t.Run("bearer scheme is rejected without querying store", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": {ID: 1, Username: "alice"}}}
-
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.Header.Set("Authorization", "Bearer valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeAPIKey, nil, req)
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Empty(store.apiKeyCalls)
-	})
-
-	t.Run("empty or whitespace token returns 401", func(t *testing.T) {
-		cases := []struct {
-			name   string
-			header string
-		}{
-			{name: "empty token", header: "Token "},
-			{name: "whitespace token", header: "Token    "},
-		}
-		for _, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				is := assert.New(t)
-				store := &fakeAuthUserStore{}
-
-				req := newAuthRequest(http.MethodGet, "/protected")
-				req.Header.Set("Authorization", tc.header)
-
-				rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
-
-				is.Equal(http.StatusUnauthorized, rec.Code)
-				is.False(next.called)
-				is.Equal([]string{""}, store.apiKeyCalls)
-			})
-		}
-	})
-
-	t.Run("unknown api key returns 401", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
-
-		req := newAuthRequest(http.MethodGet, "/protected")
-		req.Header.Set("Authorization", "Token unknown-key")
-
-		rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
-
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Equal([]string{"unknown-key"}, store.apiKeyCalls)
-	})
-
-	t.Run("store api key lookup error returns 401", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{apiKeyErr: errors.New("database unavailable")}
-
-		req := newAuthRequest(http.MethodGet, "/protected")
-		req.Header.Set("Authorization", "Token valid-key")
-
-		rec, next := serveAuth(store, middleware.AuthModeAPIKey, req)
-
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Equal(t, []string{"Bearer valid-key"}, auth.apiKeyCalls)
 	})
 }
 
 func TestAuthenticate_SessionOrAPIKey(t *testing.T) {
 	t.Run("valid session cookie authenticates without checking api key", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
 		sessionUser := &models.User{ID: 1, Username: "alice", Role: models.UserRoleUser}
 		apiKeyUser := &models.User{ID: 2, Username: "bob", Role: models.UserRoleUser}
-		sid := uuid.New()
-		store := &fakeAuthUserStore{
-			userBySession: map[uuid.UUID]*models.User{sid: sessionUser},
-			userByAPIKey:  map[string]*models.User{"valid-key": apiKeyUser},
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return sessionUser, nil },
+			apiKeyFn:  func(context.Context, string) (*models.User, error) { return apiKeyUser, nil },
 		}
-
 		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: sid.String()})
+		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "sid"})
 		req.Header.Set("Authorization", "Token valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionOrAPIKey, nil, req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(sessionUser, next.user)
-		is.Equal(1, store.sessionCalls)
-		is.Empty(store.apiKeyCalls)
-		is.Len(store.refreshCalls, 1)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, sessionUser, next.user)
+		assert.Equal(t, []string{"sid"}, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 
 	t.Run("missing cookie falls back to valid api key", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
 		apiKeyUser := &models.User{ID: 2, Username: "bob", Role: models.UserRoleUser}
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": apiKeyUser}}
-
+		auth := &fakeAuthenticator{
+			apiKeyFn: func(context.Context, string) (*models.User, error) { return apiKeyUser, nil },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.Header.Set("Authorization", "Token valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionOrAPIKey, nil, req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(apiKeyUser, next.user)
-		is.Zero(store.sessionCalls)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, apiKeyUser, next.user)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Equal(t, []string{"Token valid-key"}, auth.apiKeyCalls)
 	})
 
 	t.Run("invalid cookie falls back to valid api key", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
 		apiKeyUser := &models.User{ID: 2, Username: "bob", Role: models.UserRoleUser}
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": apiKeyUser}}
-
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return nil, errors.New("invalid") },
+			apiKeyFn:  func(context.Context, string) (*models.User, error) { return apiKeyUser, nil },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "not-a-uuid"})
 		req.Header.Set("Authorization", "Token valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionOrAPIKey, nil, req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(apiKeyUser, next.user)
-		is.Zero(store.sessionCalls)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
-	})
-
-	t.Run("unknown session falls back to valid api key", func(t *testing.T) {
-		is := assert.New(t)
-		must := require.New(t)
-
-		apiKeyUser := &models.User{ID: 2, Username: "bob", Role: models.UserRoleUser}
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": apiKeyUser}}
-
-		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: uuid.New().String()})
-		req.Header.Set("Authorization", "Token valid-key")
-
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, req)
-
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(apiKeyUser, next.user)
-		is.Equal(1, store.sessionCalls)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
-		is.Empty(store.refreshCalls)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, apiKeyUser, next.user)
+		assert.Equal(t, []string{"not-a-uuid"}, auth.sessionCalls)
+		assert.Equal(t, []string{"Token valid-key"}, auth.apiKeyCalls)
 	})
 
 	t.Run("invalid cookie and invalid api key return 401", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
-
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return nil, errors.New("invalid") },
+			apiKeyFn:  func(context.Context, string) (*models.User, error) { return nil, errors.New("invalid") },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "not-a-uuid"})
 		req.Header.Set("Authorization", "Token unknown-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, req)
+		rec, next := serveAuth(auth, middleware.AuthModeSessionOrAPIKey, nil, req)
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Zero(store.sessionCalls)
-		is.Equal([]string{"unknown-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Equal(t, []string{"not-a-uuid"}, auth.sessionCalls)
+		assert.Equal(t, []string{"Token unknown-key"}, auth.apiKeyCalls)
 	})
 
 	t.Run("missing cookie and missing header return 401", func(t *testing.T) {
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
+		auth := &fakeAuthenticator{}
 
-		rec, next := serveAuth(store, middleware.AuthModeSessionOrAPIKey, newAuthRequest(http.MethodGet, "/protected"))
+		rec, next := serveAuth(auth, middleware.AuthModeSessionOrAPIKey, nil, newAuthRequest(http.MethodGet, "/protected"))
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Zero(store.sessionCalls)
-		is.Empty(store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 }
 
 func TestAuthenticate_LoginGate(t *testing.T) {
 	t.Run("enabled gate rejects unauthenticated request", func(t *testing.T) {
-		setLoginGate(t, true)
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
+		auth := &fakeAuthenticator{}
 
-		rec, next := serveAuth(store, middleware.AuthModeLoginGate, newAuthRequest(http.MethodGet, "/protected"))
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, gateFunc(true), newAuthRequest(http.MethodGet, "/protected"))
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Zero(store.sessionCalls)
-		is.Empty(store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 
 	t.Run("enabled gate accepts valid session cookie", func(t *testing.T) {
-		setLoginGate(t, true)
-		is := assert.New(t)
-		must := require.New(t)
-
 		user := &models.User{ID: 1, Username: "alice", Role: models.UserRoleUser}
-		sid := uuid.New()
-		store := &fakeAuthUserStore{userBySession: map[uuid.UUID]*models.User{sid: user}}
-
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return user, nil },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
-		req.AddCookie(&http.Cookie{Name: "koito_session", Value: sid.String()})
+		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "sid"})
 
-		rec, next := serveAuth(store, middleware.AuthModeLoginGate, req)
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, gateFunc(true), req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(user, next.user)
-		is.Equal(1, store.sessionCalls)
-		is.Empty(store.apiKeyCalls)
-		must.Len(store.refreshCalls, 1)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, user, next.user)
+		assert.Equal(t, []string{"sid"}, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 
 	t.Run("enabled gate accepts valid api key", func(t *testing.T) {
-		setLoginGate(t, true)
-		is := assert.New(t)
-		must := require.New(t)
-
 		user := &models.User{ID: 2, Username: "bob", Role: models.UserRoleUser}
-		store := &fakeAuthUserStore{userByAPIKey: map[string]*models.User{"valid-key": user}}
-
+		auth := &fakeAuthenticator{
+			apiKeyFn: func(context.Context, string) (*models.User, error) { return user, nil },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.Header.Set("Authorization", "Token valid-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeLoginGate, req)
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, gateFunc(true), req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Same(user, next.user)
-		is.Zero(store.sessionCalls)
-		is.Equal([]string{"valid-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Same(t, user, next.user)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Equal(t, []string{"Token valid-key"}, auth.apiKeyCalls)
 	})
 
 	t.Run("enabled gate rejects invalid credentials", func(t *testing.T) {
-		setLoginGate(t, true)
-		is := assert.New(t)
-		store := &fakeAuthUserStore{}
-
+		auth := &fakeAuthenticator{
+			sessionFn: func(context.Context, string) (*models.User, error) { return nil, errors.New("invalid") },
+			apiKeyFn:  func(context.Context, string) (*models.User, error) { return nil, errors.New("invalid") },
+		}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "not-a-uuid"})
 		req.Header.Set("Authorization", "Token unknown-key")
 
-		rec, next := serveAuth(store, middleware.AuthModeLoginGate, req)
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, gateFunc(true), req)
 
-		is.Equal(http.StatusUnauthorized, rec.Code)
-		is.False(next.called)
-		is.Zero(store.sessionCalls)
-		is.Equal([]string{"unknown-key"}, store.apiKeyCalls)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.False(t, next.called)
+		assert.Equal(t, []string{"not-a-uuid"}, auth.sessionCalls)
+		assert.Equal(t, []string{"Token unknown-key"}, auth.apiKeyCalls)
 	})
 
-	t.Run("disabled gate allows request without auth or store calls", func(t *testing.T) {
-		setLoginGate(t, false)
-		is := assert.New(t)
-		must := require.New(t)
-		store := &fakeAuthUserStore{}
-
+	t.Run("disabled gate allows request without auth or service calls", func(t *testing.T) {
+		auth := &fakeAuthenticator{}
 		req := newAuthRequest(http.MethodGet, "/protected")
 		req.AddCookie(&http.Cookie{Name: "koito_session", Value: "not-a-uuid"})
 		req.Header.Set("Authorization", "Bearer invalid")
 
-		rec, next := serveAuth(store, middleware.AuthModeLoginGate, req)
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, gateFunc(false), req)
 
-		is.Equal(http.StatusOK, rec.Code)
-		must.True(next.called)
-		is.Nil(next.user)
-		is.Zero(store.sessionCalls)
-		is.Empty(store.apiKeyCalls)
-		is.Empty(store.refreshCalls)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		require.True(t, next.called)
+		assert.Nil(t, next.user)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
+	})
+
+	t.Run("gate is evaluated per request", func(t *testing.T) {
+		enabled := false
+		user := &models.User{ID: 1, Username: "alice", Role: models.UserRoleUser}
+		auth := &fakeAuthenticator{
+			apiKeyFn: func(context.Context, string) (*models.User, error) { return user, nil },
+		}
+		handler := middleware.Authenticate(auth, middleware.AuthModeLoginGate, func() bool { return enabled })(&nextRecorder{})
+
+		req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+		req.Header.Set("Authorization", "Token valid-key")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Empty(t, auth.apiKeyCalls)
+
+		enabled = true
+		rec = httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, []string{"Token valid-key"}, auth.apiKeyCalls)
+	})
+
+	t.Run("nil gate behaves as disabled", func(t *testing.T) {
+		auth := &fakeAuthenticator{}
+
+		rec, next := serveAuth(auth, middleware.AuthModeLoginGate, nil, newAuthRequest(http.MethodGet, "/protected"))
+
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.True(t, next.called)
+		assert.Nil(t, next.user)
+		assert.Empty(t, auth.sessionCalls)
+		assert.Empty(t, auth.apiKeyCalls)
 	})
 }
 

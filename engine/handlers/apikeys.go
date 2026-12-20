@@ -5,12 +5,12 @@ import (
 	"net/http"
 
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GenerateApiKeyHandler(store db.UserStore) http.HandlerFunc {
+func GenerateApiKeyHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -31,20 +31,9 @@ func GenerateApiKeyHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		apiKey, err := utils.GenerateRandomString(48)
+		key, err := auth.CreateAPIKey(ctx, user.ID, body.Label)
 		if err != nil {
-			l.Error().Err(err).Msg("GenerateApiKeyHandler: Failed to generate API key")
-			utils.WriteError(w, "failed to generate api key", http.StatusInternalServerError)
-			return
-		}
-
-		key, err := store.SaveApiKey(ctx, db.SaveApiKeyOpts{
-			UserID: user.ID,
-			Key:    apiKey,
-			Label:  body.Label,
-		})
-		if err != nil {
-			l.Error().Err(err).Msg("GenerateApiKeyHandler: Failed to save API key")
+			l.Error().Err(err).Msg("GenerateApiKeyHandler: Failed to create API key")
 			utils.WriteError(w, "failed to save api key", http.StatusInternalServerError)
 			return
 		}
@@ -54,7 +43,7 @@ func GenerateApiKeyHandler(store db.UserStore) http.HandlerFunc {
 	}
 }
 
-func DeleteApiKeyHandler(store db.UserStore) http.HandlerFunc {
+func DeleteApiKeyHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -73,7 +62,7 @@ func DeleteApiKeyHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		if err := store.DeleteApiKey(ctx, user.ID, apiKeyID); errors.Is(err, db.ErrNotFound) {
+		if err := auth.DeleteAPIKey(ctx, user.ID, apiKeyID); errors.Is(err, application.ErrNotFound) {
 			l.Debug().Msgf("DeleteApiKeyHandler: API key ID %d not found for user %d", apiKeyID, user.ID)
 			utils.WriteError(w, "api key not found", http.StatusNotFound)
 			return
@@ -88,7 +77,7 @@ func DeleteApiKeyHandler(store db.UserStore) http.HandlerFunc {
 	}
 }
 
-func GetApiKeysHandler(store db.UserStore) http.HandlerFunc {
+func GetApiKeysHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -100,7 +89,7 @@ func GetApiKeysHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		apiKeys, err := store.GetApiKeysByUserID(ctx, user.ID)
+		apiKeys, err := auth.ListAPIKeys(ctx, user.ID)
 		if err != nil {
 			l.Error().Err(err).Msg("GetApiKeysHandler: Failed to retrieve API keys")
 			utils.WriteError(w, "failed to retrieve api keys", http.StatusInternalServerError)
@@ -112,7 +101,7 @@ func GetApiKeysHandler(store db.UserStore) http.HandlerFunc {
 	}
 }
 
-func UpdateApiKeyLabelHandler(store db.UserStore) http.HandlerFunc {
+func UpdateApiKeyLabelHandler(auth *application.AuthService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -140,11 +129,7 @@ func UpdateApiKeyLabelHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		if err := store.UpdateApiKeyLabel(ctx, db.UpdateApiKeyLabelOpts{
-			UserID: user.ID,
-			ID:     apiKeyID,
-			Label:  body.Label,
-		}); errors.Is(err, db.ErrNotFound) {
+		if err := auth.UpdateAPIKeyLabel(ctx, user.ID, apiKeyID, body.Label); errors.Is(err, application.ErrNotFound) {
 			l.Debug().Msgf("UpdateApiKeyLabelHandler: API key ID %d not found for user %d", apiKeyID, user.ID)
 			utils.WriteError(w, "api key not found", http.StatusNotFound)
 			return

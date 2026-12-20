@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 )
@@ -182,7 +183,7 @@ func TestRouteCORS_ListenBrainz(t *testing.T) {
 			ctx := context.Background()
 			user, err := store.SaveUser(ctx, db.SaveUserOpts{Username: "lbz", Password: "password123"})
 			require.NoError(t, err)
-			_, err = store.SaveApiKey(ctx, db.SaveApiKeyOpts{UserID: user.ID, Key: "lbz-cors-key", Label: "cors"})
+			_, err = store.SaveApiKey(ctx, db.SaveApiKeyOpts{UserID: user.ID, Key: application.HashAPIKey("lbz-cors-key"), Label: "cors"})
 			require.NoError(t, err)
 
 			req := httptest.NewRequest(http.MethodGet, "/apis/listenbrainz/1/validate-token", nil)

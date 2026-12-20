@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
@@ -132,7 +133,7 @@ func TestRouteAuth_LoginGate(t *testing.T) {
 
 		user, err := store.SaveUser(ctx, db.SaveUserOpts{Username: "alice", Password: "password123"})
 		require.NoError(t, err)
-		_, err = store.SaveApiKey(ctx, db.SaveApiKeyOpts{UserID: user.ID, Key: "route-test-key", Label: "test"})
+		_, err = store.SaveApiKey(ctx, db.SaveApiKeyOpts{UserID: user.ID, Key: application.HashAPIKey("route-test-key"), Label: "test"})
 		require.NoError(t, err)
 
 		req := httptest.NewRequest(http.MethodGet, "/apis/web/v1/artist/1", nil)

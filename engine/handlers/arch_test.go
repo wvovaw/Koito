@@ -47,6 +47,8 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"get_track.go",
 		"now_playing.go",
 		"search.go",
+		"auth.go",
+		"apikeys.go",
 	}
 
 	forbidden := []string{
