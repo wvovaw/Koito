@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -15,7 +16,7 @@ func ResetPassword(getenv func(string) string, w io.Writer, version string) erro
 		return fmt.Errorf("ResetPassword: %w", err)
 	}
 
-	store := connectDB(l)
+	store := connectDB(l, cfg.ConfigDir())
 	defer store.Close(ctx)
 
 	user, err := store.GetAdminUser(ctx)

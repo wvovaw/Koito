@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
@@ -26,7 +26,9 @@ type AssociateArtistsOpts struct {
 	TrackTitle    string
 	Mbzc          mbz.MusicBrainzCaller
 
-	SkipCacheImage bool
+	SkipCacheImage   bool
+	ArtistSeparators []*regexp.Regexp
+	ImageCache       *imagecache.Cache
 }
 
 func AssociateArtists(ctx context.Context, d db.ArtistStore, opts AssociateArtistsOpts) ([]*models.Artist, error) {
@@ -63,7 +65,7 @@ func AssociateArtists(ctx context.Context, d db.ArtistStore, opts AssociateArtis
 	}
 
 	if len(result) < 1 {
-		allArtists := slices.Concat(opts.ArtistNames, ParseArtists(opts.ArtistName, opts.TrackTitle, cfg.ArtistSeparators()))
+		allArtists := slices.Concat(opts.ArtistNames, ParseArtists(opts.ArtistName, opts.TrackTitle, resolveArtistSeparators(opts.ArtistSeparators)))
 		l.Debug().Msgf("Associating artists by artist name(s) %v and track title '%s'", allArtists, opts.TrackTitle)
 		fallbackMatches, err := matchArtistsByNames(ctx, allArtists, nil, d, opts)
 		if err != nil {
@@ -133,9 +135,9 @@ func matchArtistsByMBIDMappings(ctx context.Context, d db.ArtistStore, opts Asso
 			})
 			if imgErr == nil && imgUrl != "" {
 				imgid = uuid.New()
-				if !opts.SkipCacheImage {
+				if !opts.SkipCacheImage && opts.ImageCache != nil {
 					l.Debug().Msg("Downloading artist image from source...")
-					err = imagecache.DownloadImage(imgid, imgUrl)
+					err = opts.ImageCache.DownloadImage(imgid, imgUrl)
 					if err != nil {
 						l.Err(err).Msg("Failed to cache image")
 					}
@@ -188,7 +190,7 @@ func matchArtistsByMBID(ctx context.Context, d db.ArtistStore, opts AssociateArt
 		}
 
 		if len(opts.ArtistNames) < 1 {
-			opts.ArtistNames = slices.Concat(opts.ArtistNames, ParseArtists(opts.ArtistName, opts.TrackTitle, cfg.ArtistSeparators()))
+			opts.ArtistNames = slices.Concat(opts.ArtistNames, ParseArtists(opts.ArtistName, opts.TrackTitle, resolveArtistSeparators(opts.ArtistSeparators)))
 		}
 
 		a, err = resolveAliasOrCreateArtist(ctx, id, opts.ArtistNames, d, opts)
@@ -253,9 +255,9 @@ func resolveAliasOrCreateArtist(ctx context.Context, mbzID uuid.UUID, names []st
 	})
 	if err == nil && imgUrl != "" {
 		imgid = uuid.New()
-		if !opts.SkipCacheImage {
+		if !opts.SkipCacheImage && opts.ImageCache != nil {
 			l.Debug().Msg("Downloading artist image from source...")
-			err = imagecache.DownloadImage(imgid, imgUrl)
+			err = opts.ImageCache.DownloadImage(imgid, imgUrl)
 			if err != nil {
 				l.Err(err).Msg("Failed to cache image")
 			}
@@ -304,9 +306,9 @@ func matchArtistsByNames(ctx context.Context, names []string, existing []*models
 			})
 			if err == nil && imgUrl != "" {
 				imgid = uuid.New()
-				if !opts.SkipCacheImage {
+				if !opts.SkipCacheImage && opts.ImageCache != nil {
 					l.Debug().Msg("Downloading artist image from source...")
-					err = imagecache.DownloadImage(imgid, imgUrl)
+					err = opts.ImageCache.DownloadImage(imgid, imgUrl)
 					if err != nil {
 						l.Err(err).Msg("Failed to cache image")
 					}

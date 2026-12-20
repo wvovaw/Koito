@@ -16,7 +16,7 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 )
 
-func ImageHandler(store db.ImageStore) http.HandlerFunc {
+func ImageHandler(store db.ImageStore, cache *imagecache.Cache) http.HandlerFunc {
 	var downloadGroup singleflight.Group
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -33,10 +33,10 @@ func ImageHandler(store db.ImageStore) http.HandlerFunc {
 			return
 		}
 
-		image, err := imagecache.GetImage(imgid, filename)
+		image, err := cache.GetImage(imgid, filename)
 		if errors.Is(err, fs.ErrNotExist) {
 			l.Debug().Err(err).Msgf("ImageHandler: Could not find requested image %s. Attempting to download from source", imgid.String())
-			image, err = imageHandlerRedownload(w, r, l, store, &downloadGroup, imgid, filename)
+			image, err = imageHandlerRedownload(w, r, l, store, cache, &downloadGroup, imgid, filename)
 			if err != nil {
 				return
 			}
@@ -52,7 +52,7 @@ func ImageHandler(store db.ImageStore) http.HandlerFunc {
 	}
 }
 
-func imageHandlerRedownload(w http.ResponseWriter, r *http.Request, l *zerolog.Logger, store db.ImageStore, downloadGroup *singleflight.Group, imgid uuid.UUID, filename string) (*imagecache.ImageInfo, error) {
+func imageHandlerRedownload(w http.ResponseWriter, r *http.Request, l *zerolog.Logger, store db.ImageStore, cache *imagecache.Cache, downloadGroup *singleflight.Group, imgid uuid.UUID, filename string) (*imagecache.ImageInfo, error) {
 	ctx := r.Context()
 
 	src, err := store.GetImageSource(ctx, imgid)
@@ -66,7 +66,7 @@ func imageHandlerRedownload(w http.ResponseWriter, r *http.Request, l *zerolog.L
 		return nil, err
 	} else {
 		_, err, _ = downloadGroup.Do(imgid.String(), func() (any, error) {
-			if err := imagecache.DownloadImage(imgid, src); err != nil {
+			if err := cache.DownloadImage(imgid, src); err != nil {
 				l.Err(err).Msg("ImageHandler: Failed to redownload missing image")
 				imageSize, err := imagecache.ParseImageSize(filename)
 				if err != nil {
@@ -84,7 +84,7 @@ func imageHandlerRedownload(w http.ResponseWriter, r *http.Request, l *zerolog.L
 		}
 	}
 
-	image, err := imagecache.GetImage(imgid, filename)
+	image, err := cache.GetImage(imgid, filename)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		return nil, err

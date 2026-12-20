@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
 )
@@ -51,13 +50,13 @@ const (
 	subsonicCoverArtFmtStr     = "/rest/getCoverArt?%s&id=%s&v=1.13.0&c=koito"
 )
 
-func NewSubsonicClient() *SubsonicClient {
-	ret := new(SubsonicClient)
-	ret.url = cfg.SubsonicUrl()
-	ret.userAgent = cfg.UserAgent()
-	ret.authParams = cfg.SubsonicParams()
-	ret.requestQueue = queue.NewRequestQueue(5, 5)
-	return ret
+func NewSubsonicClient(url, authParams, userAgent string) *SubsonicClient {
+	return &SubsonicClient{
+		url:          url,
+		userAgent:    userAgent,
+		authParams:   authParams,
+		requestQueue: queue.NewRequestQueue(5, 5),
+	}
 }
 
 func (c *SubsonicClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {

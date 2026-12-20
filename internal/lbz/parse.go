@@ -2,6 +2,7 @@ package lbz
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,7 +15,7 @@ import (
 // ToSubmitListenOpts maps a ListenBrainz payload to catalog.SubmitListenOpts.
 // Fields supplied by the caller (MbzCaller, UserID, IsNowPlaying, SkipSaveListen,
 // SkipCacheImage) are left unset. A zero ListenedAt uses defaultTime.
-func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaultTime time.Time) catalog.SubmitListenOpts {
+func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) catalog.SubmitListenOpts {
 	l := logger.FromContext(ctx)
 
 	artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
@@ -91,5 +92,6 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		Duration:           duration,
 		Time:               listenedAt,
 		Client:             client,
+		ArtistSeparators:   artistSeparators,
 	}
 }

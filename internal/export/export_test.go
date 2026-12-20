@@ -221,7 +221,7 @@ func TestExportData_Errors(t *testing.T) {
 func openExportSourceStore(t *testing.T) *sqlite.Sqlite {
 	t.Helper()
 	removeExportSourceDB()
-	store, err := sqlite.New()
+	store, err := sqlite.New(cfg.ConfigDir())
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		store.Close(context.Background())

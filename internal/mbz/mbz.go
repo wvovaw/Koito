@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
 )
@@ -36,12 +35,18 @@ type MusicBrainzCaller interface {
 	Shutdown()
 }
 
-func NewMusicBrainzClient() *MusicBrainzClient {
-	ret := new(MusicBrainzClient)
-	ret.url = cfg.MusicBrainzUrl()
-	ret.userAgent = cfg.UserAgent()
-	ret.requestQueue = queue.NewRequestQueue(cfg.MusicBrainzRateLimit(), cfg.MusicBrainzRateLimit())
-	return ret
+type Config struct {
+	URL       string
+	UserAgent string
+	RateLimit int
+}
+
+func NewMusicBrainzClient(config Config) *MusicBrainzClient {
+	return &MusicBrainzClient{
+		url:          config.URL,
+		userAgent:    config.UserAgent,
+		requestQueue: queue.NewRequestQueue(config.RateLimit, config.RateLimit),
+	}
 }
 
 func (c *MusicBrainzClient) Shutdown() {

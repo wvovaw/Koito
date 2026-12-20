@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
@@ -51,6 +52,7 @@ func ImportMalojaFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 	if err != nil {
 		return fmt.Errorf("ImportMalojaFile: %w", err)
 	}
+	cache := imagecache.New(cfg.ConfigDir())
 	for _, item := range export.Scrobbles {
 		martists := make([]string, 0)
 		// Maloja has a tendency to have the the artist order ['feature', 'main \u2022 feature'], so
@@ -71,15 +73,17 @@ func ImportMalojaFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 			continue
 		}
 		opts := catalog.SubmitListenOpts{
-			MbzCaller:      mbzc,
-			Artist:         item.Track.Artists[0],
-			ArtistNames:    artists,
-			TrackTitle:     item.Track.Title,
-			ReleaseTitle:   item.Track.Album.Title,
-			Time:           ts.Local(),
-			Client:         "maloja",
-			UserID:         1,
-			SkipCacheImage: !cfg.FetchImagesDuringImport(),
+			MbzCaller:        mbzc,
+			Artist:           item.Track.Artists[0],
+			ArtistNames:      artists,
+			TrackTitle:       item.Track.Title,
+			ReleaseTitle:     item.Track.Album.Title,
+			Time:             ts.Local(),
+			Client:           "maloja",
+			UserID:           1,
+			SkipCacheImage:   !cfg.FetchImagesDuringImport(),
+			ArtistSeparators: cfg.ArtistSeparators(),
+			ImageCache:       cache,
 		}
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {

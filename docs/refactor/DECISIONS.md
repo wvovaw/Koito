@@ -684,3 +684,25 @@
   проброс ошибки SubmitListen) и `internal/importer/arch_test.go` (запрет импорта
   `engine/handlers`). `go list` подтверждает отсутствие handlers в importer; `make check`
   зелёный, oxlint 42 warnings.
+
+### T44 — DI конфигурации
+
+- Из production-файлов `internal/db/sqlite`, `internal/mbz`, `internal/images`,
+  `internal/catalog`, `imagecache`, `internal/logger` убраны импорт/вызовы `internal/cfg`.
+  Дизайн: `sqlite.New(configDir string)`; `mbz.Config{URL,UserAgent,RateLimit}` и
+  `NewMusicBrainzClient(Config)`; `images.ImageSourceOpts` расширен `SubsonicURL`,
+  `SubsonicParams`, `LastFMApiKey`, конструкторы клиентов принимают явные значения;
+  `catalog.SubmitListenOpts`/`AssociateArtistsOpts`/`AssociateAlbumOpts` получили
+  `ArtistSeparators` (при пустом значении сохраняется прежний дефолт `\s+·\s+`) и
+  `ImageCache *imagecache.Cache`; `imagecache` ввёл `Cache` (`New(configDir)` + методы
+  `DownloadImage`/`SaveImage`/`GetImage`/`DeleteImage`/`BuildImagePath`/
+  `ForEachCachedImageID`); `logger.New(level)`/`Init(level)`, глобальный `Get()` оставлен
+  до T46.
+- Composition root (`engine`) собирает `sqlite`, `mbz`, `images`, `logger`,
+  `imagecache`, handlers получают `*imagecache.Cache`; `lbz.ToSubmitListenOpts` и
+  импортёры передают separators/cache. `internal/importer` пока читает cfg (вне T44).
+- Добавлены тесты: `sqlite.New` в переданном dir, `imagecache` изоляция по dir,
+  catalog separators (дефолт/кастом), mbz Config (URL/User-Agent/rate limit),
+  logger.New/Init level и arch-тест `internal/catalog/arch_test.go`, запрещающий
+  `internal/cfg` в production-файлах шести пакетов. `make check` и `go build ./...`
+  зелёные, oxlint 42 warnings.

@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
@@ -19,12 +18,12 @@ import (
 
 // Finds any images in all image_cache folders and deletes them if they are not associated with
 // an album or artist.
-func PruneOrphanedImages(ctx context.Context, store db.ImageStore) error {
+func PruneOrphanedImages(ctx context.Context, store db.ImageStore, cache *imagecache.Cache) error {
 	l := logger.FromContext(ctx)
 	count := 0
 	memo := make(map[uuid.UUID]bool)
 
-	err := imagecache.ForEachCachedImageID(func(imageID uuid.UUID) {
+	err := cache.ForEachCachedImageID(func(imageID uuid.UUID) {
 		var err error
 		exists, seen := memo[imageID]
 		if !seen {
@@ -36,7 +35,7 @@ func PruneOrphanedImages(ctx context.Context, store db.ImageStore) error {
 		}
 
 		if !exists {
-			err := imagecache.DeleteImage(imageID)
+			err := cache.DeleteImage(imageID)
 			if err != nil {
 				l.Err(err).Msgf("PruneOrphanedImages: Failed to delete image with ID %s", imageID.String())
 			}
@@ -176,9 +175,9 @@ func FetchMissingAlbumImages(ctx context.Context, store db.AlbumStore) error {
 	}
 }
 
-func MigrateImageCache(ctx context.Context, store db.ImageStore) error {
+func MigrateImageCache(ctx context.Context, store db.ImageStore, cache *imagecache.Cache) error {
 	l := logger.FromContext(ctx)
-	cacheDir := path.Join(cfg.ConfigDir(), imagecache.ImageCacheDir)
+	cacheDir := cache.Dir()
 
 	legacyLargeDir := path.Join(cacheDir, "large")
 	if _, err := os.Stat(legacyLargeDir); os.IsNotExist(err) {
@@ -234,7 +233,7 @@ func MigrateImageCache(ctx context.Context, store db.ImageStore) error {
 
 			alreadyMigrated, isUploaded := migrated[imageid]
 			if isUploaded && !alreadyMigrated {
-				destPath := imagecache.BuildImagePath(imageid, imagecache.ImageSizeSource)
+				destPath := cache.BuildImagePath(imageid, imagecache.ImageSizeSource)
 				if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 					l.Err(err).Msgf("MigrateImageCache: failed to create destination dir for %s", destPath)
 				} else if err := os.Rename(filePath, destPath); err != nil {

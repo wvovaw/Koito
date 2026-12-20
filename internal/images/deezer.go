@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/gabehf/koito/queue"
@@ -48,12 +47,12 @@ const (
 	artistImageEndpoint = "/search/artist?q=%s"
 )
 
-func NewDeezerClient() *DeezerClient {
-	ret := new(DeezerClient)
-	ret.url = deezerBaseUrl
-	ret.userAgent = cfg.UserAgent()
-	ret.requestQueue = queue.NewRequestQueue(5, 5)
-	return ret
+func NewDeezerClient(userAgent string) *DeezerClient {
+	return &DeezerClient{
+		url:          deezerBaseUrl,
+		userAgent:    userAgent,
+		requestQueue: queue.NewRequestQueue(5, 5),
+	}
 }
 
 func (c *DeezerClient) Shutdown() {

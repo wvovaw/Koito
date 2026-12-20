@@ -4,34 +4,34 @@ import (
 	"context"
 	"net/http"
 	"os"
-	"sync"
 
 	"github.com/rs/zerolog"
-
-	"github.com/gabehf/koito/internal/cfg"
 )
 
-var once sync.Once
-var logger zerolog.Logger
+var logger = *New(int(zerolog.InfoLevel))
 
 // Define a key type to avoid context key collisions
 type contextKey string
 
 const loggerKey contextKey = "logger"
 
+func New(level int) *zerolog.Logger {
+	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMs
+
+	l := zerolog.New(os.Stdout).
+		Level(zerolog.Level(level)).
+		With().
+		Timestamp().
+		// Caller().
+		Logger()
+	return &l
+}
+
+func Init(level int) {
+	logger = *New(level)
+}
+
 func Get() *zerolog.Logger {
-	once.Do(func() {
-		zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMs
-
-		logLevel := cfg.LogLevel()
-
-		logger = zerolog.New(os.Stdout).
-			Level(zerolog.Level(logLevel)).
-			With().
-			Timestamp().
-			// Caller().
-			Logger()
-	})
 	return &logger
 }
 

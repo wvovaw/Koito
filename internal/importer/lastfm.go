@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
@@ -61,6 +62,7 @@ func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 	if err != nil {
 		return fmt.Errorf("ImportLastFMFile: %w", err)
 	}
+	cache := imagecache.New(cfg.ConfigDir())
 	count := 0
 	for _, item := range export {
 		for _, track := range item.Track {
@@ -118,6 +120,8 @@ func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 				Time:               ts,
 				UserID:             1,
 				SkipCacheImage:     !cfg.FetchImagesDuringImport(),
+				ArtistSeparators:   cfg.ArtistSeparators(),
+				ImageCache:         cache,
 			}
 			err = catalog.SubmitListen(ctx, store, opts)
 			if err != nil {

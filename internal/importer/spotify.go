@@ -8,6 +8,7 @@ import (
 	"path"
 	"time"
 
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
@@ -44,6 +45,7 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 		return fmt.Errorf("ImportSpotifyFile: %w", err)
 	}
 
+	cache := imagecache.New(cfg.ConfigDir())
 	for _, item := range export {
 		if item.ReasonEnd != "trackdone" {
 			continue
@@ -58,15 +60,17 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 			continue
 		}
 		opts := catalog.SubmitListenOpts{
-			MbzCaller:      mbzc,
-			Artist:         item.ArtistName,
-			TrackTitle:     item.TrackName,
-			ReleaseTitle:   item.AlbumName,
-			Duration:       dur / 1000,
-			Time:           item.Timestamp,
-			Client:         "spotify",
-			UserID:         1,
-			SkipCacheImage: !cfg.FetchImagesDuringImport(),
+			MbzCaller:        mbzc,
+			Artist:           item.ArtistName,
+			TrackTitle:       item.TrackName,
+			ReleaseTitle:     item.AlbumName,
+			Duration:         dur / 1000,
+			Time:             item.Timestamp,
+			Client:           "spotify",
+			UserID:           1,
+			SkipCacheImage:   !cfg.FetchImagesDuringImport(),
+			ArtistSeparators: cfg.ArtistSeparators(),
+			ImageCache:       cache,
 		}
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {

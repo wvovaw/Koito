@@ -72,7 +72,7 @@ func TestResetPassword(t *testing.T) {
 		clearResetPasswordDB(t)
 		const oldPassword = "oldpassword123"
 
-		store, err := sqlite.New()
+		store, err := sqlite.New(cfg.ConfigDir())
 		require.NoError(t, err)
 		admin, err := store.SaveUser(context.Background(), db.SaveUserOpts{
 			Username: "admin",
@@ -90,7 +90,7 @@ func TestResetPassword(t *testing.T) {
 		newPassword := matches[1]
 		require.NotEqual(t, oldPassword, newPassword)
 
-		store, err = sqlite.New()
+		store, err = sqlite.New(cfg.ConfigDir())
 		require.NoError(t, err)
 		t.Cleanup(func() { store.Close(context.Background()) })
 

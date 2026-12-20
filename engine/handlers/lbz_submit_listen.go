@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -77,7 +78,7 @@ func validateLbzRequest(req *LbzSubmitListenRequest) string {
 	return ""
 }
 
-func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller) func(w http.ResponseWriter, r *http.Request) {
+func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller, cache *imagecache.Cache) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -113,8 +114,9 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		}
 
 		for _, payload := range req.Payload {
-			opts := lbz.ToSubmitListenOpts(r.Context(), payload, time.Now())
+			opts := lbz.ToSubmitListenOpts(r.Context(), payload, time.Now(), cfg.ArtistSeparators())
 			opts.MbzCaller = mbzc
+			opts.ImageCache = cache
 			opts.UserID = u.ID
 			opts.IsNowPlaying = req.ListenType == ListenTypePlayingNow
 			opts.SkipSaveListen = req.ListenType == ListenTypePlayingNow

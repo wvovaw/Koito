@@ -20,6 +20,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -36,6 +37,8 @@ func initLogger(getenv func(string) string, version string, w io.Writer) (*zerol
 	if err := cfg.Load(getenv, version); err != nil {
 		return nil, nil, fmt.Errorf("failed to load configuration: %w", err)
 	}
+
+	logger.Init(cfg.LogLevel())
 
 	l := logger.Get()
 
@@ -58,14 +61,14 @@ func initLogger(getenv func(string) string, version string, w io.Writer) (*zerol
 	return l, ctx, nil
 }
 
-func connectDB(l *zerolog.Logger) db.DB {
+func connectDB(l *zerolog.Logger, configDir string) db.DB {
 	l.Debug().Msg("Engine: Initializing database connection")
 	l.Info().Msg("Engine: Using SQLite database driver")
-	s, err := sqlite.New()
+	s, err := sqlite.New(configDir)
 	for err != nil {
 		l.Error().Err(err).Msg("Engine: Failed to connect to database; retrying in 5 seconds")
 		time.Sleep(5 * time.Second)
-		s, err = sqlite.New()
+		s, err = sqlite.New(configDir)
 	}
 	l.Info().Msg("Engine: Database connection established")
 	return s
@@ -117,7 +120,7 @@ func Run(
 		l.Info().Msg("Engine: The environment variable " + cfg.SQLITE_ENABLED + " is no longer needed and can be removed.")
 	}
 
-	store := connectDB(l)
+	store := connectDB(l, cfg.ConfigDir())
 	defer store.Close(ctx)
 
 	l.Debug().Msg("Engine: Checking for default user")
@@ -155,7 +158,11 @@ func Run(
 	l.Debug().Msg("Engine: Initializing MusicBrainz client")
 	var mbzC mbz.MusicBrainzCaller
 	if !cfg.MusicBrainzDisabled() {
-		mbzC = mbz.NewMusicBrainzClient()
+		mbzC = mbz.NewMusicBrainzClient(mbz.Config{
+			URL:       cfg.MusicBrainzUrl(),
+			UserAgent: cfg.UserAgent(),
+			RateLimit: cfg.MusicBrainzRateLimit(),
+		})
 		l.Info().Msg("Engine: MusicBrainz client initialized")
 	} else {
 		mbzC = &mbz.MbzErrorCaller{}
@@ -195,6 +202,9 @@ func Run(
 		EnableDeezer:   !cfg.DeezerDisabled(),
 		EnableSubsonic: cfg.SubsonicEnabled(),
 		EnableLastFM:   cfg.LastFMApiKey() != "",
+		SubsonicURL:    cfg.SubsonicUrl(),
+		SubsonicParams: cfg.SubsonicParams(),
+		LastFMApiKey:   cfg.LastFMApiKey(),
 	})
 	l.Info().Msg("Engine: Image sources initialized")
 
@@ -214,13 +224,15 @@ func Run(
 		l.Info().Msg("Engine: The environment variable " + cfg.ALLOWED_HOSTS_ENV + " is no longer used and can be removed.")
 	}
 
+	imageCache := imagecache.New(cfg.ConfigDir())
+
 	var ready atomic.Bool
 	mux := chi.NewRouter()
 	mux.Use(middleware.WithRequestID)
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC)
+	bindRoutes(mux, &ready, store, mbzC, imageCache)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -246,13 +258,13 @@ func Run(
 
 	l.Info().Msg("Engine: Pruning orphaned images")
 	go func() {
-		if err := catalog.PruneOrphanedImages(logger.NewContext(l), store); err != nil {
+		if err := catalog.PruneOrphanedImages(logger.NewContext(l), store, imageCache); err != nil {
 			l.Err(err).Msg("Engine: Failed to prune orphaned images")
 		}
 	}()
 	l.Info().Msg("Engine: Checking image cache migration status")
 	go func() {
-		if err := catalog.MigrateImageCache(logger.NewContext(l), store); err != nil {
+		if err := catalog.MigrateImageCache(logger.NewContext(l), store, imageCache); err != nil {
 			l.Err(err).Msg("Engine: Failed to migrate image cache")
 		}
 	}()

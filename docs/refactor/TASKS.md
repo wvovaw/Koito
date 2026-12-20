@@ -157,7 +157,7 @@
   domain/отдельный пакет/маппер; тесты. depends: GATE M0/M1.
 - [x] **T43** · `M2` · BE — разорвать `importer → handlers`: вынести DTO ListenBrainz/парсер,
   переписать `importer/listenbrainz.go`; тесты.
-- [ ] **T44** · `M2` · BE — DI конфигурации: `Config`/поля в конструкторы `sqlite`, `mbz`, `images`,
+- [x] **T44** · `M2` · BE — DI конфигурации: `Config`/поля в конструкторы `sqlite`, `mbz`, `images`,
   `catalog`, `imagecache`, `logger`; убрать `cfg.*` из адаптеров/домена, оставить composition root.
   depends: T42, T43.
 - [ ] **T45** · `M2` · BE — убрать глобальный `images.imgsrc`/`sync.Once`, внедрять image providers;

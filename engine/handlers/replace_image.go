@@ -24,7 +24,7 @@ type ReplaceImageResponse struct {
 }
 
 // ReplaceArtistImageHandler replaces the image for a given artist.
-func ReplaceArtistImageHandler(store db.ArtistStore) http.HandlerFunc {
+func ReplaceArtistImageHandler(store db.ArtistStore, cache *imagecache.Cache) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -43,7 +43,7 @@ func ReplaceArtistImageHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		id, imgsrc, err := resolveImage(r, l)
+		id, imgsrc, err := resolveImage(r, l, cache)
 		if err != nil {
 			utils.WriteError(w, err.Error(), http.StatusBadRequest)
 			return
@@ -60,7 +60,7 @@ func ReplaceArtistImageHandler(store db.ArtistStore) http.HandlerFunc {
 		}
 
 		if artist.Image.Small != "" {
-			if err = imagecache.DeleteImage(*parseOldImage(artist.Image.Small)); err != nil {
+			if err = cache.DeleteImage(*parseOldImage(artist.Image.Small)); err != nil {
 				l.Err(err).Msg("ReplaceArtistImageHandler: Failed to delete old image file")
 				utils.WriteError(w, "could not delete old image file", http.StatusInternalServerError)
 				return
@@ -72,7 +72,7 @@ func ReplaceArtistImageHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // ReplaceAlbumImageHandler replaces the image for a given album.
-func ReplaceAlbumImageHandler(store db.AlbumStore) http.HandlerFunc {
+func ReplaceAlbumImageHandler(store db.AlbumStore, cache *imagecache.Cache) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -91,7 +91,7 @@ func ReplaceAlbumImageHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		id, imgsrc, err := resolveImage(r, l)
+		id, imgsrc, err := resolveImage(r, l, cache)
 		if err != nil {
 			utils.WriteError(w, err.Error(), http.StatusBadRequest)
 			return
@@ -108,7 +108,7 @@ func ReplaceAlbumImageHandler(store db.AlbumStore) http.HandlerFunc {
 		}
 
 		if album.Image.Small != "" {
-			if err = imagecache.DeleteImage(*parseOldImage(album.Image.Small)); err != nil {
+			if err = cache.DeleteImage(*parseOldImage(album.Image.Small)); err != nil {
 				l.Err(err).Msg("ReplaceAlbumImageHandler: Failed to delete old image file")
 				utils.WriteError(w, "could not delete old image file", http.StatusInternalServerError)
 				return
@@ -121,7 +121,7 @@ func ReplaceAlbumImageHandler(store db.AlbumStore) http.HandlerFunc {
 
 // resolveImage extracts and caches an image from either a URL or file upload in the request.
 // Returns the new image UUID and source string.
-func resolveImage(r *http.Request, l *zerolog.Logger) (uuid.UUID, string, error) {
+func resolveImage(r *http.Request, l *zerolog.Logger, cache *imagecache.Cache) (uuid.UUID, string, error) {
 	id := uuid.New()
 
 	fileUrl := r.FormValue("image_url")
@@ -132,7 +132,7 @@ func resolveImage(r *http.Request, l *zerolog.Logger) (uuid.UUID, string, error)
 			return uuid.UUID{}, "", fmt.Errorf("url is invalid or not an image file")
 		}
 		l.Debug().Msg("resolveImage: Downloading image from source")
-		if err := imagecache.DownloadImage(id, fileUrl); err != nil {
+		if err := cache.DownloadImage(id, fileUrl); err != nil {
 			l.Err(err).Msg("resolveImage: Failed to cache image")
 			return uuid.UUID{}, "", fmt.Errorf("failed to cache image")
 		}
@@ -162,7 +162,7 @@ func resolveImage(r *http.Request, l *zerolog.Logger) (uuid.UUID, string, error)
 	}
 
 	l.Debug().Msg("resolveImage: Saving image to cache")
-	if err := imagecache.SaveImage(id, file); err != nil {
+	if err := cache.SaveImage(id, file); err != nil {
 		l.Err(err).Msg("resolveImage: Could not save file")
 		return uuid.UUID{}, "", fmt.Errorf("could not save file")
 	}

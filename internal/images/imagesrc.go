@@ -30,6 +30,9 @@ type ImageSourceOpts struct {
 	EnableDeezer   bool
 	EnableSubsonic bool
 	EnableLastFM   bool
+	SubsonicURL    string
+	SubsonicParams string
+	LastFMApiKey   string
 }
 
 var (
@@ -75,15 +78,15 @@ func Initialize(opts ImageSourceOpts) {
 		}
 		if opts.EnableDeezer {
 			imgsrc.deezerEnabled = true
-			imgsrc.deezerC = NewDeezerClient()
+			imgsrc.deezerC = NewDeezerClient(opts.UserAgent)
 		}
 		if opts.EnableSubsonic {
 			imgsrc.subsonicEnabled = true
-			imgsrc.subsonicC = NewSubsonicClient()
+			imgsrc.subsonicC = NewSubsonicClient(opts.SubsonicURL, opts.SubsonicParams, opts.UserAgent)
 		}
 		if opts.EnableLastFM {
 			imgsrc.lastfmEnabled = true
-			imgsrc.lastfmC = NewLastFMClient()
+			imgsrc.lastfmC = NewLastFMClient(opts.LastFMApiKey, opts.UserAgent)
 		}
 	})
 }

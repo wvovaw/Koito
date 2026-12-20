@@ -3,6 +3,7 @@ package lbz_test
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"testing"
 	"time"
 
@@ -77,8 +78,10 @@ func TestToSubmitListenOptsPrefersAdditionalInfo(t *testing.T) {
 		},
 	}
 
-	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now())
+	separators := []*regexp.Regexp{regexp.MustCompile(`\s*//\s*`)}
+	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now(), separators)
 
+	assert.Equal(t, separators, opts.ArtistSeparators)
 	assert.Equal(t, []string{"Artist", "Featured"}, opts.ArtistNames)
 	assert.Equal(t, "Artist", opts.Artist)
 	assert.Equal(t, []uuid.UUID{artistID}, opts.ArtistMbzIDs)
@@ -125,7 +128,7 @@ func TestToSubmitListenOptsFallsBackToMBIDMapping(t *testing.T) {
 		},
 	}
 
-	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now())
+	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now(), nil)
 
 	assert.Equal(t, []uuid.UUID{mappingArtistID}, opts.ArtistMbzIDs)
 	assert.Equal(t, mappingReleaseID, opts.ReleaseMbzID)
@@ -157,7 +160,7 @@ func TestToSubmitListenOptsInvalidUUIDsAndArtistMappings(t *testing.T) {
 		},
 	}
 
-	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now())
+	opts := lbz.ToSubmitListenOpts(context.Background(), payload, time.Now(), nil)
 
 	assert.Empty(t, opts.ArtistMbzIDs)
 	assert.Equal(t, uuid.Nil, opts.ReleaseMbzID)
@@ -175,15 +178,15 @@ func TestToSubmitListenOptsTime(t *testing.T) {
 		TrackMeta: lbz.TrackMeta{ArtistName: "Artist", TrackName: "Track"},
 	}
 
-	opts := lbz.ToSubmitListenOpts(context.Background(), base, defaultTime)
+	opts := lbz.ToSubmitListenOpts(context.Background(), base, defaultTime, nil)
 	assert.True(t, opts.Time.Equal(defaultTime))
 
 	base.ListenedAt = 1749780612
-	opts = lbz.ToSubmitListenOpts(context.Background(), base, defaultTime)
+	opts = lbz.ToSubmitListenOpts(context.Background(), base, defaultTime, nil)
 	assert.True(t, opts.Time.Equal(time.Unix(1749780612, 0)))
 
 	// Importer passes time.Unix(0, 0) to keep its zero-timestamp behavior.
 	base.ListenedAt = 0
-	opts = lbz.ToSubmitListenOpts(context.Background(), base, time.Unix(0, 0))
+	opts = lbz.ToSubmitListenOpts(context.Background(), base, time.Unix(0, 0), nil)
 	assert.True(t, opts.Time.Equal(time.Unix(0, 0)))
 }

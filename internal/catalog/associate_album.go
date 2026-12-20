@@ -25,6 +25,7 @@ type AssociateAlbumOpts struct {
 	TrackName         string // required
 	Mbzc              mbz.MusicBrainzCaller
 	SkipCacheImage    bool
+	ImageCache        *imagecache.Cache
 }
 
 func AssociateAlbum(ctx context.Context, d db.AlbumStore, opts AssociateAlbumOpts) (*models.Album, error) {
@@ -132,9 +133,9 @@ func createOrUpdateAlbumWithMbzReleaseID(ctx context.Context, d db.AlbumStore, o
 
 		if err == nil && imgUrl != "" {
 			imgid = uuid.New()
-			if !opts.SkipCacheImage {
+			if !opts.SkipCacheImage && opts.ImageCache != nil {
 				l.Debug().Msg("Downloading album image from source...")
-				err = imagecache.DownloadImage(imgid, imgUrl)
+				err = opts.ImageCache.DownloadImage(imgid, imgUrl)
 				if err != nil {
 					l.Err(err).Msg("createOrUpdateAlbumWithMbzReleaseID: failed to cache image")
 				}
@@ -218,9 +219,9 @@ func matchAlbumByTitle(ctx context.Context, d db.AlbumStore, opts AssociateAlbum
 		})
 		if err == nil && imgUrl != "" {
 			imgid = uuid.New()
-			if !opts.SkipCacheImage {
+			if !opts.SkipCacheImage && opts.ImageCache != nil {
 				l.Debug().Msg("Downloading album image from source...")
-				err = imagecache.DownloadImage(imgid, imgUrl)
+				err = opts.ImageCache.DownloadImage(imgid, imgUrl)
 				if err != nil {
 					l.Err(err).Msg("createOrUpdateAlbumWithMbzReleaseID: failed to cache image")
 				}

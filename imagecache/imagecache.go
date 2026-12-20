@@ -18,7 +18,6 @@ import (
 	"github.com/h2non/bimg"
 	"golang.org/x/sync/singleflight"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -40,6 +39,18 @@ const (
 )
 
 var httpClient = &http.Client{Timeout: downloadHTTPTimeout}
+
+type Cache struct {
+	configDir string
+}
+
+func New(configDir string) *Cache {
+	return &Cache{configDir: configDir}
+}
+
+func (c *Cache) Dir() string {
+	return filepath.Join(c.configDir, ImageCacheDir)
+}
 
 func (s ImageSize) Width() int {
 	switch s {
@@ -65,7 +76,7 @@ func (s ImageSize) String() string {
 }
 
 // DownloadImage downloads an image from the given URL, then saves it to the cache at source quality.
-func DownloadImage(imgid uuid.UUID, url string) error {
+func (c *Cache) DownloadImage(imgid uuid.UUID, url string) error {
 	err := images.ValidateImageURL(url)
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
@@ -86,7 +97,7 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 		return fmt.Errorf("DownloadImage: failed to download image, status: %s", resp.Status)
 	}
 
-	err = compressAndSaveImage(imgid, ImageSizeSource, resp.Body)
+	err = c.compressAndSaveImage(imgid, ImageSizeSource, resp.Body)
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
@@ -94,8 +105,8 @@ func DownloadImage(imgid uuid.UUID, url string) error {
 }
 
 // SaveImage saves the image at source quality to the cache.
-func SaveImage(imgid uuid.UUID, image io.Reader) error {
-	return compressAndSaveImage(imgid, ImageSizeSource, image)
+func (c *Cache) SaveImage(imgid uuid.UUID, image io.Reader) error {
+	return c.compressAndSaveImage(imgid, ImageSizeSource, image)
 }
 
 type ImageInfo struct {
@@ -106,7 +117,7 @@ type ImageInfo struct {
 // GetImage takes the UUID image id and image filename e.g. "128x128.webp" and returns the path and mime type of the
 // image in the cache. If the image does not exist in the cache in either the desired or source sizes,
 // returns a fs.ErrNotExist error.
-func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
+func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 	var resizeGroup singleflight.Group
 
 	imageSize, err := ParseImageSize(strings.Split(image, ".")[0])
@@ -114,9 +125,9 @@ func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 		return nil, errors.New("GetImage: failed to parse image size")
 	}
 
-	desiredImgPath := BuildImagePath(imgid, imageSize)
+	desiredImgPath := c.BuildImagePath(imgid, imageSize)
 	if _, err := os.Stat(desiredImgPath); errors.Is(err, fs.ErrNotExist) {
-		sourcePath := BuildImagePath(imgid, ImageSizeSource)
+		sourcePath := c.BuildImagePath(imgid, ImageSizeSource)
 
 		if _, err = os.Stat(sourcePath); errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("GetImage: image does not exist in cache: %w", err)
@@ -129,7 +140,7 @@ func GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 
 		resizeKey := imgid.String() + "/" + imageSize.String()
 		_, err, _ = resizeGroup.Do(resizeKey, func() (any, error) {
-			return nil, compressAndSaveImage(imgid, imageSize, bytes.NewReader(imageBuf))
+			return nil, c.compressAndSaveImage(imgid, imageSize, bytes.NewReader(imageBuf))
 		})
 		if err != nil {
 			return nil, fmt.Errorf("GetImage: failed to cache source file in desired size: %w", err)
@@ -155,13 +166,13 @@ func ParseImageSize(s string) (ImageSize, error) {
 	}
 }
 
-func compressAndSaveImage(imgid uuid.UUID, size ImageSize, image io.Reader) error {
+func (c *Cache) compressAndSaveImage(imgid uuid.UUID, size ImageSize, image io.Reader) error {
 	compressed, err := compressImage(size, image)
 	if err != nil {
 		return fmt.Errorf("CompressAndSaveImage: %w", err)
 	}
 
-	err = saveImage(imgid, size, compressed)
+	err = c.saveImage(imgid, size, compressed)
 	if err != nil {
 		return fmt.Errorf("CompressAndSaveImage: %w", err)
 	}
@@ -169,8 +180,8 @@ func compressAndSaveImage(imgid uuid.UUID, size ImageSize, image io.Reader) erro
 }
 
 // saveImage saves an image to the imgid[:2]/imgid/{size}.ext path
-func saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
-	imagePath := BuildImagePath(imgid, size)
+func (c *Cache) saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
+	imagePath := c.BuildImagePath(imgid, size)
 
 	// Ensure the cache directory exists
 	err := os.MkdirAll(path.Dir(imagePath), 0744)
@@ -245,8 +256,8 @@ func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
 	return bytes.NewReader(imgBytes), nil
 }
 
-func DeleteImage(filename uuid.UUID) error {
-	err := os.RemoveAll(filepath.Dir(BuildImagePath(filename, ImageSizeSource)))
+func (c *Cache) DeleteImage(filename uuid.UUID) error {
+	err := os.RemoveAll(filepath.Dir(c.BuildImagePath(filename, ImageSizeSource)))
 	if err != nil {
 		return fmt.Errorf("DeleteImage: %w", err)
 	}
@@ -254,12 +265,12 @@ func DeleteImage(filename uuid.UUID) error {
 	return nil
 }
 
-func BuildImagePath(imageid uuid.UUID, size ImageSize) string {
-	return filepath.Join(cfg.ConfigDir(), ImageCacheDir, imageid.String()[:2], imageid.String(), string(size)+".webp")
+func (c *Cache) BuildImagePath(imageid uuid.UUID, size ImageSize) string {
+	return filepath.Join(c.Dir(), imageid.String()[:2], imageid.String(), string(size)+".webp")
 }
 
-func ForEachCachedImageID(foreach func(imageID uuid.UUID)) error {
-	cacheDir := filepath.Join(cfg.ConfigDir(), ImageCacheDir)
+func (c *Cache) ForEachCachedImageID(foreach func(imageID uuid.UUID)) error {
+	cacheDir := c.Dir()
 	prefixDirs, err := os.ReadDir(cacheDir)
 	if err != nil {
 		if os.IsNotExist(err) {

@@ -1,8 +1,6 @@
 package catalog_test
 
 import (
-	"log"
-	"os"
 	"regexp"
 	"testing"
 	"time"
@@ -12,11 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/catalog"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
-	"github.com/gabehf/koito/internal/utils"
-	_ "github.com/gabehf/koito/testing_init"
 )
 
 var (
@@ -139,29 +134,6 @@ var (
 	}
 )
 
-func getTestGetenv() func(string) string {
-	dir, err := utils.GenerateRandomString(8)
-	if err != nil {
-		panic(err)
-	}
-	return func(env string) string {
-		switch env {
-		case cfg.ENABLE_STRUCTURED_LOGGING_ENV:
-			return "true"
-		case cfg.LOG_LEVEL_ENV:
-			return "debug"
-		case cfg.SQLITE_ENABLED:
-			return "true"
-		case cfg.CONFIG_DIR_ENV:
-			return dir
-		case cfg.DISABLE_DEEZER_ENV, cfg.DISABLE_COVER_ART_ARCHIVE_ENV, cfg.DISABLE_MUSICBRAINZ_ENV, cfg.ENABLE_FULL_IMAGE_CACHE_ENV:
-			return "true"
-		default:
-			return ""
-		}
-	}
-}
-
 // func truncateTestData(t *testing.T) {
 // 	err := store.Exec(
 // 		`TRUNCATE
@@ -260,59 +232,6 @@ func newTestDB() *sqlite.Sqlite {
 	}
 
 	return s
-}
-
-func TestMain(m *testing.M) {
-	// pool, err := dockertest.NewPool("")
-	// if err != nil {
-	// 	log.Fatalf("Could not construct pool: %s", err)
-	// }
-
-	// if err := pool.Client.Ping(); err != nil {
-	// 	log.Fatalf("Could not connect to Docker: %s", err)
-	// }
-
-	// resource, err := pool.Run("postgres", "latest", []string{"POSTGRES_PASSWORD=secret"})
-	// if err != nil {
-	// 	log.Fatalf("Could not start resource: %s", err)
-	// }
-
-	err := cfg.Load(getTestGetenv(), "test")
-	if err != nil {
-		log.Fatalf("Could not load cfg: %s", err)
-	}
-
-	// if err := pool.Retry(func() error {
-	// 	var err error
-	// 	store, err = psql.New()
-	// 	if err != nil {
-	// 		log.Println("Failed to connect to test database, retrying...")
-	// 		return err
-	// 	}
-	// 	return store.Ping(context.Background())
-	// }); err != nil {
-	// 	log.Fatalf("Could not connect to database: %s", err)
-	// }
-
-	// var err error
-	// store, err = sqlite.NewInMemory()
-	// if err != nil {
-	// 	log.Fatal("Failed to create test sqlite DB")
-	// }
-
-	code := m.Run()
-
-	// You can't defer this because os.Exit doesn't care for defer
-	// if err := pool.Purge(resource); err != nil {
-	// 	log.Fatalf("Could not purge resource: %s", err)
-	// }
-
-	err = os.RemoveAll(cfg.ConfigDir())
-	if err != nil {
-		log.Fatalf("Could not remove temporary config dir: %v", err)
-	}
-
-	os.Exit(code)
 }
 
 // From: https://brandur.org/fragments/go-equal-time

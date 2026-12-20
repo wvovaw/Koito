@@ -17,6 +17,7 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	mbz "github.com/gabehf/koito/internal/mbz"
@@ -36,11 +37,12 @@ func bindRoutes(
 	ready *atomic.Bool,
 	db db.DB,
 	mbz mbz.MusicBrainzCaller,
+	imageCache *imagecache.Cache,
 ) {
 	r.Use(chimiddleware.GetHead)
 
 	r.With(chimiddleware.RequestSize(5<<20)).
-		Get("/image/{image_id}/{filename}", handlers.ImageHandler(db))
+		Get("/image/{image_id}/{filename}", handlers.ImageHandler(db, imageCache))
 
 	r.Route("/apis/web/v1", func(r chi.Router) {
 		if origins := cfg.AllowedOrigins(); len(origins) != 0 && origins[0] != "" {
@@ -109,7 +111,7 @@ func bindRoutes(
 			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(db))
 			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(db))
 			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(db))
-			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db))
+			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db, imageCache))
 			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(db))
 
 			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(db))
@@ -117,7 +119,7 @@ func bindRoutes(
 			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(db))
 			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(db))
 			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(db))
-			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db))
+			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db, imageCache))
 			r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(db))
 			r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(db))
 
@@ -159,7 +161,7 @@ func bindRoutes(
 		}))
 
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
-			Post("/submit-listens", handlers.LbzSubmitListenHandler(db, mbz))
+			Post("/submit-listens", handlers.LbzSubmitListenHandler(db, mbz, imageCache))
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})

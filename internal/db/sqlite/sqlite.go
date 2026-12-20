@@ -10,7 +10,6 @@ import (
 	_ "modernc.org/sqlite"
 
 	migrations_sqlite "github.com/gabehf/koito/db/migrations_sqlite"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 
@@ -23,8 +22,8 @@ type Sqlite struct {
 	db *sql.DB
 }
 
-func New() (*Sqlite, error) {
-	dsn := path.Join(cfg.ConfigDir(), "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)"
+func New(configDir string) (*Sqlite, error) {
+	dsn := path.Join(configDir, "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite.New: open: %w", err)

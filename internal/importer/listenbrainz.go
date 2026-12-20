@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/lbz"
@@ -65,6 +66,7 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 		}
 	}
+	cache := imagecache.New(cfg.ConfigDir())
 	count := 0
 	for scanner.Scan() {
 		line := scanner.Bytes()
@@ -79,10 +81,11 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			l.Debug().Msgf("Skipping import due to import time rules")
 			continue
 		}
-		opts := lbz.ToSubmitListenOpts(ctx, *payload, ts)
+		opts := lbz.ToSubmitListenOpts(ctx, *payload, ts, cfg.ArtistSeparators())
 		opts.MbzCaller = mbzc
 		opts.UserID = 1
 		opts.SkipCacheImage = !cfg.FetchImagesDuringImport()
+		opts.ImageCache = cache
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import LastFM playback item")

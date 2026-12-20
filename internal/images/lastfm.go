@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
 )
@@ -53,13 +52,13 @@ const (
 	lastFMApiBaseUrl = "http://ws.audioscrobbler.com/2.0/"
 )
 
-func NewLastFMClient() *LastFMClient {
-	ret := new(LastFMClient)
-	ret.apiKey = cfg.LastFMApiKey()
-	ret.baseUrl = lastFMApiBaseUrl
-	ret.userAgent = cfg.UserAgent()
-	ret.requestQueue = queue.NewRequestQueue(5, 5)
-	return ret
+func NewLastFMClient(apiKey, userAgent string) *LastFMClient {
+	return &LastFMClient{
+		apiKey:       apiKey,
+		baseUrl:      lastFMApiBaseUrl,
+		userAgent:    userAgent,
+		requestQueue: queue.NewRequestQueue(5, 5),
+	}
 }
 
 func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {

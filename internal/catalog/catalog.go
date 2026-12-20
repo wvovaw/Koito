@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
@@ -60,9 +60,11 @@ type SubmitListenOpts struct {
 	ReleaseGroupMbzID  uuid.UUID
 	Time               time.Time
 
-	UserID       int32
-	Client       string
-	IsNowPlaying bool
+	UserID           int32
+	Client           string
+	IsNowPlaying     bool
+	ArtistSeparators []*regexp.Regexp
+	ImageCache       *imagecache.Cache
 }
 
 const (
@@ -139,13 +141,15 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		ctx,
 		store,
 		AssociateArtistsOpts{
-			ArtistMbzIDs:   opts.ArtistMbzIDs,
-			ArtistNames:    opts.ArtistNames,
-			ArtistName:     opts.Artist,
-			ArtistMbidMap:  opts.ArtistMbidMappings,
-			Mbzc:           opts.MbzCaller,
-			TrackTitle:     opts.TrackTitle,
-			SkipCacheImage: opts.SkipCacheImage,
+			ArtistMbzIDs:     opts.ArtistMbzIDs,
+			ArtistNames:      opts.ArtistNames,
+			ArtistName:       opts.Artist,
+			ArtistMbidMap:    opts.ArtistMbidMappings,
+			Mbzc:             opts.MbzCaller,
+			TrackTitle:       opts.TrackTitle,
+			SkipCacheImage:   opts.SkipCacheImage,
+			ArtistSeparators: opts.ArtistSeparators,
+			ImageCache:       opts.ImageCache,
 		})
 	if err != nil {
 		l.Err(err).Msg("Failed to associate artists to listen")
@@ -168,6 +172,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		Mbzc:              opts.MbzCaller,
 		Artists:           artists,
 		SkipCacheImage:    opts.SkipCacheImage,
+		ImageCache:        opts.ImageCache,
 	})
 	if err != nil {
 		l.Error().Err(err).Msg("Failed to associate release group to listen")
@@ -258,7 +263,7 @@ func redirectArtistNames(opts SubmitListenOpts) []string {
 	for _, mapping := range opts.ArtistMbidMappings {
 		names = append(names, mapping.Artist)
 	}
-	names = append(names, ParseArtists(opts.Artist, opts.TrackTitle, cfg.ArtistSeparators())...)
+	names = append(names, ParseArtists(opts.Artist, opts.TrackTitle, resolveArtistSeparators(opts.ArtistSeparators))...)
 	return names
 }
 
@@ -282,6 +287,15 @@ var (
 	// Delimiters only used inside feat. sections
 	featSplitDelimiters = regexp.MustCompile(`(?i)\s*(?:,|&|and|·)\s*`)
 )
+
+var defaultArtistSeparators = []*regexp.Regexp{regexp.MustCompile(`\s+·\s+`)}
+
+func resolveArtistSeparators(separators []*regexp.Regexp) []*regexp.Regexp {
+	if len(separators) == 0 {
+		return defaultArtistSeparators
+	}
+	return separators
+}
 
 // ParseArtists extracts all contributing artist names from the artist and title strings
 func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) []string {

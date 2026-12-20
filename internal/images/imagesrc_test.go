@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -16,30 +15,24 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/queue"
 )
 
-func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "koito-images-test-*")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "create temp config dir: %v\n", err)
-		os.Exit(1)
-	}
-	err = cfg.Load(func(key string) string {
-		if key == cfg.CONFIG_DIR_ENV {
-			return dir
-		}
-		return ""
-	}, "test")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "cfg.Load: %v\n", err)
-		_ = os.RemoveAll(dir)
-		os.Exit(1)
-	}
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
+func TestClientConstructorsUseInjectedConfig(t *testing.T) {
+	deezer := NewDeezerClient("deezer-agent")
+	t.Cleanup(deezer.Shutdown)
+	require.Equal(t, deezerBaseUrl, deezer.url)
+	require.Equal(t, "deezer-agent", deezer.userAgent)
+
+	subsonic := NewSubsonicClient("https://subsonic.example", "u=x&p=y", "subsonic-agent")
+	require.Equal(t, "https://subsonic.example", subsonic.url)
+	require.Equal(t, "u=x&p=y", subsonic.authParams)
+	require.Equal(t, "subsonic-agent", subsonic.userAgent)
+
+	lastfm := NewLastFMClient("lastfm-key", "lastfm-agent")
+	require.Equal(t, "lastfm-key", lastfm.apiKey)
+	require.Equal(t, lastFMApiBaseUrl, lastfm.baseUrl)
+	require.Equal(t, "lastfm-agent", lastfm.userAgent)
 }
 
 type closeTracker struct {
