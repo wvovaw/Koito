@@ -46,3 +46,14 @@
 - Тесты не закрепляют `Secure=false` cookie (изменится в T15) и текущий 500 для невалидных
   username/пароля в `UpdateUser` (маппинг меняется в T19); статусы login/logout/me/update,
   rate limit `/login`, health 503/200 и LoginGate off/on зафиксированы.
+
+### T05 — тесты экспорта и round-trip импорта
+
+- Пагинация/ошибки `ExportData` проверяются через fake `db.ExportStore`; round-trip
+  `ExportData → ImportKoitoFile` использует файловую SQLite во временном `KOITO_CONFIG_DIR`,
+  так как `GetExportPage` с вложенными запросами дедлочится на `NewInMemory()` с
+  `MaxOpenConns(1)` (зафиксировано для T20).
+- `ExportHandler` тестируется с fake store и writer'ом, откладывающим неявный 200; заголовки
+  на 401/500 и формат `WriteError` не закрепляются (меняются в T19/T10).
+- Наблюдение по production-коду: ошибки `out.Write` при записи `",\n"` и `raw` в
+  `internal/export/export.go` сейчас игнорируются; тесты на эти ветки не добавлены.

@@ -42,7 +42,7 @@
 - [x] **T04** · `M0` · BE · только тесты — `engine/handlers/auth_test.go` + `route_auth_test.go`:
   login/logout/me/update user/reset password, 401 защищённых групп, rate limit `/login` (11-й → 429),
   `/health` 503/200, LoginGate off/on. depends: —; ∥ T03; acceptance: маршруты/статусы зафиксированы.
-- [ ] **T05** · `M0` · BE · только тесты — `internal/export/export_test.go` + `export` handler:
+- [x] **T05** · `M0` · BE · только тесты — `internal/export/export_test.go` + `export` handler:
   пустой/многостраничный экспорт, ошибки, `Content-Disposition`, round-trip экспорт → `ImportKoitoFile`.
   depends: —; ∥ T03/T04; acceptance: тесты зелёные без сети.
 - [ ] **T06** · `M0` · FE — test spike: devDeps (`vitest`, `@vitest/coverage-v8`, `jsdom`,
