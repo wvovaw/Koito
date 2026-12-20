@@ -564,3 +564,23 @@
 - Тесты: `TopItemList.test.tsx` (non-mutation/slicing), `Artist.test.tsx` (loader aliases не
   мутируются), `RedirectsPage.test.tsx` (meta/empty state), LoginForm deferred loading/reject.
   Vitest 19 файлов / 86 тестов; oxlint 45 warnings без роста; build и `make check` зелёные.
+
+### T36 — инвалидация query вместо reload
+
+- `SetVariousArtist`: прямой fetch заменён на `setAlbumVariousArtists` (api.ts), добавлены
+  loading/rollback при ошибке; после успеха `invalidateQueries({ queryKey: ["get-album", id] })`,
+  без reload. `AliasManager`: после setPrimaryAlias вместо reloadPage — инвалидация
+  `["aliases", { type, id }]` (refetch обновляет `displayData`).
+- `MediaLayout` (image drop/upload callback), `ImageReplaceModal`, `MergeModal` (reversed merge)
+  вместо reloadPage делают `queryClient.invalidateQueries()` + `useRevalidator().revalidate()`
+  (и закрывают модалку); `replaceImageCallback` стабилен через `useCallback`.
+  `reloadPage()` оставлен только для `LoginForm` (login) и `Account` (logout), где меняется
+  auth/bootstrap-состояние AppProvider. Прямых `window.location.reload()` нет (только в
+  `pageReload.ts`).
+- Тесты: `SetVariousArtist.test.tsx` (PATCH + refetch GET, ошибка/rollback, без reload),
+  `AliasManager.test.tsx` (invalidate/refetch, ошибка, без reload),
+  `ImageReplaceModal.test.tsx` (revalidate + invalidate, закрытие), `MergeModal.test.tsx`
+  (reversed merge), `MediaLayout.test.tsx` (revalidate/invalidate в onComplete, стабильность).
+  Vitest 23 файла / 93 теста; oxlint 45 warnings; build и `make check` зелёные.
+- Замечание: `SetVariousArtist` инвалидирует `["get-album", id]`, но route-loader данные
+  страницы альбома этим ключом не покрыты (обновятся при revalidate/перезагрузке).

@@ -1,10 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useRevalidator } from "react-router";
 
 import type { MergeFunc, MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
-
-import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../AsyncButton";
 import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
@@ -32,6 +31,8 @@ export default function MergeModal(props: Props) {
   const [error, setError] = useState<string | undefined>();
   const [mergeWarning, setMergeWarning] = useState<string | undefined>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { revalidate } = useRevalidator();
 
   const closeMergeModal = () => {
     props.setOpen(false);
@@ -48,7 +49,9 @@ export default function MergeModal(props: Props) {
 
   const finishMerge = () => {
     if (mergeOrderReversed) {
-      reloadPage();
+      void queryClient.invalidateQueries();
+      void revalidate();
+      closeMergeModal();
     } else {
       navigate(`/${props.type.toLowerCase()}/${mergeTarget.id}`);
       closeMergeModal();

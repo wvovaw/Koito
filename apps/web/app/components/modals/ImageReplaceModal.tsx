@@ -1,7 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { replaceImage } from "api/api";
 import { useState } from "react";
-
-import { reloadPage } from "~/utils/pageReload";
+import { useRevalidator } from "react-router";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -20,6 +20,14 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [suggestedImgLoading, setSuggestedImgLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const { revalidate } = useRevalidator();
+
+  const closeModal = () => {
+    setOpen(false);
+    setQuery("");
+    setError("");
+  };
 
   const doImageReplace = async (url: string) => {
     setLoading(true);
@@ -29,7 +37,9 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
     try {
       const r = await replaceImage(type.toLowerCase(), id.toString(), formData);
       if (r.status >= 200 && r.status < 300) {
-        reloadPage();
+        void queryClient.invalidateQueries();
+        void revalidate();
+        closeModal();
       } else {
         const body = await r.json();
         setError(body.error);
@@ -39,12 +49,6 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
     } finally {
       setLoading(false);
     }
-  };
-
-  const closeModal = () => {
-    setOpen(false);
-    setQuery("");
-    setError("");
   };
 
   return (

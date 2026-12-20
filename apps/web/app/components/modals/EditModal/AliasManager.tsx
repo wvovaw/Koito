@@ -1,10 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createAlias, deleteAlias, getAliases, setPrimaryAlias, type Alias } from "api/api";
 import { Trash } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import SubHeader from "~/components/primitives/SubHeader";
-import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../../AsyncButton";
 
@@ -18,6 +17,7 @@ export default function AliasManager({ type, id }: Props) {
   const [loading, setLoading] = useState(false);
   const [err, setError] = useState<string>();
   const [displayData, setDisplayData] = useState<Alias[]>([]);
+  const queryClient = useQueryClient();
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: [
@@ -52,7 +52,7 @@ export default function AliasManager({ type, id }: Props) {
     try {
       const r = await setPrimaryAlias(type, id, alias);
       if (r.ok) {
-        reloadPage();
+        await queryClient.invalidateQueries({ queryKey: ["aliases", { type, id }] });
       } else {
         const body = await r.json();
         setError(body.error);

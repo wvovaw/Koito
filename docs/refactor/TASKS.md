@@ -131,7 +131,7 @@
 - [x] **T35** · `M1` · FE — убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый
   `TopArtists`), `setLoading`-гонки, `RedirectsPage` `property→name`, отладочные `console.log`; тесты.
   depends: T07.
-- [ ] **T36** · `M1` · FE — заменить reload-вызовы на `reloadPage()`/инвалидацию, исправить
+- [x] **T36** · `M1` · FE — заменить reload-вызовы на `reloadPage()`/инвалидацию, исправить
   инвалидацию `SetVariousArtist` (`["get-album", id]`); тесты. depends: T28.
 - [ ] **T37** · `M1` · FE — удалить неиспользуемые зависимости `react-is`, `@recharts/devtools`,
   `vite-tsconfig-paths`; обновить lockfile, проверить build.

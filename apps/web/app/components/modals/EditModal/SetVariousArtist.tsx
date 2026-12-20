@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { getAlbum } from "api/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getAlbum, setAlbumVariousArtists } from "api/api";
 import { useEffect, useState } from "react";
 
 import SubHeader from "~/components/primitives/SubHeader";
@@ -12,6 +12,8 @@ export default function SetVariousArtists({ id }: Props) {
   const [err, setErr] = useState("");
   const [va, setVA] = useState(false);
   const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["get-album", id],
@@ -31,22 +33,26 @@ export default function SetVariousArtists({ id }: Props) {
     return <p>Loading...</p>;
   }
 
-  const updateVA = (val: boolean) => {
+  const updateVA = async (val: boolean, previous: boolean) => {
     setErr("");
     setSuccess("");
-    fetch(`/apis/web/v1/album/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ is_various_artists: val }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }).then((r) => {
+    setLoading(true);
+    try {
+      const r = await setAlbumVariousArtists(id, val);
       if (r.ok) {
         setSuccess("Successfully updated album");
+        await queryClient.invalidateQueries({ queryKey: ["get-album", id] });
       } else {
-        r.json().then((body) => setErr(body.error));
+        const body = (await r.json().catch(() => undefined)) as { error?: string } | undefined;
+        setErr(body?.error ?? "Failed to update album");
+        setVA(previous);
       }
-    });
+    } catch (caught) {
+      setErr(caught instanceof Error ? caught.message : String(caught));
+      setVA(previous);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -59,10 +65,12 @@ export default function SetVariousArtists({ id }: Props) {
           aria-label="Mark as Various Artists"
           className="w-30 px-3 py-2 rounded-md"
           value={va.toString()}
+          disabled={loading}
           onChange={(e) => {
             const val = e.target.value === "true";
+            const previous = va;
             setVA(val);
-            updateVA(val);
+            void updateVA(val, previous);
           }}
         >
           <option value="true">True</option>

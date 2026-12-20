@@ -200,6 +200,15 @@ function updateMbzId(type: string, id: number, mbzid: string): Promise<Response>
 function getAlbum(id: number): Promise<Album> {
   return apiFetch<Album>(`/apis/web/v1/album/${id}`);
 }
+function setAlbumVariousArtists(id: number, isVariousArtists: boolean): Promise<Response> {
+  return apiRequest(`/apis/web/v1/album/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ is_various_artists: isVariousArtists }),
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+}
 
 function getRedirects(): Promise<TrackRedirect[]> {
   return apiFetch<TrackRedirect[]>(`/apis/web/v1/redirects`);
@@ -263,6 +272,7 @@ export {
   setTrackRedirectEnabled,
   deleteTrackRedirect,
   getAlbum,
+  setAlbumVariousArtists,
   getExport,
   submitListen,
   getRewindStats,

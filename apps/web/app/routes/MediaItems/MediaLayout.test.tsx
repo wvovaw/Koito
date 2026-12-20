@@ -1,12 +1,16 @@
 import type { ImageList } from "api/api";
 
-import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { renderWithProviders } from "../../../test/render";
 import MediaLayout from "./MediaLayout";
 
-const { dropProps } = vi.hoisted(() => ({ dropProps: vi.fn() }));
+const { dropProps, revalidate } = vi.hoisted(() => ({ dropProps: vi.fn(), revalidate: vi.fn() }));
 
+vi.mock("react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-router")>();
+  return { ...actual, useRevalidator: () => ({ state: "idle", revalidate }) };
+});
 vi.mock("~/components/ImageDropHandler", () => ({
   default: (props: unknown) => {
     dropProps(props);
@@ -20,7 +24,7 @@ vi.mock("~/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }
 const image = { xs: "xs.jpg", large: "large.jpg", xl: "xl.jpg" } as ImageList;
 
 function renderLayout(type: "Track" | "Album" | "Artist", id: number, imgItemId: number) {
-  return render(
+  return renderWithProviders(
     <MediaLayout
       type={type}
       title="Item"
@@ -88,5 +92,15 @@ describe("MediaLayout image drop target", () => {
     );
 
     expect(lastDropProps().onComplete).toBe(first);
+  });
+
+  it("revalidates loaders and invalidates queries when an image drop completes", () => {
+    const { queryClient } = renderLayout("Album", 22, 22);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    lastDropProps().onComplete();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).toHaveBeenCalledWith();
   });
 });

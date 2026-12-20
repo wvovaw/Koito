@@ -1,7 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { type ImageList, type MergeOptions, type SearchResponse } from "api/api";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, useRevalidator } from "react-router";
 
 import ActivityGrid from "~/components/ActivityGrid";
 import MbzIcon from "~/components/icons/MbzIcon";
@@ -15,7 +16,6 @@ import MergeModal from "~/components/modals/MergeModal";
 import useWindowWidth from "~/hooks/useWindowWidth";
 import { useAppContext } from "~/providers/AppProvider";
 import { averageColor, toRgba } from "~/utils/color";
-import { reloadPage } from "~/utils/pageReload";
 import { timeListenedString } from "~/utils/utils";
 
 export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<Response>;
@@ -38,10 +38,6 @@ interface Props {
   subContent: React.ReactNode;
 }
 
-const replaceImageCallback = () => {
-  reloadPage();
-};
-
 export default function MediaLayout(props: Props) {
   const [bgColor, setBgColor] = useState<string>("(--color-bg)");
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
@@ -50,6 +46,13 @@ export default function MediaLayout(props: Props) {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [addListenModalOpen, setAddListenModalOpen] = useState(false);
   const { user } = useAppContext();
+  const queryClient = useQueryClient();
+  const { revalidate } = useRevalidator();
+
+  const replaceImageCallback = useCallback(() => {
+    void queryClient.invalidateQueries();
+    void revalidate();
+  }, [queryClient, revalidate]);
 
   useEffect(() => {
     averageColor(props.img.xs)
