@@ -20,6 +20,7 @@ import (
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/images"
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -38,6 +39,7 @@ func bindRoutes(
 	db db.DB,
 	mbz mbz.MusicBrainzCaller,
 	imageCache *imagecache.Cache,
+	imageProvider images.Provider,
 ) {
 	r.Use(chimiddleware.GetHead)
 
@@ -161,7 +163,7 @@ func bindRoutes(
 		}))
 
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
-			Post("/submit-listens", handlers.LbzSubmitListenHandler(db, mbz, imageCache))
+			Post("/submit-listens", handlers.LbzSubmitListenHandler(db, mbz, imageCache, imageProvider))
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})

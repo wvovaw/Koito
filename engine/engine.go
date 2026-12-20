@@ -196,7 +196,7 @@ func Run(
 	}
 
 	l.Debug().Msg("Engine: Initializing image sources")
-	images.Initialize(images.ImageSourceOpts{
+	imageProvider := images.New(images.ImageSourceOpts{
 		UserAgent:      cfg.UserAgent(),
 		EnableCAA:      !cfg.CoverArtArchiveDisabled(),
 		EnableDeezer:   !cfg.DeezerDisabled(),
@@ -232,7 +232,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC, imageCache)
+	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -252,7 +252,7 @@ func Run(
 	l.Debug().Msg("Engine: Checking import configuration")
 	if !cfg.SkipImport() {
 		go func() {
-			RunImporter(l, store, mbzC)
+			RunImporter(l, store, mbzC, imageProvider, imageCache)
 		}()
 	}
 
@@ -284,13 +284,13 @@ func Run(
 	}
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
 	go func() {
-		if err := catalog.FetchMissingArtistImages(ctx, store); err != nil {
+		if err := catalog.FetchMissingArtistImages(ctx, store, imageProvider); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing artist images")
 		}
 	}()
 	l.Info().Msg("Engine: Attempting to fetch missing album images")
 	go func() {
-		if err := catalog.FetchMissingAlbumImages(ctx, store); err != nil {
+		if err := catalog.FetchMissingAlbumImages(ctx, store, imageProvider); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing album images")
 		}
 	}()
@@ -305,6 +305,7 @@ func Run(
 	defer cancel()
 	l.Info().Msg("Engine: Waiting for all processes to finish")
 	mbzC.Shutdown()
+	imageProvider.Shutdown()
 	if err := httpServer.Shutdown(ctx); err != nil {
 		l.Fatal().Err(err).Msg("Engine: Error during server shutdown")
 		return err
@@ -313,7 +314,7 @@ func Run(
 	return nil
 }
 
-func RunImporter(l *zerolog.Logger, store db.DB, mbzc mbz.MusicBrainzCaller) {
+func RunImporter(l *zerolog.Logger, store db.DB, mbzc mbz.MusicBrainzCaller, imageProvider images.Provider, imageCache *imagecache.Cache) {
 	l.Debug().Msg("Importer: Checking for import files...")
 	files, err := os.ReadDir(path.Join(cfg.ConfigDir(), "import"))
 	if err != nil {
@@ -329,31 +330,37 @@ func RunImporter(l *zerolog.Logger, store db.DB, mbzc mbz.MusicBrainzCaller) {
 			l.Error().Interface("recover", r).Msg("Importer: Panic when importing files")
 		}
 	}()
+	importOpts := importer.ImportOptions{
+		Store:         store,
+		Mbzc:          mbzc,
+		ImageProvider: imageProvider,
+		ImageCache:    imageCache,
+	}
 	for _, file := range files {
 		if file.IsDir() {
 			continue
 		}
 		if strings.Contains(file.Name(), "Streaming_History_Audio") {
 			l.Info().Msgf("Importer: Import file %s detecting as being Spotify export", file.Name())
-			err := importer.ImportSpotifyFile(logger.NewContext(l), store, mbzc, file.Name())
+			err := importer.ImportSpotifyFile(logger.NewContext(l), importOpts, file.Name())
 			if err != nil {
 				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
 			}
 		} else if strings.Contains(file.Name(), "maloja") {
 			l.Info().Msgf("Importer: Import file %s detecting as being Maloja export", file.Name())
-			err := importer.ImportMalojaFile(logger.NewContext(l), store, mbzc, file.Name())
+			err := importer.ImportMalojaFile(logger.NewContext(l), importOpts, file.Name())
 			if err != nil {
 				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
 			}
 		} else if strings.Contains(file.Name(), "recenttracks") {
 			l.Info().Msgf("Importer: Import file %s detecting as being ghan.nl LastFM export", file.Name())
-			err := importer.ImportLastFMFile(logger.NewContext(l), store, mbzc, file.Name())
+			err := importer.ImportLastFMFile(logger.NewContext(l), importOpts, file.Name())
 			if err != nil {
 				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
 			}
 		} else if strings.Contains(file.Name(), "listenbrainz") {
 			l.Info().Msgf("Importer: Import file %s detecting as being ListenBrainz export", file.Name())
-			err := importer.ImportListenBrainzExport(logger.NewContext(l), store, mbzc, file.Name())
+			err := importer.ImportListenBrainzExport(logger.NewContext(l), importOpts, file.Name())
 			if err != nil {
 				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
 			}

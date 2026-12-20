@@ -8,11 +8,9 @@ import (
 	"path"
 	"time"
 
-	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
-	mbz "github.com/gabehf/koito/internal/mbz"
 )
 
 type SpotifyExportItem struct {
@@ -24,7 +22,7 @@ type SpotifyExportItem struct {
 	MsPlayed   int32     `json:"ms_played"`
 }
 
-func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, filename string) error {
+func ImportSpotifyFile(ctx context.Context, deps ImportOptions, filename string) error {
 	l := logger.FromContext(ctx)
 	l.Info().Msgf("Beginning spotify import on file: %s", filename)
 	file, err := os.Open(path.Join(cfg.ConfigDir(), "import", filename))
@@ -45,7 +43,6 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 		return fmt.Errorf("ImportSpotifyFile: %w", err)
 	}
 
-	cache := imagecache.New(cfg.ConfigDir())
 	for _, item := range export {
 		if item.ReasonEnd != "trackdone" {
 			continue
@@ -60,7 +57,8 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 			continue
 		}
 		opts := catalog.SubmitListenOpts{
-			MbzCaller:        mbzc,
+			MbzCaller:        deps.Mbzc,
+			ImageProvider:    deps.ImageProvider,
 			Artist:           item.ArtistName,
 			TrackTitle:       item.TrackName,
 			ReleaseTitle:     item.AlbumName,
@@ -70,9 +68,9 @@ func ImportSpotifyFile(ctx context.Context, store importStore, mbzc mbz.MusicBra
 			UserID:           1,
 			SkipCacheImage:   !cfg.FetchImagesDuringImport(),
 			ArtistSeparators: cfg.ArtistSeparators(),
-			ImageCache:       cache,
+			ImageCache:       deps.ImageCache,
 		}
-		err = catalog.SubmitListen(ctx, store, opts)
+		err = catalog.SubmitListen(ctx, deps.Store, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import spotify playback item")
 			return fmt.Errorf("ImportSpotifyFile: %w", err)

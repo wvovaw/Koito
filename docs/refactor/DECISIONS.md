@@ -706,3 +706,26 @@
   logger.New/Init level и arch-тест `internal/catalog/arch_test.go`, запрещающий
   `internal/cfg` в production-файлах шести пакетов. `make check` и `go build ./...`
   зелёные, oxlint 42 warnings.
+
+### T45 — внедрение image providers
+
+- Из `internal/images` удалены глобальные `imgsrc`, `once`/`sync.Once`, `Initialize` и
+  пакетные `GetArtistImage`/`GetAlbumImage`/`Shutdown`; добавлены порт `images.Provider`
+  и `New(ImageSourceOpts) *ImageSource` с методами экземпляра (`GetArtistImage`,
+  `GetAlbumImage`, `Shutdown`, nil-safe). CAA base URL вынесен в поле экземпляра,
+  приоритеты subsonic → deezer/lastfm/CAA и логи сохранены. `ValidateImageURL`
+  осталась чистой функцией.
+- `catalog.SubmitListenOpts`/`AssociateArtistsOpts`/`AssociateAlbumOpts` получили
+  `ImageProvider images.Provider`; `FetchMissingArtistImages`/`FetchMissingAlbumImages`
+  принимают провайдера параметром; nil-провайдер безопасен. `imagecache` продолжает
+  использовать чистую `ValidateImageURL`.
+- `engine` создаёт `images.New(...)` в composition root, прокидывает провайдер в
+  `bindRoutes` → `LbzSubmitListenHandler`, `RunImporter` и backfill-задачи, вызывает
+  `Shutdown` при остановке. Импортёры принимают `ImportOptions{Store, Mbzc,
+  ImageProvider, ImageCache}` и больше не создают `imagecache.New` внутри.
+- Тесты: переписан `imagesrc_test.go` на экземплярный API (изоляция двух `New`,
+  Shutdown, fallback), добавлен `catalog/images_test.go` с fake-провайдером
+  (SubmitListen/AssociateArtists/FetchMissing, ошибка провайдера, nil), тест проброса
+  провайдера в LBZ handler; arch-тест запрещает глобальный `imgsrc`/`sync.Once` и
+  пакетные вызовы `images.*` в catalog. `make check` и `go build ./...` зелёные, oxlint
+  42 warnings.

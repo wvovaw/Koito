@@ -16,6 +16,7 @@ import (
 
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
@@ -48,6 +49,7 @@ type SubmitListenOpts struct {
 	SkipCacheImage bool
 
 	MbzCaller          mbz.MusicBrainzCaller
+	ImageProvider      images.Provider
 	ArtistNames        []string
 	Artist             string
 	ArtistMbzIDs       []uuid.UUID
@@ -146,6 +148,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 			ArtistName:       opts.Artist,
 			ArtistMbidMap:    opts.ArtistMbidMappings,
 			Mbzc:             opts.MbzCaller,
+			ImageProvider:    opts.ImageProvider,
 			TrackTitle:       opts.TrackTitle,
 			SkipCacheImage:   opts.SkipCacheImage,
 			ArtistSeparators: opts.ArtistSeparators,
@@ -170,6 +173,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		ReleaseName:       opts.ReleaseTitle,
 		TrackName:         opts.TrackTitle,
 		Mbzc:              opts.MbzCaller,
+		ImageProvider:     opts.ImageProvider,
 		Artists:           artists,
 		SkipCacheImage:    opts.SkipCacheImage,
 		ImageCache:        opts.ImageCache,

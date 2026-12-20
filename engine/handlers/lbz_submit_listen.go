@@ -16,6 +16,7 @@ import (
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
@@ -78,7 +79,7 @@ func validateLbzRequest(req *LbzSubmitListenRequest) string {
 	return ""
 }
 
-func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller, cache *imagecache.Cache) func(w http.ResponseWriter, r *http.Request) {
+func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller, cache *imagecache.Cache, imageProvider images.Provider) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -116,6 +117,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		for _, payload := range req.Payload {
 			opts := lbz.ToSubmitListenOpts(r.Context(), payload, time.Now(), cfg.ArtistSeparators())
 			opts.MbzCaller = mbzc
+			opts.ImageProvider = imageProvider
 			opts.ImageCache = cache
 			opts.UserID = u.ID
 			opts.IsNowPlaying = req.ListenType == ListenTypePlayingNow

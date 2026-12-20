@@ -160,7 +160,7 @@
 - [x] **T44** · `M2` · BE — DI конфигурации: `Config`/поля в конструкторы `sqlite`, `mbz`, `images`,
   `catalog`, `imagecache`, `logger`; убрать `cfg.*` из адаптеров/домена, оставить composition root.
   depends: T42, T43.
-- [ ] **T45** · `M2` · BE — убрать глобальный `images.imgsrc`/`sync.Once`, внедрять image providers;
+- [x] **T45** · `M2` · BE — убрать глобальный `images.imgsrc`/`sync.Once`, внедрять image providers;
   тесты с mock/fake. depends: T44.
 - [ ] **T46** · `M2` · BE — убрать глобальный logger и goose-глобалы, настроить в composition root/
   адаптере; тесты. depends: T44.

@@ -61,6 +61,12 @@ func NewLastFMClient(apiKey, userAgent string) *LastFMClient {
 	}
 }
 
+func (c *LastFMClient) Shutdown() {
+	if c != nil && c.requestQueue != nil {
+		c.requestQueue.Shutdown()
+	}
+}
+
 func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {
 	l := logger.FromContext(ctx)
 	req.Header.Set("User-Agent", c.userAgent)

@@ -24,6 +24,7 @@ type AssociateAlbumOpts struct {
 	ReleaseName       string
 	TrackName         string // required
 	Mbzc              mbz.MusicBrainzCaller
+	ImageProvider     images.Provider
 	SkipCacheImage    bool
 	ImageCache        *imagecache.Cache
 }
@@ -125,7 +126,7 @@ func createOrUpdateAlbumWithMbzReleaseID(ctx context.Context, d db.AlbumStore, o
 
 		l.Debug().Msg("Searching for album images...")
 		var imgid uuid.UUID
-		imgUrl, err := images.GetAlbumImage(ctx, images.AlbumImageOpts{
+		imgUrl, err := getAlbumImage(ctx, opts.ImageProvider, images.AlbumImageOpts{
 			Artists:      utils.UniqueIgnoringCase(slices.Concat(utils.FlattenMbzArtistCreditNames(release.ArtistCredit), utils.FlattenArtistNames(opts.Artists))),
 			Album:        release.Title,
 			ReleaseMbzID: &opts.ReleaseMbzID,
@@ -212,7 +213,7 @@ func matchAlbumByTitle(ctx context.Context, d db.AlbumStore, opts AssociateAlbum
 		return nil, fmt.Errorf("matchAlbumByTitle: %w", err)
 	} else {
 		var imgid uuid.UUID
-		imgUrl, err := images.GetAlbumImage(ctx, images.AlbumImageOpts{
+		imgUrl, err := getAlbumImage(ctx, opts.ImageProvider, images.AlbumImageOpts{
 			Artists:      utils.FlattenArtistNames(opts.Artists),
 			Album:        opts.ReleaseName,
 			ReleaseMbzID: &opts.ReleaseMbzID,

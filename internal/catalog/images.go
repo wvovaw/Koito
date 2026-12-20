@@ -51,8 +51,26 @@ func PruneOrphanedImages(ctx context.Context, store db.ImageStore, cache *imagec
 	return nil
 }
 
-func FetchMissingArtistImages(ctx context.Context, store db.ArtistStore) error {
+func getArtistImage(ctx context.Context, provider images.Provider, opts images.ArtistImageOpts) (string, error) {
+	if provider == nil {
+		return "", nil
+	}
+	return provider.GetArtistImage(ctx, opts)
+}
+
+func getAlbumImage(ctx context.Context, provider images.Provider, opts images.AlbumImageOpts) (string, error) {
+	if provider == nil {
+		return "", nil
+	}
+	return provider.GetAlbumImage(ctx, opts)
+}
+
+func FetchMissingArtistImages(ctx context.Context, store db.ArtistStore, provider images.Provider) error {
 	l := logger.FromContext(ctx)
+	if provider == nil {
+		l.Debug().Msg("FetchMissingArtistImages: No image provider configured")
+		return nil
+	}
 	l.Info().Msg("FetchMissingArtistImages: Starting backfill of missing artist images")
 
 	var from int32 = 0
@@ -88,7 +106,7 @@ func FetchMissingArtistImages(ctx context.Context, store db.ArtistStore) error {
 			}
 
 			var imgid uuid.UUID
-			imgUrl, imgErr := images.GetArtistImage(ctx, images.ArtistImageOpts{
+			imgUrl, imgErr := getArtistImage(ctx, provider, images.ArtistImageOpts{
 				Aliases: aliases,
 			})
 			if imgErr == nil && imgUrl != "" {
@@ -115,8 +133,12 @@ func FetchMissingArtistImages(ctx context.Context, store db.ArtistStore) error {
 		}
 	}
 }
-func FetchMissingAlbumImages(ctx context.Context, store db.AlbumStore) error {
+func FetchMissingAlbumImages(ctx context.Context, store db.AlbumStore, provider images.Provider) error {
 	l := logger.FromContext(ctx)
+	if provider == nil {
+		l.Debug().Msg("FetchMissingAlbumImages: No image provider configured")
+		return nil
+	}
 	l.Info().Msg("FetchMissingAlbumImages: Starting backfill of missing album images")
 
 	var from int32 = 0
@@ -145,7 +167,7 @@ func FetchMissingAlbumImages(ctx context.Context, store db.AlbumStore) error {
 				Msg("FetchMissingAlbumImages: Attempting to fetch missing album image")
 
 			var imgid uuid.UUID
-			imgUrl, imgErr := images.GetAlbumImage(ctx, images.AlbumImageOpts{
+			imgUrl, imgErr := getAlbumImage(ctx, provider, images.AlbumImageOpts{
 				Artists:      utils.FlattenSimpleArtistNames(album.Artists),
 				Album:        album.Title,
 				ReleaseMbzID: album.MbzID,

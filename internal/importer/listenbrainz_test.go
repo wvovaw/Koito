@@ -11,9 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -63,7 +65,13 @@ func TestImportListenBrainzFile(t *testing.T) {
 		`{"listened_at":1749780795,"track_metadata":{"track_name":"The Loneliest Time","artist_name":"Carly Rae Jepsen","release_name":"The Loneliest Time","additional_info":{"duration":274,"media_player":"mp","submission_client":"listenbrainz web"}}}`,
 	}, "\n")
 
-	err := ImportListenBrainzFile(context.Background(), store, &mbz.MbzErrorCaller{}, strings.NewReader(input), "test.jsonl")
+	opts := ImportOptions{
+		Store:         store,
+		Mbzc:          &mbz.MbzErrorCaller{},
+		ImageProvider: &images.MockFinder{},
+		ImageCache:    imagecache.New(t.TempDir()),
+	}
+	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader(input), "test.jsonl")
 	require.NoError(t, err)
 
 	count, err := store.Count("SELECT COUNT(*) FROM listens")
@@ -89,7 +97,13 @@ func TestImportListenBrainzFile(t *testing.T) {
 
 func TestImportListenBrainzFileSkipsInvalidJSON(t *testing.T) {
 	store := newImporterTestStore(t)
-	err := ImportListenBrainzFile(context.Background(), store, &mbz.MbzErrorCaller{}, strings.NewReader("{broken\n"), "test.jsonl")
+	opts := ImportOptions{
+		Store:         store,
+		Mbzc:          &mbz.MbzErrorCaller{},
+		ImageProvider: &images.MockFinder{},
+		ImageCache:    imagecache.New(t.TempDir()),
+	}
+	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader("{broken\n"), "test.jsonl")
 	require.NoError(t, err)
 
 	count, err := store.Count("SELECT COUNT(*) FROM listens")
@@ -102,7 +116,13 @@ func TestImportListenBrainzFileSubmitError(t *testing.T) {
 	failing := failingImportStore{Sqlite: store, err: errors.New("save failed")}
 	input := `{"listened_at":1749780612,"track_metadata":{"track_name":"Desert","artist_name":"OurR"}}`
 
-	err := ImportListenBrainzFile(context.Background(), failing, &mbz.MbzErrorCaller{}, strings.NewReader(input), "test.jsonl")
+	opts := ImportOptions{
+		Store:         failing,
+		Mbzc:          &mbz.MbzErrorCaller{},
+		ImageProvider: &images.MockFinder{},
+		ImageCache:    imagecache.New(t.TempDir()),
+	}
+	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader(input), "test.jsonl")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "ImportListenBrainzFile")
 	assert.ErrorContains(t, err, "save failed")

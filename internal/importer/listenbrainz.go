@@ -11,15 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/mbz"
 )
 
-func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, filename string) error {
+func ImportListenBrainzExport(ctx context.Context, deps ImportOptions, filename string) error {
 	l := logger.FromContext(ctx)
 
 	r, err := zip.OpenReader(path.Join(path.Join(cfg.ConfigDir(), "import", filename)))
@@ -43,7 +41,7 @@ func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.M
 				continue
 			}
 
-			err = ImportListenBrainzFile(ctx, store, mbzc, rc, f.Name)
+			err = ImportListenBrainzFile(ctx, deps, rc, f.Name)
 			if err != nil {
 				l.Err(err).Msgf("Failed to import listens from file: %s", f.Name)
 			}
@@ -54,7 +52,7 @@ func ImportListenBrainzExport(ctx context.Context, store importStore, mbzc mbz.M
 	return finishImport(ctx, filename, 0)
 }
 
-func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, r io.Reader, filename string) error {
+func ImportListenBrainzFile(ctx context.Context, deps ImportOptions, r io.Reader, filename string) error {
 	l := logger.FromContext(ctx)
 	l.Info().Msgf("Beginning ListenBrainz import on file: %s", filename)
 
@@ -66,7 +64,6 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			time.Sleep(time.Duration(ms) * time.Millisecond)
 		}
 	}
-	cache := imagecache.New(cfg.ConfigDir())
 	count := 0
 	for scanner.Scan() {
 		line := scanner.Bytes()
@@ -82,11 +79,12 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			continue
 		}
 		opts := lbz.ToSubmitListenOpts(ctx, *payload, ts, cfg.ArtistSeparators())
-		opts.MbzCaller = mbzc
+		opts.MbzCaller = deps.Mbzc
+		opts.ImageProvider = deps.ImageProvider
 		opts.UserID = 1
 		opts.SkipCacheImage = !cfg.FetchImagesDuringImport()
-		opts.ImageCache = cache
-		err = catalog.SubmitListen(ctx, store, opts)
+		opts.ImageCache = deps.ImageCache
+		err = catalog.SubmitListen(ctx, deps.Store, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import LastFM playback item")
 			return fmt.Errorf("ImportListenBrainzFile: %w", err)

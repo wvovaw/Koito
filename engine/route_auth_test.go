@@ -17,6 +17,7 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -28,7 +29,7 @@ func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
 
 	ready := &atomic.Bool{}
 	r := chi.NewRouter()
-	bindRoutes(r, ready, store, &mbz.MbzErrorCaller{}, imagecache.New(t.TempDir()))
+	bindRoutes(r, ready, store, &mbz.MbzErrorCaller{}, imagecache.New(t.TempDir()), &images.MockFinder{})
 	return r, ready, store
 }
 

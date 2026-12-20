@@ -11,11 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/mbz"
 )
 
 type LastFMExportPage struct {
@@ -42,7 +40,7 @@ type LastFMImage struct {
 	Url  string `json:"#text"`
 }
 
-func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrainzCaller, filename string) error {
+func ImportLastFMFile(ctx context.Context, deps ImportOptions, filename string) error {
 	l := logger.FromContext(ctx)
 	l.Info().Msgf("Beginning LastFM import on file: %s", filename)
 	file, err := os.Open(path.Join(cfg.ConfigDir(), "import", filename))
@@ -62,7 +60,6 @@ func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 	if err != nil {
 		return fmt.Errorf("ImportLastFMFile: %w", err)
 	}
-	cache := imagecache.New(cfg.ConfigDir())
 	count := 0
 	for _, item := range export {
 		for _, track := range item.Track {
@@ -108,7 +105,8 @@ func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 			}
 
 			opts := catalog.SubmitListenOpts{
-				MbzCaller:          mbzc,
+				MbzCaller:          deps.Mbzc,
+				ImageProvider:      deps.ImageProvider,
 				Artist:             track.Artist.Text,
 				ArtistMbzIDs:       []uuid.UUID{artistMbzID},
 				TrackTitle:         track.Name,
@@ -121,9 +119,9 @@ func ImportLastFMFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 				UserID:             1,
 				SkipCacheImage:     !cfg.FetchImagesDuringImport(),
 				ArtistSeparators:   cfg.ArtistSeparators(),
-				ImageCache:         cache,
+				ImageCache:         deps.ImageCache,
 			}
-			err = catalog.SubmitListen(ctx, store, opts)
+			err = catalog.SubmitListen(ctx, deps.Store, opts)
 			if err != nil {
 				l.Err(err).Msg("Failed to import LastFM playback item")
 				return fmt.Errorf("ImportLastFMFile: %w", err)

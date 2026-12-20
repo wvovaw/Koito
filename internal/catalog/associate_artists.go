@@ -25,6 +25,7 @@ type AssociateArtistsOpts struct {
 	ArtistName    string
 	TrackTitle    string
 	Mbzc          mbz.MusicBrainzCaller
+	ImageProvider images.Provider
 
 	SkipCacheImage   bool
 	ArtistSeparators []*regexp.Regexp
@@ -130,7 +131,7 @@ func matchArtistsByMBIDMappings(ctx context.Context, d db.ArtistStore, opts Asso
 			l.Warn().AnErr("error", err).Msg("matchArtistsByMBIDMappings: MusicBrainz unreachable, creating new artist with provided MusicBrainz ID mapping")
 
 			var imgid uuid.UUID
-			imgUrl, imgErr := images.GetArtistImage(ctx, images.ArtistImageOpts{
+			imgUrl, imgErr := getArtistImage(ctx, opts.ImageProvider, images.ArtistImageOpts{
 				Aliases: []string{a.Artist},
 			})
 			if imgErr == nil && imgUrl != "" {
@@ -250,7 +251,7 @@ func resolveAliasOrCreateArtist(ctx context.Context, mbzID uuid.UUID, names []st
 	}
 
 	var imgid uuid.UUID
-	imgUrl, err := images.GetArtistImage(ctx, images.ArtistImageOpts{
+	imgUrl, err := getArtistImage(ctx, opts.ImageProvider, images.ArtistImageOpts{
 		Aliases: aliases,
 	})
 	if err == nil && imgUrl != "" {
@@ -301,7 +302,7 @@ func matchArtistsByNames(ctx context.Context, names []string, existing []*models
 		}
 		if errors.Is(err, db.ErrNotFound) {
 			var imgid uuid.UUID
-			imgUrl, err := images.GetArtistImage(ctx, images.ArtistImageOpts{
+			imgUrl, err := getArtistImage(ctx, opts.ImageProvider, images.ArtistImageOpts{
 				Aliases: []string{name},
 			})
 			if err == nil && imgUrl != "" {

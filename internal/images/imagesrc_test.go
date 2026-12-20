@@ -149,14 +149,6 @@ func TestCAAHead(t *testing.T) {
 }
 
 func TestGetAlbumImageCAA(t *testing.T) {
-	origSrc := imgsrc
-	origBase := caaBaseUrl
-	imgsrc = ImageSource{caaEnabled: true}
-	t.Cleanup(func() {
-		imgsrc = origSrc
-		caaBaseUrl = origBase
-	})
-
 	releaseID := uuid.New()
 	groupID := uuid.New()
 
@@ -174,12 +166,12 @@ func TestGetAlbumImageCAA(t *testing.T) {
 	}))
 	defer server.Close()
 	serverURL = server.URL
-	caaBaseUrl = serverURL
+	src := &ImageSource{caaEnabled: true, caaBaseURL: serverURL}
 
 	t.Run("release mbz match", func(t *testing.T) {
 		releaseStatus.Store(http.StatusOK)
 		groupStatus.Store(http.StatusNotFound)
-		img, err := GetAlbumImage(context.Background(), AlbumImageOpts{ReleaseMbzID: &releaseID})
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{ReleaseMbzID: &releaseID})
 		require.NoError(t, err)
 		require.Equal(t, serverURL+"/release/"+releaseID.String()+"/front", img)
 	})
@@ -187,7 +179,7 @@ func TestGetAlbumImageCAA(t *testing.T) {
 	t.Run("falls back to release group", func(t *testing.T) {
 		releaseStatus.Store(http.StatusInternalServerError)
 		groupStatus.Store(http.StatusOK)
-		img, err := GetAlbumImage(context.Background(), AlbumImageOpts{
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{
 			ReleaseMbzID:      &releaseID,
 			ReleaseGroupMbzID: &groupID,
 		})
@@ -198,7 +190,7 @@ func TestGetAlbumImageCAA(t *testing.T) {
 	t.Run("non-ok responses do not panic", func(t *testing.T) {
 		releaseStatus.Store(http.StatusNotFound)
 		groupStatus.Store(http.StatusNotFound)
-		img, err := GetAlbumImage(context.Background(), AlbumImageOpts{
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{
 			ReleaseMbzID:      &releaseID,
 			ReleaseGroupMbzID: &groupID,
 		})
@@ -208,28 +200,29 @@ func TestGetAlbumImageCAA(t *testing.T) {
 
 	t.Run("connection error does not panic", func(t *testing.T) {
 		closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-		caaBaseUrl = closed.URL
+		closedURL := closed.URL
 		closed.Close()
-		img, err := GetAlbumImage(context.Background(), AlbumImageOpts{ReleaseMbzID: &releaseID})
+		broken := &ImageSource{caaEnabled: true, caaBaseURL: closedURL}
+		img, err := broken.GetAlbumImage(context.Background(), AlbumImageOpts{ReleaseMbzID: &releaseID})
 		require.NoError(t, err)
 		require.Empty(t, img)
 	})
 }
 
 func TestEmptyArtistInputsDoNotPanic(t *testing.T) {
-	origSrc := imgsrc
-	t.Cleanup(func() { imgsrc = origSrc })
+	src := New(ImageSourceOpts{
+		EnableSubsonic: true,
+		EnableLastFM:   true,
+		SubsonicURL:    "http://subsonic.invalid",
+		LastFMApiKey:   "key",
+	})
+	t.Cleanup(src.Shutdown)
 
-	imgsrc = ImageSource{
-		subsonicEnabled: true,
-		lastfmEnabled:   true,
-	}
-
-	img, err := GetArtistImage(context.Background(), ArtistImageOpts{})
+	img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{})
 	require.NoError(t, err)
 	require.Empty(t, img)
 
-	img, err = GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
+	img, err = src.GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
 	require.NoError(t, err)
 	require.Empty(t, img)
 
@@ -239,15 +232,127 @@ func TestEmptyArtistInputsDoNotPanic(t *testing.T) {
 			_, _ = w.Write([]byte(`{"data":[{"title":"Album","cover_xl":"https://cdn.example/album.jpg"}]}`))
 		}))
 		defer server.Close()
-		imgsrc = ImageSource{
+		src := &ImageSource{
 			deezerEnabled: true,
 			deezerC:       &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)},
 		}
 
-		img, err = GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
+		img, err = src.GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
 		require.NoError(t, err)
 		require.Equal(t, "https://cdn.example/album.jpg", img)
 	})
+}
+
+func TestImageSourceDisabledProviders(t *testing.T) {
+	src := New(ImageSourceOpts{})
+	t.Cleanup(src.Shutdown)
+
+	img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+	require.NoError(t, err)
+	require.Empty(t, img)
+
+	img, err = src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
+	require.NoError(t, err)
+	require.Empty(t, img)
+}
+
+func TestImageSourceInstancesAreIndependent(t *testing.T) {
+	newDeezerServer := func(url string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"data":[{"title":"Album","cover_xl":%q}]}`, url)
+		}))
+	}
+	serverA := newDeezerServer("https://cdn.example/a.jpg")
+	defer serverA.Close()
+	serverB := newDeezerServer("https://cdn.example/b.jpg")
+	defer serverB.Close()
+
+	srcA := New(ImageSourceOpts{EnableDeezer: true, UserAgent: "agent-a"})
+	t.Cleanup(srcA.Shutdown)
+	srcB := New(ImageSourceOpts{EnableDeezer: true, UserAgent: "agent-b"})
+	t.Cleanup(srcB.Shutdown)
+	srcA.deezerC.url = serverA.URL
+	srcB.deezerC.url = serverB.URL
+
+	imgA, err := srcA.GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
+	require.NoError(t, err)
+	require.Equal(t, "https://cdn.example/a.jpg", imgA)
+
+	imgB, err := srcB.GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
+	require.NoError(t, err)
+	require.Equal(t, "https://cdn.example/b.jpg", imgB)
+
+	// Enabling providers on one instance must not leak into another instance.
+	caaOnly := New(ImageSourceOpts{EnableCAA: true})
+	t.Cleanup(caaOnly.Shutdown)
+	disabled := New(ImageSourceOpts{})
+	t.Cleanup(disabled.Shutdown)
+	img, err := disabled.GetAlbumImage(context.Background(), AlbumImageOpts{Album: "Album"})
+	require.NoError(t, err)
+	require.Empty(t, img)
+}
+
+func TestImageSourceShutdown(t *testing.T) {
+	src := New(ImageSourceOpts{
+		EnableCAA:      true,
+		EnableDeezer:   true,
+		EnableSubsonic: true,
+		EnableLastFM:   true,
+		UserAgent:      "test",
+		SubsonicURL:    "http://subsonic.invalid",
+		LastFMApiKey:   "key",
+	})
+	src.Shutdown()
+	src.Shutdown()
+
+	img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+	require.NoError(t, err)
+	require.Empty(t, img)
+
+	var nilSrc *ImageSource
+	nilSrc.Shutdown()
+	(&ImageSource{}).Shutdown()
+}
+
+func TestImageSourceFallback(t *testing.T) {
+	subsonic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[]}}}`))
+	}))
+	defer subsonic.Close()
+	deezer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"name":"Artist","picture_xl":"https://cdn.example/artist.jpg"}]}`))
+	}))
+	defer deezer.Close()
+
+	src := &ImageSource{
+		subsonicEnabled: true,
+		subsonicC:       &SubsonicClient{url: subsonic.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+		deezerEnabled:   true,
+		deezerC:         &DeezerClient{url: deezer.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+	}
+
+	img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+	require.NoError(t, err)
+	require.Equal(t, "https://cdn.example/artist.jpg", img)
+}
+
+func TestImageSourceDeezerAlbumError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	src := &ImageSource{
+		deezerEnabled: true,
+		deezerC:       &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+	}
+
+	img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
+	require.Error(t, err)
+	require.Empty(t, img)
 }
 
 func newTestQueue(t *testing.T) *queue.RequestQueue {

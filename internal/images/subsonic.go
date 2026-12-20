@@ -59,6 +59,12 @@ func NewSubsonicClient(url, authParams, userAgent string) *SubsonicClient {
 	}
 }
 
+func (c *SubsonicClient) Shutdown() {
+	if c != nil && c.requestQueue != nil {
+		c.requestQueue.Shutdown()
+	}
+}
+
 func (c *SubsonicClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {
 	l := logger.FromContext(ctx)
 	req.Header.Set("User-Agent", c.userAgent)

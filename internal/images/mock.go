@@ -5,6 +5,12 @@ import (
 	"errors"
 )
 
+var (
+	_ Provider = (*ImageSource)(nil)
+	_ Provider = (*MockFinder)(nil)
+	_ Provider = (*ErrorFinder)(nil)
+)
+
 type MockFinder struct{}
 
 func (m *MockFinder) GetArtistImage(ctx context.Context, opts ArtistImageOpts) (string, error) {

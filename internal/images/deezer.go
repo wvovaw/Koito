@@ -56,7 +56,9 @@ func NewDeezerClient(userAgent string) *DeezerClient {
 }
 
 func (c *DeezerClient) Shutdown() {
-	c.requestQueue.Shutdown()
+	if c != nil && c.requestQueue != nil {
+		c.requestQueue.Shutdown()
+	}
 }
 
 func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {
