@@ -45,7 +45,7 @@
 - [x] **T05** · `M0` · BE · только тесты — `internal/export/export_test.go` + `export` handler:
   пустой/многостраничный экспорт, ошибки, `Content-Disposition`, round-trip экспорт → `ImportKoitoFile`.
   depends: —; ∥ T03/T04; acceptance: тесты зелёные без сети.
-- [ ] **T06** · `M0` · FE — test spike: devDeps (`vitest`, `@vitest/coverage-v8`, `jsdom`,
+- [x] **T06** · `M0` · FE — test spike: devDeps (`vitest`, `@vitest/coverage-v8`, `jsdom`,
   `@testing-library/react`, `@testing-library/jest-dom`, `user-event`, `msw`), отдельный
   `apps/web/vitest.config.ts` без `reactRouter()`, `test/setup.ts`, MSW-инфраструктура и фикстуры.
   depends: —; acceptance: пробный тест запускается, версии совместимы с Vite 8/React 19/TS 6.

@@ -57,3 +57,19 @@
   на 401/500 и формат `WriteError` не закрепляются (меняются в T19/T10).
 - Наблюдение по production-коду: ошибки `out.Write` при записи `",\n"` и `raw` в
   `internal/export/export.go` сейчас игнорируются; тесты на эти ветки не добавлены.
+
+### T06 — Frontend test spike (Vitest + RTL + MSW)
+
+- Установлены devDependencies: `vitest`/`@vitest/coverage-v8` 5.1.2, `jsdom` 31.3.0,
+  `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2,
+  `@testing-library/jest-dom` 8.0.0, `@testing-library/user-event` 14.6.15, `msw` 3.0.12;
+  совместимость с Vite 8 / React 19 / TS 6 / Node 24.15 проверена.
+- `apps/web/vitest.config.ts` отдельный, без `reactRouter()`; подключены `vanillaExtractPlugin()`,
+  `resolve.tsconfigPaths`, `jsdom` (URL `http://localhost:3000`), `test/setup.ts`, coverage v8
+  без порогов.
+- MSW 3: используется актуальная опция `server.listen({ onUnhandledFrame: "error" })`
+  (в MSW 3 переименована относительно старого `onUnhandledRequest`), хендлеры на wildcard
+  `*/apis/web/v1/...` стабильно матчат относительные запросы в jsdom.
+- `globals: false`, поэтому RTL `cleanup()` вызывается явно в setup; `color.js` глобально
+  замокан из-за canvas/Image в jsdom.
+- `test:coverage` генерирует `apps/web/coverage/`; игнор для него добавляется в T08.
