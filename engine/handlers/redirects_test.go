@@ -88,8 +88,9 @@ func TestMergeTracksHandlerCreatesRedirectWhenRequested(t *testing.T) {
 	require.NoError(t, store.Exec(`INSERT INTO artist_tracks(artist_id, track_id, is_primary) VALUES (1,1,1),(1,2,1)`))
 	require.NoError(t, store.Exec(`INSERT INTO listens(track_id, listened_at, user_id, client) VALUES (1, 1000, 1, '')`))
 
+	cache := newTestCache(t)
 	r := chi.NewRouter()
-	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store))
+	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store, cache))
 
 	req := httptest.NewRequest(http.MethodPost, "/track/1/merge", strings.NewReader(`{"merge_from_id":2,"create_redirect":true}`))
 	req.Header.Set("Content-Type", "application/json")

@@ -748,3 +748,26 @@
   `make check` зелёные, oxlint 42 warnings.
 - Замечание: `logger.New` по-прежнему выставляет `zerolog.TimeFieldFormat` (глобальная
   настройка zerolog) для сохранения формата времени; вне T46.
+
+### T47 — внедрение cache и состояния backfill
+
+- `internal/memkv`: удалены пакетные `Store` и `init()`; `InMemoryStore`/`NewStore`
+  создаются явно. `engine` создаёт `cache := memkv.NewStore(10*time.Minute)` (закрывает
+  через `defer cache.Close()`) и пробрасывает через `bindRoutes` в `StatsHandler`,
+  `NowPlayingHandler`, `LbzSubmitListenHandler` и все мутирующие handler'ы
+  (`PostListens`, delete/merge/purge) — `invalidateStatsCache(cache)` теперь принимает
+  кэш. В `catalog.SubmitListenOpts` добавлен узкий `NowPlayingCache` (Set-интерфейс),
+  nil-safe; handler передаёт общий cache, импортёры не пишут now-playing.
+- `artistCountryBackfillActive`/`ArtistCountryBackfillRunning` удалены; введён
+  `catalog.ArtistCountryBackfillState` (`NewArtistCountryBackfillState`, `Running`),
+  `BackfillArtistCountries` принимает state и выставляет/сбрасывает active через defer;
+  `GetArtistCountryCountsHandler` получает state из composition root.
+- Тесты: изолированные cache в stats/now-playing/LBZ, проверка инвалидации только
+  своего кэша, `now_playing_test.go` в catalog (запись/nil-safe/изоляция), тесты
+  состояния backfill (active во время блокирующего fake MBZ, изоляция, сброс после
+  завершения/ошибки), обновлены все handler/engine тесты. Arch-тесты запрещают
+  package-level `memkv.Store`/`init()` и ссылки на удалённые глобалы.
+  `make check`, `go build ./...`, `go test -race` по затронутым пакетам зелёные;
+  oxlint 42 warnings.
+- Замечание: handler'ы пока принимают конкретный `*memkv.InMemoryStore`; порты и
+  `internal/application` — по плану T48+.

@@ -5,10 +5,11 @@ import (
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func DeleteAlbumHandler(store db.AlbumStore) http.HandlerFunc {
+func DeleteAlbumHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -31,7 +32,7 @@ func DeleteAlbumHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteAlbumHandler: Successfully deleted album with ID %d", albumID)
 		w.WriteHeader(http.StatusNoContent)
 	}

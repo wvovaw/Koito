@@ -30,18 +30,16 @@ func (s nowPlayingTestStore) GetTrack(context.Context, db.GetTrackOpts) (*models
 }
 
 func TestNowPlayingHandler(t *testing.T) {
-	t.Cleanup(func() { memkv.Store.Delete("1") })
-
-	do := func(store db.TrackStore) *httptest.ResponseRecorder {
+	do := func(store db.TrackStore, cache *memkv.InMemoryStore) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/now-playing", nil)
-		handlers.NowPlayingHandler(store).ServeHTTP(rec, req)
+		handlers.NowPlayingHandler(store, cache).ServeHTTP(rec, req)
 		return rec
 	}
 
 	t.Run("idle omits track", func(t *testing.T) {
-		memkv.Store.Delete("1")
-		rec := do(nowPlayingTestStore{err: errors.New("store must not be called")})
+		cache := newTestCache(t)
+		rec := do(nowPlayingTestStore{err: errors.New("store must not be called")}, cache)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
@@ -52,8 +50,9 @@ func TestNowPlayingHandler(t *testing.T) {
 	})
 
 	t.Run("playing includes track", func(t *testing.T) {
-		memkv.Store.Set("1", int32(42))
-		rec := do(nowPlayingTestStore{track: &models.Track{ID: 42, Title: "Test Track"}})
+		cache := newTestCache(t)
+		cache.Set("1", int32(42))
+		rec := do(nowPlayingTestStore{track: &models.Track{ID: 42, Title: "Test Track"}}, cache)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
@@ -66,9 +65,22 @@ func TestNowPlayingHandler(t *testing.T) {
 		require.Equal(t, "Test Track", response.Track.Title)
 	})
 
+	t.Run("caches are isolated", func(t *testing.T) {
+		playing := newTestCache(t)
+		playing.Set("1", int32(42))
+		idle := newTestCache(t)
+
+		rec := do(nowPlayingTestStore{err: errors.New("store must not be called")}, idle)
+		require.Equal(t, http.StatusOK, rec.Code)
+		var payload map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+		require.Equal(t, map[string]any{"currently_playing": false}, payload)
+	})
+
 	t.Run("invalid cached value returns a single JSON error", func(t *testing.T) {
-		memkv.Store.Set("1", "bogus")
-		rec := do(nowPlayingTestStore{err: errors.New("store must not be called")})
+		cache := newTestCache(t)
+		cache.Set("1", "bogus")
+		rec := do(nowPlayingTestStore{err: errors.New("store must not be called")}, cache)
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
@@ -81,8 +93,9 @@ func TestNowPlayingHandler(t *testing.T) {
 	})
 
 	t.Run("store error returns a single JSON error", func(t *testing.T) {
-		memkv.Store.Set("1", int32(42))
-		rec := do(nowPlayingTestStore{err: errors.New("db down")})
+		cache := newTestCache(t)
+		cache.Set("1", int32(42))
+		rec := do(nowPlayingTestStore{err: errors.New("db down")}, cache)
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))

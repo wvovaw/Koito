@@ -6,10 +6,11 @@ import (
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func MergeArtistsHandler(store db.ArtistStore) http.HandlerFunc {
+func MergeArtistsHandler(store db.ArtistStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -45,13 +46,13 @@ func MergeArtistsHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msgf("MergeArtistsHandler: Successfully merged artists from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func MergeAlbumsHandler(store db.AlbumStore) http.HandlerFunc {
+func MergeAlbumsHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -87,7 +88,7 @@ func MergeAlbumsHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msgf("MergeAlbumsHandler: Successfully merged albums from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -101,7 +102,7 @@ type MergeTracksResponse struct {
 	Message            string `json:"message"`
 }
 
-func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
+func MergeTracksHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -137,7 +138,7 @@ func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 
 		if conflicts > 0 {
 			l.Warn().Msgf(

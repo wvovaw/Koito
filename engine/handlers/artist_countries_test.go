@@ -6,16 +6,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
 )
 
@@ -47,9 +51,9 @@ func addCountryArtist(t *testing.T, store *sqlite.Sqlite, id int32, name string,
 	}
 }
 
-func newArtistCountriesRouter(store *sqlite.Sqlite) http.Handler {
+func newArtistCountriesRouter(store *sqlite.Sqlite, backfillState *catalog.ArtistCountryBackfillState) http.Handler {
 	r := chi.NewRouter()
-	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(store))
+	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(store, backfillState))
 	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(store))
 	return r
 }
@@ -70,7 +74,7 @@ func TestGetArtistCountryCountsHandler(t *testing.T) {
 	addCountryArtist(t, store, 6, "Theta", nil, recent3)
 	addCountryArtist(t, store, 7, "No Listens", "GB")
 
-	r := newArtistCountriesRouter(store)
+	r := newArtistCountriesRouter(store, catalog.NewArtistCountryBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -92,7 +96,7 @@ func TestGetArtistCountryCountsHandlerEmpty(t *testing.T) {
 	addCountryArtist(t, store, 1, "Pending", nil)
 	require.NoError(t, store.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 1`, "11111111-1111-1111-1111-111111111111"))
 
-	r := newArtistCountriesRouter(store)
+	r := newArtistCountriesRouter(store, catalog.NewArtistCountryBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -118,7 +122,7 @@ func TestGetArtistCountryCountsHandlerPeriodFilter(t *testing.T) {
 	addCountryArtist(t, store, 2, "Old FR", "FR", old)
 	addCountryArtist(t, store, 3, "Old US", "US", old)
 
-	r := newArtistCountriesRouter(store)
+	r := newArtistCountriesRouter(store, catalog.NewArtistCountryBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries?period=day", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -153,7 +157,7 @@ func TestGetArtistsByCountryHandler(t *testing.T) {
 	addCountryArtist(t, store, 4, "Alpha US", "US", base, base+1, base+2, base+3, base+4)
 	addCountryArtist(t, store, 5, "Gamma", nil, base, base+1, base+2, base+3)
 
-	r := newArtistCountriesRouter(store)
+	r := newArtistCountriesRouter(store, catalog.NewArtistCountryBackfillState())
 	get := func(target string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		rec := httptest.NewRecorder()
@@ -220,4 +224,78 @@ func TestGetArtistsByCountryHandler(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &errResp), bad)
 		require.Equal(t, "invalid country", errResp["error"], bad)
 	}
+}
+
+type blockingHandlerArtistCaller struct {
+	*mbz.MbzMockCaller
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (c *blockingHandlerArtistCaller) GetArtist(ctx context.Context, id uuid.UUID) (*mbz.MusicBrainzArtist, error) {
+	select {
+	case c.entered <- struct{}{}:
+	default:
+	}
+	select {
+	case <-c.release:
+		return &mbz.MusicBrainzArtist{Name: "Pending", Country: "GB"}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestGetArtistCountryCountsHandlerUsesInjectedBackfillState(t *testing.T) {
+	store := newArtistCountriesTestDB(t)
+	addCountryArtist(t, store, 1, "Pending", nil)
+	require.NoError(t, store.Exec(
+		`UPDATE artists SET musicbrainz_id = ? WHERE id = 1`,
+		"11111111-1111-1111-1111-111111111111",
+	))
+
+	state := catalog.NewArtistCountryBackfillState()
+	otherState := catalog.NewArtistCountryBackfillState()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+
+	caller := &blockingHandlerArtistCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{},
+		entered:       make(chan struct{}, 1),
+		release:       release,
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- catalog.BackfillArtistCountries(ctx, store, caller, state)
+	}()
+
+	select {
+	case <-caller.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not start")
+	}
+
+	activeRouter := newArtistCountriesRouter(store, state)
+	idleRouter := newArtistCountriesRouter(store, otherState)
+
+	counts := func(r http.Handler) handlers.ArtistCountriesResponse {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries", nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+		var resp handlers.ArtistCountriesResponse
+		require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
+		return resp
+	}
+
+	require.True(t, counts(activeRouter).BackfillActive)
+	require.False(t, counts(idleRouter).BackfillActive)
+
+	unblock()
+	require.NoError(t, <-done)
+	require.False(t, state.Running())
+	require.False(t, counts(activeRouter).BackfillActive)
 }

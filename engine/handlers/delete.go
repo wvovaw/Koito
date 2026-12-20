@@ -8,13 +8,14 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // DeleteListenHandler deletes a listen addressed by track id and listen timestamp.
 // It is kept for backwards compatibility with older clients and providers;
 // new callers should use DeleteListenByIDHandler instead.
-func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
+func DeleteListenHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -65,13 +66,13 @@ func DeleteListenHandler(store db.ListenStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteListenHandler: Successfully deleted listen record for track ID %d at timestamp %d", trackID, unix)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func DeleteListenByIDHandler(store db.ListenStore) http.HandlerFunc {
+func DeleteListenByIDHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -100,13 +101,13 @@ func DeleteListenByIDHandler(store db.ListenStore) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteListenByIDHandler: Successfully deleted listen record with ID %d", listenID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func PurgeAllDataHandler(store db.DB) http.HandlerFunc {
+func PurgeAllDataHandler(store db.DB, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -119,7 +120,7 @@ func PurgeAllDataHandler(store db.DB) http.HandlerFunc {
 			return
 		}
 
-		invalidateStatsCache()
+		invalidateStatsCache(cache)
 		l.Debug().Msg("PurgeAllDataHandler: Successfully purged all data")
 		w.WriteHeader(http.StatusNoContent)
 	}

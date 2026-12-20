@@ -20,12 +20,6 @@ type InMemoryStore struct {
 	closeOnce         sync.Once
 }
 
-var Store *InMemoryStore
-
-func init() {
-	Store = NewStore(10 * time.Minute)
-}
-
 func NewStore(defaultExpiration time.Duration) *InMemoryStore {
 	s := &InMemoryStore{
 		data:              make(map[string]item),

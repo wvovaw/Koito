@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,7 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/models"
 )
 
 type countingArtistCaller struct {
@@ -175,7 +178,7 @@ func TestBackfillArtistCountries(t *testing.T) {
 	}
 	caller := &countingArtistCaller{MbzMockCaller: mbzc, calls: map[uuid.UUID]int{}}
 
-	err := catalog.BackfillArtistCountries(context.Background(), store, caller)
+	err := catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState())
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, caller.calls[idA])
@@ -215,7 +218,7 @@ func TestBackfillArtistCountries_CanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := catalog.BackfillArtistCountries(ctx, store, caller)
+	err := catalog.BackfillArtistCountries(ctx, store, caller, catalog.NewArtistCountryBackfillState())
 	require.NoError(t, err)
 	assert.Equal(t, 0, caller.calls[id])
 
@@ -245,7 +248,7 @@ func TestBackfillArtistCountries_RetriesAndContinues(t *testing.T) {
 		calls:  map[uuid.UUID]int{},
 	}
 
-	err := catalog.BackfillArtistCountries(context.Background(), store, caller)
+	err := catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState())
 	require.NoError(t, err)
 
 	assert.Equal(t, 3, caller.calls[failID])
@@ -352,7 +355,7 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 				searches: map[string]int{},
 			}
 
-			require.NoError(t, catalog.BackfillArtistCountries(context.Background(), store, caller))
+			require.NoError(t, catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState()))
 			assert.Equal(t, tt.wantSearches, caller.searches["Artist One"])
 
 			country, source := artistCountryByName(t, store, "Artist One")
@@ -383,7 +386,7 @@ func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- catalog.BackfillArtistCountries(ctx, store, caller)
+		done <- catalog.BackfillArtistCountries(ctx, store, caller, catalog.NewArtistCountryBackfillState())
 	}()
 
 	select {
@@ -393,4 +396,88 @@ func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
 		t.Fatal("BackfillArtistCountries did not stop after context cancellation")
 	}
 	assert.Equal(t, 1, caller.calls)
+}
+
+type blockingBackfillCaller struct {
+	*mbz.MbzMockCaller
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (c *blockingBackfillCaller) GetArtist(ctx context.Context, id uuid.UUID) (*mbz.MusicBrainzArtist, error) {
+	select {
+	case c.entered <- struct{}{}:
+	default:
+	}
+	select {
+	case <-c.release:
+		return &mbz.MusicBrainzArtist{Name: "Artist A", Country: "US"}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
+	store := newTestDB()
+	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	require.NoError(t, store.Exec(`INSERT INTO artists (id, musicbrainz_id) VALUES (1, ?)`, id.String()))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist A', 'Testing', true)`))
+
+	state := catalog.NewArtistCountryBackfillState()
+	otherState := catalog.NewArtistCountryBackfillState()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+
+	caller := &blockingBackfillCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{},
+		entered:       make(chan struct{}, 1),
+		release:       release,
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- catalog.BackfillArtistCountries(ctx, store, caller, state)
+	}()
+
+	select {
+	case <-caller.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not reach MusicBrainz call")
+	}
+
+	assert.True(t, state.Running())
+	assert.False(t, otherState.Running(), "state must not be shared globally")
+
+	unblock()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not finish")
+	}
+	assert.False(t, state.Running())
+	assert.False(t, otherState.Running())
+
+	country, source := artistCountryByName(t, store, "Artist A")
+	assert.Equal(t, "US", country.String)
+	assert.Equal(t, "MusicBrainz", source.String)
+}
+
+type failingCountryArtistStore struct {
+	db.ArtistStore
+}
+
+func (failingCountryArtistStore) ArtistsWithoutCountry(context.Context, int32) ([]*models.Artist, error) {
+	return nil, errors.New("database unavailable")
+}
+
+func TestBackfillArtistCountries_StateResetOnError(t *testing.T) {
+	state := catalog.NewArtistCountryBackfillState()
+	err := catalog.BackfillArtistCountries(context.Background(), failingCountryArtistStore{}, &mbz.MbzErrorCaller{}, state)
+	require.Error(t, err)
+	assert.False(t, state.Running())
 }

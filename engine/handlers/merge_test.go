@@ -17,7 +17,6 @@ import (
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
-	"github.com/gabehf/koito/internal/memkv"
 )
 
 type failingMergeArtistStore struct {
@@ -48,6 +47,7 @@ func (s failingMergeTrackStore) MergeTracks(context.Context, int32, int32, bool)
 }
 
 func TestMergeHandlersHideStoreErrors(t *testing.T) {
+	cache := newTestCache(t)
 	secret := errors.New("secret database detail")
 	tests := []struct {
 		name    string
@@ -59,19 +59,19 @@ func TestMergeHandlersHideStoreErrors(t *testing.T) {
 			name:    "artists",
 			route:   "/artist/{id}/merge",
 			target:  "/artist/1/merge",
-			handler: handlers.MergeArtistsHandler(failingMergeArtistStore{err: secret}),
+			handler: handlers.MergeArtistsHandler(failingMergeArtistStore{err: secret}, cache),
 		},
 		{
 			name:    "albums",
 			route:   "/album/{id}/merge",
 			target:  "/album/1/merge",
-			handler: handlers.MergeAlbumsHandler(failingMergeAlbumStore{err: secret}),
+			handler: handlers.MergeAlbumsHandler(failingMergeAlbumStore{err: secret}, cache),
 		},
 		{
 			name:    "tracks",
 			route:   "/track/{id}/merge",
 			target:  "/track/1/merge",
-			handler: handlers.MergeTracksHandler(failingMergeTrackStore{err: secret}),
+			handler: handlers.MergeTracksHandler(failingMergeTrackStore{err: secret}, cache),
 		},
 	}
 	for _, tc := range tests {
@@ -113,10 +113,11 @@ func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 		(2, 1000, 1, ''),
 		(2, 2000, 1, '')`))
 
+	cache := newTestCache(t)
 	r := chi.NewRouter()
-	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store))
+	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store, cache))
 
-	memkv.Store.Set("stats_merge_probe", "stale", time.Minute)
+	cache.Set("stats_merge_probe", "stale", time.Minute)
 
 	req := httptest.NewRequest(http.MethodPost, "/track/1/merge", strings.NewReader(`{"merge_from_id":2}`))
 	rec := httptest.NewRecorder()
@@ -134,7 +135,7 @@ func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 	require.Equal(t, uint32(1), countListens(t, store, "track_id = 2"))
 	require.Equal(t, uint32(3), countListens(t, store, "1 = 1"))
 
-	_, cached := memkv.Store.Get("stats_merge_probe")
+	_, cached := cache.Get("stats_merge_probe")
 	require.False(t, cached, "merge must invalidate cached stats")
 }
 

@@ -14,11 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/memkv"
 )
 
 func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
@@ -27,9 +29,11 @@ func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
 	require.NoError(t, err)
 	t.Cleanup(func() { store.Close(context.Background()) })
 
+	cache := memkv.NewStore(10 * time.Minute)
+	t.Cleanup(cache.Close)
 	ready := &atomic.Bool{}
 	r := chi.NewRouter()
-	bindRoutes(r, ready, store, &mbz.MbzErrorCaller{}, imagecache.New(t.TempDir()), &images.MockFinder{})
+	bindRoutes(r, ready, store, &mbz.MbzErrorCaller{}, imagecache.New(t.TempDir()), &images.MockFinder{}, cache, catalog.NewArtistCountryBackfillState())
 	return r, ready, store
 }
 

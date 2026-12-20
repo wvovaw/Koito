@@ -29,6 +29,7 @@ import (
 	"github.com/gabehf/koito/internal/importer"
 	"github.com/gabehf/koito/internal/logger"
 	mbz "github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -223,6 +224,9 @@ func Run(
 	}
 
 	imageCache := imagecache.New(cfg.ConfigDir())
+	cache := memkv.NewStore(10 * time.Minute)
+	defer cache.Close()
+	backfillState := catalog.NewArtistCountryBackfillState()
 
 	var ready atomic.Bool
 	mux := chi.NewRouter()
@@ -230,7 +234,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider)
+	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider, cache, backfillState)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -275,7 +279,7 @@ func Run(
 	if !cfg.MusicBrainzDisabled() {
 		l.Info().Msg("Engine: Running artist country backfill task")
 		go func() {
-			if err := catalog.BackfillArtistCountries(ctx, store, mbzC); err != nil {
+			if err := catalog.BackfillArtistCountries(ctx, store, mbzC, backfillState); err != nil {
 				l.Err(err).Msg("Engine: Failed to backfill artist countries")
 			}
 		}()

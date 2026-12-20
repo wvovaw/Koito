@@ -28,7 +28,7 @@ func noTimeframeParams(r *http.Request) bool {
 		q.Get("week") == "" && q.Get("from") == "" && q.Get("to") == ""
 }
 
-func GetArtistCountryCountsHandler(store db.ArtistStore) http.HandlerFunc {
+func GetArtistCountryCountsHandler(store db.ArtistStore, backfillState *catalog.ArtistCountryBackfillState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -61,7 +61,7 @@ func GetArtistCountryCountsHandler(store db.ArtistStore) http.HandlerFunc {
 			Countries:          counts,
 			UnknownArtistCount: unknown,
 			PendingArtistCount: pending,
-			BackfillActive:     catalog.ArtistCountryBackfillRunning(),
+			BackfillActive:     backfillState.Running(),
 		})
 	}
 }

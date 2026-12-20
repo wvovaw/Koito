@@ -15,7 +15,7 @@ type NowPlayingResponse struct {
 	Track            *models.Track `json:"track,omitempty"`
 }
 
-func NowPlayingHandler(store db.TrackStore) http.HandlerFunc {
+func NowPlayingHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -23,7 +23,7 @@ func NowPlayingHandler(store db.TrackStore) http.HandlerFunc {
 		l.Debug().Msg("NowPlayingHandler: Got request")
 
 		// Hardcoded user id as 1. Not great but it works until (if) multi-user is supported.
-		trackIdI, ok := memkv.Store.Get("1")
+		trackIdI, ok := cache.Get("1")
 		if !ok {
 			utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: false})
 			return

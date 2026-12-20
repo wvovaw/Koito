@@ -164,7 +164,7 @@
   тесты с mock/fake. depends: T44.
 - [x] **T46** · `M2` · BE — убрать глобальный logger и goose-глобалы, настроить в composition root/
   адаптере; тесты. depends: T44.
-- [ ] **T47** · `M2` · BE — убрать `memkv`-глобал и `artistCountryBackfillActive`, внедрять cache/state
+- [x] **T47** · `M2` · BE — убрать `memkv`-глобал и `artistCountryBackfillActive`, внедрять cache/state
   в сервис; тесты. depends: T44.
 - [ ] **T48** · `M2` · BE — каркас `internal/application` + порты (`Clock`, `TxManager`, репозитории,
   MBZ, ImageProvider, ImageCache) и сборка графа в composition root. depends: T44–T47.

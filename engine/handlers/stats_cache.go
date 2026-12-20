@@ -9,6 +9,6 @@ const statsCacheKeyPrefix = "stats_"
 // invalidateStatsCache drops cached statistics. It must be called after every
 // mutation that can change listen counts, because cached responses live for 30
 // minutes and would otherwise survive the mutation.
-func invalidateStatsCache() {
-	memkv.Store.DeletePrefix(statsCacheKeyPrefix)
+func invalidateStatsCache(cache *memkv.InMemoryStore) {
+	cache.DeletePrefix(statsCacheKeyPrefix)
 }

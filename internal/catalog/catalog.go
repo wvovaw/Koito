@@ -19,7 +19,6 @@ import (
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 )
 
@@ -38,6 +37,11 @@ type SaveListenOpts struct {
 type ArtistMbidMap struct {
 	Artist string
 	Mbid   uuid.UUID
+}
+
+// NowPlayingCache records the track a user is currently playing.
+type NowPlayingCache interface {
+	Set(key string, value interface{}, expiration ...time.Duration)
 }
 
 type SubmitListenOpts struct {
@@ -65,8 +69,21 @@ type SubmitListenOpts struct {
 	UserID           int32
 	Client           string
 	IsNowPlaying     bool
+	NowPlayingCache  NowPlayingCache
 	ArtistSeparators []*regexp.Regexp
 	ImageCache       *imagecache.Cache
+}
+
+func setNowPlaying(opts SubmitListenOpts, trackID int32, duration int32) {
+	if opts.NowPlayingCache == nil {
+		return
+	}
+	key := strconv.Itoa(int(opts.UserID))
+	if duration == 0 {
+		opts.NowPlayingCache.Set(key, trackID)
+	} else {
+		opts.NowPlayingCache.Set(key, trackID, time.Duration(duration)*time.Second)
+	}
 }
 
 const (
@@ -119,11 +136,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 			}
 
 			if opts.IsNowPlaying {
-				if track.Duration == 0 {
-					memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID)
-				} else {
-					memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID, time.Duration(track.Duration)*time.Second)
-				}
+				setNowPlaying(opts, track.ID, track.Duration)
 			}
 
 			if opts.SkipSaveListen {
@@ -239,11 +252,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 	}
 
 	if opts.IsNowPlaying {
-		if track.Duration == 0 {
-			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID)
-		} else {
-			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID, time.Duration(track.Duration)*time.Second)
-		}
+		setNowPlaying(opts, track.ID, track.Duration)
 	}
 
 	if opts.SkipSaveListen {

@@ -31,7 +31,7 @@ type statsStore interface {
 	db.ArtistStore
 }
 
-func StatsHandler(store statsStore) http.HandlerFunc {
+func StatsHandler(store statsStore, cache *memkv.InMemoryStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -43,7 +43,7 @@ func StatsHandler(store statsStore) http.HandlerFunc {
 
 		cacheKeyString := fmt.Sprintf("%s%s_%s", statsCacheKeyPrefix, r.URL.Query().Encode(), tf.Timezone.String())
 
-		if cachedStatsI, ok := memkv.Store.Get(cacheKeyString); ok {
+		if cachedStatsI, ok := cache.Get(cacheKeyString); ok {
 			if cachedStats, ok := cachedStatsI.(*StatsResponse); ok {
 				l.Debug().Msg("StatsHandler: got stats from cache")
 				utils.WriteJSON(w, http.StatusOK, cachedStats)
@@ -120,6 +120,6 @@ func StatsHandler(store statsStore) http.HandlerFunc {
 		utils.WriteJSON(w, http.StatusOK, resp)
 
 		// save to cache for 30 minutes
-		memkv.Store.Set(cacheKeyString, resp, 30*time.Minute)
+		cache.Set(cacheKeyString, resp, 30*time.Minute)
 	}
 }

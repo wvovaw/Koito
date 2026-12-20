@@ -20,22 +20,35 @@ const artistCountryMaxAttempts = 3
 
 const artistCountryMinListensForSearch = 5
 
-var artistCountryBackfillActive atomic.Bool
+// ArtistCountryBackfillState tracks whether a backfill is currently running.
+type ArtistCountryBackfillState struct {
+	active atomic.Bool
+}
 
-// ArtistCountryBackfillRunning сообщает, идёт ли сейчас дозаправка стран.
+func NewArtistCountryBackfillState() *ArtistCountryBackfillState {
+	return &ArtistCountryBackfillState{}
+}
+
+// Running сообщает, идёт ли сейчас дозаправка стран.
 // Пока она идёт, у части артистов страна ещё не определена, и клиент показывает
 // прогресс вместо того, чтобы выдавать их за артистов без страны.
-func ArtistCountryBackfillRunning() bool {
-	return artistCountryBackfillActive.Load()
+func (s *ArtistCountryBackfillState) Running() bool {
+	return s != nil && s.active.Load()
+}
+
+func (s *ArtistCountryBackfillState) setActive(active bool) {
+	if s != nil {
+		s.active.Store(active)
+	}
 }
 
 // BackfillArtistCountries определяет страну для артистов с MusicBrainz ID и
 // для артистов без ID с достаточным числом прослушиваний, у которых страна
 // ещё не определялась (country_source IS NULL).
 // Вызывается один раз при старте.
-func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCaller mbz.MusicBrainzCaller) error {
-	artistCountryBackfillActive.Store(true)
-	defer artistCountryBackfillActive.Store(false)
+func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCaller mbz.MusicBrainzCaller, state *ArtistCountryBackfillState) error {
+	state.setActive(true)
+	defer state.setActive(false)
 
 	l := logger.FromContext(ctx)
 	l.Info().Msg("BackfillArtistCountries: Starting backfill of artist countries from MusicBrainz")
