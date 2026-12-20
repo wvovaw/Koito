@@ -11,3 +11,11 @@ func SetCookieSecureMode(mode CookieSecureSetting) {
 	defer lock.Unlock()
 	globalConfig.cookieSecureMode = mode
 }
+
+func SetLbzRelay(enabled bool, relayURL, token string) {
+	lock.Lock()
+	defer lock.Unlock()
+	globalConfig.lbzRelayEnabled = enabled
+	globalConfig.lbzRelayUrl = relayURL
+	globalConfig.lbzRelayToken = token
+}

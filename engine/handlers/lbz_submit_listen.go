@@ -73,10 +73,13 @@ type LbzAdditionalInfo struct {
 }
 
 const (
-	maxListensPerRequest = 1000
+	maxListensPerRequest   = 1000
+	maxConcurrentLbzRelays = 4
 )
 
 var sfGroup singleflight.Group
+
+var lbzRelaySem = make(chan struct{}, maxConcurrentLbzRelays)
 
 type submitListenHandlerStore interface {
 	db.ArtistStore
@@ -84,6 +87,29 @@ type submitListenHandlerStore interface {
 	db.TrackStore
 	db.TrackRedirectStore
 	db.ListenStore
+}
+
+func validateLbzRequest(req *LbzSubmitListenRequest) string {
+	switch req.ListenType {
+	case ListenTypeSingle, ListenTypePlayingNow, ListenTypeImport:
+	default:
+		req.ListenType = ListenTypeSingle
+	}
+	if len(req.Payload) < 1 {
+		return "payload is nil"
+	}
+	if len(req.Payload) > maxListensPerRequest {
+		return "payload exceeds max listens per request"
+	}
+	if len(req.Payload) != 1 && req.ListenType != ListenTypeImport {
+		return "payload must only contain one listen for non-import requests"
+	}
+	for _, payload := range req.Payload {
+		if payload.TrackMeta.ArtistName == "" || payload.TrackMeta.TrackName == "" {
+			return "Artist name or track name are missing"
+		}
+	}
+	return ""
 }
 
 func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller) func(w http.ResponseWriter, r *http.Request) {
@@ -98,10 +124,6 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			l.Err(err).Msg("LbzSubmitListenHandler: Failed to read request body")
 			utils.WriteError(w, "failed to read request body", http.StatusBadRequest)
 			return
-		}
-
-		if cfg.LbzRelayEnabled() {
-			go doLbzRelay(requestBytes, l)
 		}
 
 		if err := json.NewDecoder(bytes.NewBuffer(requestBytes)).Decode(&req); err != nil {
@@ -119,36 +141,13 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 
 		l.Info().Any("request_body", req).Msg("LbzSubmitListenHandler: Parsed request body")
 
-		if len(req.Payload) < 1 {
-			l.Debug().Msg("LbzSubmitListenHandler: Payload is empty")
-			utils.WriteError(w, "payload is nil", http.StatusBadRequest)
-			return
-		}
-
-		if len(req.Payload) > maxListensPerRequest {
-			l.Debug().Msgf("LbzSubmitListenHandler: Payload exceeds max listens per request (%d > %d)", len(req.Payload), maxListensPerRequest)
-			utils.WriteError(w, "payload exceeds max listens per request", http.StatusBadRequest)
-			return
-		}
-
-		if len(req.Payload) != 1 && req.ListenType != "import" {
-			l.Debug().Msg("LbzSubmitListenHandler: Payload must only contain one listen for non-import requests")
-			utils.WriteError(w, "payload must only contain one listen for non-import requests", http.StatusBadRequest)
+		if msg := validateLbzRequest(&req); msg != "" {
+			l.Debug().Str("error", msg).Msg("LbzSubmitListenHandler: Invalid request")
+			utils.WriteError(w, msg, http.StatusBadRequest)
 			return
 		}
 
 		for _, payload := range req.Payload {
-			if payload.TrackMeta.ArtistName == "" || payload.TrackMeta.TrackName == "" {
-				l.Debug().Msg("LbzSubmitListenHandler: Artist name or track name are missing")
-				utils.WriteError(w, "Artist name or track name are missing", http.StatusBadRequest)
-				return
-			}
-
-			if req.ListenType != ListenTypePlayingNow && req.ListenType != ListenTypeSingle && req.ListenType != ListenTypeImport {
-				l.Debug().Msg("LbzSubmitListenHandler: No listen type provided, assuming 'single'")
-				req.ListenType = "single"
-			}
-
 			artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
 			if err != nil {
 				l.Debug().AnErr("error", err).Msg("LbzSubmitListenHandler: Failed to parse one or more UUIDs")
@@ -249,10 +248,26 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		if req.ListenType != ListenTypePlayingNow {
 			invalidateStatsCache()
 		}
+		startLbzRelay(requestBytes, l)
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
 		w.WriteHeader(http.StatusOK)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{\"status\": \"ok\"}"))
+	}
+}
+
+func startLbzRelay(requestBytes []byte, l *zerolog.Logger) {
+	if !cfg.LbzRelayEnabled() {
+		return
+	}
+	select {
+	case lbzRelaySem <- struct{}{}:
+		go func() {
+			defer func() { <-lbzRelaySem }()
+			doLbzRelay(requestBytes, l)
+		}()
+	default:
+		l.Warn().Msg("LbzSubmitListenHandler: Relay concurrency limit reached; skipping relay")
 	}
 }
 

@@ -1,0 +1,438 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/engine/middleware"
+	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/memkv"
+	"github.com/gabehf/koito/internal/models"
+)
+
+type relayRecorder struct {
+	server *httptest.Server
+	count  atomic.Int32
+	mu     sync.Mutex
+	auth   string
+	path   string
+	body   []byte
+}
+
+func newRelayRecorder(t *testing.T) *relayRecorder {
+	t.Helper()
+	r := &relayRecorder{}
+	r.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, _ := io.ReadAll(req.Body)
+		r.mu.Lock()
+		r.auth = req.Header.Get("Authorization")
+		r.path = req.URL.Path
+		r.body = body
+		r.mu.Unlock()
+		r.count.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(r.server.Close)
+	return r
+}
+
+func useLbzRelay(t *testing.T, enabled bool, relayURL, token string) {
+	t.Helper()
+	prevEnabled, prevURL, prevToken := cfg.LbzRelayEnabled(), cfg.LbzRelayUrl(), cfg.LbzRelayToken()
+	cfg.SetLbzRelay(enabled, relayURL, token)
+	t.Cleanup(func() { cfg.SetLbzRelay(prevEnabled, prevURL, prevToken) })
+}
+
+func newLbzTestStore(t *testing.T) (*sqlite.Sqlite, *models.User) {
+	t.Helper()
+	store, err := sqlite.NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(context.Background()) })
+	user, err := store.SaveUser(context.Background(), db.SaveUserOpts{
+		Username: "lbz-test",
+		Password: "password123",
+	})
+	require.NoError(t, err)
+	return store, user
+}
+
+func lbzPayload(artist, track string) LbzSubmitListenPayload {
+	return LbzSubmitListenPayload{
+		TrackMeta: LbzTrackMeta{ArtistName: artist, TrackName: track},
+	}
+}
+
+func lbzBody(t *testing.T, req LbzSubmitListenRequest) string {
+	t.Helper()
+	b, err := json.Marshal(req)
+	require.NoError(t, err)
+	return string(b)
+}
+
+func doLbzSubmitRequest(h func(http.ResponseWriter, *http.Request), body string, user *models.User) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/apis/listenbrainz/1/submit-listens", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if user != nil {
+		req = req.WithContext(context.WithValue(req.Context(), middleware.UserContextKey, user))
+	}
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	return rec
+}
+
+func requireNoLbzData(t *testing.T, store *sqlite.Sqlite) {
+	t.Helper()
+	for _, table := range []string{"listens", "tracks", "releases", "artists"} {
+		count, err := store.Count("SELECT COUNT(*) FROM " + table)
+		require.NoError(t, err)
+		require.Zero(t, count, "table %s should be empty", table)
+	}
+}
+
+type failingLbzSubmitStore struct {
+	*sqlite.Sqlite
+	err error
+}
+
+func (s failingLbzSubmitStore) SaveListen(context.Context, db.SaveListenOpts) error {
+	return s.err
+}
+
+func TestLbzSubmitListenUnauthorized(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	store, _ := newLbzTestStore(t)
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	body := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypeSingle,
+		Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+	})
+
+	rec := doLbzSubmitRequest(h, body, nil)
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	requireNoLbzData(t, store)
+	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+}
+
+func TestLbzSubmitListenValidation(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	valid := lbzPayload("Artist", "Track")
+	tooMany := make([]LbzSubmitListenPayload, maxListensPerRequest+1)
+	for i := range tooMany {
+		tooMany[i] = lbzPayload("Artist", "Track")
+	}
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "invalid json", body: `{"listen_type":`},
+		{name: "empty body", body: ""},
+		{name: "missing payload", body: "{}"},
+		{name: "empty payload", body: `{"listen_type":"single","payload":[]}`},
+		{
+			name: "too many payloads",
+			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypeImport, Payload: tooMany}),
+		},
+		{
+			name: "single with two payloads",
+			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypeSingle, Payload: []LbzSubmitListenPayload{valid, valid}}),
+		},
+		{
+			name: "playing_now with two payloads",
+			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypePlayingNow, Payload: []LbzSubmitListenPayload{valid, valid}}),
+		},
+		{
+			name: "missing listen type with two payloads",
+			body: lbzBody(t, LbzSubmitListenRequest{Payload: []LbzSubmitListenPayload{valid, valid}}),
+		},
+		{
+			name: "unknown listen type with two payloads",
+			body: lbzBody(t, LbzSubmitListenRequest{ListenType: "bogus", Payload: []LbzSubmitListenPayload{valid, valid}}),
+		},
+		{
+			name: "missing artist name",
+			body: lbzBody(t, LbzSubmitListenRequest{
+				ListenType: ListenTypeSingle,
+				Payload:    []LbzSubmitListenPayload{{TrackMeta: LbzTrackMeta{TrackName: "Track"}}},
+			}),
+		},
+		{
+			name: "missing track name",
+			body: lbzBody(t, LbzSubmitListenRequest{
+				ListenType: ListenTypeSingle,
+				Payload:    []LbzSubmitListenPayload{{TrackMeta: LbzTrackMeta{ArtistName: "Artist"}}},
+			}),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, user := newLbzTestStore(t)
+			h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+
+			rec := doLbzSubmitRequest(h, tc.body, user)
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			requireNoLbzData(t, store)
+		})
+	}
+	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+}
+
+func TestLbzSubmitListenPartialBatchNotSaved(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	store, user := newLbzTestStore(t)
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	body := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypeImport,
+		Payload: []LbzSubmitListenPayload{
+			lbzPayload("First Artist", "First Track"),
+			{TrackMeta: LbzTrackMeta{ArtistName: "Second Artist"}},
+		},
+	})
+
+	rec := doLbzSubmitRequest(h, body, user)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	requireNoLbzData(t, store)
+	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+}
+
+func TestLbzSubmitListenDefaultsToSingle(t *testing.T) {
+	useLbzRelay(t, false, "", "")
+
+	cases := []struct {
+		name       string
+		listenType LbzListenType
+	}{
+		{name: "missing listen type", listenType: ""},
+		{name: "unknown listen type", listenType: "bogus"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, user := newLbzTestStore(t)
+			h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+			body := lbzBody(t, LbzSubmitListenRequest{
+				ListenType: tc.listenType,
+				Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+			})
+
+			rec := doLbzSubmitRequest(h, body, user)
+			require.Equal(t, http.StatusOK, rec.Code)
+			count, err := store.Count("SELECT COUNT(*) FROM listens")
+			require.NoError(t, err)
+			require.Equal(t, 1, count)
+		})
+	}
+}
+
+func TestLbzSubmitListenIgnoresInvalidUUIDs(t *testing.T) {
+	useLbzRelay(t, false, "", "")
+
+	store, user := newLbzTestStore(t)
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	body := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypeSingle,
+		Payload: []LbzSubmitListenPayload{{
+			TrackMeta: LbzTrackMeta{
+				ArtistName: "Artist",
+				TrackName:  "Track",
+				AdditionalInfo: LbzAdditionalInfo{
+					ArtistMBIDs:      []string{"not-a-uuid"},
+					RecordingMBID:    "not-a-uuid",
+					ReleaseMBID:      "not-a-uuid",
+					ReleaseGroupMBID: "not-a-uuid",
+				},
+			},
+		}},
+	})
+
+	rec := doLbzSubmitRequest(h, body, user)
+	require.Equal(t, http.StatusOK, rec.Code)
+	count, err := store.Count("SELECT COUNT(*) FROM listens")
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+}
+
+func TestLbzSubmitListenDoesNotRelayErrors(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	validBody := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypeSingle,
+		Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+	})
+
+	t.Run("invalid json", func(t *testing.T) {
+		store, user := newLbzTestStore(t)
+		h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+		rec := doLbzSubmitRequest(h, `{"listen_type":`, user)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		requireNoLbzData(t, store)
+	})
+
+	t.Run("validation error", func(t *testing.T) {
+		store, user := newLbzTestStore(t)
+		h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+		rec := doLbzSubmitRequest(h, `{"listen_type":"single","payload":[]}`, user)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		requireNoLbzData(t, store)
+	})
+
+	t.Run("partial batch", func(t *testing.T) {
+		store, user := newLbzTestStore(t)
+		h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+		body := lbzBody(t, LbzSubmitListenRequest{
+			ListenType: ListenTypeImport,
+			Payload: []LbzSubmitListenPayload{
+				lbzPayload("First Artist", "First Track"),
+				{TrackMeta: LbzTrackMeta{ArtistName: "Second Artist"}},
+			},
+		})
+		rec := doLbzSubmitRequest(h, body, user)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		requireNoLbzData(t, store)
+	})
+
+	t.Run("submit error", func(t *testing.T) {
+		store, user := newLbzTestStore(t)
+		failing := &failingLbzSubmitStore{Sqlite: store, err: errors.New("save failed")}
+		h := LbzSubmitListenHandler(failing, &mbz.MbzMockCaller{})
+		rec := doLbzSubmitRequest(h, validBody, user)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+
+	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
+}
+
+func TestLbzSubmitListenRelaysSuccessfulSubmission(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	store, user := newLbzTestStore(t)
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	body := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypeSingle,
+		Payload:    []LbzSubmitListenPayload{lbzPayload("Relay Artist", "Relay Track")},
+	})
+
+	rec := doLbzSubmitRequest(h, body, user)
+	require.Equal(t, http.StatusOK, rec.Code)
+	count, err := store.Count("SELECT COUNT(*) FROM listens")
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+
+	require.Eventually(t, func() bool { return relay.count.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
+	relay.mu.Lock()
+	gotAuth, gotPath, gotBody := relay.auth, relay.path, string(relay.body)
+	relay.mu.Unlock()
+	require.Equal(t, "Token relay-token", gotAuth)
+	require.Equal(t, "/submit-listens", gotPath)
+	require.Equal(t, body, gotBody)
+	require.Eventually(t, func() bool { return len(lbzRelaySem) == 0 }, 2*time.Second, time.Millisecond)
+}
+
+func TestLbzSubmitListenRelaysPlayingNow(t *testing.T) {
+	relay := newRelayRecorder(t)
+	useLbzRelay(t, true, relay.server.URL, "relay-token")
+
+	store, user := newLbzTestStore(t)
+	t.Cleanup(func() { memkv.Store.Delete(strconv.Itoa(int(user.ID))) })
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	body := lbzBody(t, LbzSubmitListenRequest{
+		ListenType: ListenTypePlayingNow,
+		Payload:    []LbzSubmitListenPayload{lbzPayload("Now Artist", "Now Track")},
+	})
+
+	rec := doLbzSubmitRequest(h, body, user)
+	require.Equal(t, http.StatusOK, rec.Code)
+	count, err := store.Count("SELECT COUNT(*) FROM listens")
+	require.NoError(t, err)
+	require.Zero(t, count)
+
+	require.Eventually(t, func() bool { return relay.count.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return len(lbzRelaySem) == 0 }, 2*time.Second, time.Millisecond)
+}
+
+func TestLbzSubmitListenLimitsConcurrentRelays(t *testing.T) {
+	require.Eventually(t, func() bool { return len(lbzRelaySem) == 0 }, 2*time.Second, time.Millisecond)
+
+	entered := make(chan struct{}, maxConcurrentLbzRelays+4)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+
+	var total, active, maxActive atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		total.Add(1)
+		cur := active.Add(1)
+		for {
+			prev := maxActive.Load()
+			if cur <= prev || maxActive.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		entered <- struct{}{}
+		<-release
+		active.Add(-1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(func() {
+		unblock()
+		srv.Close()
+	})
+	useLbzRelay(t, true, srv.URL, "relay-token")
+
+	store, user := newLbzTestStore(t)
+	h := LbzSubmitListenHandler(store, &mbz.MbzMockCaller{})
+	send := func(i int) {
+		body := lbzBody(t, LbzSubmitListenRequest{
+			ListenType: ListenTypeSingle,
+			Payload:    []LbzSubmitListenPayload{lbzPayload(fmt.Sprintf("Artist %d", i), fmt.Sprintf("Track %d", i))},
+		})
+		rec := doLbzSubmitRequest(h, body, user)
+		require.Equal(t, http.StatusOK, rec.Code)
+	}
+
+	for i := 0; i < maxConcurrentLbzRelays; i++ {
+		send(i)
+	}
+	for i := 0; i < maxConcurrentLbzRelays; i++ {
+		select {
+		case <-entered:
+		case <-time.After(2 * time.Second):
+			t.Fatalf("relay request %d did not reach server", i+1)
+		}
+	}
+
+	for i := 0; i < 2; i++ {
+		send(maxConcurrentLbzRelays + i)
+	}
+	require.Never(t, func() bool { return total.Load() > maxConcurrentLbzRelays }, 100*time.Millisecond, 5*time.Millisecond)
+	require.EqualValues(t, maxConcurrentLbzRelays, total.Load())
+	require.LessOrEqual(t, maxActive.Load(), int32(maxConcurrentLbzRelays))
+
+	unblock()
+	require.Eventually(t, func() bool { return len(lbzRelaySem) == 0 }, 2*time.Second, time.Millisecond)
+	require.EqualValues(t, maxConcurrentLbzRelays, total.Load())
+}
