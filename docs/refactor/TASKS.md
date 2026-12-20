@@ -96,7 +96,7 @@
 - [x] **T20** · `M1` · BE — SQLite deadlock/rows: `UpdateTrack` без вызовов пула внутри tx,
   закрыть `rows`/проверить `rows.Err` в `GetUserUploadedImageIDs`; тесты на `MaxOpenConns(1)`.
   depends: T01.
-- [ ] **T21** · `M1` · BE — атомарные `SaveAlbum`/`SaveArtist`/`SaveTrack` + алиасы в одной транзакции;
+- [x] **T21** · `M1` · BE — атомарные `SaveAlbum`/`SaveArtist`/`SaveTrack` + алиасы в одной транзакции;
   тесты отката. depends: T01.
 - [ ] **T22** · `M1` · BE — изображения/провайдеры: `http.Client{Timeout}`, `io.LimitReader`, закрытие
   `Body` на всех ветках, проверки `resp != nil`/`err`/длины слайсов, `return` после non-2xx; тесты httptest.

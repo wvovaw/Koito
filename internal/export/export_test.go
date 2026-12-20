@@ -271,6 +271,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 		ArtistIDs:      []int32{artist.ID},
 		RecordingMbzID: trackMBID,
 		Duration:       180,
+		Aliases:        []string{"Track Alias"},
 	})
 	require.NoError(t, err)
 	require.NoError(t, source.SaveListen(ctx, db.SaveListenOpts{
@@ -319,6 +320,24 @@ func TestExportImportRoundTrip(t *testing.T) {
 	assert.Equal(t, "Track One", gotTrack.Title)
 	assert.Equal(t, int32(180), gotTrack.Duration)
 	assert.Equal(t, gotAlbum.ID, gotTrack.AlbumID)
+
+	gotTrackAliases, err := target.GetAllTrackAliases(ctx, gotTrack.ID)
+	require.NoError(t, err)
+	importedAlias, canonicalAlias := false, false
+	for _, a := range gotTrackAliases {
+		switch a.Alias {
+		case "Track Alias":
+			importedAlias = true
+			assert.Equal(t, "Import", a.Source)
+			assert.False(t, a.Primary)
+		case "Track One":
+			canonicalAlias = true
+			assert.Equal(t, "Canonical", a.Source)
+			assert.True(t, a.Primary)
+		}
+	}
+	assert.True(t, importedAlias, "imported track alias must be stored")
+	assert.True(t, canonicalAlias, "canonical track alias must be stored")
 
 	listens, err := target.GetListensPaginated(ctx, db.GetItemsOpts{
 		Limit:     10,

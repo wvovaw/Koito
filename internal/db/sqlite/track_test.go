@@ -91,3 +91,107 @@ func TestUpdateTrackMissingTrack(t *testing.T) {
 	})
 	require.ErrorIs(t, err, db.ErrNotFound)
 }
+
+func TestSaveTrackWithAliases(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist"})
+	require.NoError(t, err)
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+		Title:     "Album",
+		ArtistIDs: []int32{artist.ID},
+	})
+	require.NoError(t, err)
+
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:       "Track",
+		AlbumID:     album.ID,
+		ArtistIDs:   []int32{artist.ID},
+		Duration:    123,
+		Aliases:     []string{"Track Alias", " Track Alias Two ", "Track Alias", "Track"},
+		AliasSource: "Import",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Track", track.Title)
+
+	aliases, err := s.GetAllTrackAliases(ctx, track.ID)
+	require.NoError(t, err)
+	require.Len(t, aliases, 3)
+	byName := aliasMap(aliases)
+	assert.Equal(t, "Canonical", byName["Track"].Source)
+	assert.True(t, byName["Track"].Primary)
+	assert.Equal(t, "Import", byName["Track Alias"].Source)
+	assert.False(t, byName["Track Alias"].Primary)
+	assert.Equal(t, "Import", byName["Track Alias Two"].Source)
+	assert.False(t, byName["Track Alias Two"].Primary)
+
+	defaultTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Default Track",
+		AlbumID:   album.ID,
+		ArtistIDs: []int32{artist.ID},
+		Aliases:   []string{"Default Alias"},
+	})
+	require.NoError(t, err)
+	aliases, err = s.GetAllTrackAliases(ctx, defaultTrack.ID)
+	require.NoError(t, err)
+	require.Len(t, aliases, 2)
+	assert.Equal(t, "MusicBrainz", aliasMap(aliases)["Default Alias"].Source)
+
+	require.NoError(t, s.SaveTrackAliases(ctx, track.ID, []string{"Manual Track Alias", "Track Alias"}, "Manual"))
+	aliases, err = s.GetAllTrackAliases(ctx, track.ID)
+	require.NoError(t, err)
+	require.Len(t, aliases, 4)
+	assert.Equal(t, "Manual", aliasMap(aliases)["Manual Track Alias"].Source)
+}
+
+func TestSaveTrackAliasFailureRollsBack(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	artistOne, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist One"})
+	require.NoError(t, err)
+	artistTwo, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist Two"})
+	require.NoError(t, err)
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+		Title:     "Album",
+		ArtistIDs: []int32{artistOne.ID},
+	})
+	require.NoError(t, err)
+
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Broken",
+		AlbumID:   album.ID,
+		ArtistIDs: []int32{artistOne.ID, artistTwo.ID},
+		Aliases:   []string{"Valid", "   "},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "blank")
+	assert.Nil(t, track)
+
+	for _, query := range []string{
+		`SELECT COUNT(*) FROM tracks`,
+		`SELECT COUNT(*) FROM track_aliases`,
+		`SELECT COUNT(*) FROM artist_tracks`,
+	} {
+		count, err := s.Count(query)
+		require.NoError(t, err)
+		assert.Zero(t, count, query)
+	}
+
+	var count int
+	require.NoError(t, s.QueryRow(
+		`SELECT COUNT(*) FROM artist_releases WHERE release_id = ? AND artist_id = ?`,
+		album.ID, artistTwo.ID).Scan(&count))
+	assert.Zero(t, count)
+	require.NoError(t, s.QueryRow(
+		`SELECT COUNT(*) FROM artist_releases WHERE release_id = ? AND artist_id = ?`,
+		album.ID, artistOne.ID).Scan(&count))
+	assert.Equal(t, 1, count)
+}

@@ -38,6 +38,8 @@ type SaveTrackOpts struct {
 	ArtistIDs      []int32
 	RecordingMbzID uuid.UUID
 	Duration       int32
+	Aliases        []string
+	AliasSource    string
 }
 
 type SaveAlbumOpts struct {

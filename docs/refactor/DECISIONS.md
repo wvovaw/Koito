@@ -313,3 +313,17 @@
   `GetUserUploadedImageIDs` с artist/release upload, пустым результатом, отменённым контекстом
   и невалидным UUID. `go test -timeout 60s ./internal/db/sqlite/...` и полный `go test ./...`
   зелёные.
+
+### T21 — атомарные SaveArtist/SaveAlbum/SaveTrack с алиасами
+
+- `SaveArtist`/`SaveAlbum` сохраняют дополнительные `opts.Aliases` (`source="MusicBrainz"`,
+  `is_primary=0`) в той же транзакции до `Commit`; пост-commit вызовы `Save*Aliases` удалены.
+  `SaveTrackOpts` получил `Aliases []string` и `AliasSource string` (по умолчанию `"MusicBrainz"`);
+  canonical alias (`"Canonical"`, primary) и дополнительные алиасы пишутся в одной tx.
+- Импортёр `koito.go` передаёт алиасы трека в `SaveTrackOpts` с `AliasSource: "Import"` вместо
+  отдельного `SaveTrackAliases` после создания.
+- Добавлен helper `insertAliasesTx` (trim, `utils.Unique`, ошибка на пустой алиас,
+  `INSERT OR IGNORE`, только `tx`); публичные `Save*Aliases` используют его с прежним поведением.
+- Тесты `artist_test.go`/`album_test.go`/`track_test.go` и round-trip export проверяют успешное
+  сохранение canonical/доп. алиасов (source/is_primary/trim/dedupe) и откат при пустом алиасе:
+  не остаётся ни сущности, ни алиасов, ни связей. Deadlock на `MaxOpenConns(1)` не возникает.

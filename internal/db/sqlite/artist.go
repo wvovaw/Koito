@@ -147,6 +147,12 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 		return nil, fmt.Errorf("SaveArtist: canonical alias: %w", err)
 	}
 
+	if len(opts.Aliases) > 0 {
+		if err := insertAliasesTx(ctx, tx, "artist_aliases", "artist_id", id, opts.Aliases, "MusicBrainz"); err != nil {
+			return nil, fmt.Errorf("SaveArtist: aliases: %w", err)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("SaveArtist: commit: %w", err)
 	}
@@ -162,9 +168,6 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 	}
 
 	if len(opts.Aliases) > 0 {
-		if err := s.SaveArtistAliases(ctx, id, opts.Aliases, "MusicBrainz"); err != nil {
-			return nil, fmt.Errorf("SaveArtist: SaveArtistAliases: %w", err)
-		}
 		artist.Aliases = opts.Aliases
 	}
 	return artist, nil
@@ -193,17 +196,8 @@ func (s *Sqlite) SaveArtistAliases(ctx context.Context, id int32, aliases []stri
 	}
 	_ = rows.Close()
 
-	utils.Unique(&aliases)
-	for _, alias := range aliases {
-		alias = strings.TrimSpace(alias)
-		if alias == "" {
-			return errors.New("SaveArtistAliases: aliases cannot be blank")
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (?,?,?,0)`,
-			id, alias, source); err != nil {
-			return fmt.Errorf("SaveArtistAliases: insert: %w", err)
-		}
+	if err := insertAliasesTx(ctx, tx, "artist_aliases", "artist_id", id, aliases, source); err != nil {
+		return fmt.Errorf("SaveArtistAliases: %w", err)
 	}
 	return tx.Commit()
 }

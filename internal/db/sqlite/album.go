@@ -13,7 +13,6 @@ import (
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/gabehf/koito/internal/utils"
 )
 
 func (s *Sqlite) GetAlbum(ctx context.Context, opts db.GetAlbumOpts) (*models.Album, error) {
@@ -209,14 +208,14 @@ func (s *Sqlite) SaveAlbum(ctx context.Context, opts db.SaveAlbumOpts) (*models.
 		return nil, fmt.Errorf("SaveAlbum: canonical alias: %w", err)
 	}
 
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("SaveAlbum: commit: %w", err)
-	}
-
 	if len(opts.Aliases) > 0 {
-		if err := s.SaveAlbumAliases(ctx, id, opts.Aliases, "MusicBrainz"); err != nil {
+		if err := insertAliasesTx(ctx, tx, "release_aliases", "release_id", id, opts.Aliases, "MusicBrainz"); err != nil {
 			return nil, fmt.Errorf("SaveAlbum: aliases: %w", err)
 		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("SaveAlbum: commit: %w", err)
 	}
 
 	ret := &models.Album{
@@ -258,17 +257,8 @@ func (s *Sqlite) SaveAlbumAliases(ctx context.Context, id int32, aliases []strin
 	}
 	_ = rows.Close()
 
-	utils.Unique(&aliases)
-	for _, alias := range aliases {
-		alias = strings.TrimSpace(alias)
-		if alias == "" {
-			return errors.New("SaveAlbumAliases: aliases cannot be blank")
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO release_aliases (release_id, alias, source, is_primary) VALUES (?,?,?,0)`,
-			id, alias, source); err != nil {
-			return fmt.Errorf("SaveAlbumAliases: insert: %w", err)
-		}
+	if err := insertAliasesTx(ctx, tx, "release_aliases", "release_id", id, aliases, source); err != nil {
+		return fmt.Errorf("SaveAlbumAliases: %w", err)
 	}
 	return tx.Commit()
 }

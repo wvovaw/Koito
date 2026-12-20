@@ -141,12 +141,9 @@ func ImportKoitoFile(ctx context.Context, store importStore, filename string) er
 				Duration:       int32(data.Listens[i].Track.Duration),
 				ArtistIDs:      artistIds,
 				AlbumID:        albumId,
+				Aliases:        utils.FlattenAliases(data.Listens[i].Track.Aliases),
+				AliasSource:    "Import",
 			})
-			if err != nil {
-				return fmt.Errorf("ImportKoitoFile: %w", err)
-			}
-			// save track aliases
-			err = store.SaveTrackAliases(ctx, track.ID, utils.FlattenAliases(data.Listens[i].Track.Aliases), "Import")
 			if err != nil {
 				return fmt.Errorf("ImportKoitoFile: %w", err)
 			}

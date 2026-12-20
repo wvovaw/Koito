@@ -13,7 +13,6 @@ import (
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/gabehf/koito/internal/utils"
 )
 
 func (s *Sqlite) GetTrack(ctx context.Context, opts db.GetTrackOpts) (*models.Track, error) {
@@ -178,6 +177,16 @@ func (s *Sqlite) SaveTrack(ctx context.Context, opts db.SaveTrackOpts) (*models.
 		return nil, fmt.Errorf("SaveTrack: canonical alias: %w", err)
 	}
 
+	source := opts.AliasSource
+	if source == "" {
+		source = "MusicBrainz"
+	}
+	if len(opts.Aliases) > 0 {
+		if err := insertAliasesTx(ctx, tx, "track_aliases", "track_id", id, opts.Aliases, source); err != nil {
+			return nil, fmt.Errorf("SaveTrack: aliases: %w", err)
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("SaveTrack: commit: %w", err)
 	}
@@ -218,17 +227,8 @@ func (s *Sqlite) SaveTrackAliases(ctx context.Context, id int32, aliases []strin
 	}
 	_ = rows.Close()
 
-	utils.Unique(&aliases)
-	for _, alias := range aliases {
-		alias = strings.TrimSpace(alias)
-		if alias == "" {
-			return errors.New("SaveTrackAliases: aliases cannot be blank")
-		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT OR IGNORE INTO track_aliases (track_id, alias, source, is_primary) VALUES (?,?,?,0)`,
-			id, alias, source); err != nil {
-			return fmt.Errorf("SaveTrackAliases: insert: %w", err)
-		}
+	if err := insertAliasesTx(ctx, tx, "track_aliases", "track_id", id, aliases, source); err != nil {
+		return fmt.Errorf("SaveTrackAliases: %w", err)
 	}
 	return tx.Commit()
 }
