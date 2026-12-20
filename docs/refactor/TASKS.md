@@ -49,7 +49,7 @@
   `@testing-library/react`, `@testing-library/jest-dom`, `user-event`, `msw`), отдельный
   `apps/web/vitest.config.ts` без `reactRouter()`, `test/setup.ts`, MSW-инфраструктура и фикстуры.
   depends: —; acceptance: пробный тест запускается, версии совместимы с Vite 8/React 19/TS 6.
-- [ ] **T07** · `M0` · FE — smoke boot/Home через MSW (провайдеры, React Query, vanilla-extract,
+- [x] **T07** · `M0` · FE — smoke boot/Home через MSW (провайдеры, React Query, vanilla-extract,
   базовые запросы); убрать реальные сетевые запросы из теста. depends: T06.
 - [ ] **T08** · `M0` · INFRA — цели `make web.test` / `web.test.coverage`, добавить `web.test` в
   `web.check` и CI, `.gitignore` для coverage; зафиксировать baseline (Go coverage, 54 oxlint-warning).

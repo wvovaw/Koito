@@ -73,3 +73,16 @@
 - `globals: false`, поэтому RTL `cleanup()` вызывается явно в setup; `color.js` глобально
   замокан из-за canvas/Image в jsdom.
 - `test:coverage` генерирует `apps/web/coverage/`; игнор для него добавляется в T08.
+
+### T07 — smoke boot/Home через MSW
+
+- Smoke-тест `test/integration/home.test.tsx` рендерит Home через тестовый app shell
+  `renderApp()` с реальными `AppProvider → ThemeProvider → QueryClientProvider`, `Sidebar`,
+  `Outlet`, `Footer` и свежим `QueryClient` на тест; причина отдельного shell — module-level
+  singleton `QueryClient` в `root.tsx`, который выносится в T27.
+- Все запросы boot/Home замоканы через MSW wildcard-хендлеры и типизированные фикстуры из
+  `api/api.ts`: `user`, `config`, `first-activity`, GitHub release, `stats`, `listen-activity`,
+  `top/artists`, `top/albums`, `top/tracks`, `listens`, `now-playing`.
+- Проверяются блокирующий boot AppProvider, shell/sidebar/footer, тема (`data-theme="yuu"`,
+  `bgcolor` из vanilla-extract), данные всех блоков Home и отсутствие необработанных запросов
+  (`onUnhandledFrame: "error"`); production-код не менялся.

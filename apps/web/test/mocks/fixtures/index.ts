@@ -1,4 +1,17 @@
-import type { Config, User } from "api/api";
+import type {
+  Album,
+  Artist,
+  Config,
+  ImageList,
+  Listen,
+  ListenActivityResponse,
+  NowPlaying,
+  PaginatedResponse,
+  Ranked,
+  Stats,
+  Track,
+  User,
+} from "api/api";
 
 export const userFixture: User = {
   id: 1,
@@ -16,4 +29,189 @@ export const firstActivityFixture = {
 
 export const githubReleaseFixture = {
   tag_name: "0.0.0",
+};
+
+const image = (name: string): ImageList => ({
+  xs: `/image/xs/${name}`,
+  small: `/image/small/${name}`,
+  medium: `/image/medium/${name}`,
+  large: `/image/large/${name}`,
+  xl: `/image/xl/${name}`,
+});
+
+const artistAlpha: Artist = {
+  id: 1,
+  name: "Fixture Artist Alpha",
+  image: image("artist-1"),
+  aliases: [],
+  listen_count: 42,
+  musicbrainz_id: "",
+  time_listened: 12345,
+  first_listen: 1704067200,
+  is_primary: true,
+  all_time_rank: 1,
+};
+
+const artistBeta: Artist = {
+  id: 2,
+  name: "Fixture Artist Beta",
+  image: image("artist-2"),
+  aliases: [],
+  listen_count: 30,
+  musicbrainz_id: "",
+  time_listened: 9000,
+  first_listen: 1704067200,
+  is_primary: true,
+  all_time_rank: 2,
+};
+
+const albumAlpha: Album = {
+  id: 10,
+  title: "Fixture Album Alpha",
+  image: image("album-10"),
+  listen_count: 30,
+  is_various_artists: false,
+  artists: [{ id: 101, name: "Fixture Album Artist" }],
+  musicbrainz_id: "",
+  time_listened: 9000,
+  first_listen: 1704067200,
+  all_time_rank: 1,
+};
+
+const albumBeta: Album = {
+  id: 11,
+  title: "Fixture Album Beta",
+  image: image("album-11"),
+  listen_count: 20,
+  is_various_artists: false,
+  artists: [{ id: 102, name: "Fixture Album Artist Two" }],
+  musicbrainz_id: "",
+  time_listened: 6000,
+  first_listen: 1704067200,
+  all_time_rank: 2,
+};
+
+const trackAlpha: Track = {
+  id: 20,
+  title: "Fixture Track Alpha",
+  artists: [{ id: 201, name: "Fixture Track Artist" }],
+  listen_count: 25,
+  image: image("track-20"),
+  album_id: 10,
+  musicbrainz_id: "",
+  time_listened: 6000,
+  first_listen: 1704067200,
+  all_time_rank: 1,
+};
+
+const trackBeta: Track = {
+  id: 21,
+  title: "Fixture Track Beta",
+  artists: [{ id: 202, name: "Fixture Track Artist Two" }],
+  listen_count: 15,
+  image: image("track-21"),
+  album_id: 11,
+  musicbrainz_id: "",
+  time_listened: 3600,
+  first_listen: 1704067200,
+  all_time_rank: 2,
+};
+
+export const statsFixture: Stats = {
+  listen_count: 1234,
+  track_count: 321,
+  album_count: 45,
+  artist_count: 67,
+  minutes_listened: 5678,
+  days_active: 89,
+  avg_daily_plays: 12.34,
+  tracks_per_artist: 4.79,
+  albums_per_artist: 0.67,
+  longest_streak: 15,
+};
+
+export const listenActivityFixture: ListenActivityResponse = {
+  activity: [
+    { start_time: new Date("2026-12-19T12:00:00.000Z"), listens: 5 },
+    { start_time: new Date("2026-12-18T12:00:00.000Z"), listens: 3 },
+  ],
+  streak: 17,
+};
+
+export const topArtistsFixture: PaginatedResponse<Ranked<Artist>> = {
+  items: [
+    { item: artistAlpha, rank: 1 },
+    { item: artistBeta, rank: 2 },
+  ],
+  total_record_count: 2,
+  has_next_page: false,
+  current_page: 0,
+  items_per_page: 5,
+};
+
+export const topAlbumsFixture: PaginatedResponse<Ranked<Album>> = {
+  items: [
+    { item: albumAlpha, rank: 1 },
+    { item: albumBeta, rank: 2 },
+  ],
+  total_record_count: 2,
+  has_next_page: false,
+  current_page: 0,
+  items_per_page: 5,
+};
+
+export const topTracksFixture: PaginatedResponse<Ranked<Track>> = {
+  items: [
+    { item: trackAlpha, rank: 1 },
+    { item: trackBeta, rank: 2 },
+  ],
+  total_record_count: 2,
+  has_next_page: false,
+  current_page: 0,
+  items_per_page: 10,
+};
+
+export const listensFixture: PaginatedResponse<Listen> = {
+  items: [
+    {
+      id: 1001,
+      time: "2026-12-19T20:15:00.000Z",
+      track: {
+        id: 301,
+        title: "Fixture Listen One",
+        artists: [{ id: 401, name: "Fixture Listen Artist" }],
+        image: image("listen-301"),
+      },
+    },
+    {
+      id: 1002,
+      time: "2026-12-19T19:00:00.000Z",
+      track: {
+        id: 302,
+        title: "Fixture Listen Two",
+        artists: [{ id: 402, name: "Fixture Listen Artist Two" }],
+        image: image("listen-302"),
+      },
+    },
+  ],
+  total_record_count: 2,
+  has_next_page: true,
+  current_page: 0,
+  items_per_page: 28,
+};
+
+export const nowPlayingFixture: NowPlaying = {
+  currently_playing: true,
+  track: {
+    id: 999,
+    title: "Fixture Now Playing Track",
+    artists: [{ id: 998, name: "Fixture Now Playing Artist" }],
+    listen_count: 1,
+    image: image("now-playing"),
+    album_id: 997,
+    musicbrainz_id: "",
+    time_listened: 180,
+    first_listen: 1704067200,
+    all_time_rank: 1,
+  },
 };

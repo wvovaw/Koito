@@ -2,7 +2,13 @@ import type { ReactElement, ReactNode } from "react";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, type RenderOptions, type RenderResult } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, Outlet } from "react-router";
+
+import Footer from "~/components/Footer";
+import Sidebar from "~/components/sidebar/Sidebar";
+import { AppProvider } from "~/providers/AppProvider";
+import { ThemeProvider } from "~/providers/ThemeProvider";
+import Home from "~/routes/Home";
 
 export function createTestQueryClient() {
   return new QueryClient({
@@ -35,5 +41,36 @@ export function renderWithRouter(
       <Stub initialEntries={[opts.route ?? "/"]} />
     </QueryClientProvider>,
   );
+  return { queryClient, ...result };
+}
+
+function AppShell({ queryClient }: { queryClient: QueryClient }) {
+  return (
+    <AppProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <div className="flex-col flex sm:flex-row">
+            <Sidebar />
+            <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
+              <Outlet />
+              <Footer />
+            </div>
+          </div>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </AppProvider>
+  );
+}
+
+export function renderApp(initialEntries: string[] = ["/"]) {
+  const queryClient = createTestQueryClient();
+  const Stub = createRoutesStub([
+    {
+      path: "/",
+      Component: () => <AppShell queryClient={queryClient} />,
+      children: [{ index: true, Component: Home }],
+    },
+  ]);
+  const result = render(<Stub initialEntries={initialEntries} />);
   return { queryClient, ...result };
 }
