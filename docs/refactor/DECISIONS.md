@@ -924,3 +924,33 @@
   временном сбое БД, зафиксировано тестом); `sqlite.GetImageSource` при отсутствии
   строки возвращает `("", nil)`, поэтому путь miss приводит к ошибке download/fallback
   SVG, как и раньше.
+
+### T53 — ImportExportService и тонкий ExportHandler
+
+- В `internal/application` реализован `ImportExportService`: `ExportData` (JSON-формат
+  `KoitoExport` 1:1, пагинация `GetExportPage` limit 1000 по `lastTime`/`lastTrackId`,
+  `exportedAt` через `ports.Clock`, обработка ошибок записи/маршалинга/стора) и импорт
+  (`ImportDirectory`, `ImportSpotifyFile`, `ImportMalojaFile`, `ImportLastFMFile`,
+  `ImportListenBrainzExport`/`File`, `ImportKoitoFile`, `finishImport`, окно импорта,
+  throttle). LastFM/Spotify/Maloja/ListenBrainz используют `ListenSubmitter`
+  (`CatalogService.SubmitListen`), Koito-импорт работает через
+  `ports.ImportExportRepository`. Конфигурация (`ConfigDir`, throttle, import window,
+  fetch images during import, artist separators) приходит явно через
+  `ImportExportConfig` из composition root.
+- Удалены `internal/importer` и `internal/export`; `internal/lbz` оставлен как DTO-пакет
+  без импорта application, `ToSubmitListenOpts` перенесён в
+  `internal/application/lbz.go`; `UpdateDirectory` ловит panic, ошибки файлов
+  агрегируются через `errors.Join`, успешные файлы переносятся в `import_complete`.
+- `engine/handlers/export.go` стал тонким (`ExportHandler(svc ExportService)`): lazy
+  writer, заголовки/статусы и JSON-ошибки сохранены, импорты db/export удалены.
+  `engine/app.go` передаёт `ImportExportConfig`/Clock/etc.; `engine/engine.go` startup
+  вызывает `app.ImportExport.ImportDirectory(ctx)` (экспортируемый `RunImporter` удалён);
+  `bindRoutes(r, ready, app)` больше не принимает db.
+- Тесты: `importexport_test.go` (экспорт/пагинация/ошибки/Clock), `importexport_import_test.go`
+  (все форматы, окно/throttle, skip/invalid, dispatch, finishImport, ошибки, фейковые
+  сервисы), `importexport_internal_test.go`, `lbz_test.go` (перенесён маппинг LBZ),
+  round-trip export→import на temp SQLite; обновлены engine/handler/arch-тесты.
+  `make check`, `go build ./...`, `go test -race` по application/engine зелёные;
+  oxlint 42 warnings.
+- Замечание: формат агрегированных ошибок импорта отличается от прежних отдельных
+  логов, но обработка всех файлов и перемещение сохранены.

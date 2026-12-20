@@ -9,25 +9,36 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/engine"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func runTestImporter(store db.DB, mbzc mbz.MusicBrainzCaller) {
+func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller) {
+	t.Helper()
 	catalogSvc := application.NewCatalogService(application.CatalogDeps{
 		Repository:  store,
 		MusicBrainz: mbzc,
 	})
-	engine.RunImporter(logger.New(int(zerolog.InfoLevel)), store, catalogSvc)
+	importBefore, importAfter := cfg.ImportWindow()
+	svc := application.NewImportExportService(application.ImportExportDeps{
+		Repository: store,
+		Catalog:    catalogSvc,
+		Config: application.ImportExportConfig{
+			ConfigDir:               cfg.ConfigDir(),
+			ThrottleImportMs:        cfg.ThrottleImportMs(),
+			ImportBefore:            importBefore,
+			ImportAfter:             importAfter,
+			FetchImagesDuringImport: cfg.FetchImagesDuringImport(),
+			ArtistSeparators:        cfg.ArtistSeparators(),
+		},
+	})
+	require.NoError(t, svc.ImportDirectory(context.Background()))
 }
 
 func TestImportMaloja(t *testing.T) {
@@ -41,7 +52,7 @@ func TestImportMaloja(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	// maloja test import is 38 Magnify Tokyo streams
 	a, err := store.GetArtist(context.Background(), db.GetArtistOpts{Name: "Magnify Tokyo"})
@@ -62,7 +73,7 @@ func TestImportSpotify(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	a, err := store.GetArtist(context.Background(), db.GetArtistOpts{Name: "The Story So Far"})
 	require.NoError(t, err)
@@ -99,7 +110,7 @@ func TestImportLastFM(t *testing.T) {
 		},
 	}
 
-	runTestImporter(store, mbzcMock)
+	runTestImporter(t, store, mbzcMock)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("e9e78802-0bf8-4ca3-9655-1d943d2d2fa0")})
 	require.NoError(t, err)
@@ -129,7 +140,7 @@ func TestImportLastFM_MbzDisabled(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("e9e78802-0bf8-4ca3-9655-1d943d2d2fa0")})
 	require.NoError(t, err)
@@ -182,7 +193,7 @@ func TestImportListenBrainz(t *testing.T) {
 		},
 	}
 
-	runTestImporter(store, mbzcMock)
+	runTestImporter(t, store, mbzcMock)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("ce330d67-9c46-4a3b-9d62-08406370f234")})
 	require.NoError(t, err)
@@ -216,7 +227,7 @@ func TestImportListenBrainz_MbzDisabled(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("ce330d67-9c46-4a3b-9d62-08406370f234")})
 	require.NoError(t, err)
@@ -250,7 +261,7 @@ func TestImportListenBrainz_MBIDMapping(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("177ebc28-0115-3897-8eb3-ebf74ce23790")})
 	require.NoError(t, err)
@@ -282,7 +293,7 @@ func TestImportKoito(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
 
-	runTestImporter(store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{})
 
 	// ensure all artists are saved
 	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "American Football"})

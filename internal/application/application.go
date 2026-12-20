@@ -21,12 +21,17 @@ type AppDeps struct {
 }
 
 func New(deps AppDeps) *App {
+	catalog := NewCatalogService(deps.Catalog)
+	importExportDeps := deps.ImportExport
+	if importExportDeps.Catalog == nil {
+		importExportDeps.Catalog = catalog
+	}
 	return &App{
-		Catalog:      NewCatalogService(deps.Catalog),
+		Catalog:      catalog,
 		Stats:        NewStatsService(deps.Stats),
 		Analytics:    NewAnalyticsService(deps.Analytics),
 		Auth:         NewAuthService(deps.Auth),
 		Images:       NewImageService(deps.Images),
-		ImportExport: NewImportExportService(deps.ImportExport),
+		ImportExport: NewImportExportService(importExportDeps),
 	}
 }

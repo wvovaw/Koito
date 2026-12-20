@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path"
-	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -21,14 +20,12 @@ import (
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/images"
-	"github.com/gabehf/koito/internal/importer"
 	"github.com/gabehf/koito/internal/logger"
-	mbz "github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -223,7 +220,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, app)
+	bindRoutes(mux, &ready, app)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -243,7 +240,9 @@ func Run(
 	l.Debug().Msg("Engine: Checking import configuration")
 	if !cfg.SkipImport() {
 		go func() {
-			RunImporter(l, store, app.Catalog)
+			if err := app.ImportExport.ImportDirectory(logger.NewContext(l)); err != nil {
+				l.Err(err).Msg("Importer: Failed to import files")
+			}
 		}()
 	}
 
@@ -303,64 +302,4 @@ func Run(
 	}
 	l.Info().Msg("Engine: Shutdown successful")
 	return nil
-}
-
-func RunImporter(l *zerolog.Logger, store db.DB, catalogSvc *application.CatalogService) {
-	l.Debug().Msg("Importer: Checking for import files...")
-	files, err := os.ReadDir(path.Join(cfg.ConfigDir(), "import"))
-	if err != nil {
-		l.Err(err).Msg("Importer: Failed to read files from import dir")
-	}
-	if len(files) > 0 {
-		l.Info().Msg("Importer: Files found in import directory. Attempting to import...")
-	} else {
-		return
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			l.Error().Interface("recover", r).Msg("Importer: Panic when importing files")
-		}
-	}()
-	importOpts := importer.ImportOptions{
-		Store:   store,
-		Catalog: catalogSvc,
-	}
-	for _, file := range files {
-		if file.IsDir() {
-			continue
-		}
-		if strings.Contains(file.Name(), "Streaming_History_Audio") {
-			l.Info().Msgf("Importer: Import file %s detecting as being Spotify export", file.Name())
-			err := importer.ImportSpotifyFile(logger.NewContext(l), importOpts, file.Name())
-			if err != nil {
-				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
-			}
-		} else if strings.Contains(file.Name(), "maloja") {
-			l.Info().Msgf("Importer: Import file %s detecting as being Maloja export", file.Name())
-			err := importer.ImportMalojaFile(logger.NewContext(l), importOpts, file.Name())
-			if err != nil {
-				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
-			}
-		} else if strings.Contains(file.Name(), "recenttracks") {
-			l.Info().Msgf("Importer: Import file %s detecting as being ghan.nl LastFM export", file.Name())
-			err := importer.ImportLastFMFile(logger.NewContext(l), importOpts, file.Name())
-			if err != nil {
-				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
-			}
-		} else if strings.Contains(file.Name(), "listenbrainz") {
-			l.Info().Msgf("Importer: Import file %s detecting as being ListenBrainz export", file.Name())
-			err := importer.ImportListenBrainzExport(logger.NewContext(l), importOpts, file.Name())
-			if err != nil {
-				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
-			}
-		} else if strings.Contains(file.Name(), "koito") {
-			l.Info().Msgf("Importer: Import file %s detecting as being Koito export", file.Name())
-			err := importer.ImportKoitoFile(logger.NewContext(l), store, file.Name())
-			if err != nil {
-				l.Err(err).Msgf("Importer: Failed to import file: %s", file.Name())
-			}
-		} else {
-			l.Warn().Msgf("Importer: File %s not recognized as a valid import file; make sure it is valid and named correctly", file.Name())
-		}
-	}
 }

@@ -19,7 +19,6 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -34,7 +33,6 @@ const (
 func bindRoutes(
 	r *chi.Mux,
 	ready *atomic.Bool,
-	db db.DB,
 	app *application.App,
 ) {
 	r.Use(chimiddleware.GetHead)
@@ -146,7 +144,7 @@ func bindRoutes(
 			r.Get("/user", handlers.MeHandler())
 			r.Patch("/user", handlers.UpdateUserHandler(app.Auth))
 
-			r.Get("/export", handlers.ExportHandler(db))
+			r.Get("/export", handlers.ExportHandler(app.ImportExport))
 			r.Delete("/data", handlers.PurgeAllDataHandler(app.Catalog))
 		})
 	})

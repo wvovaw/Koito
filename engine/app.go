@@ -9,6 +9,7 @@ import (
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
@@ -28,6 +29,7 @@ func buildApplication(
 	provider := imageProviderAdapter{provider: imageProvider}
 	imageCachePort := imageCacheAdapter{cache: imageCache}
 	backfillState := application.NewArtistCountryBackfillState()
+	importBefore, importAfter := cfg.ImportWindow()
 
 	return application.New(application.AppDeps{
 		Catalog: application.CatalogDeps{
@@ -64,7 +66,15 @@ func buildApplication(
 			TxManager:     txManager,
 		},
 		ImportExport: application.ImportExportDeps{
-			Repository:    store,
+			Repository: store,
+			Config: application.ImportExportConfig{
+				ConfigDir:               cfg.ConfigDir(),
+				ThrottleImportMs:        cfg.ThrottleImportMs(),
+				ImportBefore:            importBefore,
+				ImportAfter:             importAfter,
+				FetchImagesDuringImport: cfg.FetchImagesDuringImport(),
+				ArtistSeparators:        cfg.ArtistSeparators(),
+			},
 			MusicBrainz:   mbzc,
 			ImageProvider: provider,
 			ImageCache:    imageCachePort,

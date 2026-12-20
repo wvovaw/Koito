@@ -51,13 +51,16 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"apikeys.go",
 		"replace_image.go",
 		"image_handler.go",
+		"export.go",
 	}
 
 	forbidden := []string{
 		"github.com/gabehf/koito/imagecache",
 		"github.com/gabehf/koito/internal/catalog",
 		"github.com/gabehf/koito/internal/db",
+		"github.com/gabehf/koito/internal/export",
 		"github.com/gabehf/koito/internal/images",
+		"github.com/gabehf/koito/internal/importer",
 		"github.com/gabehf/koito/internal/mbz",
 		"github.com/gabehf/koito/internal/memkv",
 		"github.com/gabehf/koito/internal/summary",

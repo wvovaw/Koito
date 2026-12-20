@@ -1,4 +1,4 @@
-package export_test
+package application_test
 
 import (
 	"bytes"
@@ -16,56 +16,31 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
-	"github.com/gabehf/koito/internal/export"
-	"github.com/gabehf/koito/internal/importer"
 	"github.com/gabehf/koito/internal/models"
 )
 
-func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "koito-export-test-*")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "create temp config dir: %v\n", err)
-		os.Exit(1)
-	}
-	getenv := func(key string) string {
-		if key == cfg.CONFIG_DIR_ENV {
-			return dir
-		}
-		return ""
-	}
-	if err := cfg.Load(getenv, "test"); err != nil {
-		fmt.Fprintf(os.Stderr, "cfg.Load: %v\n", err)
-		_ = os.RemoveAll(dir)
-		os.Exit(1)
-	}
-	for _, sub := range []string{"import", "import_complete"} {
-		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			fmt.Fprintf(os.Stderr, "create %s dir: %v\n", sub, err)
-			_ = os.RemoveAll(dir)
-			os.Exit(1)
-		}
-	}
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
+type exportFakeRepository struct {
+	*fakeCatalogRepository
+	exportItems []*db.ExportItem
+	exportCalls []db.GetExportPageOpts
+	exportErr   error
 }
 
-type fakeExportStore struct {
-	items []*db.ExportItem
-	calls []db.GetExportPageOpts
-	err   error
+func newExportFakeRepository() *exportFakeRepository {
+	return &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository()}
 }
 
-func (s *fakeExportStore) GetExportPage(_ context.Context, opts db.GetExportPageOpts) ([]*db.ExportItem, error) {
-	s.calls = append(s.calls, opts)
-	if s.err != nil {
-		return nil, s.err
+func (r *exportFakeRepository) GetExportPage(_ context.Context, opts db.GetExportPageOpts) ([]*db.ExportItem, error) {
+	r.exportCalls = append(r.exportCalls, opts)
+	if r.exportErr != nil {
+		return nil, r.exportErr
 	}
-	result := make([]*db.ExportItem, 0, opts.Limit)
-	for _, item := range s.items {
+	out := make([]*db.ExportItem, 0, opts.Limit)
+	for _, item := range r.exportItems {
 		if item.UserID != opts.UserID {
 			continue
 		}
@@ -74,34 +49,79 @@ func (s *fakeExportStore) GetExportPage(_ context.Context, opts db.GetExportPage
 		if !after && !sameTimeNextTrack {
 			continue
 		}
-		result = append(result, item)
-		if int32(len(result)) == opts.Limit {
+		out = append(out, item)
+		if int32(len(out)) == opts.Limit {
 			break
 		}
 	}
-	return result, nil
+	return out, nil
+}
+
+type recordingListenSubmitter struct {
+	opts        []application.SubmitListenOpts
+	err         error
+	panicOnCall bool
+}
+
+func (s *recordingListenSubmitter) SubmitListen(_ context.Context, opts application.SubmitListenOpts) error {
+	if s.panicOnCall {
+		panic("submit panic")
+	}
+	s.opts = append(s.opts, opts)
+	return s.err
+}
+
+func newImportExportTestService(
+	t *testing.T,
+	cfg application.ImportExportConfig,
+	submitter application.ListenSubmitter,
+	repo ports.ImportExportRepository,
+	clock ports.Clock,
+) *application.ImportExportService {
+	t.Helper()
+	if cfg.ConfigDir == "" {
+		cfg.ConfigDir = t.TempDir()
+	}
+	require.NoError(t, os.MkdirAll(filepath.Join(cfg.ConfigDir, "import"), 0o755))
+	if submitter == nil {
+		submitter = &recordingListenSubmitter{}
+	}
+	if repo == nil {
+		repo = newExportFakeRepository()
+	}
+	return application.NewImportExportService(application.ImportExportDeps{
+		Repository: repo,
+		Catalog:    submitter,
+		Config:     cfg,
+		Clock:      clock,
+	})
 }
 
 func TestExportData_Empty(t *testing.T) {
-	store := &fakeExportStore{}
+	exportedAt := time.Date(2026, 12, 20, 10, 30, 0, 0, time.UTC)
+	repo := newExportFakeRepository()
 	user := &models.User{ID: 7, Username: "alice"}
 	var out bytes.Buffer
 
-	require.NoError(t, export.ExportData(context.Background(), user, store, &out))
+	svc := application.NewImportExportService(application.ImportExportDeps{
+		Repository: repo,
+		Clock:      fakeClock{now: exportedAt},
+	})
+	require.NoError(t, svc.ExportData(context.Background(), user, &out))
 	require.True(t, json.Valid(out.Bytes()))
 
-	var got export.KoitoExport
+	var got application.KoitoExport
 	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
 	assert.Equal(t, "1", got.Version)
 	assert.Equal(t, "alice", got.User)
 	assert.Empty(t, got.Listens)
-	assert.False(t, got.ExportedAt.IsZero())
+	assert.Equal(t, exportedAt, got.ExportedAt.UTC())
 
-	require.NotEmpty(t, store.calls)
-	assert.Equal(t, int32(7), store.calls[0].UserID)
-	assert.Equal(t, int32(1000), store.calls[0].Limit)
-	assert.Equal(t, int32(0), store.calls[0].TrackID)
-	assert.Equal(t, int64(0), store.calls[0].ListenedAt.Unix())
+	require.NotEmpty(t, repo.exportCalls)
+	assert.Equal(t, int32(7), repo.exportCalls[0].UserID)
+	assert.Equal(t, int32(1000), repo.exportCalls[0].Limit)
+	assert.Equal(t, int32(0), repo.exportCalls[0].TrackID)
+	assert.Equal(t, int64(0), repo.exportCalls[0].ListenedAt.Unix())
 }
 
 func TestExportData_MultiPage(t *testing.T) {
@@ -115,22 +135,34 @@ func TestExportData_MultiPage(t *testing.T) {
 		client := fmt.Sprintf("client-%04d", i)
 		expectedClients[i] = client
 		expectedTimes[i] = listenedAt.Format(time.RFC3339)
+		trackMBID := uuid.New()
 		items = append(items, &db.ExportItem{
-			UserID:        1,
-			ListenedAt:    listenedAt,
-			TrackID:       int32(i + 1),
-			Client:        &client,
-			TrackDuration: int32(100 + i%50),
-			TrackAliases:  []models.Alias{{Alias: fmt.Sprintf("track-%04d", i), Source: "Canonical", Primary: true}},
+			UserID:         1,
+			ListenedAt:     listenedAt,
+			TrackID:        int32(i + 1),
+			Client:         &client,
+			TrackMbid:      &trackMBID,
+			TrackDuration:  int32(100 + i%50),
+			TrackAliases:   []models.Alias{{Alias: fmt.Sprintf("track-%04d", i), Source: "Canonical", Primary: true}},
+			ReleaseAliases: []models.Alias{{Alias: "album", Source: "Canonical", Primary: true}},
+			Artists: []models.ArtistWithFullAliases{{
+				Name:    "artist",
+				Aliases: []models.Alias{{Alias: "artist", Source: "Canonical", Primary: true}},
+			}},
 		})
 	}
-	store := &fakeExportStore{items: items}
+	repo := newExportFakeRepository()
+	repo.exportItems = items
 	user := &models.User{ID: 1, Username: "alice"}
 	var out bytes.Buffer
 
-	require.NoError(t, export.ExportData(context.Background(), user, store, &out))
+	svc := application.NewImportExportService(application.ImportExportDeps{
+		Repository: repo,
+		Clock:      fakeClock{now: base},
+	})
+	require.NoError(t, svc.ExportData(context.Background(), user, &out))
 
-	var got export.KoitoExport
+	var got application.KoitoExport
 	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
 	assert.Equal(t, "1", got.Version)
 	assert.Equal(t, "alice", got.User)
@@ -144,17 +176,22 @@ func TestExportData_MultiPage(t *testing.T) {
 	}
 	assert.Equal(t, expectedClients, gotClients)
 	assert.Equal(t, expectedTimes, gotTimes)
+	assert.Equal(t, items[0].TrackMbid, got.Listens[0].Track.MBID)
+	assert.Equal(t, 100, got.Listens[0].Track.Duration)
+	assert.Equal(t, "track-0000", got.Listens[0].Track.Aliases[0].Alias)
+	assert.Equal(t, "album", got.Listens[0].Album.Aliases[0].Alias)
+	assert.Equal(t, "artist", got.Listens[0].Artists[0].Aliases[0].Alias)
 
-	require.Len(t, store.calls, 4)
-	assert.Equal(t, int64(0), store.calls[0].ListenedAt.Unix())
-	assert.Equal(t, int32(0), store.calls[0].TrackID)
-	assert.Equal(t, int32(1000), store.calls[0].Limit)
-	assert.Equal(t, base.Add(333*time.Second).Unix(), store.calls[1].ListenedAt.Unix())
-	assert.Equal(t, int32(1000), store.calls[1].TrackID)
-	assert.Equal(t, base.Add(666*time.Second).Unix(), store.calls[2].ListenedAt.Unix())
-	assert.Equal(t, int32(2000), store.calls[2].TrackID)
-	assert.Equal(t, base.Add(668*time.Second).Unix(), store.calls[3].ListenedAt.Unix())
-	assert.Equal(t, int32(2005), store.calls[3].TrackID)
+	require.Len(t, repo.exportCalls, 4)
+	assert.Equal(t, int64(0), repo.exportCalls[0].ListenedAt.Unix())
+	assert.Equal(t, int32(0), repo.exportCalls[0].TrackID)
+	assert.Equal(t, int32(1000), repo.exportCalls[0].Limit)
+	assert.Equal(t, base.Add(333*time.Second).Unix(), repo.exportCalls[1].ListenedAt.Unix())
+	assert.Equal(t, int32(1000), repo.exportCalls[1].TrackID)
+	assert.Equal(t, base.Add(666*time.Second).Unix(), repo.exportCalls[2].ListenedAt.Unix())
+	assert.Equal(t, int32(2000), repo.exportCalls[2].TrackID)
+	assert.Equal(t, base.Add(668*time.Second).Unix(), repo.exportCalls[3].ListenedAt.Unix())
+	assert.Equal(t, int32(2005), repo.exportCalls[3].TrackID)
 }
 
 var errWriteFailed = errors.New("write failed")
@@ -173,36 +210,56 @@ func (w failingWriter) Write(p []byte) (int, error) {
 func TestExportData_Errors(t *testing.T) {
 	user := &models.User{ID: 1, Username: "alice"}
 	item := &db.ExportItem{UserID: 1, ListenedAt: time.Unix(1700000000, 0).UTC(), TrackID: 1}
+	second := &db.ExportItem{UserID: 1, ListenedAt: time.Unix(1700000001, 0).UTC(), TrackID: 2}
 	storeErr := errors.New("store failed")
 	tests := []struct {
 		name    string
-		store   db.ExportStore
+		repo    *exportFakeRepository
 		out     io.Writer
 		wantErr error
 	}{
 		{
 			name:    "store error",
-			store:   &fakeExportStore{err: storeErr},
+			repo:    &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository(), exportErr: storeErr},
 			out:     &bytes.Buffer{},
 			wantErr: storeErr,
 		},
 		{
 			name:    "opening write error",
-			store:   &fakeExportStore{items: []*db.ExportItem{item}},
+			repo:    &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository(), exportItems: []*db.ExportItem{item}},
 			out:     failingWriter{},
 			wantErr: errWriteFailed,
 		},
 		{
-			name:  "item indent write error",
-			store: &fakeExportStore{items: []*db.ExportItem{item}},
+			name: "item comma write error",
+			repo: &exportFakeRepository{
+				fakeCatalogRepository: newFakeCatalogRepository(),
+				exportItems:           []*db.ExportItem{item, second},
+			},
+			out: failingWriter{fail: func(p []byte) bool {
+				return string(p) == ",\n"
+			}},
+			wantErr: errWriteFailed,
+		},
+		{
+			name: "item indent write error",
+			repo: &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository(), exportItems: []*db.ExportItem{item}},
 			out: failingWriter{fail: func(p []byte) bool {
 				return string(p) == "    "
 			}},
 			wantErr: errWriteFailed,
 		},
 		{
-			name:  "closing write error",
-			store: &fakeExportStore{items: []*db.ExportItem{item}},
+			name: "item body write error",
+			repo: &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository(), exportItems: []*db.ExportItem{item}},
+			out: failingWriter{fail: func(p []byte) bool {
+				return bytes.HasPrefix(p, []byte("{")) && bytes.Contains(p, []byte("listened_at"))
+			}},
+			wantErr: errWriteFailed,
+		},
+		{
+			name: "closing write error",
+			repo: &exportFakeRepository{fakeCatalogRepository: newFakeCatalogRepository(), exportItems: []*db.ExportItem{item}},
 			out: failingWriter{fail: func(p []byte) bool {
 				return string(p) == "\n  ]\n}\n"
 			}},
@@ -211,38 +268,27 @@ func TestExportData_Errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := export.ExportData(context.Background(), user, tt.store, tt.out)
+			svc := application.NewImportExportService(application.ImportExportDeps{
+				Repository: tt.repo,
+				Clock:      fakeClock{now: time.Unix(1700000000, 0).UTC()},
+			})
+			err := svc.ExportData(context.Background(), user, tt.out)
 			require.Error(t, err)
 			assert.ErrorIs(t, err, tt.wantErr)
 		})
 	}
 }
 
-func openExportSourceStore(t *testing.T) *sqlite.Sqlite {
-	t.Helper()
-	removeExportSourceDB()
-	store, err := sqlite.New(cfg.ConfigDir())
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		store.Close(context.Background())
-		removeExportSourceDB()
-	})
-	return store
-}
-
-func removeExportSourceDB() {
-	dir := cfg.ConfigDir()
-	for _, name := range []string{"koito.db", "koito.db-wal", "koito.db-shm"} {
-		_ = os.Remove(filepath.Join(dir, name))
-	}
-}
-
 func TestExportImportRoundTrip(t *testing.T) {
 	ctx := context.Background()
+	configDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(configDir, "import"), 0o755))
+
 	// GetExportPage runs sub-queries while rows are open, so it deadlocks on
-	// NewInMemory's single connection; use the file-backed store in the same
-	// temp config dir instead.
-	source := openExportSourceStore(t)
+	// NewInMemory's single connection; use a file-backed store in a temp dir.
+	source, err := sqlite.New(configDir)
+	require.NoError(t, err)
+	t.Cleanup(func() { source.Close(ctx) })
 
 	user, err := source.SaveUser(ctx, db.SaveUserOpts{Username: "alice", Password: "password123"})
 	require.NoError(t, err)
@@ -287,14 +333,21 @@ func TestExportImportRoundTrip(t *testing.T) {
 		Client:  "mobile",
 	}))
 
+	exportSvc := newImportExportTestService(
+		t,
+		application.ImportExportConfig{ConfigDir: configDir},
+		nil,
+		source,
+		fakeClock{now: time.Unix(1700000200, 0).UTC()},
+	)
 	var exported bytes.Buffer
-	require.NoError(t, export.ExportData(ctx, user, source, &exported))
-	var parsed export.KoitoExport
+	require.NoError(t, exportSvc.ExportData(ctx, user, &exported))
+	var parsed application.KoitoExport
 	require.NoError(t, json.Unmarshal(exported.Bytes(), &parsed))
 	require.Len(t, parsed.Listens, 2)
 
 	filename := "roundtrip-" + uuid.NewString() + ".json"
-	require.NoError(t, os.WriteFile(filepath.Join(cfg.ConfigDir(), "import", filename), exported.Bytes(), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(configDir, "import", filename), exported.Bytes(), 0o644))
 
 	target, err := sqlite.NewInMemory()
 	require.NoError(t, err)
@@ -304,7 +357,14 @@ func TestExportImportRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.EqualValues(t, 1, targetUser.ID)
 
-	require.NoError(t, importer.ImportKoitoFile(ctx, target, filename))
+	importSvc := newImportExportTestService(
+		t,
+		application.ImportExportConfig{ConfigDir: configDir},
+		nil,
+		target,
+		nil,
+	)
+	require.NoError(t, importSvc.ImportKoitoFile(ctx, filename))
 
 	gotArtist, err := target.GetArtist(ctx, db.GetArtistOpts{MusicBrainzID: artistMBID})
 	require.NoError(t, err)
@@ -363,8 +423,8 @@ func TestExportImportRoundTrip(t *testing.T) {
 		assert.Equal(t, want.Client, client)
 	}
 
-	_, err = os.Stat(filepath.Join(cfg.ConfigDir(), "import", filename))
+	_, err = os.Stat(filepath.Join(configDir, "import", filename))
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	_, err = os.Stat(filepath.Join(cfg.ConfigDir(), "import_complete", filename))
+	_, err = os.Stat(filepath.Join(configDir, "import_complete", filename))
 	assert.NoError(t, err)
 }

@@ -246,3 +246,65 @@ func TestLegacyCatalogPackageRemoved(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyImporterAndExportPackagesRemoved(t *testing.T) {
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	root := filepath.Join(filepath.Dir(thisFile), "..", "..")
+	for _, pkg := range []string{"importer", "export"} {
+		dir := filepath.Join(root, "internal", pkg)
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("read dir %s: %v", dir, err)
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") {
+				t.Errorf("legacy internal/%s file %s still exists", pkg, entry.Name())
+			}
+		}
+	}
+}
+
+func TestLbzPackageIsDTOOnlyAndDoesNotImportApplication(t *testing.T) {
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	root := filepath.Join(filepath.Dir(thisFile), "..", "..")
+	dir := filepath.Join(root, "internal", "lbz")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read dir %s: %v", dir, err)
+	}
+	const forbidden = "github.com/gabehf/koito/internal/application"
+	fset := token.NewFileSet()
+	checked := 0
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		checked++
+		f, err := parser.ParseFile(fset, filepath.Join(dir, name), nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatalf("parse %s: %v", name, err)
+		}
+		for _, imp := range f.Imports {
+			path, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				t.Fatalf("unquote import in %s: %v", name, err)
+			}
+			if path == forbidden {
+				t.Errorf("internal/lbz/%s imports %s", name, forbidden)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no production Go files found in internal/lbz")
+	}
+}

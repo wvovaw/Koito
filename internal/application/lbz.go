@@ -1,33 +1,22 @@
-package lbz
+package application
 
 import (
-	"context"
 	"regexp"
 	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/application"
-	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-// ToSubmitListenOpts maps a ListenBrainz payload to application.SubmitListenOpts.
-// Fields supplied by the caller (MbzCaller, UserID, IsNowPlaying, SkipSaveListen,
+// ToSubmitListenOpts maps a ListenBrainz payload to SubmitListenOpts.
+// Fields supplied by the caller (UserID, IsNowPlaying, SkipSaveListen,
 // SkipCacheImage) are left unset. A zero ListenedAt uses defaultTime.
-func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) application.SubmitListenOpts {
-	l := logger.FromContext(ctx)
-
-	artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
-	if err != nil {
-		l.Debug().AnErr("error", err).Msg("lbz: Failed to parse one or more UUIDs")
-	}
+func ToSubmitListenOpts(payload lbz.SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) SubmitListenOpts {
+	artistMbzIDs, _ := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
 	if len(artistMbzIDs) < 1 {
-		l.Debug().AnErr("error", err).Msg("lbz: Attempting to parse artist UUIDs from mbid_mapping")
-		artistMbzIDs, err = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
-		if err != nil {
-			l.Debug().AnErr("error", err).Msg("lbz: Failed to parse one or more UUIDs")
-		}
+		artistMbzIDs, _ = utils.ParseUUIDSlice(payload.TrackMeta.MBIDMapping.ArtistMBIDs)
 	}
 	rgMbzID, err := uuid.Parse(payload.TrackMeta.AdditionalInfo.ReleaseGroupMBID)
 	if err != nil {
@@ -62,16 +51,13 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		duration = payload.TrackMeta.AdditionalInfo.DurationMs / 1000
 	}
 
-	var artistMbidMap []application.ArtistMbidMap
+	var artistMbidMap []ArtistMbidMap
 	for _, a := range payload.TrackMeta.MBIDMapping.Artists {
 		if a.ArtistMBID == "" || a.ArtistName == "" {
 			continue
 		}
-		mbid, err := uuid.Parse(a.ArtistMBID)
-		if err != nil {
-			l.Debug().AnErr("error", err).Msgf("lbz: Failed to parse UUID for artist '%s'", a.ArtistName)
-		}
-		artistMbidMap = append(artistMbidMap, application.ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
+		mbid, _ := uuid.Parse(a.ArtistMBID)
+		artistMbidMap = append(artistMbidMap, ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
 	}
 
 	listenedAt := defaultTime
@@ -79,7 +65,7 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		listenedAt = time.Unix(payload.ListenedAt, 0)
 	}
 
-	return application.SubmitListenOpts{
+	return SubmitListenOpts{
 		ArtistNames:        payload.TrackMeta.AdditionalInfo.ArtistNames,
 		Artist:             payload.TrackMeta.ArtistName,
 		ArtistMbzIDs:       artistMbzIDs,

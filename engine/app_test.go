@@ -12,7 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
@@ -71,12 +73,22 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.IsType(t, ports.PassthroughTxManager{}, app.Images.TxManager)
 
 	assert.Same(t, store, app.ImportExport.Repository)
+	assert.Same(t, app.Catalog, app.ImportExport.Catalog)
 	assert.Same(t, mbzc, app.ImportExport.MusicBrainz)
 	assert.Equal(t, providerAdapter, app.ImportExport.ImageProvider)
 	assert.Equal(t, imageCacheAdapter, app.ImportExport.ImageCache)
 	assert.Same(t, cache, app.ImportExport.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.ImportExport.Clock)
 	assert.IsType(t, ports.PassthroughTxManager{}, app.ImportExport.TxManager)
+	importBefore, importAfter := cfg.ImportWindow()
+	assert.Equal(t, application.ImportExportConfig{
+		ConfigDir:               cfg.ConfigDir(),
+		ThrottleImportMs:        cfg.ThrottleImportMs(),
+		ImportBefore:            importBefore,
+		ImportAfter:             importAfter,
+		FetchImagesDuringImport: cfg.FetchImagesDuringImport(),
+		ArtistSeparators:        cfg.ArtistSeparators(),
+	}, app.ImportExport.Config)
 }
 
 type recordingProvider struct {

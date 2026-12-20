@@ -103,7 +103,7 @@ func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.Respons
 		}
 
 		for _, payload := range req.Payload {
-			opts := lbz.ToSubmitListenOpts(r.Context(), payload, time.Now(), cfg.ArtistSeparators())
+			opts := application.ToSubmitListenOpts(payload, time.Now(), cfg.ArtistSeparators())
 			opts.UserID = u.ID
 			opts.IsNowPlaying = req.ListenType == ListenTypePlayingNow
 			opts.SkipSaveListen = req.ListenType == ListenTypePlayingNow

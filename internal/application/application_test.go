@@ -40,6 +40,12 @@ type stubImageProvider struct{ ports.ImageProvider }
 type stubImageCache struct{ ports.ImageCache }
 type stubCache struct{ ports.Cache }
 
+type stubListenSubmitter struct{}
+
+func (stubListenSubmitter) SubmitListen(context.Context, application.SubmitListenOpts) error {
+	return nil
+}
+
 func TestNewCatalogServiceStoresDeps(t *testing.T) {
 	repo := &stubCatalogRepo{}
 	mbz := &stubMusicBrainz{}
@@ -168,6 +174,11 @@ func TestNewImageServiceStoresDeps(t *testing.T) {
 
 func TestNewImportExportServiceStoresDeps(t *testing.T) {
 	repo := &stubImportExportRepo{}
+	submitter := stubListenSubmitter{}
+	config := application.ImportExportConfig{
+		ConfigDir:        "/tmp/config",
+		ThrottleImportMs: 25,
+	}
 	mbz := &stubMusicBrainz{}
 	provider := &stubImageProvider{}
 	imageCache := &stubImageCache{}
@@ -177,6 +188,8 @@ func TestNewImportExportServiceStoresDeps(t *testing.T) {
 
 	svc := application.NewImportExportService(application.ImportExportDeps{
 		Repository:    repo,
+		Catalog:       submitter,
+		Config:        config,
 		MusicBrainz:   mbz,
 		ImageProvider: provider,
 		ImageCache:    imageCache,
@@ -187,6 +200,8 @@ func TestNewImportExportServiceStoresDeps(t *testing.T) {
 
 	require.NotNil(t, svc)
 	assert.Equal(t, repo, svc.Repository)
+	assert.Equal(t, submitter, svc.Catalog)
+	assert.Equal(t, config, svc.Config)
 	assert.Equal(t, mbz, svc.MusicBrainz)
 	assert.Equal(t, provider, svc.ImageProvider)
 	assert.Equal(t, imageCache, svc.ImageCache)
@@ -265,6 +280,7 @@ func TestNewAppWiresServices(t *testing.T) {
 	assert.Equal(t, authRepo, app.Auth.Repository)
 	assert.Equal(t, imageRepo, app.Images.Repository)
 	assert.Equal(t, importExportRepo, app.ImportExport.Repository)
+	assert.Same(t, app.Catalog, app.ImportExport.Catalog)
 	assert.Equal(t, mbz, app.Catalog.MusicBrainz)
 	assert.Equal(t, provider, app.Catalog.ImageProvider)
 	assert.Equal(t, imageCache, app.Catalog.ImageCache)

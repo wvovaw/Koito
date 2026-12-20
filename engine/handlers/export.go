@@ -1,14 +1,20 @@
 package handlers
 
 import (
+	"context"
+	"io"
 	"net/http"
 
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/export"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
 )
+
+// ExportService is the narrow application dependency used by ExportHandler.
+type ExportService interface {
+	ExportData(ctx context.Context, user *models.User, out io.Writer) error
+}
 
 // lazyExportWriter sets export headers and status only on the first write so
 // preparation errors can still produce a clean JSON error response.
@@ -27,7 +33,7 @@ func (l *lazyExportWriter) Write(p []byte) (int, error) {
 	return l.w.Write(p)
 }
 
-func ExportHandler(store db.ExportStore) http.HandlerFunc {
+func ExportHandler(svc ExportService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -39,7 +45,7 @@ func ExportHandler(store db.ExportStore) http.HandlerFunc {
 			return
 		}
 		out := &lazyExportWriter{w: w}
-		err := export.ExportData(ctx, u, store, out)
+		err := svc.ExportData(ctx, u, out)
 		if err != nil {
 			l.Err(err).Msg("ExportHandler: Failed to create export file")
 			if out.started {
