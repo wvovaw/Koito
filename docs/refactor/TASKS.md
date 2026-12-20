@@ -120,7 +120,7 @@
   `htmlFor`/`id` в `LoginForm`; проверить основные интерактивные элементы. depends: —.
 - [x] **T30** · `M1` · FE — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать
   двойной `fetcher.load`/неверный ключ, выровнять `page`, убрать `as any`; тест. depends: T06/T07.
-- [ ] **T31** · `M1` · FE — `PeriodControls`: исправить `yearLowerLimit`, чистые функции дат без
+- [x] **T31** · `M1` · FE — `PeriodControls`: исправить `yearLowerLimit`, чистые функции дат без
   мутации `Date`, убрать impure-вызовы в рендере; unit-тесты. depends: T06.
 - [ ] **T32** · `M1` · FE — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id`, endpoint обложки
   трека, зависимости эффекта, отображение ошибки; тест. depends: T07.

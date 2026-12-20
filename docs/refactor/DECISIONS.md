@@ -484,3 +484,17 @@
   интеграционный тест с `createRoutesStub` + MSW: ровно один запрос на маунт/Next, данные page 2,
   состояние Prev/Next, смена периода → один запрос с `period=week&page=1`. Фикстуры
   `current_page` исправлены с 0 на 1; Vitest 10 файлов / 41 тест; build и `make check` зелёные.
+
+### T31 — PeriodControls и чистые функции дат
+
+- Новый `app/utils/periods.ts`: `getYearLowerLimit` (год `firstActivity` или `now.year - 10`;
+  исправлен баг с timestamp от `setFullYear`), `getYearOptions` (убывающий список от `now.year`
+  до лимита), `getMonthOptions`/`getWeekOptions`, `getDateRange` (day/week/month/year/all_time/
+  default, year+month с високосным февралём, year+week, year; опциональная locale). Все функции
+  чистые: `Date` не мутируются, используются локальные конструкторы/копии.
+- `PeriodControls` получает стабильный `now` через `useState(() => new Date())`, не вызывает
+  `new Date()` в рендере и обработчиках; опции/диапазон считаются из helpers. Ушло предупреждение
+  oxlint `react(purity)` для PeriodControls (52 → 51 warning).
+- Тесты `periods.test.ts` (лимит/опции/диапазоны/високосный февраль/переходы месяцев/годов,
+  отсутствие мутации `now`) и `PeriodControls.test.tsx` (yearOptions с firstActivity 2024,
+  обновление URL). Vitest 12 файлов / 61 тест; build и `make check` зелёные.

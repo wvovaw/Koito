@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { useAppContext } from "~/providers/AppProvider";
+import { getDateRange, getMonthOptions, getWeekOptions, getYearOptions } from "~/utils/periods";
 
 import PeriodSelector from "./PeriodSelector";
 
@@ -16,6 +18,8 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
   const navigate = useNavigate();
 
   const { firstActivity } = useAppContext();
+
+  const [now] = useState(() => new Date());
 
   const currentParams = new URLSearchParams(location.search);
 
@@ -74,7 +78,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
     updateParams({
       period: null,
       page: "1",
-      year: year ?? new Date().getFullYear().toString(),
+      year: year ?? now.getFullYear().toString(),
       month: val,
     });
   };
@@ -82,87 +86,16 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
     updateParams({
       period: null,
       page: "1",
-      year: year ?? new Date().getFullYear().toString(),
+      year: year ?? now.getFullYear().toString(),
       month: null,
       week: val,
     });
   };
 
-  const now = new Date();
-
-  const yearLowerLimit = firstActivity?.getFullYear() || now.setFullYear(now.getFullYear() - 10);
-
-  const yearOptions = Array.from(
-    {
-      length: now.getFullYear() - yearLowerLimit + 1,
-    },
-    (_, i) => `${new Date().getFullYear() - i}`,
-  );
-  const monthOptions = Array.from({ length: 12 }, (_, i) => `${i + 1}`);
-  const weekOptions = Array.from({ length: 53 }, (_, i) => `${i + 1}`);
-
-  const getDateRange = (): string => {
-    let from: Date;
-    let to: Date;
-
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth(); // 0-indexed
-    const currentDate = now.getDate();
-
-    if (year && month) {
-      from = new Date(parseInt(year), parseInt(month) - 1, 1);
-      to = new Date(from);
-      to.setMonth(from.getMonth() + 1);
-      to.setDate(0);
-    } else if (year && week) {
-      const base = new Date(parseInt(year), 0, 1); // Jan 1 of the year
-      const weekNumber = parseInt(week);
-      from = new Date(base);
-      from.setDate(base.getDate() + (weekNumber - 1) * 7);
-      to = new Date(from);
-      to.setDate(from.getDate() + 6);
-    } else if (year) {
-      from = new Date(parseInt(year), 0, 1);
-      to = new Date(parseInt(year), 11, 31);
-    } else {
-      switch (period) {
-        case "day":
-          from = new Date(now);
-          to = new Date(now);
-          break;
-        case "week":
-          to = new Date(now);
-          from = new Date(now);
-          from.setDate(to.getDate() - 6);
-          break;
-        case "month":
-          to = new Date(now);
-          from = new Date(now);
-          if (currentMonth === 0) {
-            from = new Date(currentYear - 1, 11, currentDate);
-          } else {
-            from = new Date(currentYear, currentMonth - 1, currentDate);
-          }
-          break;
-        case "year":
-          to = new Date(now);
-          from = new Date(currentYear - 1, currentMonth, currentDate);
-          break;
-        case "all_time":
-          return "All Time";
-        default:
-          return "";
-      }
-    }
-
-    const formatter = new Intl.DateTimeFormat(undefined, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-
-    return `${formatter.format(from)} – ${formatter.format(to)}`;
-  };
+  const yearOptions = getYearOptions(now, firstActivity);
+  const monthOptions = getMonthOptions();
+  const weekOptions = getWeekOptions();
+  const dateRange = getDateRange({ period, year, month, week }, now);
 
   return (
     <>
@@ -210,7 +143,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
           </select>
         </div>
       </div>
-      <p className="mt-2 text-sm text-color-fg-secondary">{getDateRange()}</p>
+      <p className="mt-2 text-sm text-color-fg-secondary">{dateRange}</p>
     </>
   );
 }
