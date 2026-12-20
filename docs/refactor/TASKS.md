@@ -101,7 +101,7 @@
 - [x] **T22** · `M1` · BE — изображения/провайдеры: `http.Client{Timeout}`, `io.LimitReader`, закрытие
   `Body` на всех ветках, проверки `resp != nil`/`err`/длины слайсов, `return` после non-2xx; тесты httptest.
   depends: —; ∥ T20/T21.
-- [ ] **T23** · `M1` · BE — очередь: context-aware вызовы, безопасное закрытие канала, `Shutdown`,
+- [x] **T23** · `M1` · BE — очередь: context-aware вызовы, безопасное закрытие канала, `Shutdown`,
   без потери задач; тесты. depends: —.
 - [ ] **T24** · `M1` · BE — `memkv.Close` идемпотентный (`sync.Once`), тесты TTL/истечения/DeletePrefix/
   повторного Close. depends: —.

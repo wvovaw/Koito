@@ -2,13 +2,16 @@ package queue
 
 import (
 	"context"
-	"log"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
 )
+
+// ErrQueueClosed is returned by Enqueue after Shutdown has been called.
+var ErrQueueClosed = errors.New("queue is shut down")
 
 // RequestResult holds the result of a queued request.
 type RequestResult struct {
@@ -18,37 +21,58 @@ type RequestResult struct {
 
 // RequestFunc is a function that performs an HTTP request using the provided client,
 // and sends its result to the given result channel.
-type RequestFunc func(client *http.Client, done chan<- RequestResult)
+type RequestFunc func(ctx context.Context, client *http.Client, done chan<- RequestResult)
+
+type queuedRequest struct {
+	ctx    context.Context
+	job    RequestFunc
+	result chan RequestResult
+}
 
 type RequestQueue struct {
 	client  *http.Client
 	limiter *rate.Limiter
-	queue   chan func(*http.Client) // now this is a wrapped closure
+	queue   chan queuedRequest
 	wg      sync.WaitGroup
-	ctx     context.Context
-	cancel  context.CancelFunc
+
+	mu     sync.RWMutex
+	closed bool
 }
 
 // NewRequestQueue creates a new rate-limited request queue.
 // `rps` = requests per second, `burst` = burst capacity
 func NewRequestQueue(rps int, burst int) *RequestQueue {
-	ctx, cancel := context.WithCancel(context.Background())
 	q := &RequestQueue{
 		client:  &http.Client{Timeout: 10 * time.Second},
 		limiter: rate.NewLimiter(rate.Every(time.Second/time.Duration(rps)), burst),
-		queue:   make(chan func(*http.Client), 100), // accepts wrapped closures
-		ctx:     ctx,
-		cancel:  cancel,
+		queue:   make(chan queuedRequest, 100),
 	}
 	q.start()
 	return q
 }
 
 // Enqueue adds a new request to the queue and returns a result channel.
-func (q *RequestQueue) Enqueue(job RequestFunc) <-chan RequestResult {
+func (q *RequestQueue) Enqueue(ctx context.Context, job RequestFunc) <-chan RequestResult {
 	resultChan := make(chan RequestResult, 1)
-	q.queue <- func(client *http.Client) {
-		job(client, resultChan)
+	if err := ctx.Err(); err != nil {
+		resultChan <- RequestResult{Err: err}
+		return resultChan
+	}
+
+	req := queuedRequest{ctx: ctx, job: job, result: resultChan}
+
+	q.mu.RLock()
+	if q.closed {
+		q.mu.RUnlock()
+		resultChan <- RequestResult{Err: ErrQueueClosed}
+		return resultChan
+	}
+	select {
+	case q.queue <- req:
+		q.mu.RUnlock()
+	case <-ctx.Done():
+		q.mu.RUnlock()
+		resultChan <- RequestResult{Err: ctx.Err()}
 	}
 	return resultChan
 }
@@ -58,24 +82,42 @@ func (q *RequestQueue) start() {
 	q.wg.Add(1)
 	go func() {
 		defer q.wg.Done()
-		for {
-			select {
-			case <-q.ctx.Done():
-				return
-			case job := <-q.queue:
-				if err := q.limiter.Wait(q.ctx); err != nil {
-					log.Println("[queue] limiter wait failed:", err)
-					continue
-				}
-				go job(q.client)
+		for req := range q.queue {
+			if err := req.ctx.Err(); err != nil {
+				req.result <- RequestResult{Err: err}
+				continue
 			}
+			if err := q.limiter.Wait(req.ctx); err != nil {
+				if ctxErr := req.ctx.Err(); ctxErr != nil {
+					err = ctxErr
+				} else if _, hasDeadline := req.ctx.Deadline(); hasDeadline {
+					// rate.Limiter.Wait fails early when the deadline is shorter than the wait.
+					err = context.DeadlineExceeded
+				}
+				req.result <- RequestResult{Err: err}
+				continue
+			}
+			if err := req.ctx.Err(); err != nil {
+				req.result <- RequestResult{Err: err}
+				continue
+			}
+			q.wg.Add(1)
+			go func() {
+				defer q.wg.Done()
+				req.job(req.ctx, q.client, req.result)
+			}()
 		}
 	}()
 }
 
-// Shutdown stops the queue and waits for the worker to finish.
+// Shutdown stops accepting new requests, drains queued requests and waits for
+// in-flight requests to finish. It is safe to call multiple times concurrently.
 func (q *RequestQueue) Shutdown() {
-	q.cancel()
+	q.mu.Lock()
+	if !q.closed {
+		q.closed = true
+		close(q.queue)
+	}
+	q.mu.Unlock()
 	q.wg.Wait()
-	close(q.queue)
 }

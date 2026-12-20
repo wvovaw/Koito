@@ -51,7 +51,7 @@ func (c *MusicBrainzClient) Shutdown() {
 func (c *MusicBrainzClient) getEntity(ctx context.Context, fmtStr string, id uuid.UUID, result any) error {
 	l := logger.FromContext(ctx)
 	url := fmt.Sprintf(fmtStr, c.url, id.String())
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		l.Err(err).Msg("Failed to build MusicBrainz request")
 		return fmt.Errorf("getEntity: %w", err)
@@ -77,22 +77,32 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Accept", "application/json")
 
-	resultChan := c.requestQueue.Enqueue(func(client *http.Client, done chan<- queue.RequestResult) {
-		resp, err := client.Do(req)
+	resultChan := c.requestQueue.Enqueue(ctx, func(ctx context.Context, client *http.Client, done chan<- queue.RequestResult) {
+		jobReq := req.WithContext(ctx)
+		resp, err := client.Do(jobReq)
 		if err != nil {
-			l.Err(err).Str("url", req.RequestURI).Msg("Failed to contact MusicBrainz")
+			l.Err(err).Str("url", req.URL.String()).Msg("Failed to contact MusicBrainz")
 			done <- queue.RequestResult{Err: err}
 			return
-		} else if resp.StatusCode >= 300 || resp.StatusCode < 200 {
-			err = fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)
-			done <- queue.RequestResult{Body: nil, Err: err}
+		}
+		if resp == nil {
+			done <- queue.RequestResult{Err: fmt.Errorf("mbz: nil response")}
+			return
 		}
 		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)}
+			return
+		}
 
 		body, err := io.ReadAll(resp.Body)
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
-	result := <-resultChan
-	return result.Body, result.Err
+	select {
+	case result := <-resultChan:
+		return result.Body, result.Err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }

@@ -1,0 +1,337 @@
+package queue
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
+)
+
+func recvResult(t *testing.T, ch <-chan RequestResult, timeout time.Duration) RequestResult {
+	t.Helper()
+	select {
+	case res := <-ch:
+		return res
+	case <-time.After(timeout):
+		t.Fatal("timed out waiting for queue result")
+		return RequestResult{}
+	}
+}
+
+func TestEnqueueRunsJobAndDeliversResult(t *testing.T) {
+	q := NewRequestQueue(1000, 100)
+	defer q.Shutdown()
+
+	const jobs = 5
+	chans := make([]<-chan RequestResult, 0, jobs)
+	for i := range jobs {
+		chans = append(chans, q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+			if client == nil {
+				done <- RequestResult{Err: errors.New("nil client")}
+				return
+			}
+			done <- RequestResult{Body: []byte(fmt.Sprintf("job-%d", i))}
+		}))
+	}
+
+	for i, ch := range chans {
+		res := recvResult(t, ch, 2*time.Second)
+		require.NoError(t, res.Err)
+		require.Equal(t, fmt.Sprintf("job-%d", i), string(res.Body))
+	}
+}
+
+func TestEnqueueCanceledContextSkipsJob(t *testing.T) {
+	q := NewRequestQueue(100, 100)
+	defer q.Shutdown()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	var ran atomic.Bool
+	ch := q.Enqueue(ctx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		ran.Store(true)
+		done <- RequestResult{Body: []byte("unexpected")}
+	})
+
+	res := recvResult(t, ch, time.Second)
+	require.ErrorIs(t, res.Err, context.Canceled)
+	require.False(t, ran.Load())
+}
+
+func TestEnqueueCancellationPropagatesToRunningJob(t *testing.T) {
+	q := NewRequestQueue(100, 100)
+	defer q.Shutdown()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan struct{})
+	ch := q.Enqueue(ctx, func(jobCtx context.Context, client *http.Client, done chan<- RequestResult) {
+		close(started)
+		<-jobCtx.Done()
+		done <- RequestResult{Err: jobCtx.Err()}
+	})
+
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("job did not start")
+	}
+	cancel()
+
+	res := recvResult(t, ch, time.Second)
+	require.ErrorIs(t, res.Err, context.Canceled)
+}
+
+func TestEnqueueCanceledWhileRateLimited(t *testing.T) {
+	q := NewRequestQueue(1, 1)
+	defer q.Shutdown()
+
+	first := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		done <- RequestResult{Body: []byte("first")}
+	})
+	res := recvResult(t, first, time.Second)
+	require.NoError(t, res.Err)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	var ran atomic.Bool
+	start := time.Now()
+	ch := q.Enqueue(ctx, func(jobCtx context.Context, client *http.Client, done chan<- RequestResult) {
+		ran.Store(true)
+		done <- RequestResult{Body: []byte("second")}
+	})
+
+	res = recvResult(t, ch, 500*time.Millisecond)
+	require.ErrorIs(t, res.Err, context.DeadlineExceeded)
+	require.False(t, ran.Load())
+	require.Less(t, time.Since(start), time.Second)
+}
+
+func TestEnqueueCanceledWhenQueueFull(t *testing.T) {
+	q := NewRequestQueue(1, 1)
+	defer q.Shutdown()
+
+	// Block the worker in the limiter for the duration of the test so the
+	// channel buffer stays full.
+	q.limiter = rate.NewLimiter(rate.Every(time.Hour), 1)
+	require.True(t, q.limiter.Allow())
+
+	baseCtx, cancelBase := context.WithCancel(context.Background())
+	defer cancelBase()
+
+	q.Enqueue(baseCtx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {})
+	require.Eventually(t, func() bool {
+		return len(q.queue) == 0
+	}, time.Second, time.Millisecond, "worker did not pick up first job")
+
+	for range cap(q.queue) {
+		q.Enqueue(baseCtx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {})
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	ch := q.Enqueue(ctx, func(jobCtx context.Context, client *http.Client, done chan<- RequestResult) {
+		done <- RequestResult{Body: []byte("should not run")}
+	})
+
+	res := recvResult(t, ch, time.Second)
+	require.ErrorIs(t, res.Err, context.DeadlineExceeded)
+	require.Less(t, time.Since(start), time.Second)
+}
+
+func TestShutdownWaitsForInFlightJob(t *testing.T) {
+	q := NewRequestQueue(1000, 100)
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var finished atomic.Bool
+	ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		close(started)
+		<-release
+		finished.Store(true)
+		done <- RequestResult{Body: []byte("done")}
+	})
+
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("job did not start")
+	}
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		q.Shutdown()
+		close(shutdownDone)
+	}()
+
+	require.Eventually(t, func() bool {
+		q.mu.RLock()
+		defer q.mu.RUnlock()
+		return q.closed
+	}, time.Second, time.Millisecond)
+
+	select {
+	case <-shutdownDone:
+		t.Fatal("Shutdown returned before in-flight job finished")
+	default:
+	}
+	require.False(t, finished.Load())
+
+	close(release)
+	select {
+	case <-shutdownDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown did not return after job finished")
+	}
+	require.True(t, finished.Load())
+
+	res := recvResult(t, ch, time.Second)
+	require.NoError(t, res.Err)
+	require.Equal(t, "done", string(res.Body))
+}
+
+func TestShutdownDrainsQueuedJobs(t *testing.T) {
+	q := NewRequestQueue(20, 1)
+
+	// Drain the initial token so the worker waits on the limiter, leaving
+	// accepted jobs buffered when Shutdown is called.
+	require.True(t, q.limiter.Allow())
+
+	const jobs = 3
+	var completed atomic.Int32
+	chans := make([]<-chan RequestResult, 0, jobs)
+	for i := range jobs {
+		chans = append(chans, q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+			completed.Add(1)
+			done <- RequestResult{Body: []byte(fmt.Sprintf("job-%d", i))}
+		}))
+	}
+
+	require.Eventually(t, func() bool {
+		return len(q.queue) == jobs-1
+	}, time.Second, time.Millisecond, "worker did not pick up first job")
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		q.Shutdown()
+		close(shutdownDone)
+	}()
+
+	select {
+	case <-shutdownDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Shutdown did not drain queued jobs")
+	}
+
+	require.Equal(t, int32(jobs), completed.Load())
+	for i, ch := range chans {
+		res := recvResult(t, ch, time.Second)
+		require.NoError(t, res.Err)
+		require.Equal(t, fmt.Sprintf("job-%d", i), string(res.Body))
+	}
+}
+
+func TestShutdownIdempotentAndRejectsEnqueue(t *testing.T) {
+	q := NewRequestQueue(100, 100)
+	q.Shutdown()
+	q.Shutdown()
+
+	var ran atomic.Bool
+	ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		ran.Store(true)
+		done <- RequestResult{Body: []byte("unexpected")}
+	})
+
+	res := recvResult(t, ch, time.Second)
+	require.ErrorIs(t, res.Err, ErrQueueClosed)
+	require.False(t, ran.Load())
+}
+
+func TestConcurrentEnqueueAndShutdown(t *testing.T) {
+	q := NewRequestQueue(1000, 100)
+
+	const workers = 8
+	const perWorker = 25
+	var accepted atomic.Int32
+	var runs atomic.Int32
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers*perWorker)
+
+	start := make(chan struct{})
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			for range perWorker {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				ch := q.Enqueue(ctx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+					runs.Add(1)
+					done <- RequestResult{Body: []byte("ok")}
+				})
+				select {
+				case res := <-ch:
+					switch {
+					case res.Err == nil:
+						accepted.Add(1)
+						if string(res.Body) != "ok" {
+							errCh <- fmt.Errorf("unexpected body %q", res.Body)
+						}
+					case errors.Is(res.Err, ErrQueueClosed):
+					default:
+						errCh <- fmt.Errorf("unexpected result error: %w", res.Err)
+					}
+				case <-ctx.Done():
+					errCh <- fmt.Errorf("waiting for result: %w", ctx.Err())
+				}
+				cancel()
+			}
+		}()
+	}
+
+	close(start)
+	time.Sleep(5 * time.Millisecond)
+
+	var shutdownWG sync.WaitGroup
+	for range 4 {
+		shutdownWG.Add(1)
+		go func() {
+			defer shutdownWG.Done()
+			q.Shutdown()
+		}()
+	}
+	shutdownWG.Wait()
+	wg.Wait()
+	close(errCh)
+
+	for err := range errCh {
+		t.Error(err)
+	}
+	require.Equal(t, accepted.Load(), runs.Load())
+}
+
+// Ensure the queue keeps using an HTTP client with a timeout.
+func TestRequestQueueHTTPClientHasTimeout(t *testing.T) {
+	q := NewRequestQueue(10, 10)
+	defer q.Shutdown()
+
+	ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		if client.Timeout <= 0 {
+			done <- RequestResult{Err: errors.New("missing client timeout")}
+			return
+		}
+		done <- RequestResult{}
+	})
+	res := recvResult(t, ch, time.Second)
+	require.NoError(t, res.Err)
+}

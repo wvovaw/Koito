@@ -347,3 +347,22 @@
   temp config dir, превышение лимита. `go test -race` для images/imagecache зелёный.
 - Вне T22: `queue/queue.go` (T23) и обработчики replace/image не менялись; лимит 20 MiB может
   отсекать очень большие исходники (осознанно).
+
+### T23 — context-aware очередь и graceful Shutdown
+
+- `queue.Enqueue(ctx, job)` и `RequestFunc` теперь принимают `context.Context`; отменённый ctx
+  до/во время ожидания в заполненной очереди возвращает `ctx.Err()` в result-канал, задача не
+  запускается; worker проверяет ctx до/после `limiter.Wait`, ошибка ожидания нормализуется.
+- `Shutdown` идемпотентен (`mu`/`closed`), закрывает канал под Lock (без send-on-closed/гонок),
+  дренажит уже принятые задачи (worker читает `range q.queue` до опустошения), ждёт dispatcher
+  и все job-горутины; после Shutdown `Enqueue` возвращает `ErrQueueClosed` без паники/блокировки.
+- Клиенты `internal/images/{deezer,subsonic,lastfm}` и `internal/mbz` переведены на
+  `Enqueue(ctx, ...)`, HTTP-запросы используют `NewRequestWithContext`/`WithContext`, ожидание
+  результата select-ит по `ctx.Done()`. В `mbz.go` заодно исправлен non-2xx без `return`/закрытия
+  Body.
+- Новый `queue/queue_test.go`: базовый результат, отмена ctx до/во время выполнения и в
+  лимитере, заполненная очередь, ожидание in-flight и drain буфера при Shutdown, идемпотентность,
+  `ErrQueueClosed`, конкурентный стресс Enqueue+Shutdown; `go test -race` для queue/images/mbz
+  зелёный.
+- Замечание: при остановке engine graceful drain может подождать уже поставленные MBZ-запросы
+  с учётом rate limit; лимит тела ответа MBZ не добавлялся (вне T23).
