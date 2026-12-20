@@ -1,9 +1,9 @@
-import type { Album } from "api/api";
-
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
+
+import type { Album } from "~/shared/api/client";
 
 import { reloadPage } from "~/utils/pageReload";
 

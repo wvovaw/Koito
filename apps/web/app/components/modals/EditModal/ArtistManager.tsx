@@ -1,12 +1,67 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Artist, type SearchResponse } from "api/api";
 import { Trash } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import ComboBox from "~/components/ComboBox";
 import SubHeader from "~/components/primitives/SubHeader";
+import { apiClient, unwrap, type Artist } from "~/shared/api/client";
 
 import { AsyncButton } from "../../AsyncButton";
+
+async function getArtists(type: string, id: number) {
+  switch (type.toLowerCase()) {
+    case "album":
+      return unwrap(await apiClient.GET("/apis/web/v1/album/{id}/artists", { params: { path: { id } } }));
+    case "track":
+      return unwrap(await apiClient.GET("/apis/web/v1/track/{id}/artists", { params: { path: { id } } }));
+    default:
+      throw new Error(`Unsupported artist manager type: ${type}`);
+  }
+}
+
+async function setPrimaryArtist(type: string, id: number, artistId: number, isPrimary: boolean) {
+  switch (type.toLowerCase()) {
+    case "album":
+      return unwrap(
+        await apiClient.PATCH("/apis/web/v1/album/{id}/artists/{artist_id}", {
+          params: { path: { id, artist_id: artistId } },
+          body: { is_primary: isPrimary },
+        }),
+      );
+    case "track":
+      return unwrap(
+        await apiClient.PATCH("/apis/web/v1/track/{id}/artists/{artist_id}", {
+          params: { path: { id, artist_id: artistId } },
+          body: { is_primary: isPrimary },
+        }),
+      );
+    default:
+      throw new Error(`Unsupported artist manager type: ${type}`);
+  }
+}
+
+async function addTrackArtist(type: string, id: number, artistId: number) {
+  if (type.toLowerCase() !== "track") {
+    throw new Error(`Unsupported artist manager type: ${type}`);
+  }
+  return unwrap(
+    await apiClient.POST("/apis/web/v1/track/{id}/artists", {
+      params: { path: { id } },
+      body: { artist_ids: [artistId] },
+    }),
+  );
+}
+
+async function deleteTrackArtist(type: string, id: number, artistId: number) {
+  if (type.toLowerCase() !== "track") {
+    throw new Error(`Unsupported artist manager type: ${type}`);
+  }
+  return unwrap(
+    await apiClient.DELETE("/apis/web/v1/track/{id}/artists/{artist_id}", {
+      params: { path: { id, artist_id: artistId } },
+    }),
+  );
+}
 
 interface Props {
   type: string;
@@ -22,9 +77,7 @@ export default function ArtistManager({ type, id }: Props) {
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-    queryFn: () => {
-      return fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists`).then((r) => r.json()) as Promise<Artist[]>;
-    },
+    queryFn: () => getArtists(type, id),
   });
 
   const handleSelectArtist = useCallback(
@@ -51,21 +104,10 @@ export default function ArtistManager({ type, id }: Props) {
     setError(undefined);
     setLoading(true);
     try {
-      const r = await fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists/${artist.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ is_primary: val }),
-        headers: {
-          "Content-Type": "application/json",
-        },
+      await setPrimaryArtist(type, id, artist.id, val);
+      await queryClient.invalidateQueries({
+        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
       });
-      if (r.ok) {
-        await queryClient.invalidateQueries({
-          queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-        });
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -81,21 +123,10 @@ export default function ArtistManager({ type, id }: Props) {
     }
     setLoading(true);
     try {
-      const r = await fetch(`/apis/web/v1/${type}/${id}/artists`, {
-        method: "POST",
-        body: JSON.stringify({ artist_ids: [addArtistTarget.id] }),
-        headers: {
-          "Content-Type": "application/json",
-        },
+      await addTrackArtist(type, id, addArtistTarget.id);
+      await queryClient.invalidateQueries({
+        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
       });
-      if (r.ok) {
-        await queryClient.invalidateQueries({
-          queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-        });
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -107,17 +138,10 @@ export default function ArtistManager({ type, id }: Props) {
     setError(undefined);
     setLoading(true);
     try {
-      const r = await fetch(`/apis/web/v1/${type}/${id}/artists/${artist}`, {
-        method: "DELETE",
+      await deleteTrackArtist(type, id, artist);
+      await queryClient.invalidateQueries({
+        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
       });
-      if (r.ok) {
-        await queryClient.invalidateQueries({
-          queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-        });
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -153,7 +177,7 @@ export default function ArtistManager({ type, id }: Props) {
           <div className="flex gap-2 w-3/5">
             <ComboBox
               onSelection={handleSelectArtist}
-              filterFunction={(r: SearchResponse) => {
+              filterFunction={(r) => {
                 r.albums = [];
                 r.tracks = [];
                 const ids = new Set(displayData.map((d) => d.id));

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getAlbum, setAlbumVariousArtists } from "api/api";
 import { useEffect, useState } from "react";
 
 import SubHeader from "~/components/primitives/SubHeader";
+import { apiClient, unwrap } from "~/shared/api/client";
 
 interface Props {
   id: number;
@@ -17,7 +17,7 @@ export default function SetVariousArtists({ id }: Props) {
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["get-album", id],
-    queryFn: () => getAlbum(id),
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/album/{id}", { params: { path: { id } } })),
   });
 
   useEffect(() => {
@@ -38,17 +38,16 @@ export default function SetVariousArtists({ id }: Props) {
     setSuccess("");
     setLoading(true);
     try {
-      const r = await setAlbumVariousArtists(id, val);
-      if (r.ok) {
-        setSuccess("Successfully updated album");
-        await queryClient.invalidateQueries({ queryKey: ["get-album", id] });
-      } else {
-        const body = (await r.json().catch(() => undefined)) as { error?: string } | undefined;
-        setErr(body?.error ?? "Failed to update album");
-        setVA(previous);
-      }
+      await unwrap(
+        await apiClient.PATCH("/apis/web/v1/album/{id}", {
+          params: { path: { id } },
+          body: { is_various_artists: val },
+        }),
+      );
+      setSuccess("Successfully updated album");
+      await queryClient.invalidateQueries({ queryKey: ["get-album", id] });
     } catch (caught) {
-      setErr(caught instanceof Error ? caught.message : String(caught));
+      setErr(caught instanceof Error && caught.message ? caught.message : "Failed to update album");
       setVA(previous);
     } finally {
       setLoading(false);

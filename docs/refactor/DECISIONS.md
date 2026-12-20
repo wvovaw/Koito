@@ -1045,3 +1045,31 @@
   зелёные. Коммит `8e58997`.
 - Замечание: singleton `apiClient` фиксирует base URL при импорте модуля; тесты с
   кастомным `fetch` создают отдельный инстанс через `createClient({ fetch })`.
+
+### T57 — прямые fetch на типизированный клиент
+
+- `AppProvider` (`/user`, `/first-activity`, `/config`) переведён на `apiClient.GET` +
+  `unwrap` с сохранением config error/Retry, обработки 401/non-JSON/null и контекста;
+  `updateCheck` использует новый `fetchExternalJson` из `shared/api/client.ts` (URL
+  GitHub не изменён, ошибки нормализуются в `ApiError`).
+- `RewindPage.clientLoader` использует типизированный `GET /apis/web/v1/summary` с
+  `params.query` (undefined month не отправляется), сохраняя title/parseParams/ошибку
+  `Response 500`; `Rewind`/`RewindTopItem` отвязаны от legacy-типов.
+- `WorldMapPage`: оба fetch (`/artist-countries`, `/artist-countries/{country}/artists`)
+  переведены на `apiClient.GET` с `signal`; сохранены фильтрация пустых timeframe-
+  параметров, порядок params, q/page/limit, abort/cleanup, таймер backfill, UI.
+- `ArtistManager`: read album/track artists, PATCH primary, POST/DELETE track artists
+  через generated client с сохранением queryKey/инвалидации/UI; неподдерживаемый тип
+  возвращает ошибку. `SetVariousArtist`: GET/PATCH `/album/{id}` через `apiClient`+
+  `unwrap`, сохранены queryKey/state/тексты. `ExportModal`: `GET /export` через
+  `apiClient.GET(..., { parseAs: "blob" })` + `unwrap`, скачивание `koito_export.json`
+  сохранено.
+- Добавлены тесты `ExportModal.test.tsx`, `WorldMapPage.test.tsx`,
+  `ArtistManager.test.tsx`, дополнен `updateCheck.test.ts`. Прямой `fetch` вне
+  `shared/api` в production-коде `app` отсутствует (кроме legacy `apps/web/api/client.ts`,
+  удаляемого T59); chart/media-загрузчики всё ещё используют старый `apiFetch` до T58.
+  Vitest — 36 файлов / 214 тестов; typecheck/lint (42 warnings)/fmt/build/`make check`
+  зелёные. Коммит `3e2fc8c`.
+- Замечания для T58–T59: `ComboBox`/`SearchResponse` пока используют legacy
+  `api/api.ts`; `SetVariousArtist`/`ArtistManager`/`WorldMapPage` сохраняют ручной
+  `setLoading`/`useEffect` до T58; legacy-типы/функции в `api/api.ts` удаляются T59.

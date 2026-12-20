@@ -188,7 +188,7 @@
   ошибок/204/JSON, DOM-типы; smoke-тест клиента. depends: T54.
 - [x] **T56** · `M2` · FE — мигрировать простые React Query-чтения (артист/альбом/топы/interest/чарты)
   на сгенерированный клиент; сохранить поведение. depends: T55, T27.
-- [ ] **T57** · `M2` · FE — мигрировать прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`,
+- [x] **T57** · `M2` · FE — мигрировать прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`,
   `ArtistManager`, `SetVariousArtist`, `ExportModal` и др.) на сгенерированный клиент/React Query.
   depends: T55.
 - [ ] **T58** · `M2` · FE — `clientLoader` → `queryClient.ensureQueryData`/`useQuery`; убрать

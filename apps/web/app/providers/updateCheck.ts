@@ -1,5 +1,6 @@
-import { apiFetch } from "api/api";
 import semver from "semver";
+
+import { fetchExternalJson } from "~/shared/api/client";
 
 export const LATEST_RELEASE_URL = "https://api.github.com/repos/wvovaw/Koito/releases/latest";
 
@@ -18,7 +19,7 @@ export function isNewerVersion(current: string, latest: string): boolean {
 }
 
 export function getLatestRelease(): Promise<GitHubRelease> {
-  return apiFetch<GitHubRelease>(LATEST_RELEASE_URL);
+  return fetchExternalJson<GitHubRelease>(LATEST_RELEASE_URL);
 }
 
 export async function checkForUpdate(current: string): Promise<boolean> {

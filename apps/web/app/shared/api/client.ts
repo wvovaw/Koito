@@ -192,6 +192,32 @@ export async function unwrap<T>(result: ApiResult<T>): Promise<T> {
   return result.data as T;
 }
 
+/** Fetches a JSON document from an external origin (for example GitHub releases) with ApiError normalization. */
+export async function fetchExternalJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const request = new Request(url, init);
+  const response = await normalizeFetch((req) => globalThis.fetch(req))(request);
+  const raw = response.status === 204 ? "" : await response.text();
+  let body: unknown;
+  if (raw) {
+    try {
+      body = JSON.parse(raw);
+    } catch (cause) {
+      if (response.ok) {
+        throw new ApiError(`Unexpected non-JSON response (HTTP ${response.status})`, {
+          status: response.status,
+          body: raw,
+          cause,
+        });
+      }
+      body = raw;
+    }
+  }
+  if (!response.ok) {
+    throw toApiError(body, response);
+  }
+  return body as T;
+}
+
 export type Schema = components["schemas"];
 export type Period = components["parameters"]["Period"];
 export type ErrorResponse = Schema["Error"];

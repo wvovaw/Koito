@@ -50,4 +50,14 @@ describe("updateCheck", () => {
 
     await expect(checkForUpdate("1.0.0")).resolves.toBe(false);
   });
+
+  it("normalizes failed release requests into ApiError", async () => {
+    server.use(http.get(LATEST_RELEASE_URL, () => HttpResponse.json({ error: "rate limited" }, { status: 403 })));
+
+    await expect(getLatestRelease()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 403,
+      message: "rate limited",
+    });
+  });
 });

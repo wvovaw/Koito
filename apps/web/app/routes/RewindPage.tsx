@@ -1,12 +1,12 @@
 import type { LoaderFunctionArgs } from "react-router";
 
-import { apiFetch, type RewindStats } from "api/api";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useLoaderData, useLocation, useNavigate } from "react-router";
 
 import Rewind from "~/components/rewind/Rewind";
 import { useAppContext } from "~/providers/AppProvider";
+import { apiClient, unwrap, type RewindStats } from "~/shared/api/client";
 import { getRewindParams } from "~/utils/utils";
 
 const months = [
@@ -45,7 +45,11 @@ export async function clientLoader({ request }: LoaderFunctionArgs) {
 
   let stats: RewindStats;
   try {
-    stats = await apiFetch<RewindStats>("/apis/web/v1/summary", { year, month });
+    stats = await unwrap(
+      await apiClient.GET("/apis/web/v1/summary", {
+        params: { query: { year, month } },
+      }),
+    );
   } catch {
     throw new Response("Failed to load summary", { status: 500 });
   }

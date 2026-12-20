@@ -1,5 +1,6 @@
-import { apiFetch, getCfg, type User } from "api/api";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+import { apiClient, unwrap, type User } from "~/shared/api/client";
 
 import pkg from "../../package.json";
 import { checkForUpdate } from "./updateCheck";
@@ -41,30 +42,37 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let active = true;
 
-    apiFetch<User>("/apis/web/v1/user")
-      .then((data) => {
+    const loadUser = async () => {
+      try {
+        const data = await unwrap(await apiClient.GET("/apis/web/v1/user"));
         if (!active) return;
         if (data && typeof data === "object" && !("error" in data)) {
           setUser(data);
         } else {
           setUser(null);
         }
-      })
-      .catch(() => {
+      } catch {
         if (active) setUser(null);
-      });
+      }
+    };
 
-    apiFetch<{ time?: string }>("/apis/web/v1/first-activity")
-      .then((data) => {
+    const loadFirstActivity = async () => {
+      try {
+        const data = await unwrap(await apiClient.GET("/apis/web/v1/first-activity"));
         if (!active) return;
-        if (data && typeof data === "object" && !("error" in data) && data.time) {
+        if (data && typeof data === "object" && data.time) {
           const time = new Date(data.time);
           if (!Number.isNaN(time.getTime())) {
             setFirstActivity(time);
           }
         }
-      })
-      .catch(() => {});
+      } catch {
+        // First activity is optional; failures must not block the app.
+      }
+    };
+
+    void loadUser();
+    void loadFirstActivity();
 
     return () => {
       active = false;
@@ -74,16 +82,18 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const loadConfig = useCallback(() => {
     const requestId = ++configRequestRef.current;
 
-    getCfg()
-      .then((cfg) => {
+    const load = async () => {
+      try {
+        const cfg = await unwrap(await apiClient.GET("/apis/web/v1/config"));
         if (configRequestRef.current !== requestId) return;
         setDefaultTheme(cfg.default_theme || "yuu");
         setConfigError(null);
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (configRequestRef.current !== requestId) return;
         setConfigError(error instanceof Error && error.message ? error.message : "Unknown error");
-      });
+      }
+    };
+    void load();
   }, []);
 
   useEffect(() => {

@@ -1,25 +1,35 @@
-import { type Artist, type PaginatedResponse, type Ranked } from "api/api";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import PeriodControls from "~/components/PeriodControls";
 import TopItemList from "~/components/TopItemList";
 import WorldMap, { artistCountLabel } from "~/components/WorldMap";
+import {
+  apiClient,
+  unwrap,
+  type ArtistCountriesResponse,
+  type PaginatedArtistsResponse,
+  type Period,
+} from "~/shared/api/client";
 import { countryName } from "~/utils/countryName";
 import { getMapCountries } from "~/utils/worldMap";
 
-interface CountryCount {
-  country: string;
-  artist_count: number;
-}
+type TimeframeQuery = {
+  period?: Period;
+  year?: number;
+  month?: number;
+  week?: number;
+};
 
-interface ArtistCountriesResponse {
-  countries: CountryCount[];
-  unknown_artist_count: number;
-  // Артисты с MusicBrainz ID, чья страна ещё определяется, и идёт ли
-  // дозаправка прямо сейчас.
-  pending_artist_count: number;
-  country_backfill_active: boolean;
+function parseTimeframeQuery(params: URLSearchParams): TimeframeQuery {
+  const query: TimeframeQuery = {};
+  const period = params.get("period");
+  if (period) query.period = period as Period;
+  for (const key of ["year", "month", "week"] as const) {
+    const value = params.get(key);
+    if (value) query[key] = Number(value);
+  }
+  return query;
 }
 
 export default function WorldMapPage() {
@@ -43,28 +53,31 @@ export default function WorldMapPage() {
   const currentPage = parseInt(currentParams.get("page") || "1", 10);
 
   const [mapData, setMapData] = useState<ArtistCountriesResponse | null>(null);
-  const [artistsData, setArtistsData] = useState<PaginatedResponse<Ranked<Artist>> | null>(null);
+  const [artistsData, setArtistsData] = useState<PaginatedArtistsResponse | null>(null);
   const [search, setSearch] = useState(qParam);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    fetch(`/apis/web/v1/artist-countries${timeframeQuery ? `?${timeframeQuery}` : ""}`, {
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load artist countries");
-        return res.json() as Promise<ArtistCountriesResponse>;
-      })
-      .then((data) => {
+    const loadMap = async () => {
+      try {
+        const data = await unwrap(
+          await apiClient.GET("/apis/web/v1/artist-countries", {
+            params: { query: parseTimeframeQuery(new URLSearchParams(timeframeQuery)) },
+            signal: controller.signal,
+          }),
+        );
         setMapData(data);
         // Пока дозаправка стран идёт, карта заметно меняется — перезапрашиваем.
         if (data.country_backfill_active) {
           timer = setTimeout(() => setRefreshToken((t) => t + 1), 15000);
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Keep the previous map data when a request fails or is aborted.
+      }
+    };
+    void loadMap();
     return () => {
       controller.abort();
       clearTimeout(timer);
@@ -79,20 +92,27 @@ export default function WorldMapPage() {
     const controller = new AbortController();
     setArtistsData(null);
 
-    const params = new URLSearchParams(timeframeQuery);
-    if (qParam) params.set("q", qParam);
-    params.set("page", String(currentPage));
-    params.set("limit", "20");
+    const query = {
+      ...parseTimeframeQuery(new URLSearchParams(timeframeQuery)),
+      ...(qParam ? { q: qParam } : {}),
+      page: currentPage,
+      limit: 20,
+    };
 
-    fetch(`/apis/web/v1/artist-countries/${encodeURIComponent(selectedCountry)}/artists?${params.toString()}`, {
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to load artists");
-        return res.json() as Promise<PaginatedResponse<Ranked<Artist>>>;
-      })
-      .then((data) => setArtistsData(data))
-      .catch(() => {});
+    const loadArtists = async () => {
+      try {
+        const data = await unwrap(
+          await apiClient.GET("/apis/web/v1/artist-countries/{country}/artists", {
+            params: { path: { country: selectedCountry }, query },
+            signal: controller.signal,
+          }),
+        );
+        setArtistsData(data);
+      } catch {
+        // Keep the list empty when a request fails or is aborted.
+      }
+    };
+    void loadArtists();
     return () => controller.abort();
   }, [selectedCountry, timeframeQuery, qParam, currentPage]);
 

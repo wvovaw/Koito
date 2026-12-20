@@ -1,8 +1,11 @@
-import type { Ranked } from "api/api";
-
 import { formatPlays } from "~/utils/utils";
 
 import Image from "../primitives/Image";
+
+type Ranked<T> = {
+  item: T;
+  rank: number;
+};
 
 type TopItemProps<T> = {
   title: string;

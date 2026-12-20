@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { apiClient, unwrap } from "~/shared/api/client";
+
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
@@ -11,23 +13,15 @@ export default function ExportModal() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/apis/web/v1/export`, {
-        method: "GET",
-      });
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "koito_export.json";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(url);
-      } else {
-        const body = await res.json();
-        setError(body.error);
-      }
+      const blob = await unwrap(await apiClient.GET("/apis/web/v1/export", { parseAs: "blob" }));
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "koito_export.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

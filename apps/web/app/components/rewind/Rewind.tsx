@@ -1,4 +1,4 @@
-import { type RewindStats } from "api/api";
+import type { RewindStats } from "~/shared/api/client";
 
 import RewindStatText from "./RewindStatText";
 import { RewindTopItem } from "./RewindTopItem";
