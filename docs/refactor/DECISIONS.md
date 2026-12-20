@@ -152,3 +152,25 @@
 - Уточнено: `ParseImageSize` принимает только 5 размеров (`64x64`…`1000x1000`), без
   `source.webp`; T09-документ поправлен. `GET /image` 404/500 в spec описаны как целевой
   `Error` JSON (T73), `PATCH/DELETE /user/apikeys/{id}` 404 — целевое T14.
+
+### T12 — LoginGate-чтения в OpenAPI
+
+- В `api/openapi.yaml` добавлены все 24 операции `AuthModeLoginGate` с `security` из трёх
+  альтернатив (`cookieAuth`, `apiKeyAuth`, `{}`), `x-koito-auth-mode: login-gate`, описанием
+  `KOITO_LOGIN_GATE`, параметрами и ответами (включая `401`). Итого 35 операций, 36 схем,
+  16 общих параметров.
+- Схемы `Artist`/`Album`/`Track`/`SimpleArtist`/`SimpleTrack`/`Alias`/`Listen`/`TrackRedirect`,
+  ответы пагинации/рейтингов, `InterestBucket`, `ListenActivity*`, `FirstActivityResponse`,
+  `StatsResponse`, `Summary`, `SearchResponse`, `ArtistCountries*` описаны по Go-моделям;
+  `now-playing` — `oneOf` (`currently_playing: false` без `track` / `true` + required `track`).
+  Массивы — `type: array`, `null` не закреплён; текущие nil-slice/ошибки помечены в description.
+- Параметры `limit`/`page`/`period`/`year`/`month`/`week`/`from`/`to`/`tz`/ids/`buckets`/
+  `step`/`range`/`q` вынесены в `components.parameters`; зафиксированы целевые ограничения T69
+  и текущие отклонения (включая `page=0` алиас до T30/T58).
+- `engine/openapi_test.go`: счётчик поднят до 35; добавлен подтест, проверяющий все 24
+  LoginGate-операции (наличие, `x-koito-auth-mode`, три security-альтернативы, `401`) и что
+  остальные операции не помечены login-gate.
+- Уточнения T09 по коду: `GET /search` отдаёт `null` для `tracks` при пустом обычном поиске и для
+  всех трёх массивов в `id:`-ветке; `GET /track/{id}` при невалидном id возвращает текст
+  `invalid album id`; `artist_id`/`album_id`/`track_id` парсятся в `OptsFromRequest`, но store
+  применяет их не во всех top/country-эндпоинтах. Отражено в spec/`api-contract-decisions.md`.

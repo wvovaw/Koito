@@ -73,7 +73,7 @@
   (`Error`, `ImageList`, `User`, `ApiKey`, security schemes cookieAuth/apiKeyAuth `Token <key>`),
   paths публичных/служебных/auth/user/apikeys + скрипт/тест сверки путей с `engine/routes.go`.
   depends: T09.
-- [ ] **T12** · `M1` · API — добавить в `api/openapi.yaml` 24 LoginGate-операции чтения с явным
+- [x] **T12** · `M1` · API — добавить в `api/openapi.yaml` 24 LoginGate-операции чтения с явным
   security/`x-koito-auth-mode`, параметрами и схемами. depends: T11; acceptance: файл валиден.
 - [ ] **T13** · `M1` · API — добавить в `api/openapi.yaml` 37 SessionOrAPIKey-мутаций + 2 LBZ-операции,
   multipart/export/204/201/headers; покрыть все 68 операций. depends: T12; acceptance: валидатор + route coverage.

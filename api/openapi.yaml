@@ -9,6 +9,10 @@ info:
     in the `Authorization: Token <key>` header (`apiKeyAuth`, not Bearer).
     Endpoints that require authentication list both schemes as alternatives.
     Public and service endpoints declare `security: []`.
+    Login-gated read endpoints declare `x-koito-auth-mode: login-gate` and list
+    `cookieAuth`, `apiKeyAuth` and anonymous (`{}`) alternatives: they are public
+    when `KOITO_LOGIN_GATE` is disabled and require the session cookie or an API
+    key (otherwise 401) when it is enabled.
 
     Errors are returned as `application/json` with the `Error` schema
     (`{"error":"..."}`), except for the health check 503 plain-text response and
@@ -425,7 +429,1532 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}:
+    get:
+      operationId: getArtist
+      tags:
+        - artists
+      summary: Get an artist
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the artist with aliases, image URLs and aggregate listen statistics.
+        Target: `aliases` is always `[]`; currently it is `null` when the artist has no
+        aliases (T69/T71/T73).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Artist ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Artist details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Artist'
+        "400":
+          description: Invalid artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Artist not found. Target only for missing rows (T73); currently returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for non-not-found store failures; T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/aliases:
+    get:
+      operationId: getArtistAliases
+      tags:
+        - artists
+      summary: List an artist's aliases
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns all aliases of the artist. Target: `[]` when there are none; currently
+        `null` until T73. A missing artist does not return 404.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Artist ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Artist aliases (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Alias'
+        "400":
+          description: Invalid artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/interest:
+    get:
+      operationId: getArtistInterest
+      tags:
+        - artists
+      summary: Get artist interest buckets
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns `buckets` evenly spaced listen-count buckets spanning the artist's
+        entire listen history. `buckets` is required. Target (T69/T73): `buckets` must
+        be an integer >= 1, otherwise 400; store errors are generic 500 without raw
+        error text.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Artist ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - $ref: '#/components/parameters/Buckets'
+      responses:
+        "200":
+          description: Interest buckets for the artist.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterestBucket'
+        "400":
+          description: |
+            Invalid artist ID, or missing/non-integer `buckets`. Target also 400 for
+            `buckets <= 0` (T69/T73); currently `buckets=0` reaches the store and
+            returns 500 and negative values are not validated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}:
+    get:
+      operationId: getAlbum
+      tags:
+        - albums
+      summary: Get an album
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the album with artists, image URLs and aggregate listen statistics.
+        Target: `artists` is always `[]`; currently it is `null` when the album has no
+        artists (T69/T71/T73).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Album ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Album details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Album'
+        "400":
+          description: Invalid album ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Album not found. Target only for missing rows (T73); currently returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for non-not-found store failures; T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/artists:
+    get:
+      operationId: getAlbumArtists
+      tags:
+        - albums
+        - artists
+      summary: List an album's artists
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns full artist models associated with the album (primary first).
+        Target: `[]` when there are none; currently `null` until T73. A missing album
+        does not return 404.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Album ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Album artists (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Artist'
+        "400":
+          description: Invalid album ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/aliases:
+    get:
+      operationId: getAlbumAliases
+      tags:
+        - albums
+      summary: List an album's aliases
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns all aliases of the album. Target: `[]` when there are none; currently
+        `null` until T73. A missing album does not return 404.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Album ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Album aliases (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Alias'
+        "400":
+          description: Invalid album ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/interest:
+    get:
+      operationId: getAlbumInterest
+      tags:
+        - albums
+      summary: Get album interest buckets
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns `buckets` evenly spaced listen-count buckets spanning the album's
+        entire listen history. `buckets` is required. Target (T69/T73): `buckets` must
+        be an integer >= 1, otherwise 400; store errors are generic 500 without raw
+        error text.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Album ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - $ref: '#/components/parameters/Buckets'
+      responses:
+        "200":
+          description: Interest buckets for the album.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterestBucket'
+        "400":
+          description: |
+            Invalid album ID, or missing/non-integer `buckets`. Target also 400 for
+            `buckets <= 0` (T69/T73); currently `buckets=0` reaches the store and
+            returns 500 and negative values are not validated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}:
+    get:
+      operationId: getTrack
+      tags:
+        - tracks
+      summary: Get a track
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the track with artists, image URLs and aggregate listen statistics.
+        Target: `artists` is always `[]`; currently it is `null` when the track has no
+        artists (T69/T71/T73). The invalid-ID response currently uses the message
+        `invalid album id`; T69/T73 normalize it to `invalid track id`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Track ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Track details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Track'
+        "400":
+          description: Invalid track ID (currently reports `invalid album id`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Track not found. Target only for missing rows (T73); currently returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for non-not-found store failures; T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/artists:
+    get:
+      operationId: getTrackArtists
+      tags:
+        - tracks
+        - artists
+      summary: List a track's artists
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns full artist models associated with the track (primary first).
+        Target: `[]` when there are none; currently `null` until T73. A missing track
+        does not return 404.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Track ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Track artists (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Artist'
+        "400":
+          description: Invalid track ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/aliases:
+    get:
+      operationId: getTrackAliases
+      tags:
+        - tracks
+      summary: List a track's aliases
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns all aliases of the track. Target: `[]` when there are none; currently
+        `null` until T73. A missing track does not return 404.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Track ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "200":
+          description: Track aliases (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Alias'
+        "400":
+          description: Invalid track ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/interest:
+    get:
+      operationId: getTrackInterest
+      tags:
+        - tracks
+      summary: Get track interest buckets
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns `buckets` evenly spaced listen-count buckets spanning the track's
+        entire listen history. `buckets` is required. Target (T69/T73): `buckets` must
+        be an integer >= 1, otherwise 400; store errors are generic 500 without raw
+        error text.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 'Track ID (target: positive integer; T69/T73 normalize validation).'
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - $ref: '#/components/parameters/Buckets'
+      responses:
+        "200":
+          description: Interest buckets for the track.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterestBucket'
+        "400":
+          description: |
+            Invalid track ID, or missing/non-integer `buckets`. Target also 400 for
+            `buckets <= 0` (T69/T73); currently `buckets=0` reaches the store and
+            returns 500 and negative values are not validated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/top/tracks:
+    get:
+      operationId: getTopTracks
+      tags:
+        - tracks
+      summary: List top tracks
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns tracks ranked by listen count within the timeframe with pagination.
+        `items` is always `[]` in current code; nested `artists` collections may be
+        `null` until T73. Query validation target (T69): invalid `limit`, `page`,
+        timeframe values or IDs return 400; currently several invalid values silently
+        fall back to defaults (see parameters).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Paginated ranked tracks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTracksResponse'
+        "400":
+          description: Invalid query parameters (target T69); currently also returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; currently store errors return 400, T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/top/albums:
+    get:
+      operationId: getTopAlbums
+      tags:
+        - albums
+      summary: List top albums
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns albums ranked by listen count within the timeframe with pagination.
+        `items` is always `[]` in current code; nested `artists` collections may be
+        `null` until T73. Only `artist_id` is applied as a filter by the store;
+        `album_id`/`track_id` are parsed by `OptsFromRequest` but ignored here.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Paginated ranked albums.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlbumsResponse'
+        "400":
+          description: Invalid query parameters (target T69); currently also returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; currently store errors return 400, T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/top/artists:
+    get:
+      operationId: getTopArtists
+      tags:
+        - artists
+      summary: List top artists
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns artists ranked by listen count within the timeframe with pagination.
+        `items` is always `[]` in current code; nested `aliases` collections may be
+        `null` until T73. ID filters (`artist_id`, `album_id`, `track_id`) are parsed
+        by `OptsFromRequest` but not applied by the top-artists query.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Paginated ranked artists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedArtistsResponse'
+        "400":
+          description: Invalid query parameters (target T69); currently also returned for any store error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; currently store errors return 400, T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist-countries:
+    get:
+      operationId: getArtistCountries
+      tags:
+        - artists
+      summary: Get artist counts by country
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns artist counts per country within the timeframe. When none of
+        `period`, `year`, `month`, `week`, `from`, `to` is supplied, the timeframe
+        defaults to `period=all_time`. `countries` is normalized to `[]` when empty.
+        `unknown_artist_count` counts artists with listens but no country;
+        `pending_artist_count` counts artists with a MusicBrainz ID whose country is
+        not resolved yet; `country_backfill_active` reports a running backfill.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+      responses:
+        "200":
+          description: Artist country counts and backfill status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistCountriesResponse'
+        "400":
+          description: Invalid timeframe query parameters (target T69); currently also returned for store errors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; currently store errors return 400, T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist-countries/{country}/artists:
+    get:
+      operationId: getArtistsByCountry
+      tags:
+        - artists
+      summary: List artists by country
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns artists from the given country ranked by listen count within the
+        timeframe, with pagination. When no timeframe parameters are supplied the
+        timeframe defaults to `period=all_time`. `items` is always `[]` in current
+        code; nested `aliases` may be `null` until T73. `q` filters artist names
+        case-insensitively by substring. ID filters (`artist_id`, `album_id`,
+        `track_id`) are parsed by `OptsFromRequest` but not applied by this query.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: country
+          in: path
+          required: true
+          description: 'Country as `unknown` or a two-letter code (case-insensitive).'
+          schema:
+            type: string
+            pattern: '^([Uu][Nn][Kk][Nn][Oo][Ww][Nn]|[A-Za-z]{2})$'
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Paginated ranked artists for the country.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedArtistsResponse'
+        "400":
+          description: 'Invalid country (`unknown` or two-letter code) or invalid query; currently store errors also return 400 (target 500, T73).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; currently store errors return 400, T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/listens:
+    get:
+      operationId: getListens
+      tags:
+        - listens
+      summary: List listens
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns listens in reverse chronological order with pagination, optionally
+        filtered by timeframe and `track_id`, `album_id` or `artist_id` (only one
+        filter is applied by the store, in priority order track > album > artist).
+        `items` is always `[]` in current code; nested `track.artists` arrays are
+        `null` when empty until T73. Target (T69/T73): invalid query returns 400,
+        store failures return generic 500 without raw error text.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Paginated listens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedListensResponse'
+        "400":
+          description: 'Invalid query parameters (target T69); currently any store error also returns 400 and includes raw error text (`failed to get listens: ...`, T73).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target for store failures; T69/T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/redirects:
+    get:
+      operationId: getRedirects
+      tags:
+        - redirects
+      summary: List track redirects
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns track redirects across the instance, newest first. Target: `[]` when
+        there are none; currently `null` until T73.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      responses:
+        "200":
+          description: Track redirects (target `[]` when empty; currently may be `null` until T73).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackRedirect'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/listen-activity:
+    get:
+      operationId: getListenActivity
+      tags:
+        - listens
+      summary: Get listen activity and streak
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns listen activity buckets for the interval and the current daily listen
+        streak. `step` defaults to `day` (unknown values currently also fall back to
+        `day`; target T69 returns 400). Target (T69/T73): missing `range` defaults to
+        12 and `activity` is always `[]`; currently a missing/zero `range` still
+        produces `activity: null` because `processActivity` runs with range 0, and a
+        `month` without `year` causes a store error returning 500 instead of 400.
+        If the resolved timezone is the system-local zone (`Local`), the handler
+        falls back to UTC with a warning.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Step'
+        - $ref: '#/components/parameters/Range'
+        - $ref: '#/components/parameters/Tz'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/ArtistID'
+        - $ref: '#/components/parameters/AlbumID'
+        - $ref: '#/components/parameters/TrackID'
+      responses:
+        "200":
+          description: Listen activity buckets and current streak.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListenActivityResponse'
+        "400":
+          description: 'Invalid numeric query parameter, or target invalid `step`/`range`/`month` without `year` (T69/T73).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target unless month-without-year is mapped to 400).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/first-activity:
+    get:
+      operationId: getFirstActivity
+      tags:
+        - listens
+      summary: Get the timestamp of the first listen
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the timestamp of the earliest listen. Target (T18): 200 with
+        `{time}` as RFC3339, and 500 with `Error` JSON when there are no listens or
+        the store fails. Currently a store error writes 500 without returning and
+        then writes a second JSON body, and no listens resolves to the Unix epoch in
+        that malformed response.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      responses:
+        "200":
+          description: Timestamp of the earliest listen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FirstActivityResponse'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error or no listens (currently malformed due to missing `return`; T18).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/now-playing:
+    get:
+      operationId: getNowPlaying
+      tags:
+        - listens
+      summary: Get the currently playing track
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the in-memory now-playing state. Target (T18): when idle
+        `{"currently_playing": false}` with no `track` field, and when playing
+        `{"currently_playing": true, "track": Track}`; the response schema is
+        `oneOf`. Currently the idle response also contains a zero-value `track`
+        object; the 500 branches write `Error` JSON (T18 aligns the structure).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      responses:
+        "200":
+          description: Now-playing state (idle or playing track).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NowPlaying'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (type assertion failure or track lookup error).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/stats:
+    get:
+      operationId: getStats
+      tags:
+        - stats
+      summary: Get aggregate listening statistics
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns aggregate listening statistics for the timeframe (cached in memory
+        for 30 minutes keyed by query and timezone). Floats are `float32`. Target
+        (T69/T73): invalid timeframe query returns 400; store errors return generic
+        500 without raw error text.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+      responses:
+        "200":
+          description: Aggregate statistics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        "400":
+          description: Invalid timeframe query parameters (target T69; currently ignored).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error. Currently includes raw store error text until T73.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/search:
+    get:
+      operationId: search
+      tags:
+        - search
+      summary: Search artists, albums and tracks
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Searches artists, albums and tracks by name; a `q` value starting with
+        `id:` looks up that numeric ID in all three entity types. `q` is optional
+        and not specially validated. Target: all three arrays are always `[]`;
+        currently they may be `null` (the `id:` branch leaves all three nil, and
+        track search returns nil when nothing matches).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Q'
+      responses:
+        "200":
+          description: Search results by entity type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (target generic error body).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/summary:
+    get:
+      operationId: getSummary
+      tags:
+        - stats
+      summary: Get listening summary
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns top artists/albums/tracks (5 each) plus plays, minutes, averages and
+        unique/new counts for the timeframe. `title` is omitted when empty (the
+        handler currently always passes an empty title). `top_*` arrays are always
+        `[]` in current code; nested entities may contain `null` collections until
+        T73. Target (T69): invalid timeframe query returns 400.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Period'
+        - $ref: '#/components/parameters/Year'
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/Week'
+        - $ref: '#/components/parameters/FromUnix'
+        - $ref: '#/components/parameters/ToUnix'
+        - $ref: '#/components/parameters/Tz'
+      responses:
+        "200":
+          description: Listening summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+        "400":
+          description: Invalid timeframe query parameters (target T69; currently ignored).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: |
+        Page size. Target (T69): default 100 when omitted; if provided it must be an
+        integer in 1..500, otherwise 400. Currently non-integer values become 100,
+        values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
+        the store default, negative values reach SQL LIMIT).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Page:
+      name: page
+      in: query
+      required: false
+      description: |
+        Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
+        non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
+        currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
+        UI; after that the alias is removed.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Period:
+      name: period
+      in: query
+      required: false
+      description: |
+        Timeframe period. Target (T69): unknown values return 400. Currently an
+        unknown non-empty value is treated as `day` in range calculations. When no
+        timeframe parameters are supplied the timeframe is empty (no period), except
+        on endpoints documented to default to `all_time`.
+      schema:
+        type: string
+        enum:
+          - day
+          - week
+          - month
+          - year
+          - all_time
+    Year:
+      name: year
+      in: query
+      required: false
+      description: |
+        Year filter (integer >= 1). Used alone for a whole year, or with `month` or
+        `week`. Target (T69): integer >= 1 else 400; currently invalid values
+        silently become 0.
+      schema:
+        type: integer
+        minimum: 1
+    Month:
+      name: month
+      in: query
+      required: false
+      description: |
+        Month filter (1..12), optionally combined with `year`. Target (T69): integer
+        in 1..12 else 400; currently invalid values silently become 0. In
+        `GET /listen-activity`, a non-zero `month` requires `year` (currently store
+        error 500; target 400, T69/T73).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 12
+    Week:
+      name: week
+      in: query
+      required: false
+      description: |
+        ISO week filter (1..53), optionally combined with `year`. Target (T69):
+        integer in 1..53 else 400; currently invalid values silently become 0.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 53
+    FromUnix:
+      name: from
+      in: query
+      required: false
+      description: |
+        Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
+        derived period/year/month/week ranges when non-zero. Target (T69): must
+        parse as int64 else 400; currently parse errors silently become 0.
+      schema:
+        type: integer
+        format: int64
+    ToUnix:
+      name: to
+      in: query
+      required: false
+      description: |
+        End of the timeframe as a Unix timestamp in seconds; used with `from` and
+        defaults to now when omitted. Target (T69): must parse as int64 else 400;
+        currently parse errors silently become 0.
+      schema:
+        type: integer
+        format: int64
+    Tz:
+      name: tz
+      in: query
+      required: false
+      description: |
+        Timezone used for date boundaries and activity buckets. Resolution order:
+        `KOITO_FORCE_TZ` environment override, then this query parameter, then the
+        `tz` cookie, then the local system timezone. IANA names and legacy IANA
+        aliases are supported. Target (T69): an invalid explicit query `tz` returns
+        400; an invalid `tz` cookie is ignored and falls back to the local zone.
+        Currently an invalid query `tz` is silently ignored (falls through to cookie
+        or local zone).
+      schema:
+        type: string
+    ArtistID:
+      name: artist_id
+      in: query
+      required: false
+      description: |
+        Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
+        values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+        `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
+        applied by other endpoints using it (`GET /top/artists`,
+        `GET /artist-countries/{country}/artists`).
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    AlbumID:
+      name: album_id
+      in: query
+      required: false
+      description: |
+        Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
+        values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+        `GET /listens`; parsed by `OptsFromRequest` but not applied by other
+        endpoints using it (`GET /top/albums`, `GET /top/artists`,
+        `GET /artist-countries/{country}/artists`).
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    TrackID:
+      name: track_id
+      in: query
+      required: false
+      description: |
+        Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
+        values silently become 0 and are ignored). Applied by `GET /listens`;
+        parsed by `OptsFromRequest` but not applied by other endpoints using it
+        (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
+        `GET /artist-countries/{country}/artists`).
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+    Buckets:
+      name: buckets
+      in: query
+      required: true
+      description: |
+        Number of interest buckets (required integer >= 1). Currently a missing or
+        non-integer value returns 400; `buckets=0` passes parsing and fails in the
+        store with 500, and negative values are not validated. Target (T69/T73):
+        values <= 0 return 400.
+      schema:
+        type: integer
+        minimum: 1
+    Step:
+      name: step
+      in: query
+      required: false
+      description: |
+        Activity bucket interval. Missing or unknown values currently default to
+        `day`; target (T69): unknown values return 400.
+      schema:
+        type: string
+        enum:
+          - day
+          - week
+          - month
+          - year
+        default: day
+    Range:
+      name: range
+      in: query
+      required: false
+      description: |
+        Number of intervals to include. Target (T69/T73): default 12 when omitted;
+        if provided must be an integer >= 1, otherwise 400. Currently a missing or
+        zero range is defaulted to 12 in the store but `processActivity` still sees
+        range 0 and returns `activity: null`.
+      schema:
+        type: integer
+        minimum: 1
+        default: 12
+    Q:
+      name: q
+      in: query
+      required: false
+      description: |
+        Query string. For `GET /search`, searches names; a value starting with
+        `id:` looks up the numeric ID in artists, albums and tracks. For
+        `GET /artist-countries/{country}/artists`, filters artist names by
+        case-insensitive substring match.
+      schema:
+        type: string
   securitySchemes:
     cookieAuth:
       type: apiKey
@@ -562,3 +2091,630 @@ components:
         label:
           type: string
           minLength: 1
+    SimpleArtist:
+      type: object
+      description: Minimal artist reference embedded in albums and tracks.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+    SimpleTrack:
+      type: object
+      description: Minimal track reference embedded in listens.
+      required:
+        - id
+        - title
+        - artists
+        - image
+      properties:
+        id:
+          type: integer
+          format: int32
+        title:
+          type: string
+        artists:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the track has no artists (T69/T73).'
+          items:
+            $ref: '#/components/schemas/SimpleArtist'
+        image:
+          $ref: '#/components/schemas/ImageList'
+    Alias:
+      type: object
+      required:
+        - alias
+        - source
+        - is_primary
+      properties:
+        id:
+          type: integer
+          format: int32
+          description: Present only when non-zero; omitted by `omitempty` in list responses.
+        alias:
+          type: string
+        source:
+          type: string
+          description: Alias source, for example `Canonical`, `MusicBrainz`, `User`, `Search`, `Inferred`.
+        is_primary:
+          type: boolean
+    Artist:
+      type: object
+      description: Artist with aliases, image URLs and aggregate listen statistics.
+      required:
+        - id
+        - musicbrainz_id
+        - name
+        - aliases
+        - image
+        - listen_count
+        - time_listened
+        - first_listen
+        - all_time_rank
+      properties:
+        id:
+          type: integer
+          format: int32
+        musicbrainz_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz artist ID; null when unknown.
+        name:
+          type: string
+        aliases:
+          type: array
+          description: 'Alias strings. Target: always `[]`; currently `null` when the artist has no aliases (T69/T71/T73).'
+          items:
+            type: string
+        image:
+          $ref: '#/components/schemas/ImageList'
+        listen_count:
+          type: integer
+          format: int64
+        time_listened:
+          type: integer
+          format: int64
+          description: Aggregate listened time.
+        first_listen:
+          type: integer
+          format: int64
+          description: Unix timestamp in seconds of the first listen; 0 if never listened.
+        is_primary:
+          type: boolean
+          description: Present only when true (`omitempty`); set on artists nested in album/track/country responses.
+        all_time_rank:
+          type: integer
+          format: int64
+          description: All-time rank by listen count; 0 when unranked.
+    Album:
+      type: object
+      description: Album with artists, image URLs and aggregate listen statistics.
+      required:
+        - id
+        - musicbrainz_id
+        - title
+        - image
+        - artists
+        - is_various_artists
+        - listen_count
+        - time_listened
+        - first_listen
+        - all_time_rank
+      properties:
+        id:
+          type: integer
+          format: int32
+        musicbrainz_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz release-group/release ID; null when unknown.
+        title:
+          type: string
+        image:
+          $ref: '#/components/schemas/ImageList'
+        artists:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the album has no artists (T69/T73).'
+          items:
+            $ref: '#/components/schemas/SimpleArtist'
+        is_various_artists:
+          type: boolean
+        listen_count:
+          type: integer
+          format: int64
+        time_listened:
+          type: integer
+          format: int64
+          description: Aggregate listened time.
+        first_listen:
+          type: integer
+          format: int64
+          description: Unix timestamp in seconds of the first listen; 0 if never listened.
+        all_time_rank:
+          type: integer
+          format: int64
+          description: All-time rank by listen count; 0 when unranked.
+    Track:
+      type: object
+      description: Track with artists, image URLs and aggregate listen statistics.
+      required:
+        - id
+        - title
+        - artists
+        - musicbrainz_id
+        - listen_count
+        - duration
+        - image
+        - album_id
+        - time_listened
+        - first_listen
+        - all_time_rank
+      properties:
+        id:
+          type: integer
+          format: int32
+        title:
+          type: string
+        artists:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the track has no artists (T69/T73).'
+          items:
+            $ref: '#/components/schemas/SimpleArtist'
+        musicbrainz_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz recording ID; null when unknown.
+        listen_count:
+          type: integer
+          format: int64
+        duration:
+          type: integer
+          format: int32
+        image:
+          $ref: '#/components/schemas/ImageList'
+        album_id:
+          type: integer
+          format: int32
+        time_listened:
+          type: integer
+          format: int64
+          description: Aggregate listened time.
+        first_listen:
+          type: integer
+          format: int64
+          description: Unix timestamp in seconds of the first listen; 0 if never listened.
+        all_time_rank:
+          type: integer
+          format: int64
+          description: All-time rank by listen count; 0 when unranked.
+    Listen:
+      type: object
+      required:
+        - id
+        - time
+        - track
+      properties:
+        id:
+          type: integer
+          format: int32
+        time:
+          type: string
+          format: date-time
+          description: Listen timestamp in UTC (RFC3339).
+        track:
+          $ref: '#/components/schemas/SimpleTrack'
+    TrackRedirect:
+      type: object
+      required:
+        - id
+        - source_artist
+        - source_title
+        - target_track_id
+        - target_title
+        - target_artist
+        - target_image
+        - origin
+        - enabled
+        - created_at
+      properties:
+        id:
+          type: integer
+          format: int32
+        source_artist:
+          type: string
+        source_title:
+          type: string
+        source_album:
+          type: string
+          description: Present only when non-empty (`omitempty`).
+        target_track_id:
+          type: integer
+          format: int32
+        target_title:
+          type: string
+        target_artist:
+          type: string
+        target_image:
+          $ref: '#/components/schemas/ImageList'
+        origin:
+          type: string
+        enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    RankedArtist:
+      type: object
+      required:
+        - item
+        - rank
+      properties:
+        item:
+          $ref: '#/components/schemas/Artist'
+        rank:
+          type: integer
+          format: int64
+    RankedAlbum:
+      type: object
+      required:
+        - item
+        - rank
+      properties:
+        item:
+          $ref: '#/components/schemas/Album'
+        rank:
+          type: integer
+          format: int64
+    RankedTrack:
+      type: object
+      required:
+        - item
+        - rank
+      properties:
+        item:
+          $ref: '#/components/schemas/Track'
+        rank:
+          type: integer
+          format: int64
+    PaginatedArtistsResponse:
+      type: object
+      required:
+        - items
+        - total_record_count
+        - items_per_page
+        - has_next_page
+        - current_page
+      properties:
+        items:
+          type: array
+          description: 'Target: always `[]`; items are full Artist models (nested `aliases` may currently be `null`).'
+          items:
+            $ref: '#/components/schemas/RankedArtist'
+        total_record_count:
+          type: integer
+          format: int64
+        items_per_page:
+          type: integer
+          format: int32
+        has_next_page:
+          type: boolean
+        current_page:
+          type: integer
+          format: int32
+    PaginatedAlbumsResponse:
+      type: object
+      required:
+        - items
+        - total_record_count
+        - items_per_page
+        - has_next_page
+        - current_page
+      properties:
+        items:
+          type: array
+          description: 'Target: always `[]`; items are full Album models (nested `artists` may currently be `null`).'
+          items:
+            $ref: '#/components/schemas/RankedAlbum'
+        total_record_count:
+          type: integer
+          format: int64
+        items_per_page:
+          type: integer
+          format: int32
+        has_next_page:
+          type: boolean
+        current_page:
+          type: integer
+          format: int32
+    PaginatedTracksResponse:
+      type: object
+      required:
+        - items
+        - total_record_count
+        - items_per_page
+        - has_next_page
+        - current_page
+      properties:
+        items:
+          type: array
+          description: 'Target: always `[]`; items are full Track models (nested `artists` may currently be `null`).'
+          items:
+            $ref: '#/components/schemas/RankedTrack'
+        total_record_count:
+          type: integer
+          format: int64
+        items_per_page:
+          type: integer
+          format: int32
+        has_next_page:
+          type: boolean
+        current_page:
+          type: integer
+          format: int32
+    PaginatedListensResponse:
+      type: object
+      required:
+        - items
+        - total_record_count
+        - items_per_page
+        - has_next_page
+        - current_page
+      properties:
+        items:
+          type: array
+          description: 'Always `[]` when empty; nested `track.artists` may currently be `null`.'
+          items:
+            $ref: '#/components/schemas/Listen'
+        total_record_count:
+          type: integer
+          format: int64
+        items_per_page:
+          type: integer
+          format: int32
+        has_next_page:
+          type: boolean
+        current_page:
+          type: integer
+          format: int32
+    ArtistCountryCount:
+      type: object
+      required:
+        - country
+        - artist_count
+      properties:
+        country:
+          type: string
+          description: Two-letter country code.
+        artist_count:
+          type: integer
+          format: int64
+    ArtistCountriesResponse:
+      type: object
+      required:
+        - countries
+        - unknown_artist_count
+        - pending_artist_count
+        - country_backfill_active
+      properties:
+        countries:
+          type: array
+          description: Artist counts per country; normalized to `[]` by the handler when empty.
+          items:
+            $ref: '#/components/schemas/ArtistCountryCount'
+        unknown_artist_count:
+          type: integer
+          format: int64
+        pending_artist_count:
+          type: integer
+          format: int64
+        country_backfill_active:
+          type: boolean
+    InterestBucket:
+      type: object
+      required:
+        - bucket_start
+        - bucket_end
+        - listen_count
+      properties:
+        bucket_start:
+          type: string
+          format: date-time
+        bucket_end:
+          type: string
+          format: date-time
+        listen_count:
+          type: integer
+          format: int64
+    ListenActivityItem:
+      type: object
+      required:
+        - start_time
+        - listens
+      properties:
+        start_time:
+          type: string
+          format: date-time
+        listens:
+          type: integer
+          format: int64
+    ListenActivityResponse:
+      type: object
+      required:
+        - activity
+        - streak
+      properties:
+        activity:
+          type: array
+          description: 'Target: always `[]`; currently `null` when `range` is missing/0 because `processActivity` receives range 0 (T69/T73).'
+          items:
+            $ref: '#/components/schemas/ListenActivityItem'
+        streak:
+          type: integer
+          description: Current consecutive listen-day streak.
+    FirstActivityResponse:
+      type: object
+      required:
+        - time
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: Timestamp of the earliest listen (RFC3339, UTC).
+    NowPlayingNotPlaying:
+      type: object
+      description: 'Target (T18): idle state with no `track` field. Currently the response also includes a zero-value `track` object.'
+      required:
+        - currently_playing
+      properties:
+        currently_playing:
+          type: boolean
+          const: false
+          description: Always false in this branch.
+    NowPlayingPlaying:
+      type: object
+      description: Playing state with the current track.
+      required:
+        - currently_playing
+        - track
+      properties:
+        currently_playing:
+          type: boolean
+          const: true
+          description: Always true in this branch.
+        track:
+          $ref: '#/components/schemas/Track'
+    NowPlaying:
+      description: 'Current playback state; use `oneOf` matching on `currently_playing`.'
+      oneOf:
+        - $ref: '#/components/schemas/NowPlayingNotPlaying'
+        - $ref: '#/components/schemas/NowPlayingPlaying'
+    StatsResponse:
+      type: object
+      required:
+        - listen_count
+        - track_count
+        - album_count
+        - artist_count
+        - minutes_listened
+        - days_active
+        - longest_streak
+        - avg_daily_plays
+        - tracks_per_artist
+        - albums_per_artist
+      properties:
+        listen_count:
+          type: integer
+          format: int64
+        track_count:
+          type: integer
+          format: int64
+        album_count:
+          type: integer
+          format: int64
+        artist_count:
+          type: integer
+          format: int64
+        minutes_listened:
+          type: integer
+          format: int64
+        days_active:
+          type: integer
+        longest_streak:
+          type: integer
+        avg_daily_plays:
+          type: number
+          format: float
+        tracks_per_artist:
+          type: number
+          format: float
+        albums_per_artist:
+          type: number
+          format: float
+    SearchResponse:
+      type: object
+      required:
+        - artists
+        - albums
+        - tracks
+      properties:
+        artists:
+          type: array
+          description: 'Target: always `[]`; currently `null` in the `id:` branch and may be empty otherwise.'
+          items:
+            $ref: '#/components/schemas/Artist'
+        albums:
+          type: array
+          description: 'Target: always `[]`; currently `null` in the `id:` branch and may be empty otherwise.'
+          items:
+            $ref: '#/components/schemas/Album'
+        tracks:
+          type: array
+          description: 'Target: always `[]`; currently `null` in the `id:` branch and when track search has no matches (T73).'
+          items:
+            $ref: '#/components/schemas/Track'
+    Summary:
+      type: object
+      required:
+        - top_artists
+        - top_albums
+        - top_tracks
+        - minutes_listened
+        - avg_minutes_listened_per_day
+        - plays
+        - avg_plays_per_day
+        - unique_tracks
+        - unique_albums
+        - unique_artists
+        - new_tracks
+        - new_albums
+        - new_artists
+      properties:
+        title:
+          type: string
+          description: Optional summary title; omitted when empty (`omitempty`).
+        top_artists:
+          type: array
+          description: 'Top artists for the timeframe (up to 5); always `[]` in current code.'
+          items:
+            $ref: '#/components/schemas/RankedArtist'
+        top_albums:
+          type: array
+          description: 'Top albums for the timeframe (up to 5); always `[]` in current code.'
+          items:
+            $ref: '#/components/schemas/RankedAlbum'
+        top_tracks:
+          type: array
+          description: 'Top tracks for the timeframe (up to 5); always `[]` in current code.'
+          items:
+            $ref: '#/components/schemas/RankedTrack'
+        minutes_listened:
+          type: integer
+        avg_minutes_listened_per_day:
+          type: integer
+        plays:
+          type: integer
+        avg_plays_per_day:
+          type: number
+          format: float
+        unique_tracks:
+          type: integer
+        unique_albums:
+          type: integer
+        unique_artists:
+          type: integer
+        new_tracks:
+          type: integer
+        new_albums:
+          type: integer
+        new_artists:
+          type: integer

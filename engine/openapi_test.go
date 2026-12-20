@@ -14,9 +14,37 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// T11 bootstrap covers only the 11 public/auth/user/apikey operations.
-// T12/T13 must raise this to 68 and assert exact equality with all routes.
-const bootstrapOpenAPIOperationCount = 11
+// T11 bootstrap (11) + T12 LoginGate reads (24) = 35 operations.
+// T13 must raise this to 68 and assert exact equality with all routes.
+const openAPIOperationCount = 35
+
+// loginGateOpenAPIOperations is the AuthModeLoginGate read group in engine/routes.go.
+var loginGateOpenAPIOperations = []string{
+	"GET /apis/web/v1/artist/{id}",
+	"GET /apis/web/v1/artist/{id}/aliases",
+	"GET /apis/web/v1/artist/{id}/interest",
+	"GET /apis/web/v1/album/{id}",
+	"GET /apis/web/v1/album/{id}/artists",
+	"GET /apis/web/v1/album/{id}/aliases",
+	"GET /apis/web/v1/album/{id}/interest",
+	"GET /apis/web/v1/track/{id}",
+	"GET /apis/web/v1/track/{id}/artists",
+	"GET /apis/web/v1/track/{id}/aliases",
+	"GET /apis/web/v1/track/{id}/interest",
+	"GET /apis/web/v1/top/tracks",
+	"GET /apis/web/v1/top/albums",
+	"GET /apis/web/v1/top/artists",
+	"GET /apis/web/v1/artist-countries",
+	"GET /apis/web/v1/artist-countries/{country}/artists",
+	"GET /apis/web/v1/listens",
+	"GET /apis/web/v1/redirects",
+	"GET /apis/web/v1/listen-activity",
+	"GET /apis/web/v1/first-activity",
+	"GET /apis/web/v1/now-playing",
+	"GET /apis/web/v1/stats",
+	"GET /apis/web/v1/search",
+	"GET /apis/web/v1/summary",
+}
 
 var openAPIHTTPMethods = map[string]bool{
 	"get":     true,
@@ -156,9 +184,9 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 
 	ops := openAPIOperations(t, spec)
 
-	t.Run("bootstrap operation count", func(t *testing.T) {
-		// T12/T13: raise to 68 and assert exact equality with the router.
-		require.Len(t, ops, bootstrapOpenAPIOperationCount)
+	t.Run("operation count", func(t *testing.T) {
+		// T13: raise to 68 and assert exact equality with the router.
+		require.Len(t, ops, openAPIOperationCount)
 	})
 
 	t.Run("operation structure", func(t *testing.T) {
@@ -210,6 +238,35 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 		}
 	})
 
+	t.Run("login gate operations", func(t *testing.T) {
+		expected := make(map[string]bool, len(loginGateOpenAPIOperations))
+		for _, key := range loginGateOpenAPIOperations {
+			expected[key] = true
+			op, ok := ops[key]
+			require.True(t, ok, "missing LoginGate operation %s", key)
+			assert.Equal(t, "login-gate", op["x-koito-auth-mode"], "%s must declare x-koito-auth-mode", key)
+
+			security, ok := op["security"].([]any)
+			require.True(t, ok, "%s security must be a list", key)
+			require.Len(t, security, 3, "%s must allow cookieAuth, apiKeyAuth and anonymous access", key)
+			assert.True(t, hasSecurityRequirement(security, "cookieAuth"), "%s missing cookieAuth alternative", key)
+			assert.True(t, hasSecurityRequirement(security, "apiKeyAuth"), "%s missing apiKeyAuth alternative", key)
+			assert.True(t, hasEmptySecurityRequirement(security), "%s missing anonymous {} alternative", key)
+
+			responses, ok := op["responses"].(map[string]any)
+			require.True(t, ok, "%s responses must be an object", key)
+			assert.Contains(t, responses, "401", "%s must document 401 when LoginGate is enabled", key)
+		}
+
+		for key, op := range ops {
+			mode, _ := op["x-koito-auth-mode"].(string)
+			if expected[key] {
+				continue
+			}
+			assert.NotEqual(t, "login-gate", mode, "%s must not be marked as LoginGate", key)
+		}
+	})
+
 	t.Run("internal refs resolve", func(t *testing.T) {
 		assertInternalRefsResolve(t, spec)
 	})
@@ -220,4 +277,28 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 			assert.Contains(t, routes, key, "operation %s is not registered in engine/routes.go", key)
 		}
 	})
+}
+
+func hasSecurityRequirement(security []any, scheme string) bool {
+	for _, raw := range security {
+		requirement, ok := raw.(map[string]any)
+		if !ok || len(requirement) != 1 {
+			continue
+		}
+		scopes, ok := requirement[scheme].([]any)
+		if ok && len(scopes) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func hasEmptySecurityRequirement(security []any) bool {
+	for _, raw := range security {
+		requirement, ok := raw.(map[string]any)
+		if ok && len(requirement) == 0 {
+			return true
+		}
+	}
+	return false
 }
