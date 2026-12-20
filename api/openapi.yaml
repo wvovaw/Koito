@@ -247,7 +247,7 @@ paths:
         "204":
           description: User updated.
         "400":
-          description: Invalid request body, no changes specified, or invalid username/password (T19).
+          description: Invalid request body, no changes specified, or invalid username/password.
           content:
             application/json:
               schema:
@@ -259,7 +259,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "409":
-          description: Username conflict (target behavior for T19; currently returned as 500).
+          description: Username already taken by another user.
           content:
             application/json:
               schema:
@@ -811,8 +811,6 @@ paths:
         Requires a session cookie or an API key (`Authorization: Token <key>`).
         Merges artist `merge_from_id` into the path artist `id`; `replace_image`
         controls whether the source image replaces the target image.
-        Target (T19): generic 500 without raw store error text; currently the
-        response includes `err.Error()`.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -847,7 +845,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: 'Internal server error. Currently includes raw store error text until T19.'
+          description: Internal server error with a generic `Error` body (no internal error details).
           content:
             application/json:
               schema:
@@ -1382,8 +1380,6 @@ paths:
         Requires a session cookie or an API key (`Authorization: Token <key>`).
         Merges album `merge_from_id` into the path album `id`; `replace_image`
         controls whether the source image replaces the target image.
-        Target (T19): generic 500 without raw store error text; currently the
-        response includes `err.Error()`.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -1418,7 +1414,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: 'Internal server error. Currently includes raw store error text until T19.'
+          description: Internal server error with a generic `Error` body (no internal error details).
           content:
             application/json:
               schema:
@@ -2062,8 +2058,6 @@ paths:
         listen at the same timestamp, they remain on the source track and the
         response is 200 with `conflicting_listens` and `message` (an informational
         response, not 409). Otherwise the response is 204 with an empty body.
-        Target (T19): generic 500 without raw store error text; currently the
-        response includes `err.Error()`.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -2104,7 +2098,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: 'Internal server error. Currently includes raw store error text until T19.'
+          description: Internal server error with a generic `Error` body (no internal error details).
           content:
             application/json:
               schema:
@@ -3187,10 +3181,11 @@ paths:
         `Content-Disposition: attachment; filename="koito_export.json"`.
         `listens` is always `[]` when empty; nested `aliases` and `artists` arrays
         are target `[]` (currently they may be `null` until T73).
-        Target (T19): set export headers only after authentication and preparation,
-        so 401/500 responses are plain `Error` JSON without export headers;
-        currently headers are set before auth and a mid-stream failure can yield a
-        200 response with truncated JSON.
+        Export headers (`Content-Type`, `Content-Disposition`) and the 200 status
+        are set only after authentication and successful preparation of the first
+        page, so 401 and pre-stream 500 responses are plain `Error` JSON without
+        export headers. If a failure occurs after streaming has started, the
+        response is aborted instead of appending an error body to the partial JSON.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -3199,7 +3194,7 @@ paths:
           description: Koito export document.
           headers:
             Content-Disposition:
-              description: '`attachment; filename="koito_export.json"` (target T19: set after auth/preparation; currently set even on 401/500).'
+              description: '`attachment; filename="koito_export.json"` (only on a successful streaming export).'
               schema:
                 type: string
           content:
@@ -3207,13 +3202,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/KoitoExport'
         "401":
-          description: 'Unauthorized. Target (T19): `Error` JSON without export headers.'
+          description: 'Unauthorized: `Error` JSON without export headers.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: 'Internal server error. Target (T19): `Error` JSON without export headers; currently headers may already be set.'
+          description: 'Internal server error: `Error` JSON without export headers when raised before streaming starts.'
           content:
             application/json:
               schema:

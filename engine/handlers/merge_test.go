@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,12 +11,90 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/memkv"
 )
+
+type failingMergeArtistStore struct {
+	db.ArtistStore
+	err error
+}
+
+func (s failingMergeArtistStore) MergeArtists(context.Context, int32, int32, bool) error {
+	return s.err
+}
+
+type failingMergeAlbumStore struct {
+	db.AlbumStore
+	err error
+}
+
+func (s failingMergeAlbumStore) MergeAlbums(context.Context, int32, int32, bool) error {
+	return s.err
+}
+
+type failingMergeTrackStore struct {
+	db.TrackStore
+	err error
+}
+
+func (s failingMergeTrackStore) MergeTracks(context.Context, int32, int32, bool) (int64, error) {
+	return 0, s.err
+}
+
+func TestMergeHandlersHideStoreErrors(t *testing.T) {
+	secret := errors.New("secret database detail")
+	tests := []struct {
+		name    string
+		route   string
+		target  string
+		handler http.HandlerFunc
+	}{
+		{
+			name:    "artists",
+			route:   "/artist/{id}/merge",
+			target:  "/artist/1/merge",
+			handler: handlers.MergeArtistsHandler(failingMergeArtistStore{err: secret}),
+		},
+		{
+			name:    "albums",
+			route:   "/album/{id}/merge",
+			target:  "/album/1/merge",
+			handler: handlers.MergeAlbumsHandler(failingMergeAlbumStore{err: secret}),
+		},
+		{
+			name:    "tracks",
+			route:   "/track/{id}/merge",
+			target:  "/track/1/merge",
+			handler: handlers.MergeTracksHandler(failingMergeTrackStore{err: secret}),
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := chi.NewRouter()
+			r.Post(tc.route, tc.handler)
+
+			req := httptest.NewRequest(http.MethodPost, tc.target, strings.NewReader(`{"merge_from_id":2}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusInternalServerError, rec.Code)
+			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			var body struct {
+				Error string `json:"error"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+			assert.NotEmpty(t, body.Error)
+			assert.NotContains(t, rec.Body.String(), "secret database detail")
+		})
+	}
+}
 
 // TestMergeTracksHandlerReportsConflicts checks that a merge which cannot move
 // every listen no longer succeeds silently: the response carries the conflict

@@ -588,6 +588,63 @@ func TestUpdateUserHandler(t *testing.T) {
 		assert.Nil(t, old)
 	})
 
+	t.Run("invalid username returns 400 without changing user", func(t *testing.T) {
+		store := newAuthTestStore(t)
+		user := saveAuthTestUser(t, store, "alice", "password123")
+		r := chi.NewRouter()
+		r.Patch("/user", handlers.UpdateUserHandler(store))
+
+		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"bad name"}`, user))
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+
+		existing, err := store.GetUserByUsername(context.Background(), "alice")
+		require.NoError(t, err)
+		require.NotNil(t, existing)
+		assert.Equal(t, user.ID, existing.ID)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(existing.Password, []byte("password123")))
+	})
+
+	t.Run("short password returns 400 without changing user", func(t *testing.T) {
+		store := newAuthTestStore(t)
+		user := saveAuthTestUser(t, store, "alice", "password123")
+		r := chi.NewRouter()
+		r.Patch("/user", handlers.UpdateUserHandler(store))
+
+		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"password":"short"}`, user))
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+
+		existing, err := store.GetUserByUsername(context.Background(), "alice")
+		require.NoError(t, err)
+		require.NotNil(t, existing)
+		assert.Equal(t, user.ID, existing.ID)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(existing.Password, []byte("password123")))
+	})
+
+	t.Run("duplicate username returns 409 without changing users", func(t *testing.T) {
+		store := newAuthTestStore(t)
+		saveAuthTestUser(t, store, "alice", "alicepass123")
+		bob := saveAuthTestUser(t, store, "bob", "bobpass123")
+		r := chi.NewRouter()
+		r.Patch("/user", handlers.UpdateUserHandler(store))
+
+		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"alice"}`, bob))
+		require.Equal(t, http.StatusConflict, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+
+		alice, err := store.GetUserByUsername(context.Background(), "alice")
+		require.NoError(t, err)
+		require.NotNil(t, alice)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(alice.Password, []byte("alicepass123")))
+
+		storedBob, err := store.GetUserByUsername(context.Background(), "bob")
+		require.NoError(t, err)
+		require.NotNil(t, storedBob)
+		assert.Equal(t, bob.ID, storedBob.ID)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(storedBob.Password, []byte("bobpass123")))
+	})
+
 	t.Run("store error returns 500", func(t *testing.T) {
 		store := newAuthTestStore(t)
 		user := saveAuthTestUser(t, store, "alice", "password123")
@@ -597,6 +654,8 @@ func TestUpdateUserHandler(t *testing.T) {
 
 		rec := serveAuthRequest(r, newAuthRequest(http.MethodPatch, "/user", `{"username":"newalice"}`, user))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.NotContains(t, rec.Body.String(), "store failure")
 
 		existing, err := store.GetUserByUsername(context.Background(), "alice")
 		require.NoError(t, err)

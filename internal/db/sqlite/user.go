@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
+	moderncsqlite "modernc.org/sqlite"
+	sqlite3lib "modernc.org/sqlite/lib"
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
@@ -28,10 +30,10 @@ var usernameRegex = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
 func validateUsername(username string) error {
 	length := utf8.RuneCountInString(username)
 	if length < minUsernameLength || length > maxUsernameLength {
-		return errors.New("username must be between 1 and 32 characters")
+		return fmt.Errorf("%w: username must be between 1 and 32 characters", db.ErrInvalidInput)
 	}
 	if !usernameRegex.MatchString(username) {
-		return errors.New("username can only contain [a-zA-Z0-9_.-]")
+		return fmt.Errorf("%w: username can only contain [a-zA-Z0-9_.-]", db.ErrInvalidInput)
 	}
 	return nil
 }
@@ -39,7 +41,7 @@ func validateUsername(username string) error {
 func validateAndNormalizePassword(password string) (string, error) {
 	length := utf8.RuneCountInString(password)
 	if length < minPasswordLength {
-		return "", errors.New("password must be at least 8 characters long")
+		return "", fmt.Errorf("%w: password must be at least 8 characters long", db.ErrInvalidInput)
 	}
 	if length > maxPasswordLength {
 		runes := []rune(password)
@@ -141,6 +143,9 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE users SET username = ? WHERE id = ?`,
 			strings.ToLower(opts.Username), opts.ID); err != nil {
+			if isUniqueConstraintError(err) {
+				return fmt.Errorf("UpdateUser: username: %w: %w", db.ErrConflict, err)
+			}
 			return fmt.Errorf("UpdateUser: username: %w", err)
 		}
 	}
@@ -159,6 +164,14 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 		}
 	}
 	return tx.Commit()
+}
+
+func isUniqueConstraintError(err error) bool {
+	var sqliteErr *moderncsqlite.Error
+	if errors.As(err, &sqliteErr) {
+		return sqliteErr.Code() == sqlite3lib.SQLITE_CONSTRAINT_UNIQUE
+	}
+	return strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
 
 func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*models.ApiKey, error) {

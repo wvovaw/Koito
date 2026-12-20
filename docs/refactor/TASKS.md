@@ -91,7 +91,7 @@
   корректные `WriteHeader`/`Content-Type`; httptest-тесты. depends: T16.
 - [x] **T18** · `M1` · BE — убрать `return`-баги (`get_first_activity`, `now_playing`, `lbz_validate`),
   проверить статусы/тела; тесты. depends: T04.
-- [ ] **T19** · `M1` · BE — заголовки экспорта после auth/подготовки, не отдавать `err.Error()` в
+- [x] **T19** · `M1` · BE — заголовки экспорта после auth/подготовки, не отдавать `err.Error()` в
   merge, маппить ошибки `UpdateUser` в 400/409; тесты. depends: T05.
 - [ ] **T20** · `M1` · BE — SQLite deadlock/rows: `UpdateTrack` без вызовов пула внутри tx,
   закрыть `rows`/проверить `rows.Err` в `GetUserUploadedImageIDs`; тесты на `MaxOpenConns(1)`.

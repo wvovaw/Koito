@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -211,7 +212,14 @@ func UpdateUserHandler(store db.UserStore) http.HandlerFunc {
 
 		if err := store.UpdateUser(ctx, opts); err != nil {
 			l.Error().Err(err).Msg("UpdateUserHandler: Update failed")
-			utils.WriteError(w, "update failed", http.StatusInternalServerError)
+			switch {
+			case errors.Is(err, db.ErrInvalidInput):
+				utils.WriteError(w, "invalid username or password", http.StatusBadRequest)
+			case errors.Is(err, db.ErrConflict):
+				utils.WriteError(w, "username already taken", http.StatusConflict)
+			default:
+				utils.WriteError(w, "update failed", http.StatusInternalServerError)
+			}
 			return
 		}
 

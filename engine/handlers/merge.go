@@ -41,7 +41,7 @@ func MergeArtistsHandler(store db.ArtistStore) http.HandlerFunc {
 		err = store.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeArtistsHandler: Failed to merge artists")
-			utils.WriteError(w, "Failed to merge artists: "+err.Error(), http.StatusInternalServerError)
+			utils.WriteError(w, "failed to merge artists", http.StatusInternalServerError)
 			return
 		}
 
@@ -83,7 +83,7 @@ func MergeAlbumsHandler(store db.AlbumStore) http.HandlerFunc {
 		err = store.MergeAlbums(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeAlbumsHandler: Failed to merge albums")
-			utils.WriteError(w, "Failed to merge albums: "+err.Error(), http.StatusInternalServerError)
+			utils.WriteError(w, "failed to merge albums", http.StatusInternalServerError)
 			return
 		}
 
@@ -133,7 +133,7 @@ func MergeTracksHandler(store db.TrackStore) http.HandlerFunc {
 		conflicts, err := store.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
-			utils.WriteError(w, "Failed to merge tracks: "+err.Error(), http.StatusInternalServerError)
+			utils.WriteError(w, "failed to merge tracks", http.StatusInternalServerError)
 			return
 		}
 

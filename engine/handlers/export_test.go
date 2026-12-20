@@ -85,6 +85,13 @@ func TestExportHandler(t *testing.T) {
 		handlers.ExportHandler(store).ServeHTTP(w, req)
 
 		require.Equal(t, http.StatusUnauthorized, w.statusCode())
+		assert.Empty(t, w.Header().Get("Content-Disposition"))
+		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+		var body struct {
+			Error string `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal(w.body.Bytes(), &body))
+		assert.NotEmpty(t, body.Error)
 	})
 
 	t.Run("returns export with download headers", func(t *testing.T) {
@@ -126,7 +133,7 @@ func TestExportHandler(t *testing.T) {
 		assert.True(t, got.Listens[0].ListenedAt.Equal(time.Unix(1700000000, 0)))
 	})
 
-	t.Run("store error returns 500", func(t *testing.T) {
+	t.Run("store error before output returns 500 without export headers", func(t *testing.T) {
 		store := exportTestStore{err: errors.New("store failure")}
 		user := &models.User{ID: 1, Username: "alice"}
 		req := httptest.NewRequest(http.MethodGet, "/export", nil)
@@ -136,5 +143,13 @@ func TestExportHandler(t *testing.T) {
 		handlers.ExportHandler(store).ServeHTTP(w, req)
 
 		require.Equal(t, http.StatusInternalServerError, w.statusCode())
+		assert.Empty(t, w.Header().Get("Content-Disposition"))
+		assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+		var body struct {
+			Error string `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal(w.body.Bytes(), &body))
+		assert.NotEmpty(t, body.Error)
+		assert.NotContains(t, w.body.String(), "store failure")
 	})
 }

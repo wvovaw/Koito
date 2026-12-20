@@ -280,3 +280,20 @@
   `401` `Error` JSON (`{"error":"unauthorized"}`), успех — 200 `LbzValidateResponse` без поля
   `error` (поле удалено из структуры и OpenAPI). 401 `validate-token` в spec теперь только
   `Error`; устаревшие пометки T18 убраны также у first-activity/now-playing.
+
+### T19 — экспорт, merge-ошибки и статусы UpdateUser
+
+- `ExportHandler` проверяет auth до заголовков; `lazyExportWriter` выставляет `Content-Type`/
+  `Content-Disposition` и `200` только при первой записи. `ExportData` запрашивает первую
+  страницу до opening JSON, поэтому ошибка store до вывода даёт чистый `500 Error` без
+  export-заголовков; ошибка после старта потока логируется без дописывания `Error` JSON.
+- `MergeArtists/Albums/TracksHandler` отдают generic `500` без `err.Error()`; исходная ошибка
+  только логируется. Добавлен тест с fake store, проверяющий отсутствие утечки текста ошибки.
+- Введены sentinel-ошибки `db.ErrInvalidInput` и `db.ErrConflict`. Валидация username/password
+  оборачивает `ErrInvalidInput`; дубликат username в `UpdateUser` определяется через
+  `*modernc.org/sqlite.Error` (`SQLITE_CONSTRAINT_UNIQUE`) + строковый fallback и оборачивается
+  `ErrConflict`; транзакция откатывается. `UpdateUserHandler` маппит `ErrInvalidInput` → 400,
+  `ErrConflict` → 409, остальное → 500; `err.Error()` клиенту не отдаётся.
+- Store- и handler-тесты покрывают 400/409/500, неизменность данных при ошибках и откат;
+  OpenAPI обновлён под фактическое поведение (export/merge/PATCH /user).
+- `SaveUser` не менялся (дубликат username там не маппится в `ErrConflict`; вне scope T19).

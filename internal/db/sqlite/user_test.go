@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -299,7 +300,7 @@ func TestUpdateUser(t *testing.T) {
 		u := saveTestUser(t, s, "alice", "secret123", "")
 
 		err := s.UpdateUser(ctx, db.UpdateUserOpts{ID: u.ID, Username: "bad name"})
-		require.Error(t, err)
+		require.ErrorIs(t, err, db.ErrInvalidInput)
 		assert.ErrorContains(t, err, "username")
 
 		stored, err := s.GetUserByUsername(ctx, "alice")
@@ -312,7 +313,7 @@ func TestUpdateUser(t *testing.T) {
 		u := saveTestUser(t, s, "alice", "secret123", "")
 
 		err := s.UpdateUser(ctx, db.UpdateUserOpts{ID: u.ID, Password: "short"})
-		require.Error(t, err)
+		require.ErrorIs(t, err, db.ErrInvalidInput)
 		assert.ErrorContains(t, err, "password")
 
 		stored, err := s.GetUserByUsername(ctx, "alice")
@@ -343,13 +344,38 @@ func TestUpdateUser(t *testing.T) {
 		bob := saveTestUser(t, s, "bob", "secret123", "")
 
 		err := s.UpdateUser(ctx, db.UpdateUserOpts{ID: bob.ID, Username: "alice"})
-		require.Error(t, err)
+		require.ErrorIs(t, err, db.ErrConflict)
 
 		stored, err := s.GetUserByUsername(ctx, "bob")
 		require.NoError(t, err)
 		require.NotNil(t, stored)
 		assert.Equal(t, bob.ID, stored.ID)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(stored.Password, []byte("secret123")))
+
+		alice, err := s.GetUserByUsername(ctx, "alice")
+		require.NoError(t, err)
+		require.NotNil(t, alice)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(alice.Password, []byte("secret123")))
 	})
+
+	t.Run("conflict rolls back username when password is also updated", func(t *testing.T) {
+		s := newUserTestDB(t)
+		saveTestUser(t, s, "alice", "secret123", "")
+		bob := saveTestUser(t, s, "bob", "oldsecret123", "")
+
+		err := s.UpdateUser(ctx, db.UpdateUserOpts{ID: bob.ID, Username: "alice", Password: "newsecret456"})
+		require.ErrorIs(t, err, db.ErrConflict)
+
+		stored, err := s.GetUserByUsername(ctx, "bob")
+		require.NoError(t, err)
+		require.NotNil(t, stored)
+		assert.NoError(t, bcrypt.CompareHashAndPassword(stored.Password, []byte("oldsecret123")))
+	})
+}
+
+func TestIsUniqueConstraintError(t *testing.T) {
+	assert.True(t, isUniqueConstraintError(errors.New("UNIQUE constraint failed: users.username")))
+	assert.False(t, isUniqueConstraintError(errors.New("database is locked")))
 }
 
 func TestSaveApiKey(t *testing.T) {

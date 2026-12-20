@@ -54,34 +54,27 @@ func ExportData(ctx context.Context, user *models.User, store db.ExportStore, ou
 	l.Info().Msg("ExportData: Generating Koito export file...")
 
 	exportedAt := time.Now()
-	// exportFile := path.Join(cfg.ConfigDir(), fmt.Sprintf("koito_export_%d.json", exportedAt.Unix()))
-	// f, err := os.Create(exportFile)
-	// if err != nil {
-	// 	return fmt.Errorf("ExportData: %w", err)
-	// }
-	// defer f.Close()
+
+	// Fetch the first page before writing anything so an immediate store error
+	// can still be reported with a clean error response.
+	rows, err := store.GetExportPage(ctx, db.GetExportPageOpts{
+		UserID:     user.ID,
+		ListenedAt: lastTime,
+		TrackID:    lastTrackId,
+		Limit:      pageSize,
+	})
+	if err != nil {
+		return fmt.Errorf("ExportData: %w", err)
+	}
 
 	// Write the opening of the JSON manually
-	_, err := fmt.Fprintf(out, "{\n  \"version\": \"1\",\n  \"exported_at\": \"%s\",\n  \"user\": \"%s\",\n  \"listens\": [\n", exportedAt.UTC().Format(time.RFC3339), user.Username)
+	_, err = fmt.Fprintf(out, "{\n  \"version\": \"1\",\n  \"exported_at\": \"%s\",\n  \"user\": \"%s\",\n  \"listens\": [\n", exportedAt.UTC().Format(time.RFC3339), user.Username)
 	if err != nil {
 		return fmt.Errorf("ExportData: %w", err)
 	}
 
 	first := true
-	for {
-		rows, err := store.GetExportPage(ctx, db.GetExportPageOpts{
-			UserID:     user.ID,
-			ListenedAt: lastTime,
-			TrackID:    lastTrackId,
-			Limit:      pageSize,
-		})
-		if err != nil {
-			return fmt.Errorf("ExportData: %w", err)
-		}
-		if len(rows) == 0 {
-			break
-		}
-
+	for len(rows) > 0 {
 		for _, r := range rows {
 			// Adds a comma after each listen item
 			if !first {
@@ -109,6 +102,16 @@ func ExportData(ctx context.Context, user *models.User, store db.ExportStore, ou
 			if r.ListenedAt.After(lastTime) {
 				lastTime = r.ListenedAt
 			}
+		}
+
+		rows, err = store.GetExportPage(ctx, db.GetExportPageOpts{
+			UserID:     user.ID,
+			ListenedAt: lastTime,
+			TrackID:    lastTrackId,
+			Limit:      pageSize,
+		})
+		if err != nil {
+			return fmt.Errorf("ExportData: %w", err)
 		}
 	}
 
