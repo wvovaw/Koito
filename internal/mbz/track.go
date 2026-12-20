@@ -7,11 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type MusicBrainzTrack struct {
-	Title    string `json:"title"`
-	LengthMs int    `json:"length"`
-}
-
 const recordingFmtStr = "%s/ws/2/recording/%s"
 
 // Returns the artist name at index 0, and all primary aliases after.

@@ -18,6 +18,7 @@ import (
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -44,6 +45,7 @@ func bindRoutes(
 	imageProvider images.Provider,
 	cache *memkv.InMemoryStore,
 	backfillState *catalog.ArtistCountryBackfillState,
+	app *application.App,
 ) {
 	r.Use(chimiddleware.GetHead)
 

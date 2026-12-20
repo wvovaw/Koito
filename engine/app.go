@@ -1,0 +1,127 @@
+package engine
+
+import (
+	"context"
+	"io"
+
+	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/images"
+	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/memkv"
+)
+
+// buildApplication wires adapters and application services in the composition root.
+func buildApplication(
+	store db.DB,
+	mbzc mbz.MusicBrainzCaller,
+	imageProvider images.Provider,
+	imageCache *imagecache.Cache,
+	cache *memkv.InMemoryStore,
+) *application.App {
+	clock := ports.SystemClock{}
+	txManager := ports.PassthroughTxManager{}
+	provider := imageProviderAdapter{provider: imageProvider}
+	imageCachePort := imageCacheAdapter{cache: imageCache}
+
+	return application.New(application.AppDeps{
+		Catalog: application.CatalogDeps{
+			Repository:    store,
+			MusicBrainz:   mbzc,
+			ImageProvider: provider,
+			ImageCache:    imageCachePort,
+			Cache:         cache,
+			Clock:         clock,
+			TxManager:     txManager,
+		},
+		Stats: application.StatsDeps{
+			Repository: store,
+			Cache:      cache,
+			Clock:      clock,
+		},
+		Auth: application.AuthDeps{
+			Repository: store,
+			Clock:      clock,
+			TxManager:  txManager,
+		},
+		Images: application.ImageDeps{
+			Repository:    store,
+			ImageProvider: provider,
+			ImageCache:    imageCachePort,
+			Clock:         clock,
+			TxManager:     txManager,
+		},
+		ImportExport: application.ImportExportDeps{
+			Repository:    store,
+			MusicBrainz:   mbzc,
+			ImageProvider: provider,
+			ImageCache:    imageCachePort,
+			Cache:         cache,
+			Clock:         clock,
+			TxManager:     txManager,
+		},
+	})
+}
+
+type imageProviderAdapter struct {
+	provider images.Provider
+}
+
+func (a imageProviderAdapter) GetArtistImage(ctx context.Context, opts ports.ArtistImageOpts) (string, error) {
+	if a.provider == nil {
+		return "", nil
+	}
+	return a.provider.GetArtistImage(ctx, images.ArtistImageOpts{
+		Aliases: opts.Aliases,
+		MBID:    opts.MBID,
+	})
+}
+
+func (a imageProviderAdapter) GetAlbumImage(ctx context.Context, opts ports.AlbumImageOpts) (string, error) {
+	if a.provider == nil {
+		return "", nil
+	}
+	return a.provider.GetAlbumImage(ctx, images.AlbumImageOpts{
+		Artists:           opts.Artists,
+		Album:             opts.Album,
+		ReleaseMbzID:      opts.ReleaseMbzID,
+		ReleaseGroupMbzID: opts.ReleaseGroupMbzID,
+	})
+}
+
+func (a imageProviderAdapter) Shutdown() {
+	if a.provider != nil {
+		a.provider.Shutdown()
+	}
+}
+
+type imageCacheAdapter struct {
+	cache *imagecache.Cache
+}
+
+func (a imageCacheAdapter) DownloadImage(imgid uuid.UUID, url string) error {
+	return a.cache.DownloadImage(imgid, url)
+}
+
+func (a imageCacheAdapter) SaveImage(imgid uuid.UUID, image io.Reader) error {
+	return a.cache.SaveImage(imgid, image)
+}
+
+func (a imageCacheAdapter) GetImage(imgid uuid.UUID, image string) (*ports.ImageInfo, error) {
+	info, err := a.cache.GetImage(imgid, image)
+	if err != nil {
+		return nil, err
+	}
+	return &ports.ImageInfo{
+		Path: info.Path,
+		Mime: info.Mime,
+	}, nil
+}
+
+func (a imageCacheAdapter) DeleteImage(imgid uuid.UUID) error {
+	return a.cache.DeleteImage(imgid)
+}

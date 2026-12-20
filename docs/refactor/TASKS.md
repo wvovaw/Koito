@@ -166,7 +166,7 @@
   адаптере; тесты. depends: T44.
 - [x] **T47** · `M2` · BE — убрать `memkv`-глобал и `artistCountryBackfillActive`, внедрять cache/state
   в сервис; тесты. depends: T44.
-- [ ] **T48** · `M2` · BE — каркас `internal/application` + порты (`Clock`, `TxManager`, репозитории,
+- [x] **T48** · `M2` · BE — каркас `internal/application` + порты (`Clock`, `TxManager`, репозитории,
   MBZ, ImageProvider, ImageCache) и сборка графа в composition root. depends: T44–T47.
 - [ ] **T49** · `M2` · BE — `CatalogService`: submit listen, ассоциации, merge/delete/redirects, MBZ;
   handlers тонкие; unit-тесты с fake-портами. depends: T48.

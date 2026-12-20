@@ -10,29 +10,29 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
 )
 
-type MusicBrainzArea struct {
-	Name           string   `json:"name"`
-	Iso3166_1Codes []string `json:"iso-3166-1-codes"`
-}
+// Type aliases keep internal/mbz source-compatible while the contract and
+// MusicBrainz DTOs live in the application ports package.
+type (
+	MusicBrainzArea         = ports.MusicBrainzArea
+	MusicBrainzArtist       = ports.MusicBrainzArtist
+	MusicBrainzArtistAlias  = ports.MusicBrainzArtistAlias
+	MusicBrainzReleaseGroup = ports.MusicBrainzReleaseGroup
+	MusicBrainzRelease      = ports.MusicBrainzRelease
+	MusicBrainzArtistCredit = ports.MusicBrainzArtistCredit
+	TextRepresentation      = ports.TextRepresentation
+	MusicBrainzTrack        = ports.MusicBrainzTrack
+	MusicBrainzCaller       = ports.MusicBrainzCaller
+)
 
 type MusicBrainzClient struct {
 	url          string
 	userAgent    string
 	requestQueue *queue.RequestQueue
-}
-
-type MusicBrainzCaller interface {
-	GetArtist(ctx context.Context, id uuid.UUID) (*MusicBrainzArtist, error)
-	SearchArtists(ctx context.Context, name string) ([]*MusicBrainzArtist, error)
-	GetReleaseTitles(ctx context.Context, RGID uuid.UUID) ([]string, error)
-	GetTrack(ctx context.Context, id uuid.UUID) (*MusicBrainzTrack, error)
-	GetReleaseGroup(ctx context.Context, id uuid.UUID) (*MusicBrainzReleaseGroup, error)
-	GetRelease(ctx context.Context, id uuid.UUID) (*MusicBrainzRelease, error)
-	Shutdown()
 }
 
 type Config struct {

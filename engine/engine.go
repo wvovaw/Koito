@@ -227,6 +227,7 @@ func Run(
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
 	backfillState := catalog.NewArtistCountryBackfillState()
+	app := buildApplication(store, mbzC, imageProvider, imageCache, cache)
 
 	var ready atomic.Bool
 	mux := chi.NewRouter()
@@ -234,7 +235,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider, cache, backfillState)
+	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider, cache, backfillState, app)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),

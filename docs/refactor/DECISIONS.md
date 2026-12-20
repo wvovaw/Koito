@@ -771,3 +771,30 @@
   oxlint 42 warnings.
 - Замечание: handler'ы пока принимают конкретный `*memkv.InMemoryStore`; порты и
   `internal/application` — по плану T48+.
+
+### T48 — каркас application-слоя и портов
+
+- Создан `internal/application` с каркасами сервисов `CatalogService`, `StatsService`,
+  `AuthService`, `ImageService`, `ImportExportService` и агрегатом `App`; бизнес-логика
+  и handlers пока не переносились (T49–T53).
+- Создан `internal/application/ports`: `Clock` + `SystemClock`, `TxManager` +
+  `PassthroughTxManager` (прозрачный passthrough до T63/T64, явно помечен комментарием),
+  `Cache` под memkv, агрегированные репозиторные порты (`CatalogRepository`,
+  `StatsRepository`, `AuthRepository`, `ImageRepository`, `ImportExportRepository`) на
+  основе существующих `db` интерфейсов, `MusicBrainzCaller` + DTO MusicBrainz (перенесены
+  в ports; `internal/mbz` оставляет type-aliases и реализацию), `ImageProvider` и
+  `ImageCache` с собственными opts/ImageInfo.
+- В `engine/app.go` добавлен `buildApplication` — composition root собирает порты,
+  адаптеры `imageProviderAdapter`/`imageCacheAdapter`, системные часы, passthrough
+  TxManager и передаёт граф в `application.New`; `app` передаётся в `bindRoutes` как
+  точка для T49–T53.
+- Тесты: `ports_test.go` (Clock/TxManager), `application_test.go` (конструкторы/fake
+  порты/сохранение зависимостей), `engine/app_test.go` (сборка графа и адаптеры),
+  arch-тест `internal/application/arch_test.go` запрещает пакетам application/ports
+  импортировать adapters/transport/глобалы (`engine`, `catalog`, `cfg`, `db/sqlite`,
+  `export`, `imagecache`, `images`, `importer`, `logger`, `mbz`, `memkv`, `queue`,
+  `summary`). `make check` и `go build ./...` зелёные, oxlint 42 warnings.
+- Замечания для T49–T53: репозиторные порты пока агрегируют существующие `db`
+  интерфейсы; при добавлении методов MBZ порт расширять в ports; для T52/T53 при
+  необходимости добавить в `ImageCache`/`ImageProvider` методы `ParseImageSize`, `Dir`,
+  `BuildImagePath`, `ForEachCachedImageID`, `ValidateImageURL`.

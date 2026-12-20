@@ -8,28 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type MusicBrainzReleaseGroup struct {
-	Title        string                    `json:"title"`
-	Type         string                    `json:"primary_type"`
-	ArtistCredit []MusicBrainzArtistCredit `json:"artist-credit"`
-	Releases     []MusicBrainzRelease      `json:"releases"`
-}
-type MusicBrainzRelease struct {
-	Title              string                    `json:"title"`
-	ID                 string                    `json:"id"`
-	ArtistCredit       []MusicBrainzArtistCredit `json:"artist-credit"`
-	Status             string                    `json:"status"`
-	TextRepresentation TextRepresentation        `json:"text-representation"`
-}
-type MusicBrainzArtistCredit struct {
-	Artist MusicBrainzArtist `json:"artist"`
-	Name   string            `json:"name"`
-}
-type TextRepresentation struct {
-	Language string `json:"language"`
-	Script   string `json:"script"`
-}
-
 const releaseGroupFmtStr = "%s/ws/2/release-group/%s?inc=releases+artists"
 const releaseFmtStr = "%s/ws/2/release/%s?inc=artists"
 
