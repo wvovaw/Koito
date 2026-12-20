@@ -193,6 +193,7 @@ export async function unwrap<T>(result: ApiResult<T>): Promise<T> {
 }
 
 export type Schema = components["schemas"];
+export type Period = components["parameters"]["Period"];
 export type ErrorResponse = Schema["Error"];
 export type ImageList = Schema["ImageList"];
 export type User = Schema["User"];
@@ -258,3 +259,6 @@ export type LbzArtist = Schema["LbzArtist"];
 export type LbzAdditionalInfo = Schema["LbzAdditionalInfo"];
 export type LbzStatusResponse = Schema["LbzStatusResponse"];
 export type LbzValidateResponse = Schema["LbzValidateResponse"];
+
+/** Shared browser client; create a dedicated instance with `createClient()` in tests. */
+export const apiClient = createClient();

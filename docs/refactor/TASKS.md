@@ -186,7 +186,7 @@
   `api.gen.ts`; проверить совместимость TS 6/oxlint/oxfmt. depends: T13.
 - [x] **T55** · `M2` · API/FE — `shared/api/client.ts`: единый `createClient`, `ApiError`, разбор
   ошибок/204/JSON, DOM-типы; smoke-тест клиента. depends: T54.
-- [ ] **T56** · `M2` · FE — мигрировать простые React Query-чтения (артист/альбом/топы/interest/чарты)
+- [x] **T56** · `M2` · FE — мигрировать простые React Query-чтения (артист/альбом/топы/interest/чарты)
   на сгенерированный клиент; сохранить поведение. depends: T55, T27.
 - [ ] **T57** · `M2` · FE — мигрировать прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`,
   `ArtistManager`, `SetVariousArtist`, `ExportModal` и др.) на сгенерированный клиент/React Query.

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, deleteListen, type Listen, type NowPlaying, type PaginatedResponse } from "api/api";
+import { deleteListen } from "api/api";
 import { useState } from "react";
 import { Link } from "react-router";
+
+import { apiClient, unwrap, type Listen, type Period } from "~/shared/api/client";
 
 import ListensTable from "./ListensTable";
 import TrackMergeModal from "./modals/TrackMergeModal";
@@ -17,16 +19,20 @@ interface Props {
   showSeeMore?: boolean;
 }
 
-const getLastListens = (args: {
+async function getLastListens(args: {
   limit: number;
-  period: string;
+  period: Period;
   artist_id?: number;
   album_id?: number;
   track_id?: number;
   page: number;
-}) => apiFetch<PaginatedResponse<Listen>>("/apis/web/v1/listens", args);
+}) {
+  return unwrap(await apiClient.GET("/apis/web/v1/listens", { params: { query: args } }));
+}
 
-const getNowPlaying = () => apiFetch<NowPlaying>("/apis/web/v1/now-playing");
+async function getNowPlaying() {
+  return unwrap(await apiClient.GET("/apis/web/v1/now-playing"));
+}
 
 const sizeClasses = "w-full";
 
@@ -35,7 +41,7 @@ const columnsClasses = "grid grid-cols-1 @min-[1000px]:grid-cols-2 @min-[1000px]
 export default function LastPlays(props: Props) {
   const args = {
     limit: props.limit,
-    period: "all_time",
+    period: "all_time" as const,
     artist_id: props.artistId as number | undefined,
     album_id: props.albumId as number | undefined,
     track_id: props.trackId,
@@ -69,11 +75,13 @@ export default function LastPlays(props: Props) {
     }
   };
 
+  const playing = npData?.currently_playing ? npData : undefined;
+
   const showNP = (): boolean => {
-    if (!props.showNowPlaying || !npData?.currently_playing) return false;
+    if (!props.showNowPlaying || !playing) return false;
 
     const { albumId, artistId, trackId } = props;
-    const track = npData.track;
+    const track = playing.track;
 
     if (!albumId && !artistId && !trackId) return true;
 
@@ -120,7 +128,7 @@ export default function LastPlays(props: Props) {
             <div className="mt-6">
               <ListensTable
                 listens={firstColumn}
-                npData={npData}
+                npData={playing}
                 showNP={isNowPlaying}
                 hideArtists={props.hideArtists}
                 onDelete={handleDelete}
@@ -132,7 +140,7 @@ export default function LastPlays(props: Props) {
               <div className="border-t border-(--color-bg-tertiary) @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
                 <ListensTable
                   listens={secondColumn}
-                  npData={npData}
+                  npData={playing}
                   showNP={false}
                   hideArtists={props.hideArtists}
                   onDelete={handleDelete}

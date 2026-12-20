@@ -1,5 +1,6 @@
-import { type Album, type Artist, type Track, type PaginatedResponse, type Ranked } from "api/api";
 import { Link } from "react-router";
+
+import type { Album, Artist, Track } from "~/shared/api/client";
 
 import { formatPlays } from "~/utils/utils";
 
@@ -8,8 +9,12 @@ import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
 
 type Item = Album | Track | Artist;
 
-interface Props<T extends Ranked<Item>> {
-  data: PaginatedResponse<T>;
+interface Props {
+  // Route loaders still pass legacy api/api shapes until T58/T59 migrate them.
+  data: {
+    items: { item: unknown; rank: number }[];
+    has_next_page: boolean;
+  };
   slug: string;
   startIndex?: number;
   separators?: ConstrainBoolean;
@@ -18,7 +23,7 @@ interface Props<T extends Ranked<Item>> {
   className?: string;
   showSeeMore?: boolean;
 }
-export default function TopItemList<T extends Ranked<Item>>({
+export default function TopItemList({
   data,
   slug,
   separators,
@@ -27,16 +32,19 @@ export default function TopItemList<T extends Ranked<Item>>({
   className,
   ranked,
   showSeeMore,
-}: Props<T>) {
+}: Props) {
   const items = startIndex ? data.items.slice(startIndex - 1) : data.items;
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
-      {items.map((item, index) => (
-        <div key={`${type}-${item.item.id}`} style={{ fontSize: 12 }} className="mb-0.5">
-          <ItemCard ranked={ranked} rank={item.rank} item={item.item} type={type} />
-          {separators && index !== items.length - 1 && <div className="border-b border-(--color-bg-tertiary) mt-2" />}
-        </div>
-      ))}
+      {items.map((item, index) => {
+        const itemData = item.item as Item;
+        return (
+          <div key={`${type}-${itemData.id}`} style={{ fontSize: 12 }} className="mb-0.5">
+            <ItemCard ranked={ranked} rank={item.rank} item={itemData} type={type} />
+            {separators && index !== items.length - 1 && <div className="border-b border-(--color-bg-tertiary) mt-2" />}
+          </div>
+        );
+      })}
       {showSeeMore && data.has_next_page && (
         <div className="flex items-center w-full mt-2">
           <Link

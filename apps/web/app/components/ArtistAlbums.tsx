@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type PaginatedResponse, type Ranked, type Album } from "api/api";
 
+import { apiClient, unwrap } from "~/shared/api/client";
 import { formatPlays } from "~/utils/utils";
 
 import CardHeader from "./primitives/CardHeader";
 import MediaItem from "./primitives/MediaItem";
 
-const getArtistAlbums = (artistId: number) =>
-  apiFetch<PaginatedResponse<Ranked<Album>>>("/apis/web/v1/top/albums", {
-    period: "all_time",
-    limit: 99,
-    artist_id: artistId,
-  });
+async function getArtistAlbums(artistId: number) {
+  return unwrap(
+    await apiClient.GET("/apis/web/v1/top/albums", {
+      params: { query: { period: "all_time", limit: 99, artist_id: artistId } },
+    }),
+  );
+}
 
 interface Props {
   artistId: number;

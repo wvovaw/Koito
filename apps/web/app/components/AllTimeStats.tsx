@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type Stats } from "api/api";
+
+import { apiClient, unwrap, type Period } from "~/shared/api/client";
 
 import CardHeader from "./primitives/CardHeader";
 
-const getStats = (period: string) => apiFetch<Stats>("/apis/web/v1/stats", { period });
+async function getStats(period: Period) {
+  return unwrap(await apiClient.GET("/apis/web/v1/stats", { params: { query: { period } } }));
+}
 
 export default function AllTimeStats() {
   const { isPending, isError, data, error } = useQuery({

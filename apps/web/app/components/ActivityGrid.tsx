@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type ListenActivityResponse } from "api/api";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { apiClient, unwrap } from "~/shared/api/client";
 import { formatPlays } from "~/utils/utils";
 
 import CardHeader from "./primitives/CardHeader";
@@ -24,15 +24,17 @@ interface ActivityCell {
   isFuture: boolean;
 }
 
-const getActivity = (args: {
-  step: string;
+async function getActivity(args: {
+  step: "day";
   range: number;
   month: number;
   year: number;
   artist_id: number;
   album_id: number;
   track_id: number;
-}) => apiFetch<ListenActivityResponse>("/apis/web/v1/listen-activity", args);
+}) {
+  return unwrap(await apiClient.GET("/apis/web/v1/listen-activity", { params: { query: args } }));
+}
 
 const header = "Activity";
 
@@ -63,7 +65,7 @@ function useContainerWidth() {
 
 export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumId = 0, trackId = 0 }: Props) {
   const args = {
-    step: "day",
+    step: "day" as const,
     range: NUM_WEEKS * 7,
     month,
     year,

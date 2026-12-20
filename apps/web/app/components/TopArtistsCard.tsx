@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type PaginatedResponse, type Ranked, type Artist } from "api/api";
 import { Link } from "react-router";
 
+import { apiClient, unwrap, type Period } from "~/shared/api/client";
 import { formatPlays } from "~/utils/utils";
 
 import PeriodSelector from "./PeriodSelector";
@@ -14,13 +14,14 @@ interface Props {
   onPeriodChange?: (period: string) => void;
 }
 
-const getTopArtists = (args: { limit: number; period: string; page: number }) =>
-  apiFetch<PaginatedResponse<Ranked<Artist>>>("/apis/web/v1/top/artists", args);
+async function getTopArtists(args: { limit: number; period: Period; page: number }) {
+  return unwrap(await apiClient.GET("/apis/web/v1/top/artists", { params: { query: args } }));
+}
 
 export default function TopArtistsCard({ period, onPeriodChange }: Props) {
   const numItems = 5;
 
-  const args = { limit: numItems, period: period, page: 0 };
+  const args = { limit: numItems, period: period as Period, page: 0 };
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["top/artists", args],
     queryFn: () => getTopArtists(args),

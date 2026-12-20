@@ -1025,3 +1025,23 @@
   `unwrap(await client.GET(...))`; для multipart `FormData` пока требуется приведение к
   `ImageUploadRequest` (отдельный helper вне T55); при другом origin для cookie-сессии
   нужен явный `credentials: "include"`.
+
+### T56 — простые React Query-чтения на типизированный клиент
+
+- В `shared/api/client.ts` добавлены singleton `apiClient = createClient()` и тип `Period`.
+- На `apiClient.GET(...)` + `unwrap(...)` переведены чтения: `ArtistAlbums` (top albums
+  с `period=all_time`, `limit=99`, `artist_id`), `AllTimeStats` (`/stats`),
+  `InterestGraph` (switch по `artist|album|track` для `/interest`), `TopAlbumsCard`,
+  `TopArtistsCard`, `TopTracks`, `ActivityGrid` (`/listen-activity`), `LastPlayed`
+  (`/listens` и `/now-playing`, сужение union по `currently_playing`). Query keys,
+  параметры, loading/error/empty UI и разметка сохранены.
+- `ListensTable`/`TopItemList` обновлены по типам из generated client (в `TopItemList`
+  временно `unknown` из-за legacy-форм route-загрузчиков до T58/T59).
+- Мутация `deleteListen` в `LastPlayed` и `AliasManager`/`ApiKeysModal` чтения/мутации
+  осознанно оставлены на старом `api/api.ts` до T57/T58/T59.
+- Добавлен `migratedReadQueries.test.tsx` (6 тестов: ArtistAlbums данные/ошибка,
+  TopArtistsCard query params, InterestGraph artist/album/track путь/параметры/ошибка).
+  Vitest — 33 файла / 207 тестов; typecheck/lint (42 warnings)/fmt/build/`make check`
+  зелёные. Коммит `8e58997`.
+- Замечание: singleton `apiClient` фиксирует base URL при импорте модуля; тесты с
+  кастомным `fetch` создают отдельный инстанс через `createClient({ fetch })`.

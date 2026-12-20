@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, type PaginatedResponse, type Ranked, type Track } from "api/api";
+
+import { apiClient, unwrap, type Period } from "~/shared/api/client";
 
 import PeriodSelector from "./PeriodSelector";
 import CardHeader from "./primitives/CardHeader";
@@ -15,13 +16,20 @@ interface Props {
   onPeriodChange?: (period: string) => void;
 }
 
-const getTopTracks = (args: { limit: number; period: string; artist_id?: number; album_id?: number; page: number }) =>
-  apiFetch<PaginatedResponse<Ranked<Track>>>("/apis/web/v1/top/tracks", args);
+async function getTopTracks(args: {
+  limit: number;
+  period: Period;
+  artist_id?: number;
+  album_id?: number;
+  page: number;
+}) {
+  return unwrap(await apiClient.GET("/apis/web/v1/top/tracks", { params: { query: args } }));
+}
 
 const TopTracks = (props: Props) => {
   const args = {
     limit: props.limit,
-    period: props.period,
+    period: props.period as Period,
     artist_id: props.artistId as number | undefined,
     album_id: props.albumId as number | undefined,
     page: 0,

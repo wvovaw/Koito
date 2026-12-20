@@ -1,8 +1,9 @@
-import { type Listen, type NowPlaying } from "api/api";
 import { Merge, MoreHorizontal, Trash2 } from "lucide-react";
 // ListensTable.tsx
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+
+import type { Listen, NowPlayingPlaying } from "~/shared/api/client";
 
 import { useAppContext } from "~/providers/AppProvider";
 import { timeSince } from "~/utils/utils";
@@ -12,7 +13,7 @@ import Image from "./primitives/Image";
 
 interface ListensTableProps {
   listens: Listen[];
-  npData?: NowPlaying;
+  npData?: NowPlayingPlaying;
   showNP?: boolean;
   hideArtists?: boolean;
   onDelete: (listen: Listen) => void;
