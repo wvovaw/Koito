@@ -42,39 +42,39 @@ func (s *Sqlite) GetImageSource(ctx context.Context, image uuid.UUID) (string, e
 
 func (s *Sqlite) GetUserUploadedImageIDs(ctx context.Context) ([]uuid.UUID, error) {
 	ret := make([]uuid.UUID, 0)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT image FROM artists WHERE image_source = 'User Upload' AND image IS NOT NULL`)
-	if err != nil {
-		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
-	}
-	for rows.Next() {
-		var imgidstr string
-		err := rows.Scan(&imgidstr)
+	for _, query := range []string{
+		`SELECT image FROM artists WHERE image_source = 'User Upload' AND image IS NOT NULL`,
+		`SELECT image FROM releases WHERE image_source = 'User Upload' AND image IS NOT NULL`,
+	} {
+		ids, err := s.collectUserUploadedImageIDs(ctx, query)
 		if err != nil {
-			return nil, fmt.Errorf("GetUserUploadedImageIDs: rows.Scan: %w", err)
+			return nil, err
 		}
-		imgid, err := uuid.Parse(imgidstr)
-		if err != nil {
-			return nil, fmt.Errorf("GetUserUploadedImageIDs: uuid.Parse: %w", err)
-		}
-		ret = append(ret, imgid)
-	}
-	rows, err = s.db.QueryContext(ctx, `
-		SELECT image FROM releases WHERE image_source = 'User Upload' AND image IS NOT NULL`)
-	if err != nil {
-		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
-	}
-	for rows.Next() {
-		var imgidstr string
-		err := rows.Scan(&imgidstr)
-		if err != nil {
-			return nil, fmt.Errorf("GetUserUploadedImageIDs: rows.Scan: %w", err)
-		}
-		imgid, err := uuid.Parse(imgidstr)
-		if err != nil {
-			return nil, fmt.Errorf("GetUserUploadedImageIDs: uuid.Parse: %w", err)
-		}
-		ret = append(ret, imgid)
+		ret = append(ret, ids...)
 	}
 	return ret, nil
+}
+
+func (s *Sqlite) collectUserUploadedImageIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []uuid.UUID
+	for rows.Next() {
+		var imgidstr string
+		if err := rows.Scan(&imgidstr); err != nil {
+			return nil, fmt.Errorf("GetUserUploadedImageIDs: rows.Scan: %w", err)
+		}
+		imgid, err := uuid.Parse(imgidstr)
+		if err != nil {
+			return nil, fmt.Errorf("GetUserUploadedImageIDs: uuid.Parse: %w", err)
+		}
+		ids = append(ids, imgid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetUserUploadedImageIDs: rows: %w", err)
+	}
+	return ids, nil
 }

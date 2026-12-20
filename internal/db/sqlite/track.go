@@ -275,23 +275,25 @@ func (s *Sqlite) UpdateTrack(ctx context.Context, opts db.UpdateTrackOpts) error
 	}
 	if len(opts.AddArtists) > 0 {
 		var releaseID int32
-		if t, err := s.GetTrack(ctx, db.GetTrackOpts{ID: opts.ID}); err != nil {
-			return fmt.Errorf("UpdateTrack: GetTrack By ID: %w", err)
-		} else {
-			releaseID = t.AlbumID
+		err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, opts.ID).Scan(&releaseID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("UpdateTrack: fetch release: %w", db.ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("UpdateTrack: fetch release: %w", err)
 		}
 
-		if err = s.AddArtistsToTrack(ctx, db.AddArtistsToTrackOpts{
-			TrackID:   opts.ID,
-			ArtistIDs: opts.AddArtists,
-		}); err != nil {
-			return fmt.Errorf("UpdateTrack: AssociateArtistToTrack: %w", err)
-		}
-		if err = s.AddArtistsToAlbum(ctx, db.AddArtistsToAlbumOpts{
-			ArtistIDs: opts.AddArtists,
-			AlbumID:   releaseID,
-		}); err != nil {
-			return fmt.Errorf("UpdateTrack: AssociateArtistToRelease: %w", err)
+		for _, artistID := range opts.AddArtists {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR IGNORE INTO artist_tracks (artist_id, track_id, is_primary) VALUES (?,?,0)`,
+				artistID, opts.ID); err != nil {
+				return fmt.Errorf("UpdateTrack: AssociateArtistToTrack: %w", err)
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT OR IGNORE INTO artist_releases (artist_id, release_id, is_primary) VALUES (?,?,0)`,
+				artistID, releaseID); err != nil {
+				return fmt.Errorf("UpdateTrack: AssociateArtistToRelease: %w", err)
+			}
 		}
 	}
 

@@ -297,3 +297,19 @@
 - Store- и handler-тесты покрывают 400/409/500, неизменность данных при ошибках и откат;
   OpenAPI обновлён под фактическое поведение (export/merge/PATCH /user).
 - `SaveUser` не менялся (дубликат username там не маппится в `ErrConflict`; вне scope T19).
+
+### T20 — SQLite deadlock и rows в UpdateTrack/images
+
+- `UpdateTrack` больше не вызывает пуловые методы (`GetTrack`, `AddArtistsToTrack`,
+  `AddArtistsToAlbum`) внутри транзакции: `release_id` читается через `tx.QueryRowContext`
+  (`sql.ErrNoRows` → `db.ErrNotFound`), артисты добавляются напрямую `tx.ExecContext` в
+  `artist_tracks`/`artist_releases` с прежней семантикой. MBID/duration, `RemoveArtists` и
+  `cleanOrphanedEntries(ctx, tx)` сохранены.
+- `GetUserUploadedImageIDs` использует helper `collectUserUploadedImageIDs` с
+  `defer rows.Close()` и проверкой `rows.Err()` для каждого из двух запросов; первый `rows`
+  гарантированно закрыт до второго. Возвращается non-nil пустой slice.
+- Добавлены `track_test.go` и `images_test.go` (на `NewInMemory` с `MaxOpenConns(1)`):
+  `UpdateTrack` с add/remove артистов и MBID/duration без deadlock, missing track → `ErrNotFound`,
+  `GetUserUploadedImageIDs` с artist/release upload, пустым результатом, отменённым контекстом
+  и невалидным UUID. `go test -timeout 60s ./internal/db/sqlite/...` и полный `go test ./...`
+  зелёные.

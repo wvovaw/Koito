@@ -93,7 +93,7 @@
   проверить статусы/тела; тесты. depends: T04.
 - [x] **T19** · `M1` · BE — заголовки экспорта после auth/подготовки, не отдавать `err.Error()` в
   merge, маппить ошибки `UpdateUser` в 400/409; тесты. depends: T05.
-- [ ] **T20** · `M1` · BE — SQLite deadlock/rows: `UpdateTrack` без вызовов пула внутри tx,
+- [x] **T20** · `M1` · BE — SQLite deadlock/rows: `UpdateTrack` без вызовов пула внутри tx,
   закрыть `rows`/проверить `rows.Err` в `GetUserUploadedImageIDs`; тесты на `MaxOpenConns(1)`.
   depends: T01.
 - [ ] **T21** · `M1` · BE — атомарные `SaveAlbum`/`SaveArtist`/`SaveTrack` + алиасы в одной транзакции;
