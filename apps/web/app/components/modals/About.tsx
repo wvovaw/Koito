@@ -3,21 +3,15 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { useAppContext } from "~/providers/AppProvider";
-
-type VersionInfo = {
-  html_url: string;
-  name: string;
-  body: string;
-};
+import { getLatestRelease, type GitHubRelease } from "~/providers/updateCheck";
 
 export default function About() {
   const { updateAvailable, currentVersion } = useAppContext();
-  const [latestVersionInfo, setLatestVersionInfo] = useState<VersionInfo | undefined>();
+  const [latestVersionInfo, setLatestVersionInfo] = useState<GitHubRelease | undefined>();
 
   useEffect(() => {
-    fetch("https://api.github.com/repos/gabehf/koito/releases/latest")
-      .then((r) => r.json())
-      .then((r) => setLatestVersionInfo(r))
+    getLatestRelease()
+      .then((release) => setLatestVersionInfo(release))
       .catch(() => {});
   }, []);
 

@@ -1,17 +1,10 @@
 import { apiFetch, getCfg, type User } from "api/api";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import semver from "semver";
 
 import pkg from "../../package.json";
+import { checkForUpdate } from "./updateCheck";
 
 const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
-
-function isNewerVersion(current: string, latest: string): boolean {
-  if (!semver.valid(current) || !semver.valid(latest)) {
-    return false;
-  }
-  return semver.gt(latest, current);
-}
 
 interface AppContextType {
   user: User | null | undefined;
@@ -103,10 +96,9 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     let active = true;
 
-    apiFetch<{ tag_name?: string }>("https://api.github.com/repos/gabehf/koito/releases/latest")
-      .then((release) => {
-        if (!active || !release?.tag_name) return;
-        setUpdateAvailable(isNewerVersion(currentVersion, release.tag_name));
+    checkForUpdate(currentVersion)
+      .then((available) => {
+        if (active) setUpdateAvailable(available);
       })
       .catch(() => {});
 
