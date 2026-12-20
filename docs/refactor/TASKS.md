@@ -39,7 +39,7 @@
 - [x] **T03** · `M0` · BE · только тесты — `engine/middleware/authenticate_test.go`: cookie/API key/
   SessionOrAPIKey/LoginGate, невалидные токены, ошибка БД, `GetUserFromContext`, `next` не вызван при 401.
   depends: —; ∥ T01/T02/T04; acceptance: покров режимов 0%.
-- [ ] **T04** · `M0` · BE · только тесты — `engine/handlers/auth_test.go` + `route_auth_test.go`:
+- [x] **T04** · `M0` · BE · только тесты — `engine/handlers/auth_test.go` + `route_auth_test.go`:
   login/logout/me/update user/reset password, 401 защищённых групп, rate limit `/login` (11-й → 429),
   `/health` 503/200, LoginGate off/on. depends: —; ∥ T03; acceptance: маршруты/статусы зафиксированы.
 - [ ] **T05** · `M0` · BE · только тесты — `internal/export/export_test.go` + `export` handler:

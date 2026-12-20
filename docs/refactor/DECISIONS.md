@@ -35,3 +35,14 @@
 - Покрытие пакета `engine/middleware` — 63,2%, функции `authenticate.go` покрыты полностью.
 - Зафиксировано текущее поведение (кандидаты на пересмотр в T15/T65): пустой API-токен
   передаётся в `GetUserByApiKey`, ошибка `RefreshSession` логируется и не отклоняет запрос.
+
+### T04 — тесты auth handlers, reset password и маршрутов
+
+- `route_auth_test.go` размещён как `engine/route_auth_test.go` (внутренний `package engine`),
+  чтобы тестировать реальную таблицу маршрутов и middleware через unexported `bindRoutes` без
+  изменений production-кода; используется существующий `TestMain` пакета `engine_test`.
+- `ResetPassword` покрыт отдельным `engine/handlers/reset_password_test.go` с изолированным
+  temp `KOITO_CONFIG_DIR` через `TestMain` пакета `handlers_test`.
+- Тесты не закрепляют `Secure=false` cookie (изменится в T15) и текущий 500 для невалидных
+  username/пароля в `UpdateUser` (маппинг меняется в T19); статусы login/logout/me/update,
+  rate limit `/login`, health 503/200 и LoginGate off/on зафиксированы.
