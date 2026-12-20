@@ -47,11 +47,13 @@ type authFakeRepo struct {
 
 	getUserErr       error
 	saveSessionErr   error
+	nilSession       bool
 	deleteSessionErr error
 	getSessionErr    error
 	refreshErr       error
 	updateUserErr    error
 	saveKeyErr       error
+	nilSavedKey      bool
 	listKeysErr      error
 	updateKeyErr     error
 	deleteKeyErr     error
@@ -100,6 +102,9 @@ func (r *authFakeRepo) GetUserByApiKey(_ context.Context, keyHash string) (*mode
 func (r *authFakeRepo) SaveSession(_ context.Context, userID int32, expiresAt time.Time, persistent bool) (*models.Session, error) {
 	if r.saveSessionErr != nil {
 		return nil, r.saveSessionErr
+	}
+	if r.nilSession {
+		return nil, nil
 	}
 	session := &models.Session{
 		ID:         uuid.New(),
@@ -154,6 +159,9 @@ func (r *authFakeRepo) SaveApiKey(_ context.Context, opts db.SaveApiKeyOpts) (*m
 		return nil, r.saveKeyErr
 	}
 	r.lastKey = opts.Key
+	if r.nilSavedKey {
+		return nil, nil
+	}
 	id := r.nextKeyID
 	r.nextKeyID++
 	meta := models.ApiKey{ID: id, Label: opts.Label, UserID: opts.UserID, CreatedAt: r.now()}
@@ -283,6 +291,18 @@ func TestAuthServiceLogin(t *testing.T) {
 		_, err = svc.Login(ctx, "alice", "password123", false)
 		require.Error(t, err)
 		assert.Empty(t, repo.sessions)
+	})
+
+	t.Run("repository returning nil session is an error", func(t *testing.T) {
+		clock := &authFakeClock{now: fixed}
+		repo := newAuthFakeRepo(clock.Now)
+		repo.addUser(t, 1, "alice", "password123")
+		repo.nilSession = true
+		svc := newTestAuthService(repo, clock)
+
+		res, err := svc.Login(ctx, "alice", "password123", false)
+		require.Error(t, err)
+		assert.Nil(t, res)
 	})
 }
 
@@ -419,6 +439,8 @@ func TestAuthServiceValidateAPIKey(t *testing.T) {
 			_, err := svc.AuthenticateAPIKey(ctx, header)
 			require.ErrorIs(t, err, application.ErrUnauthorized)
 		}
+		_, err := svc.ValidateAPIKey(ctx, "")
+		require.ErrorIs(t, err, application.ErrUnauthorized)
 		assert.Empty(t, repo.apiKeyLookups)
 	})
 
@@ -473,6 +495,17 @@ func TestAuthServiceAPIKeys(t *testing.T) {
 		_, err = svc.CreateAPIKey(ctx, alice.ID, "laptop")
 		require.Error(t, err)
 		repo.saveKeyErr = nil
+	})
+
+	t.Run("create tolerates nil saved metadata", func(t *testing.T) {
+		repo.nilSavedKey = true
+		saved, err := svc.CreateAPIKey(ctx, bob.ID, "temp")
+		repo.nilSavedKey = false
+		require.NoError(t, err)
+		require.NotNil(t, saved)
+		assert.Equal(t, bob.ID, saved.UserID)
+		assert.Equal(t, "temp", saved.Label)
+		assert.Len(t, saved.Key, 48)
 	})
 
 	t.Run("list returns metadata only and never exposes key or hash", func(t *testing.T) {

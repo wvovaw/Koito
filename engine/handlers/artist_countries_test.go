@@ -16,6 +16,7 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
@@ -244,6 +245,42 @@ func (c *blockingHandlerArtistCaller) GetArtist(ctx context.Context, id uuid.UUI
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+type failingCountryRepo struct {
+	ports.StatsRepository
+	err error
+}
+
+func (r failingCountryRepo) GetArtistCountryCounts(context.Context, db.Timeframe) ([]db.ArtistCountryCount, int64, error) {
+	return nil, 0, r.err
+}
+
+func (r failingCountryRepo) CountArtistsPendingCountry(context.Context) (int64, error) {
+	return 0, r.err
+}
+
+func (r failingCountryRepo) GetArtistsByCountryPaginated(context.Context, db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+	return nil, r.err
+}
+
+func TestArtistCountryHandlersStoreErrors(t *testing.T) {
+	repo := failingCountryRepo{err: fmt.Errorf("store down")}
+	analytics := newTestAnalyticsService(repo, nil, nil)
+	r := chi.NewRouter()
+	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(analytics))
+	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(analytics))
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries", nil))
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "failed to get artist countries", responseError(t, rec))
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries/GB/artists", nil))
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, "failed to get artists", responseError(t, rec))
 }
 
 func TestGetArtistCountryCountsHandlerUsesInjectedBackfillState(t *testing.T) {

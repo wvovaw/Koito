@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -95,4 +96,53 @@ func TestDeleteListenHandlers(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, exists)
 	})
+}
+
+func TestDeleteListenHandlerValidationAndErrors(t *testing.T) {
+	store := newCatalogCRUDStore(t)
+	r := chi.NewRouter()
+	r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(newTestCatalogService(store, nil)))
+	r.Delete("/listens", handlers.DeleteListenHandler(newTestCatalogService(store, nil)))
+
+	do := func(h http.Handler, method, target string, userID int32) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, nil)
+		if userID != 0 {
+			req = requestAsUser(req, userID)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := do(r, http.MethodDelete, "/listens?track_id=1&unix=1000", 0)
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "unauthorized", responseError(t, rec))
+
+	for _, tc := range []struct {
+		target string
+		msg    string
+	}{
+		{target: "/listens?unix=1000", msg: "track_id must be provided"},
+		{target: "/listens?track_id=x&unix=1000", msg: "invalid id"},
+		{target: "/listens?track_id=1", msg: "unix timestamp must be provided"},
+		{target: "/listens?track_id=1&unix=x", msg: "invalid unix timestamp"},
+	} {
+		rec := do(r, http.MethodDelete, tc.target, 1)
+		require.Equal(t, http.StatusBadRequest, rec.Code, tc.target)
+		require.Equal(t, tc.msg, responseError(t, rec))
+	}
+
+	failing := newTestCatalogService(failingCatalogStore{err: errors.New("store down")}, nil)
+	failRouter := chi.NewRouter()
+	failRouter.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(failing))
+	failRouter.Delete("/listens", handlers.DeleteListenHandler(failing))
+
+	rec = do(failRouter, http.MethodDelete, "/listens/1", 1)
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Equal(t, "failed to delete listen", responseError(t, rec))
+
+	rec = do(failRouter, http.MethodDelete, "/listens?track_id=1&unix=1000", 1)
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Equal(t, "failed to delete listen", responseError(t, rec))
 }

@@ -147,6 +147,9 @@ func TestNewAuthServiceStoresDeps(t *testing.T) {
 	assert.Equal(t, repo, svc.Repository)
 	assert.Equal(t, clock, svc.Clock)
 	assert.Equal(t, tx, svc.TxManager)
+
+	withDefaultClock := application.NewAuthService(application.AuthDeps{Repository: repo})
+	assert.IsType(t, ports.SystemClock{}, withDefaultClock.Clock)
 }
 
 func TestNewImageServiceStoresDeps(t *testing.T) {

@@ -92,6 +92,7 @@ type fakeStatsRepository struct {
 
 	countListensFn func(context.Context, db.Timeframe) (int64, error)
 	err            error
+	failOn         string
 }
 
 func (r *fakeStatsRepository) record(name string) {
@@ -109,42 +110,49 @@ func (r *fakeStatsRepository) callCount(name string) int {
 	return r.calls[name]
 }
 
+func (r *fakeStatsRepository) errFor(name string) error {
+	if r.failOn != "" && r.failOn != name {
+		return nil
+	}
+	return r.err
+}
+
 func (r *fakeStatsRepository) CountListens(ctx context.Context, tf db.Timeframe) (int64, error) {
 	r.record("CountListens")
 	if r.countListensFn != nil {
 		return r.countListensFn(ctx, tf)
 	}
-	return r.listenCount, r.err
+	return r.listenCount, r.errFor("CountListens")
 }
 
 func (r *fakeStatsRepository) CountTracks(context.Context, db.Timeframe) (int64, error) {
 	r.record("CountTracks")
-	return r.trackCount, r.err
+	return r.trackCount, r.errFor("CountTracks")
 }
 
 func (r *fakeStatsRepository) CountAlbums(context.Context, db.Timeframe) (int64, error) {
 	r.record("CountAlbums")
-	return r.albumCount, r.err
+	return r.albumCount, r.errFor("CountAlbums")
 }
 
 func (r *fakeStatsRepository) CountArtists(context.Context, db.Timeframe) (int64, error) {
 	r.record("CountArtists")
-	return r.artistCount, r.err
+	return r.artistCount, r.errFor("CountArtists")
 }
 
 func (r *fakeStatsRepository) CountTimeListened(context.Context, db.Timeframe) (int64, error) {
 	r.record("CountTimeListened")
-	return r.timeCount, r.err
+	return r.timeCount, r.errFor("CountTimeListened")
 }
 
 func (r *fakeStatsRepository) GetActiveDays(context.Context, *time.Location) (int, error) {
 	r.record("GetActiveDays")
-	return r.activeDays, r.err
+	return r.activeDays, r.errFor("GetActiveDays")
 }
 
 func (r *fakeStatsRepository) GetLongestListenStreak(context.Context, db.ListenActivityOpts) (int, error) {
 	r.record("GetLongestListenStreak")
-	return r.streak, r.err
+	return r.streak, r.errFor("GetLongestListenStreak")
 }
 
 func utcTimeframe() db.Timeframe {
@@ -403,6 +411,47 @@ func TestStatsServiceErrorsAreNotCached(t *testing.T) {
 	assert.Equal(t, 2, repo.callCount("CountListens"), "a later retry must recompute")
 	_, ok = cache.Get(application.StatsCacheKeyPrefix + "q_UTC")
 	assert.True(t, ok)
+}
+
+func TestStatsServiceComputeErrors(t *testing.T) {
+	sentinel := errors.New("db down")
+	tests := []struct {
+		method  string
+		message string
+	}{
+		{method: "CountListens", message: "failed to get listens"},
+		{method: "CountTracks", message: "failed to get tracks"},
+		{method: "CountAlbums", message: "failed to get albums"},
+		{method: "CountArtists", message: "failed to get artists"},
+		{method: "CountTimeListened", message: "failed to get time listened"},
+		{method: "GetActiveDays", message: "failed to get active days"},
+		{method: "GetLongestListenStreak", message: "failed to get longest streak"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.method, func(t *testing.T) {
+			repo := &fakeStatsRepository{
+				listenCount: 1, trackCount: 1, albumCount: 1, artistCount: 1,
+				timeCount: 60, activeDays: 1, streak: 1,
+				err: sentinel, failOn: tc.method,
+			}
+			cache := newTestCache()
+			svc := application.NewStatsService(application.StatsDeps{Repository: repo, Cache: cache})
+
+			_, err := svc.GetStats(context.Background(), "q", utcTimeframe())
+			require.ErrorIs(t, err, sentinel)
+			assert.Contains(t, err.Error(), tc.message)
+			_, cached := cache.Get(application.StatsCacheKeyPrefix + "q_UTC")
+			assert.False(t, cached, "errors must not be cached")
+		})
+	}
+
+	t.Run("nil cache still computes stats", func(t *testing.T) {
+		repo := &fakeStatsRepository{listenCount: 2, trackCount: 1, albumCount: 1, artistCount: 1, activeDays: 1}
+		svc := application.NewStatsService(application.StatsDeps{Repository: repo})
+		resp, err := svc.GetStats(context.Background(), "q", utcTimeframe())
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), resp.ListenCount)
+	})
 }
 
 func TestStatsServiceIgnoresWrongCachedType(t *testing.T) {

@@ -1100,6 +1100,106 @@ func TestCatalogServiceMutationsInvalidateCacheAndPropagateErrors(t *testing.T) 
 	}
 }
 
+func TestCatalogServiceUpdateAlbumVariousArtists(t *testing.T) {
+	repo := newFakeCatalogRepository()
+	cache := newFakeCache()
+	svc := application.NewCatalogService(application.CatalogDeps{Repository: repo, Cache: cache})
+
+	enabled := true
+	require.NoError(t, svc.UpdateAlbum(context.Background(), 5, uuid.Nil, &enabled))
+	require.Len(t, repo.updateAlbums, 1)
+	assert.Equal(t, db.UpdateAlbumOpts{ID: 5, VariousArtistsUpdate: true, VariousArtistsValue: true}, repo.updateAlbums[0])
+	assert.Equal(t, 1, cache.deletedCount)
+
+	disabled := false
+	require.NoError(t, svc.UpdateAlbum(context.Background(), 5, uuid.Nil, &disabled))
+	require.Len(t, repo.updateAlbums, 2)
+	assert.True(t, repo.updateAlbums[1].VariousArtistsUpdate)
+	assert.False(t, repo.updateAlbums[1].VariousArtistsValue)
+	assert.Equal(t, 2, cache.deletedCount)
+}
+
+func TestCatalogServiceAssociateValidation(t *testing.T) {
+	ctx := context.Background()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  newFakeCatalogRepository(),
+		MusicBrainz: &fakeMusicBrainz{},
+	})
+
+	t.Run("track requires title, artists and album", func(t *testing.T) {
+		_, err := svc.AssociateTrack(ctx, application.AssociateTrackOpts{ArtistIDs: []int32{1}, AlbumID: 1})
+		require.ErrorContains(t, err, "TrackName")
+		_, err = svc.AssociateTrack(ctx, application.AssociateTrackOpts{TrackName: "T", AlbumID: 1})
+		require.ErrorContains(t, err, "at least one artist id")
+		_, err = svc.AssociateTrack(ctx, application.AssociateTrackOpts{TrackName: "T", ArtistIDs: []int32{1}})
+		require.ErrorContains(t, err, "release group id")
+	})
+
+	t.Run("album requires track name", func(t *testing.T) {
+		_, err := svc.AssociateAlbum(ctx, application.AssociateAlbumOpts{Artists: []*models.Artist{{ID: 1}}})
+		require.ErrorContains(t, err, "TrackName")
+	})
+
+	t.Run("track repository errors propagate", func(t *testing.T) {
+		repo := newFakeCatalogRepository()
+		wantErr := errors.New("track lookup failed")
+		repo.errs["GetTrack"] = wantErr
+		svc := application.NewCatalogService(application.CatalogDeps{Repository: repo})
+		_, err := svc.AssociateTrack(ctx, application.AssociateTrackOpts{TrackName: "T", ArtistIDs: []int32{1}, AlbumID: 1})
+		require.ErrorIs(t, err, wantErr)
+
+		mbid := uuid.New()
+		_, err = svc.AssociateTrack(ctx, application.AssociateTrackOpts{TrackName: "T", ArtistIDs: []int32{1}, AlbumID: 1, TrackMbzID: mbid})
+		require.ErrorIs(t, err, wantErr)
+
+		repo = newFakeCatalogRepository()
+		repo.errs["SaveTrack"] = wantErr
+		svc = application.NewCatalogService(application.CatalogDeps{Repository: repo})
+		_, err = svc.AssociateTrack(ctx, application.AssociateTrackOpts{TrackName: "T", ArtistIDs: []int32{1}, AlbumID: 1})
+		require.ErrorIs(t, err, wantErr)
+	})
+}
+
+func TestCatalogServiceAssociateArtistsMBIDMappingFallback(t *testing.T) {
+	ctx := context.Background()
+	mbid := uuid.New()
+
+	t.Run("existing artist by name gets missing mbid and update error propagates", func(t *testing.T) {
+		repo := newFakeCatalogRepository()
+		repo.artists[1] = &models.Artist{ID: 1, Name: "Artist Alias"}
+		svc := application.NewCatalogService(application.CatalogDeps{Repository: repo})
+
+		got, err := svc.AssociateArtists(ctx, application.AssociateArtistsOpts{
+			ArtistMbidMap: []application.ArtistMbidMap{{Artist: "Artist Alias", Mbid: mbid}},
+		})
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, int32(1), got[0].ID)
+		require.NotNil(t, got[0].MbzID)
+		assert.Equal(t, mbid, *got[0].MbzID)
+		assert.NotEmpty(t, repo.updateArtists)
+
+		errRepo := newFakeCatalogRepository()
+		errRepo.artists[1] = &models.Artist{ID: 1, Name: "Artist Alias"}
+		sentinel := errors.New("update failed")
+		errRepo.errs["UpdateArtist"] = sentinel
+		_, err = application.NewCatalogService(application.CatalogDeps{Repository: errRepo}).AssociateArtists(ctx, application.AssociateArtistsOpts{
+			ArtistMbidMap: []application.ArtistMbidMap{{Artist: "Artist Alias", Mbid: mbid}},
+		})
+		require.ErrorIs(t, err, sentinel)
+	})
+
+	t.Run("repository lookup error propagates", func(t *testing.T) {
+		repo := newFakeCatalogRepository()
+		sentinel := errors.New("lookup failed")
+		repo.errs["GetArtist"] = sentinel
+		_, err := application.NewCatalogService(application.CatalogDeps{Repository: repo}).AssociateArtists(ctx, application.AssociateArtistsOpts{
+			ArtistMbidMap: []application.ArtistMbidMap{{Artist: "Artist Alias", Mbid: mbid}},
+		})
+		require.ErrorIs(t, err, sentinel)
+	})
+}
+
 func TestCatalogServiceMergeTracksReturnsConflictCount(t *testing.T) {
 	repo := newFakeCatalogRepository()
 	repo.mergeTrackConflicts = 3

@@ -505,27 +505,77 @@ func TestAnalyticsServiceSummary(t *testing.T) {
 
 	t.Run("errors propagate", func(t *testing.T) {
 		wantErr := errors.New("boom")
-		failing := &fakeAnalyticsRepository{topArtistsErr: wantErr}
-		_, err := newAnalyticsForTest(failing, nil, nil).GenerateSummary(ctx, tf)
-		require.Error(t, err)
-		assert.ErrorIs(t, err, wantErr)
-		assert.Contains(t, err.Error(), "GenerateSummary")
-
-		itemErr := &fakeAnalyticsRepository{
-			topArtists:          &db.PaginatedResponse[db.RankedItem[*models.Artist]]{Items: []db.RankedItem[*models.Artist]{{Item: &models.Artist{ID: 1}}}},
-			itemTimeListenedErr: wantErr,
+		emptySummaryRepo := func() *fakeAnalyticsRepository {
+			return &fakeAnalyticsRepository{
+				topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{},
+				topAlbums:  &db.PaginatedResponse[db.RankedItem[*models.Album]]{},
+				topTracks:  &db.PaginatedResponse[db.RankedItem[*models.Track]]{},
+			}
 		}
-		_, err = newAnalyticsForTest(itemErr, nil, nil).GenerateSummary(ctx, tf)
-		assert.ErrorIs(t, err, wantErr)
-
-		countErr := &fakeAnalyticsRepository{
-			topArtists:         &db.PaginatedResponse[db.RankedItem[*models.Artist]]{},
-			topAlbums:          &db.PaginatedResponse[db.RankedItem[*models.Album]]{},
-			topTracks:          &db.PaginatedResponse[db.RankedItem[*models.Track]]{},
-			countNewArtistsErr: wantErr,
+		topErrors := []*fakeAnalyticsRepository{
+			{topArtistsErr: wantErr},
+			{topAlbumsErr: wantErr},
+			{topTracksErr: wantErr},
+			{
+				topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
+					Items: []db.RankedItem[*models.Artist]{{Item: &models.Artist{ID: 1}}},
+				},
+				itemTimeListenedErr: wantErr,
+			},
+			{
+				topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
+					Items: []db.RankedItem[*models.Artist]{{Item: &models.Artist{ID: 1}}},
+				},
+				itemListensErr: wantErr,
+			},
+			{
+				topAlbums: &db.PaginatedResponse[db.RankedItem[*models.Album]]{
+					Items: []db.RankedItem[*models.Album]{{Item: &models.Album{ID: 2}}},
+				},
+				itemTimeListenedErr: wantErr,
+			},
+			{
+				topAlbums: &db.PaginatedResponse[db.RankedItem[*models.Album]]{
+					Items: []db.RankedItem[*models.Album]{{Item: &models.Album{ID: 2}}},
+				},
+				itemListensErr: wantErr,
+			},
+			{
+				topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{
+					Items: []db.RankedItem[*models.Track]{{Item: &models.Track{ID: 3}}},
+				},
+				itemTimeListenedErr: wantErr,
+			},
+			{
+				topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{
+					Items: []db.RankedItem[*models.Track]{{Item: &models.Track{ID: 3}}},
+				},
+				itemListensErr: wantErr,
+			},
+			{countTimeListenedErr: wantErr},
+			{countListensErr: wantErr},
+			{countTracksErr: wantErr},
+			{countAlbumsErr: wantErr},
+			{countArtistsErr: wantErr},
+			{countNewTracksErr: wantErr},
+			{countNewAlbumsErr: wantErr},
+			{countNewArtistsErr: wantErr},
 		}
-		_, err = newAnalyticsForTest(countErr, nil, nil).GenerateSummary(ctx, tf)
-		assert.ErrorIs(t, err, wantErr)
+		for i, repo := range topErrors {
+			if repo.topArtists == nil && repo.topArtistsErr == nil {
+				repo.topArtists = emptySummaryRepo().topArtists
+			}
+			if repo.topAlbums == nil && repo.topAlbumsErr == nil {
+				repo.topAlbums = emptySummaryRepo().topAlbums
+			}
+			if repo.topTracks == nil && repo.topTracksErr == nil {
+				repo.topTracks = emptySummaryRepo().topTracks
+			}
+			_, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, tf)
+			require.Error(t, err, "case %d", i)
+			assert.ErrorIs(t, err, wantErr, "case %d", i)
+			assert.Contains(t, err.Error(), "GenerateSummary", "case %d", i)
+		}
 	})
 }
 

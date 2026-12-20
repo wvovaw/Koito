@@ -3,18 +3,106 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
 )
+
+type failingRedirectStore struct {
+	ports.CatalogRepository
+	err error
+}
+
+func (s failingRedirectStore) ListTrackRedirects(context.Context) ([]*models.TrackRedirect, error) {
+	return nil, s.err
+}
+
+func (s failingRedirectStore) SetTrackRedirectEnabled(context.Context, int32, bool) error {
+	return s.err
+}
+
+func (s failingRedirectStore) DeleteTrackRedirect(context.Context, int32) error {
+	return s.err
+}
+
+func newRedirectsTestRouter(repo ports.CatalogRepository) http.Handler {
+	svc := newTestCatalogService(repo, nil)
+	r := chi.NewRouter()
+	r.Get("/redirects", handlers.GetTrackRedirectsHandler(svc))
+	r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(svc))
+	r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(svc))
+	return r
+}
+
+func TestTrackRedirectHandlerValidationAndErrors(t *testing.T) {
+	do := func(r http.Handler, method, target, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(body))
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("not found", func(t *testing.T) {
+		r := newRedirectsTestRouter(newCatalogCRUDStore(t))
+
+		rec := do(r, http.MethodPatch, "/redirects/1", `{"enabled":false}`)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, "redirect not found", responseError(t, rec))
+
+		rec = do(r, http.MethodDelete, "/redirects/1", "")
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, "redirect not found", responseError(t, rec))
+	})
+
+	t.Run("validation", func(t *testing.T) {
+		r := newRedirectsTestRouter(newCatalogCRUDStore(t))
+		for _, tc := range []struct {
+			method string
+			target string
+			body   string
+		}{
+			{method: http.MethodPatch, target: "/redirects/abc", body: `{"enabled":false}`},
+			{method: http.MethodPatch, target: "/redirects/1", body: `{broken`},
+			{method: http.MethodPatch, target: "/redirects/1", body: `{}`},
+			{method: http.MethodDelete, target: "/redirects/abc"},
+		} {
+			rec := do(r, tc.method, tc.target, tc.body)
+			require.Equal(t, http.StatusBadRequest, rec.Code, tc.method+" "+tc.target)
+			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			assert.NotEmpty(t, responseError(t, rec))
+		}
+	})
+
+	t.Run("store errors", func(t *testing.T) {
+		r := newRedirectsTestRouter(failingRedirectStore{err: errors.New("store down")})
+
+		rec := do(r, http.MethodGet, "/redirects", "")
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "failed to get redirects", responseError(t, rec))
+
+		rec = do(r, http.MethodPatch, "/redirects/1", `{"enabled":true}`)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "failed to update redirect", responseError(t, rec))
+
+		rec = do(r, http.MethodDelete, "/redirects/1", "")
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "failed to delete redirect", responseError(t, rec))
+	})
+}
 
 func TestTrackRedirectHandlers(t *testing.T) {
 	store, err := sqlite.NewInMemory()

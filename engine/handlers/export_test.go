@@ -157,4 +157,22 @@ func TestExportHandler(t *testing.T) {
 		assert.Equal(t, `attachment; filename="koito_export.json"`, w.Header().Get("Content-Disposition"))
 		assert.Equal(t, `{"partial":true`, w.body.String())
 	})
+
+	t.Run("store error after streaming starts aborts without error body", func(t *testing.T) {
+		svc := exportTestService{export: func(_ context.Context, _ *models.User, out io.Writer) error {
+			_, err := out.Write([]byte(`{"partial":true`))
+			require.NoError(t, err)
+			return errors.New("stream failed")
+		}}
+		user := &models.User{ID: 1, Username: "alice"}
+		req := httptest.NewRequest(http.MethodGet, "/export", nil)
+		req = req.WithContext(context.WithValue(req.Context(), middleware.UserContextKey, user))
+		w := newExportTestResponseWriter()
+
+		handlers.ExportHandler(svc).ServeHTTP(w, req)
+
+		require.Equal(t, http.StatusOK, w.statusCode())
+		assert.Equal(t, `attachment; filename="koito_export.json"`, w.Header().Get("Content-Disposition"))
+		assert.Equal(t, `{"partial":true`, w.body.String())
+	})
 }

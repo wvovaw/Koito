@@ -21,7 +21,7 @@ type RequestIDHook struct{}
 
 func (h RequestIDHook) Run(e *zerolog.Event, level zerolog.Level, msg string) {
 	if ctx := e.GetCtx(); ctx != nil {
-		if reqID, ok := ctx.Value("requestID").(string); ok {
+		if reqID, ok := ctx.Value(requestIDKey).(string); ok {
 			e.Str("request_id", reqID)
 		}
 	}

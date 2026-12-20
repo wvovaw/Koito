@@ -99,6 +99,80 @@ func TestMergeHandlersHideStoreErrors(t *testing.T) {
 // TestMergeTracksHandlerReportsConflicts checks that a merge which cannot move
 // every listen no longer succeeds silently: the response carries the conflict
 // count and the colliding listens stay on the source track.
+type okMergeStore struct {
+	ports.CatalogRepository
+}
+
+func (okMergeStore) MergeArtists(context.Context, int32, int32, bool) error { return nil }
+func (okMergeStore) MergeAlbums(context.Context, int32, int32, bool) error  { return nil }
+
+func TestMergeHandlersValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		route   string
+		entity  string
+		handler http.HandlerFunc
+	}{
+		{
+			name:    "artists",
+			route:   "/artist/{id}/merge",
+			entity:  "artist",
+			handler: handlers.MergeArtistsHandler(newTestCatalogService(failingMergeArtistStore{err: errors.New("store must not be called")}, nil)),
+		},
+		{
+			name:    "albums",
+			route:   "/album/{id}/merge",
+			entity:  "album",
+			handler: handlers.MergeAlbumsHandler(newTestCatalogService(failingMergeAlbumStore{err: errors.New("store must not be called")}, nil)),
+		},
+		{
+			name:    "tracks",
+			route:   "/track/{id}/merge",
+			entity:  "track",
+			handler: handlers.MergeTracksHandler(newTestCatalogService(failingMergeTrackStore{err: errors.New("store must not be called")}, nil)),
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := chi.NewRouter()
+			r.Post(tc.route, tc.handler)
+			do := func(target, body string) *httptest.ResponseRecorder {
+				req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, req)
+				return rec
+			}
+
+			for _, body := range []string{"{broken", "{}", `{"merge_from_id":0}`} {
+				rec := do("/"+tc.entity+"/1/merge", body)
+				require.Equal(t, http.StatusBadRequest, rec.Code, body)
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				var errResp map[string]string
+				require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &errResp))
+				assert.NotEmpty(t, errResp["error"])
+			}
+			rec := do("/"+tc.entity+"/abc/merge", `{"merge_from_id":2}`)
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+		})
+	}
+
+	t.Run("success artists and albums", func(t *testing.T) {
+		svc := newTestCatalogService(okMergeStore{}, nil)
+		r := chi.NewRouter()
+		r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(svc))
+		r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(svc))
+
+		for _, target := range []string{"/artist/1/merge", "/album/1/merge"} {
+			req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(`{"merge_from_id":2,"replace_image":true}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			require.Equal(t, http.StatusNoContent, rec.Code, target)
+		}
+	})
+}
+
 func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 	store, err := sqlite.NewInMemory()
 	require.NoError(t, err)

@@ -954,3 +954,34 @@
   oxlint 42 warnings.
 - Замечание: формат агрегированных ошибок импорта отличается от прежних отдельных
   логов, но обработка всех файлов и перемещение сохранены.
+
+### T62 — расширение unit- и handler-контрактных тестов
+
+- Новые тесты: `engine/handlers/catalog_crud_test.go` (CRUD/мутации каталога, алиасы,
+  primary, артисты трека, `POST /listens`, `DELETE /data`), `handlers_test.go`
+  (`OptsFromRequest`/`TimeframeFromRequest`/`parseTZ`), `server_cfg_test.go`
+  (`/config`, `HealthHandler`), `engine/middleware/middleware_test.go` (RequestID, Logger,
+  фильтр пароля, recover panic → JSON 500), `application/analytics_activity_internal_test.go`
+  (`normalizeToStep`/`addStep`/`processActivity`), `application/image_internal_test.go`.
+- Расширены `read_handlers_test.go` (успех/ошибки/валидация всех read-хендлеров, top
+  albums/tracks, search/id:, interest, listen-activity параметры/шаги/TZ, stats error,
+  summary), `redirects_test.go`, `merge_test.go`, `artist_countries_test.go`,
+  `delete_test.go`, `export_test.go` (частичная ошибка экспорта после старта) и тесты
+  application-сервисов (ошибки портов, nil-ветки, StepYear, Associate fallback,
+  UpdateAlbum various artists).
+- Два минимальных исправления, найденных тестами: `analytics_activity.go` получил
+  ветки `db.StepYear` в `normalizeToStep`/`addStep` (ранее year-шаг разворачивался в
+  дневные бакеты); `middleware.RequestIDHook` читает `requestIDKey` вместо строки
+  `"requestID"`.
+- Покрытие: `internal/application` 89.8% → 93.6%, `engine/handlers` 50.9% → 97.8%,
+  `engine/middleware` 51.1% → 100%, `engine` 76.8%. `make check`, `go build ./...`,
+  `go test -race` (application/engine) и `-count=3 -shuffle=on` (application/handlers/
+  middleware) зелёные; oxlint 42 warnings.
+- Наблюдения (зафиксированы тестами, не исправлялись): `TestNowPlaying` в `engine`
+  зависит от порядка тестов (`-shuffle=on ./engine` падает из-за общего состояния
+  now-playing — вне T62); `matchArtistsByMBIDMappings` делает двойной `UpdateArtist` при
+  nil `MbzID`; `OptsFromRequest` парсит `period` в неиспользуемую переменную и не
+  клампит `limit <= 0`; fallback `Local`→UTC в `listen-activity` зависит от
+  `Location.String()`; `GET /top/*` на ошибку store отдают 400, interest-хендлеры
+  отдают текст ошибки — текущий контракт до T73; `RequestIDHook` пока не подключён к
+  логгеру.
