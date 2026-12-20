@@ -627,3 +627,29 @@
   25 файлов / 132 теста; oxlint 42 warnings; build и `make check` зелёные.
 - Замечание: некоторые мутации в `api.ts` по-прежнему без `Content-Type: application/json`
   (зафиксировано тестами как фактическое поведение; менять в M2/T59).
+
+### T41 — unit-тесты дат/URL/утилит и RewindPage
+
+- `RewindPage.parseParams` экспортирован; `clientLoader` переведён с прямого fetch на `apiFetch`
+  (`/apis/web/v1/summary`, query year/month; ошибка/сеть → `Response 500 "Failed to load summary"`),
+  title сохранён. `RewindPage.test.tsx`: parseParams (defaults previous month/January yearly,
+  year+month, year-only, month-only с границами), clientLoader (URL/query/title/ошибки), UI
+  сценарий (месяцы/год, MONTHLY/YEARLY) через createRoutesStub + AppProvider.
+- `utils.test.ts`: `timeSince` (fixed timers, just now/секунды/минуты/часы/дни/>суток),
+  `timeListenedString`, `formatPlays`, `getRewindParams` (январь/июнь/декабрь). `countryName.test.ts`
+  (legacy/обычные/lowercase/unknown/fallback), `worldMap.test.ts` (US/DE, name/path, кэш).
+  `PeriodControls.test.tsx` дополнен month/week без year и сменой периода. Добавлены
+  `rewindStatsFixture` и дефолтный MSW handler `/summary`.
+- Vitest 29 файлов / 183 теста; oxlint 42 warnings; typecheck/build/`make check` зелёные.
+- Особенности, зафиксированные тестами (не исправлялись): `timeSince` для 30с даёт "30 seconds
+  ago" (just now только <1с); `RewindPage.isFuture` считает текущий месяц недоступным;
+  yearly-сетка заканчивается на previous year; `navigateYear` меняет state без URL до выбора
+  месяца.
+
+## GATE M1
+
+- Все секции M1 закрыты: `refactor/m1-api` (T09–T13), `refactor/m1-be` (T14–T26),
+  `refactor/m1-fe` (T27–T41). `WriteError`/статусы/LBZ/экспорт согласованы, `api/openapi.yaml`
+  покрывает 68 операций с exact route coverage, P0-баги фронта закрыты, `make check` зелёный
+  (Go + web: Vitest 29 файлов / 183 теста; oxlint 42 warnings / 0 errors). Baseline M0: Go
+  coverage 25.3%, oxlint 54; после M1 oxlint 42.

@@ -8,6 +8,7 @@ import type {
   NowPlaying,
   PaginatedResponse,
   Ranked,
+  RewindStats,
   Stats,
   Track,
   User,
@@ -198,6 +199,23 @@ export const listensFixture: PaginatedResponse<Listen> = {
   has_next_page: true,
   current_page: 1,
   items_per_page: 28,
+};
+
+export const rewindStatsFixture: RewindStats = {
+  title: "Your 2026 Rewind",
+  top_artists: topArtistsFixture.items,
+  top_albums: topAlbumsFixture.items,
+  top_tracks: topTracksFixture.items,
+  minutes_listened: 1234,
+  avg_minutes_listened_per_day: 41.1,
+  plays: 321,
+  avg_plays_per_day: 10.7,
+  unique_tracks: 120,
+  unique_albums: 45,
+  unique_artists: 30,
+  new_tracks: 12,
+  new_albums: 4,
+  new_artists: 3,
 };
 
 export const nowPlayingFixture: NowPlaying = {

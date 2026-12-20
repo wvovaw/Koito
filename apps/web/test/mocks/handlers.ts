@@ -7,6 +7,7 @@ import {
   listenActivityFixture,
   listensFixture,
   nowPlayingFixture,
+  rewindStatsFixture,
   statsFixture,
   topAlbumsFixture,
   topArtistsFixture,
@@ -26,4 +27,5 @@ export const handlers = [
   http.get("*/apis/web/v1/top/tracks", () => HttpResponse.json(topTracksFixture)),
   http.get("*/apis/web/v1/listens", () => HttpResponse.json(listensFixture)),
   http.get("*/apis/web/v1/now-playing", () => HttpResponse.json(nowPlayingFixture)),
+  http.get("*/apis/web/v1/summary", () => HttpResponse.json(rewindStatsFixture)),
 ];

@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 
-import { type RewindStats } from "api/api";
+import { apiFetch, type RewindStats } from "api/api";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useLoaderData, useLocation, useNavigate } from "react-router";
@@ -24,7 +24,7 @@ const months = [
   "December",
 ];
 
-const parseParams = (params: URLSearchParams): { year: number; month?: number } => {
+export const parseParams = (params: URLSearchParams): { year: number; month?: number } => {
   const rawYear = params.get("year");
   const rawMonth = params.get("month");
 
@@ -43,10 +43,13 @@ export async function clientLoader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const { year, month } = parseParams(url.searchParams);
 
-  const res = await fetch(`/apis/web/v1/summary?year=${year}&month=${month}`);
-  if (!res.ok) throw new Response("Failed to load summary", { status: 500 });
+  let stats: RewindStats;
+  try {
+    stats = await apiFetch<RewindStats>("/apis/web/v1/summary", { year, month });
+  } catch {
+    throw new Response("Failed to load summary", { status: 500 });
+  }
 
-  const stats: RewindStats = await res.json();
   stats.title = `Your ${month && month > 0 ? months[month - 1] : ""} ${year} Rewind`;
   return { stats };
 }

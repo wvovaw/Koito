@@ -69,4 +69,48 @@ describe("PeriodControls", () => {
       expect(params.get("page")).toBe("1");
     });
   });
+
+  it("defaults the year for month and week selections and resets date params on period change", async () => {
+    const currentYear = new Date().getFullYear();
+    const Stub = createRoutesStub([{ path: "/", Component: TestPage }]);
+
+    render(
+      <AppProvider>
+        <Stub initialEntries={["/"]} />
+      </AppProvider>,
+    );
+
+    const user = userEvent.setup();
+    await screen.findByRole("combobox", { name: "Year" });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Month" }), "3");
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId("search").textContent ?? "");
+      expect(params.get("year")).toBe(`${currentYear}`);
+      expect(params.get("month")).toBe("3");
+      expect(params.get("week")).toBeNull();
+      expect(params.get("period")).toBeNull();
+      expect(params.get("page")).toBe("1");
+    });
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Week" }), "10");
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId("search").textContent ?? "");
+      expect(params.get("year")).toBe(`${currentYear}`);
+      expect(params.get("month")).toBeNull();
+      expect(params.get("week")).toBe("10");
+      expect(params.get("period")).toBeNull();
+      expect(params.get("page")).toBe("1");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Year" }));
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId("search").textContent ?? "");
+      expect(params.get("period")).toBe("year");
+      expect(params.get("year")).toBeNull();
+      expect(params.get("month")).toBeNull();
+      expect(params.get("week")).toBeNull();
+      expect(params.get("page")).toBe("1");
+    });
+  });
 });
