@@ -16,20 +16,23 @@ export default function Account() {
   const [success, setSuccess] = useState("");
   const { user, setUsername: setCtxUsername } = useAppContext();
 
-  const logoutHandler = () => {
+  const logoutHandler = async () => {
     setLoading(true);
-    logout()
-      .then((r) => {
-        if (r.ok) {
-          reloadPage();
-        } else {
-          r.json().then((body) => setError(body.error));
-        }
-      })
-      .catch((err) => setError(err));
-    setLoading(false);
+    try {
+      const r = await logout();
+      if (r.ok) {
+        reloadPage();
+      } else {
+        const body = await r.json();
+        setError(body.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   };
-  const updateHandler = () => {
+  const updateHandler = async () => {
     setError("");
     setSuccess("");
     if (password != "" && confirmPw === "") {
@@ -39,22 +42,25 @@ export default function Account() {
     setError("");
     setSuccess("");
     setLoading(true);
-    updateUser(username, password)
-      .then((r) => {
-        if (r.ok) {
-          setSuccess("sucessfully updated user");
-          if (username != "") {
-            setCtxUsername(username);
-          }
-          setUsername("");
-          setPassword("");
-          setConfirmPw("");
-        } else {
-          r.json().then((body) => setError(body.error));
+    try {
+      const r = await updateUser(username, password);
+      if (r.ok) {
+        setSuccess("sucessfully updated user");
+        if (username != "") {
+          setCtxUsername(username);
         }
-      })
-      .catch((err) => setError(err));
-    setLoading(false);
+        setUsername("");
+        setPassword("");
+        setConfirmPw("");
+      } else {
+        const body = await r.json();
+        setError(body.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

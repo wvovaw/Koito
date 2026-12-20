@@ -15,21 +15,26 @@ export default function UpdateMbzID({ type, id }: Props) {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
 
-  const handleUpdateMbzID = () => {
+  const handleUpdateMbzID = async () => {
     setError(undefined);
     if (input === "") {
       setError("no input");
       return;
     }
     setLoading(true);
-    updateMbzId(type, id, input).then((r) => {
+    try {
+      const r = await updateMbzId(type, id, input);
       if (r.ok) {
         setSuccess("successfully updated MusicBrainz ID");
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

@@ -21,21 +21,24 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
   const [error, setError] = useState("");
   const [suggestedImgLoading, setSuggestedImgLoading] = useState(true);
 
-  const doImageReplace = (url: string) => {
+  const doImageReplace = async (url: string) => {
     setLoading(true);
     setError("");
     const formData = new FormData();
     formData.set("image_url", url);
-    replaceImage(type.toLowerCase(), id.toString(), formData)
-      .then((r) => {
-        if (r.status >= 200 && r.status < 300) {
-          reloadPage();
-        } else {
-          r.json().then((body) => setError(body.error));
-          setLoading(false);
-        }
-      })
-      .catch((err) => setError(err));
+    try {
+      const r = await replaceImage(type.toLowerCase(), id.toString(), formData);
+      if (r.status >= 200 && r.status < 300) {
+        reloadPage();
+      } else {
+        const body = await r.json();
+        setError(body.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const closeModal = () => {

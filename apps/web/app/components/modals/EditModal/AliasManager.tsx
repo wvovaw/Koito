@@ -46,47 +46,62 @@ export default function AliasManager({ type, id }: Props) {
     return <p>Loading...</p>;
   }
 
-  const handleSetPrimary = (alias: string) => {
+  const handleSetPrimary = async (alias: string) => {
     setError(undefined);
     setLoading(true);
-    setPrimaryAlias(type, id, alias).then((r) => {
+    try {
+      const r = await setPrimaryAlias(type, id, alias);
       if (r.ok) {
         reloadPage();
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleNewAlias = () => {
+  const handleNewAlias = async () => {
     setError(undefined);
     if (input === "") {
       setError("no input");
       return;
     }
     setLoading(true);
-    createAlias(type, id, input).then((r) => {
+    try {
+      const r = await createAlias(type, id, input);
       if (r.ok) {
-        setDisplayData([...displayData, { alias: input, source: "Manual", is_primary: false, id: id }]);
+        setDisplayData((prev) => [...prev, { alias: input, source: "Manual", is_primary: false, id: id }]);
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDeleteAlias = (alias: string) => {
+  const handleDeleteAlias = async (alias: string) => {
     setError(undefined);
     setLoading(true);
-    deleteAlias(type, id, alias).then((r) => {
+    try {
+      const r = await deleteAlias(type, id, alias);
       if (r.ok) {
-        setDisplayData(displayData.filter((v) => v.alias != alias));
+        setDisplayData((prev) => prev.filter((v) => v.alias != alias));
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

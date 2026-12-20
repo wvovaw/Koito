@@ -28,17 +28,22 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
     setOpen(false);
   };
 
-  const submit = () => {
+  const submit = async () => {
     setLoading(true);
-    submitListen(trackid.toString(), ts).then((r) => {
+    setError("");
+    try {
+      const r = await submitListen(trackid.toString(), ts);
       if (r.ok) {
-        setLoading(false);
         navigate(0);
       } else {
-        r.json().then((body) => setError(body.error));
-        setLoading(false);
+        const body = await r.json();
+        setError(body.error);
       }
-    });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

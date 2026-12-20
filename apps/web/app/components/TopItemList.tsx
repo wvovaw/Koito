@@ -28,15 +28,13 @@ export default function TopItemList<T extends Ranked<Item>>({
   ranked,
   showSeeMore,
 }: Props<T>) {
-  if (startIndex) data.items.splice(0, startIndex - 1);
+  const items = startIndex ? data.items.slice(startIndex - 1) : data.items;
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
-      {data.items.map((item, index) => (
+      {items.map((item, index) => (
         <div key={`${type}-${item.item.id}`} style={{ fontSize: 12 }} className="mb-0.5">
           <ItemCard ranked={ranked} rank={item.rank} item={item.item} type={type} />
-          {separators && index !== data.items.length - 1 && (
-            <div className="border-b border-(--color-bg-tertiary) mt-2" />
-          )}
+          {separators && index !== items.length - 1 && <div className="border-b border-(--color-bg-tertiary) mt-2" />}
         </div>
       ))}
       {showSeeMore && data.has_next_page && (

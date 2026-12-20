@@ -20,11 +20,6 @@ export default function Artist() {
   const artist = useLoaderData() as Artist;
   const period = "all_time";
 
-  let index = artist.aliases.indexOf(artist.name);
-  if (index !== -1) {
-    artist.aliases.splice(index, 1);
-  }
-
   return (
     <MediaLayout
       type="Artist"

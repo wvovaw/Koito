@@ -73,7 +73,6 @@ export default function MergeModal(props: Props) {
         replaceImage,
         createRedirect: props.type.toLowerCase() === "track" ? createRedirect : false,
       });
-      setLoading(false);
       if (!r.ok) {
         const body = await r.json().catch(() => undefined);
         setError(body?.error ?? "Merge failed");
@@ -89,10 +88,10 @@ export default function MergeModal(props: Props) {
         }
       }
       finishMerge();
-    } catch (err) {
-      setLoading(false);
-      console.log(err);
+    } catch {
       setError("Merge failed");
+    } finally {
+      setLoading(false);
     }
   };
 

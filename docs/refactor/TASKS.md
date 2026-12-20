@@ -128,7 +128,7 @@
   `/user`, убрать/реализовать мёртвые поля; тесты. depends: T27.
 - [x] **T34** · `M1` · FE — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `/yuu.jpg`,
   проверить открытие Settings/API Keys из ошибки; тест. depends: T27.
-- [ ] **T35** · `M1` · FE — убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый
+- [x] **T35** · `M1` · FE — убрать мутации в рендере (`TopItemList`/`Artist`, удалить мёртвый
   `TopArtists`), `setLoading`-гонки, `RedirectsPage` `property→name`, отладочные `console.log`; тесты.
   depends: T07.
 - [ ] **T36** · `M1` · FE — заменить reload-вызовы на `reloadPage()`/инвалидацию, исправить

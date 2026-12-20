@@ -33,13 +33,11 @@ export default function ThemeHelper() {
   const { setCustomTheme } = useTheme();
 
   const handleCustomTheme = () => {
-    console.log(custom);
     try {
       const theme = JSON.parse(custom) as Theme;
-      console.log(theme);
       setCustomTheme(theme);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      // Keep the textarea content when the custom theme JSON is invalid.
     }
   };
 
@@ -52,8 +50,7 @@ export default function ThemeHelper() {
         <ActivityGrid />
       </div>
       <div className="container justify-center flex flex-wrap gap-10">
-        {/*<TopArtists period="all_time" limit={homeItems} />
-        <TopAlbums period="all_time" limit={homeItems} />*/}
+        {/*<TopAlbums period="all_time" limit={homeItems} />*/}
         <TopArtistsCard period="all_time" />
         <TopAlbumsCard period="all_time" />
         <TopTracks period="all_time" limit={homeItems} />

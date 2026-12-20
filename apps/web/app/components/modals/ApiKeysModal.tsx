@@ -89,33 +89,40 @@ export default function ApiKeysModal() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const handleCreateApiKey = () => {
+  const handleCreateApiKey = async () => {
     setError(undefined);
     if (input === "") {
       setError("a label must be provided");
       return;
     }
     setLoading(true);
-    createApiKey(input)
-      .then((r) => {
-        setDisplayData([r, ...displayData]);
-        setInput("");
-      })
-      .catch((e) => setError(e.message));
-    setLoading(false);
+    try {
+      const r = await createApiKey(input);
+      setDisplayData((prev) => [r, ...prev]);
+      setInput("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDeleteApiKey = (id: number) => {
+  const handleDeleteApiKey = async (id: number) => {
     setError(undefined);
     setLoading(true);
-    deleteApiKey(id).then((r) => {
+    try {
+      const r = await deleteApiKey(id);
       if (r.ok) {
-        setDisplayData(displayData.filter((v) => v.id != id));
+        setDisplayData((prev) => prev.filter((v) => v.id != id));
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

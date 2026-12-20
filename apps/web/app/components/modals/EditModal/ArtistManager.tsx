@@ -47,67 +47,82 @@ export default function ArtistManager({ type, id }: Props) {
     return <p>Loading...</p>;
   }
 
-  const handleSetPrimary = (artist: Artist, val: boolean) => {
+  const handleSetPrimary = async (artist: Artist, val: boolean) => {
     setError(undefined);
     setLoading(true);
-    fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists/${artist.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ is_primary: val }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }).then(async (r) => {
+    try {
+      const r = await fetch(`/apis/web/v1/${type.toLowerCase()}/${id}/artists/${artist.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_primary: val }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
       if (r.ok) {
         await queryClient.invalidateQueries({
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleAddArtist = () => {
+  const handleAddArtist = async () => {
     setError(undefined);
     if (!addArtistTarget) {
       setError("no artist selected");
       return;
     }
     setLoading(true);
-    fetch(`/apis/web/v1/${type}/${id}/artists`, {
-      method: "POST",
-      body: JSON.stringify({ artist_ids: [addArtistTarget.id] }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    }).then(async (r) => {
+    try {
+      const r = await fetch(`/apis/web/v1/${type}/${id}/artists`, {
+        method: "POST",
+        body: JSON.stringify({ artist_ids: [addArtistTarget.id] }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
       if (r.ok) {
         await queryClient.invalidateQueries({
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDeleteArtist = (artist: number) => {
+  const handleDeleteArtist = async (artist: number) => {
     setError(undefined);
     setLoading(true);
-    fetch(`/apis/web/v1/${type}/${id}/artists/${artist}`, {
-      method: "DELETE",
-    }).then(async (r) => {
+    try {
+      const r = await fetch(`/apis/web/v1/${type}/${id}/artists/${artist}`, {
+        method: "DELETE",
+      });
       if (r.ok) {
         await queryClient.invalidateQueries({
           queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
         });
       } else {
-        r.json().then((body) => setError(body.error));
+        const body = await r.json();
+        setError(body.error);
       }
-    });
-    setLoading(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

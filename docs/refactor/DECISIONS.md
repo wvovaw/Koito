@@ -549,3 +549,18 @@
   Vitest 16 файлов / 78 тестов; oxlint 45; build и `make check` зелёные.
 - ErrorBoundary использует собственный свежий QueryClient (через AppProviders), не разделяя
   клиент успешного App — осознанно.
+
+### T35 — мутации в рендере, setLoading-гонки, мета и console.log
+
+- `TopItemList` больше не мутирует `data.items` (`slice(startIndex - 1)`); `Artist.tsx` удалил
+  мёртвый `aliases.splice`; удалён неиспользуемый `TopArtists.tsx`.
+- Устранены `setLoading`-гонки (async/await + `try/catch/finally`) в Account, AddListenModal,
+  ApiKeysModal, DeleteModal, ExportModal, ImageReplaceModal, LoginForm, MergeModal, AliasManager,
+  ArtistManager, UpdateMbzID; loading теперь держится до завершения запроса/ошибки.
+- `RedirectsPage`: `meta property="description"` → `name="description"`.
+- Удалены отладочные `console.log` из app-кода (Album, DeleteModal, MergeModal, About,
+  ThemeHelper, ThemeSwitcher, ActivityGrid, TopThreeAlbums, inline script root); осмысленные
+  `console.error` оставлены. В `apps/web/app` `console.log` = 0.
+- Тесты: `TopItemList.test.tsx` (non-mutation/slicing), `Artist.test.tsx` (loader aliases не
+  мутируются), `RedirectsPage.test.tsx` (meta/empty state), LoginForm deferred loading/reject.
+  Vitest 19 файлов / 86 тестов; oxlint 45 warnings без роста; build и `make check` зелёные.

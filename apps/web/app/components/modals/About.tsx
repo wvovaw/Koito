@@ -18,7 +18,7 @@ export default function About() {
     fetch("https://api.github.com/repos/gabehf/koito/releases/latest")
       .then((r) => r.json())
       .then((r) => setLatestVersionInfo(r))
-      .catch((err) => console.log(err));
+      .catch(() => {});
   }, []);
 
   return (

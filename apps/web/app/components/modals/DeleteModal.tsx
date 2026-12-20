@@ -18,15 +18,20 @@ export default function DeleteModal({ open, setOpen, title, id, type }: Props) {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const doDelete = () => {
+  const doDelete = async () => {
     setLoading(true);
-    deleteItem(type.toLowerCase(), id).then((r) => {
+    try {
+      const r = await deleteItem(type.toLowerCase(), id);
       if (r.ok) {
         navigate(-1);
       } else {
-        console.log(r);
+        console.error("Failed to delete item:", r.status);
       }
-    });
+    } catch (err) {
+      console.error("Failed to delete item:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

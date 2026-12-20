@@ -13,19 +13,23 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
 
-  const loginHandler = () => {
+  const loginHandler = async () => {
     if (username && password) {
       setLoading(true);
-      login(username, password, remember)
-        .then((r) => {
-          if (r.status >= 200 && r.status < 300) {
-            reloadPage();
-          } else {
-            r.json().then((body) => setError(body.error));
-          }
-        })
-        .catch((err) => setError(err));
-      setLoading(false);
+      setError("");
+      try {
+        const r = await login(username, password, remember);
+        if (r.status >= 200 && r.status < 300) {
+          reloadPage();
+        } else {
+          const body = await r.json();
+          setError(body.error);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setLoading(false);
+      }
     } else if (username || password) {
       setError("username and password are required");
     }

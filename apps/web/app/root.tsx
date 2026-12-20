@@ -36,7 +36,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   var bg = localStorage.getItem("bgcolor");
                   document.documentElement.style.backgroundColor = bg;
                 } catch (e) {
-                  console.log(e);
+                  // Ignore storage errors when restoring the background color.
                 }
               })();
             `,

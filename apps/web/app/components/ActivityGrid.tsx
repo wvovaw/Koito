@@ -101,8 +101,8 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
     // This doesn't work in Firefox
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/getWeekInfo
     firstDay = new Intl.Locale(navigator.language).getWeekInfo().firstDay;
-  } catch (err) {
-    console.log(err);
+  } catch {
+    // Fall back to Monday when getWeekInfo is unavailable.
   }
 
   // Align the grid to calendar weeks (Monday = row 0, Sunday = row 6).

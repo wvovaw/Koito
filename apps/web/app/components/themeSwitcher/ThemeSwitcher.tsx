@@ -30,14 +30,12 @@ export function ThemeSwitcher() {
   const [custom, setCustom] = useState(JSON.stringify(getCustomTheme() ?? initialTheme, null, "  "));
 
   const handleCustomTheme = () => {
-    console.log(custom);
     try {
       const themeData = JSON.parse(custom);
       setCustomTheme(themeData);
       setCustom(JSON.stringify(themeData, null, "  "));
-      console.log(themeData);
-    } catch (err) {
-      console.log(err);
+    } catch {
+      // Keep the textarea content when the custom theme JSON is invalid.
     }
   };
 

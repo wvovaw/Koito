@@ -1,0 +1,53 @@
+import type { Artist as ArtistData } from "api/api";
+
+import { waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { renderWithRouter } from "../../../test/render";
+import Artist from "./Artist";
+
+const { layoutProps } = vi.hoisted(() => ({ layoutProps: vi.fn() }));
+
+vi.mock("./MediaLayout", () => ({
+  default: (props: { title: string }) => {
+    layoutProps(props);
+    return null;
+  },
+}));
+vi.mock("~/components/ArtistAlbums", () => ({ default: () => null }));
+vi.mock("~/components/LastPlayed", () => ({ default: () => null }));
+vi.mock("~/components/TopTracks", () => ({ default: () => null }));
+
+const artistFixture: ArtistData = {
+  id: 1,
+  name: "Fixture Artist",
+  image: {
+    xs: "/image/xs/1",
+    small: "/image/small/1",
+    medium: "/image/medium/1",
+    large: "/image/large/1",
+    xl: "/image/xl/1",
+  },
+  aliases: ["Fixture Alias", "Fixture Artist"],
+  listen_count: 10,
+  musicbrainz_id: "",
+  time_listened: 3600,
+  first_listen: 1704067200,
+  is_primary: true,
+  all_time_rank: 1,
+};
+
+describe("Artist route", () => {
+  it("renders without mutating aliases from loader data", async () => {
+    renderWithRouter(Artist, {
+      path: "/artist/:id",
+      route: "/artist/1",
+      loader: () => artistFixture,
+    });
+
+    await waitFor(() => expect(layoutProps).toHaveBeenCalled());
+    expect(layoutProps.mock.calls.at(-1)?.[0]).toMatchObject({ title: "Fixture Artist" });
+    expect(artistFixture.aliases).toEqual(["Fixture Alias", "Fixture Artist"]);
+    expect(artistFixture.aliases).toHaveLength(2);
+  });
+});

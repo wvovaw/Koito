@@ -7,33 +7,32 @@ export default function ExportModal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleExport = () => {
+  const handleExport = async () => {
     setLoading(true);
-    fetch(`/apis/web/v1/export`, {
-      method: "GET",
-    })
-      .then((res) => {
-        if (res.ok) {
-          res.blob().then((blob) => {
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "koito_export.json";
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            window.URL.revokeObjectURL(url);
-            setLoading(false);
-          });
-        } else {
-          res.json().then((body) => setError(body.error));
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        setError(err);
-        setLoading(false);
+    setError("");
+    try {
+      const res = await fetch(`/apis/web/v1/export`, {
+        method: "GET",
       });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "koito_export.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } else {
+        const body = await res.json();
+        setError(body.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
