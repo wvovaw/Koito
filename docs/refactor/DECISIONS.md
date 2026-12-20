@@ -605,3 +605,10 @@
   `api/api.ts`. Убраны закомментированные ссылки в `Home.tsx`/`ThemeHelper.tsx`.
 - `getRewindStats`/интерфейс `timeframe` в api.ts оставлены (вне перечня T38). Проверки:
   test 23 файла/93 теста, typecheck, build, `make check`; oxlint 45 → 42 warnings.
+
+### T39 — удаление неиспользуемых public-ассетов
+
+- Grep-проверка по коду/CSS/JSX/manifest/тестам/докам подтвердила отсутствие ссылок на
+  `apps/web/public/{chart,home,search}.svg`; файлы удалены. Остальные public-ассеты
+  используются (`root.tsx` favicon/manifest/apple-touch, manifest PNG, `yuu.jpg`) и оставлены.
+  `pnpm --filter @koito/web test` (23/93), build и `make check` зелёные.
