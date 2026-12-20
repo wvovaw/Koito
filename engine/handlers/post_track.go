@@ -3,13 +3,13 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // CreateTrackAliasHandler creates a new alias for a given track.
-func CreateTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
+func CreateTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -30,7 +30,7 @@ func CreateTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SaveTrackAliases(ctx, trackID, []string{body.Alias}, "Manual"); err != nil {
+		if err = svc.CreateTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("CreateTrackAliasHandler: Failed to save track alias")
 			utils.WriteError(w, "failed to save alias", http.StatusInternalServerError)
 			return
@@ -41,7 +41,7 @@ func CreateTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 }
 
 // AddTrackArtistsHandler adds artists to a given track.
-func AddTrackArtistsHandler(store db.DB) http.HandlerFunc {
+func AddTrackArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -62,10 +62,7 @@ func AddTrackArtistsHandler(store db.DB) http.HandlerFunc {
 			return
 		}
 
-		if err = store.UpdateTrack(ctx, db.UpdateTrackOpts{
-			ID:         trackID,
-			AddArtists: body.Artists,
-		}); err != nil {
+		if err = svc.AddTrackArtists(ctx, trackID, body.Artists); err != nil {
 			l.Error().Err(err).Msg("AddTrackArtistsHandler: Failed to add artists to track")
 			utils.WriteError(w, "failed to add artists to track", http.StatusInternalServerError)
 			return

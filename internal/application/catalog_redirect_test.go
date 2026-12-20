@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -17,8 +17,7 @@ func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {
 	mbzc := &mbz.MbzMockCaller{}
 
 	baseTime := time.Unix(1700000000, 0)
-	err := catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, application.SubmitListenOpts{
 		ArtistNames:  []string{"Tool"},
 		Artist:       "Tool",
 		TrackTitle:   "No Quarter",
@@ -33,8 +32,7 @@ func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {
 	require.NotEmpty(t, targets)
 	targetID := targets[0].ID
 
-	err = catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err = newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, application.SubmitListenOpts{
 		ArtistNames:  []string{"tool"},
 		Artist:       "tool",
 		TrackTitle:   "No Quarter (salival)",
@@ -64,8 +62,7 @@ func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {
 
 	// A scrobble matching the removed source title must be redirected to the
 	// target without recreating the old catalog entries.
-	err = catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err = newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, application.SubmitListenOpts{
 		ArtistNames:  []string{"tool"},
 		Artist:       "tool",
 		TrackTitle:   "No Quarter (salival)",

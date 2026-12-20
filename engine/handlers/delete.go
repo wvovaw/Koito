@@ -6,16 +6,15 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // DeleteListenHandler deletes a listen addressed by track id and listen timestamp.
 // It is kept for backwards compatibility with older clients and providers;
 // new callers should use DeleteListenByIDHandler instead.
-func DeleteListenHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func DeleteListenHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -59,20 +58,19 @@ func DeleteListenHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.
 
 		l.Debug().Msgf("DeleteListenHandler: Deleting listen record for track ID %d at timestamp %d", trackID, unix)
 
-		err = store.DeleteListen(ctx, u.ID, int32(trackID), time.Unix(unix, 0))
+		err = svc.DeleteListen(ctx, u.ID, int32(trackID), time.Unix(unix, 0))
 		if err != nil {
 			l.Err(err).Msg("DeleteListenHandler: Failed to delete listen record")
 			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteListenHandler: Successfully deleted listen record for track ID %d at timestamp %d", trackID, unix)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func DeleteListenByIDHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func DeleteListenByIDHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -95,32 +93,30 @@ func DeleteListenByIDHandler(store db.ListenStore, cache *memkv.InMemoryStore) h
 
 		l.Debug().Msgf("DeleteListenByIDHandler: Deleting listen record with ID %d", listenID)
 
-		if err := store.DeleteListenByID(ctx, u.ID, listenID); err != nil {
+		if err := svc.DeleteListenByID(ctx, u.ID, listenID); err != nil {
 			l.Err(err).Msg("DeleteListenByIDHandler: Failed to delete listen record")
 			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteListenByIDHandler: Successfully deleted listen record with ID %d", listenID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func PurgeAllDataHandler(store db.DB, cache *memkv.InMemoryStore) http.HandlerFunc {
+func PurgeAllDataHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("PurgeAllDataHandler: Received request to purge all data")
 
-		if err := store.PurgeAllData(ctx); err != nil {
+		if err := svc.PurgeAllData(ctx); err != nil {
 			l.Err(err).Msg("PurgeAllDataHandler: Failed to purge all data")
 			utils.WriteError(w, "failed to purge data", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msg("PurgeAllDataHandler: Successfully purged all data")
 		w.WriteHeader(http.StatusNoContent)
 	}

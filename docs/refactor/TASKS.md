@@ -168,7 +168,7 @@
   в сервис; тесты. depends: T44.
 - [x] **T48** · `M2` · BE — каркас `internal/application` + порты (`Clock`, `TxManager`, репозитории,
   MBZ, ImageProvider, ImageCache) и сборка графа в composition root. depends: T44–T47.
-- [ ] **T49** · `M2` · BE — `CatalogService`: submit listen, ассоциации, merge/delete/redirects, MBZ;
+- [x] **T49** · `M2` · BE — `CatalogService`: submit listen, ассоциации, merge/delete/redirects, MBZ;
   handlers тонкие; unit-тесты с fake-портами. depends: T48.
 - [ ] **T50** · `M2` · BE — `StatsService`/`AnalyticsService`: top/summary/activity/countries/interest,
   единая инвалидация кэша, долгоживущий `singleflight`; тесты. depends: T48.

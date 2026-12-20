@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"regexp"
@@ -9,7 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 )
@@ -294,7 +295,23 @@ func TestArtistStringParse(t *testing.T) {
 	}
 
 	for in, out := range cases {
-		artists := catalog.ParseArtists(in.Name, in.Title, []*regexp.Regexp{regexp.MustCompile(`\s*//\s*`), regexp.MustCompile(`\s+·\s+`)})
+		artists := application.ParseArtists(in.Name, in.Title, []*regexp.Regexp{regexp.MustCompile(`\s*//\s*`), regexp.MustCompile(`\s+·\s+`)})
 		assert.ElementsMatch(t, out, artists)
 	}
+}
+
+func newTestCatalogService(store ports.CatalogRepository, mbzc ports.MusicBrainzCaller, cache ports.Cache) *application.CatalogService {
+	return application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: mbzc,
+		Cache:       cache,
+	})
+}
+
+func newBackfillCatalogService(store ports.CatalogRepository, mbzc ports.MusicBrainzCaller, state *application.ArtistCountryBackfillState) *application.CatalogService {
+	return application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   mbzc,
+		BackfillState: state,
+	})
 }

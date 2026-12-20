@@ -3,13 +3,12 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func DeleteAlbumHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func DeleteAlbumHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -25,21 +24,20 @@ func DeleteAlbumHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.Ha
 
 		l.Debug().Msgf("DeleteAlbumHandler: Deleting album with ID %d", albumID)
 
-		err = store.DeleteAlbum(ctx, albumID)
+		err = svc.DeleteAlbum(ctx, albumID)
 		if err != nil {
 			l.Err(err).Msg("DeleteAlbumHandler: Failed to delete album")
 			utils.WriteError(w, "failed to delete album", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteAlbumHandler: Successfully deleted album with ID %d", albumID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
 // DeleteAlbumAliasHandler deletes an alias for a given album.
-func DeleteAlbumAliasHandler(store db.AlbumStore) http.HandlerFunc {
+func DeleteAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -60,7 +58,7 @@ func DeleteAlbumAliasHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.DeleteAlbumAlias(ctx, albumID, body.Alias); err != nil {
+		if err = svc.DeleteAlbumAlias(ctx, albumID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("DeleteAlbumAliasHandler: Failed to delete album alias")
 			utils.WriteError(w, "failed to delete alias", http.StatusInternalServerError)
 			return

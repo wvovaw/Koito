@@ -4,13 +4,12 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func MergeArtistsHandler(store db.ArtistStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -39,20 +38,19 @@ func MergeArtistsHandler(store db.ArtistStore, cache *memkv.InMemoryStore) http.
 
 		l.Debug().Msgf("MergeArtistsHandler: Merging artists from ID %d to ID %d", body.MergeFromID, toId)
 
-		err = store.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
+		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeArtistsHandler: Failed to merge artists")
 			utils.WriteError(w, "failed to merge artists", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("MergeArtistsHandler: Successfully merged artists from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func MergeAlbumsHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func MergeAlbumsHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -81,14 +79,13 @@ func MergeAlbumsHandler(store db.AlbumStore, cache *memkv.InMemoryStore) http.Ha
 
 		l.Debug().Msgf("MergeAlbumsHandler: Merging albums from ID %d to ID %d", body.MergeFromID, toId)
 
-		err = store.MergeAlbums(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
+		err = svc.MergeAlbums(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeAlbumsHandler: Failed to merge albums")
 			utils.WriteError(w, "failed to merge albums", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("MergeAlbumsHandler: Successfully merged albums from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -102,7 +99,7 @@ type MergeTracksResponse struct {
 	Message            string `json:"message"`
 }
 
-func MergeTracksHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func MergeTracksHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -131,14 +128,12 @@ func MergeTracksHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.Ha
 
 		l.Debug().Msgf("MergeTracksHandler: Merging tracks from ID %d to ID %d", body.MergeFromID, toId)
 
-		conflicts, err := store.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
+		conflicts, err := svc.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
 			utils.WriteError(w, "failed to merge tracks", http.StatusInternalServerError)
 			return
 		}
-
-		invalidateStatsCache(cache)
 
 		if conflicts > 0 {
 			l.Warn().Msgf(

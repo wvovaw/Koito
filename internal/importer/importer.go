@@ -6,19 +6,15 @@ import (
 	"path"
 	"time"
 
-	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/mbz"
 )
 
 // ImportOptions carries the shared dependencies for importers that submit listens.
 type ImportOptions struct {
-	Store         importStore
-	Mbzc          mbz.MusicBrainzCaller
-	ImageProvider images.Provider
-	ImageCache    *imagecache.Cache
+	Store   importStore
+	Catalog *application.CatalogService
 }
 
 // runs after every importer

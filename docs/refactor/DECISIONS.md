@@ -798,3 +798,35 @@
   интерфейсы; при добавлении методов MBZ порт расширять в ports; для T52/T53 при
   необходимости добавить в `ImageCache`/`ImageProvider` методы `ParseImageSize`, `Dir`,
   `BuildImagePath`, `ForEachCachedImageID`, `ValidateImageURL`.
+
+### T49 — CatalogService и тонкие handlers
+
+- В `internal/application` перенесена и реализована логика CatalogService: submit listen +
+  ассоциации артистов/альбомов/треков/сепараторы/redirect lookup, now-playing через
+  `ports.Cache`, duration update по запросу/MBZ, `BackfillArtistCountries` (+ state active/
+  iso/reset) и `BackfillTrackDurationsFromMusicBrainz`, merge artists/albums/tracks,
+  delete artist/album/track/listen/purge, redirects list/update/delete, алиасы, track
+  artists, update artist/album/track. Сервис работает через порты и сам инвалидирует
+  stats-кэш (`ports.Cache.DeletePrefix`) после мутаций.
+- `internal/catalog` оставлен только с image-функциями для T52 (`FetchMissing*`,
+  `PruneOrphanedImages`, `MigrateImageCache`, `ImageSourceUserUpload`); логика
+  catalog/associate/country/duration перенесена, интеграционные тесты адаптированы в
+  `internal/application`.
+- На `*application.CatalogService` переведены handler'ы: `post_listens`,
+  `lbz_submit_listen` (транспорт/валидация/relay/singleflight остались в handler, cfg для
+  relay/сепараторов), `merge`, `delete`/`delete_artist`/`delete_album`/`delete_track`,
+  `redirects`, `post_artist`/`post_album`/`post_track`,
+  `patch_artist`/`patch_album`/`patch_track`; `artist_countries` принимает
+  `*application.ArtistCountryBackfillState`. Импортёры используют
+  `ImportOptions.Catalog`; `lbz.ToSubmitListenOpts` возвращает
+  `application.SubmitListenOpts`; `bindRoutes`/`engine` пробрасывают `app.Catalog`.
+- Добавлены unit-тесты `catalog_service_test.go` с fake-портами (submit/associations/
+  redirect/now-playing/MBZ duration, таблица мутаций, redirects, MBZ backfill/state,
+  инвалидация кэша) и arch-тест `engine/handlers/arch_test.go`, запрещающий мигрированным
+  handler'ам импортировать адаптеры/репозитории. `make check`, `go build ./...` и
+  `go test -race` по application/engine зелёные; oxlint 42 warnings.
+- Наблюдения: префикс stats-ключа пока продублирован в application и handlers (T50
+  оставит один источник); инвалидация теперь может происходить чаще (на каждый listen в
+  LBZ-батче и на alias/redirect-мутациях); логирование в перенесённой catalog-логике
+  удалено из-за arch-запрета logger в application (при необходимости — logger-порт).
+  Read-сценарии, now-playing read, image-логика и Koito-импорт остаются до T50–T53.

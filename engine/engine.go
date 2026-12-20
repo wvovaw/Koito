@@ -21,6 +21,7 @@ import (
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -226,7 +227,6 @@ func Run(
 	imageCache := imagecache.New(cfg.ConfigDir())
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
-	backfillState := catalog.NewArtistCountryBackfillState()
 	app := buildApplication(store, mbzC, imageProvider, imageCache, cache)
 
 	var ready atomic.Bool
@@ -235,7 +235,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC, imageCache, imageProvider, cache, backfillState, app)
+	bindRoutes(mux, &ready, store, imageCache, cache, app)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),
@@ -255,7 +255,7 @@ func Run(
 	l.Debug().Msg("Engine: Checking import configuration")
 	if !cfg.SkipImport() {
 		go func() {
-			RunImporter(l, store, mbzC, imageProvider, imageCache)
+			RunImporter(l, store, app.Catalog)
 		}()
 	}
 
@@ -273,14 +273,14 @@ func Run(
 	}()
 	l.Info().Msg("Engine: Running duration backfill task")
 	go func() {
-		if err := catalog.BackfillTrackDurationsFromMusicBrainz(ctx, store, mbzC); err != nil {
+		if err := app.Catalog.BackfillTrackDurationsFromMusicBrainz(ctx); err != nil {
 			l.Err(err).Msg("Engine: Failed to backfill track durations")
 		}
 	}()
 	if !cfg.MusicBrainzDisabled() {
 		l.Info().Msg("Engine: Running artist country backfill task")
 		go func() {
-			if err := catalog.BackfillArtistCountries(ctx, store, mbzC, backfillState); err != nil {
+			if err := app.Catalog.BackfillArtistCountries(ctx); err != nil {
 				l.Err(err).Msg("Engine: Failed to backfill artist countries")
 			}
 		}()
@@ -317,7 +317,7 @@ func Run(
 	return nil
 }
 
-func RunImporter(l *zerolog.Logger, store db.DB, mbzc mbz.MusicBrainzCaller, imageProvider images.Provider, imageCache *imagecache.Cache) {
+func RunImporter(l *zerolog.Logger, store db.DB, catalogSvc *application.CatalogService) {
 	l.Debug().Msg("Importer: Checking for import files...")
 	files, err := os.ReadDir(path.Join(cfg.ConfigDir(), "import"))
 	if err != nil {
@@ -334,10 +334,8 @@ func RunImporter(l *zerolog.Logger, store db.DB, mbzc mbz.MusicBrainzCaller, ima
 		}
 	}()
 	importOpts := importer.ImportOptions{
-		Store:         store,
-		Mbzc:          mbzc,
-		ImageProvider: imageProvider,
-		ImageCache:    imageCache,
+		Store:   store,
+		Catalog: catalogSvc,
 	}
 	for _, file := range files {
 		if file.IsDir() {

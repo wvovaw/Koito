@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -78,8 +78,7 @@ func TestSubmitListen_ArtistCountryFromMusicBrainz(t *testing.T) {
 			},
 		},
 	}
-	err := catalog.SubmitListen(context.Background(), store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(context.Background(), application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{id},
@@ -104,8 +103,7 @@ func TestSubmitListen_ArtistCountryMissingInMusicBrainz(t *testing.T) {
 			id: {Name: "ATARASHII GAKKO!"},
 		},
 	}
-	err := catalog.SubmitListen(context.Background(), store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(context.Background(), application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{id},
@@ -134,8 +132,7 @@ func TestSubmitListen_ExistingArtistByAliasGetsCountry(t *testing.T) {
 			},
 		},
 	}
-	err := catalog.SubmitListen(context.Background(), store, catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(context.Background(), application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{id},
@@ -178,7 +175,7 @@ func TestBackfillArtistCountries(t *testing.T) {
 	}
 	caller := &countingArtistCaller{MbzMockCaller: mbzc, calls: map[uuid.UUID]int{}}
 
-	err := catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState())
+	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background())
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, caller.calls[idA])
@@ -218,7 +215,7 @@ func TestBackfillArtistCountries_CanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := catalog.BackfillArtistCountries(ctx, store, caller, catalog.NewArtistCountryBackfillState())
+	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, 0, caller.calls[id])
 
@@ -228,7 +225,7 @@ func TestBackfillArtistCountries_CanceledContext(t *testing.T) {
 }
 
 func TestBackfillArtistCountries_RetriesAndContinues(t *testing.T) {
-	t.Cleanup(catalog.SetArtistCountryRetryPauseForTest(time.Millisecond))
+	t.Cleanup(application.SetArtistCountryRetryPauseForTest(time.Millisecond))
 
 	store := newTestDB()
 	failID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
@@ -248,7 +245,7 @@ func TestBackfillArtistCountries_RetriesAndContinues(t *testing.T) {
 		calls:  map[uuid.UUID]int{},
 	}
 
-	err := catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState())
+	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background())
 	require.NoError(t, err)
 
 	assert.Equal(t, 3, caller.calls[failID])
@@ -355,7 +352,7 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 				searches: map[string]int{},
 			}
 
-			require.NoError(t, catalog.BackfillArtistCountries(context.Background(), store, caller, catalog.NewArtistCountryBackfillState()))
+			require.NoError(t, newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background()))
 			assert.Equal(t, tt.wantSearches, caller.searches["Artist One"])
 
 			country, source := artistCountryByName(t, store, "Artist One")
@@ -374,7 +371,7 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 }
 
 func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
-	t.Cleanup(catalog.SetArtistCountryRetryPauseForTest(time.Hour))
+	t.Cleanup(application.SetArtistCountryRetryPauseForTest(time.Hour))
 
 	store := newTestDB()
 	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
@@ -386,7 +383,7 @@ func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- catalog.BackfillArtistCountries(ctx, store, caller, catalog.NewArtistCountryBackfillState())
+		done <- newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
 	}()
 
 	select {
@@ -423,8 +420,8 @@ func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
 	require.NoError(t, store.Exec(`INSERT INTO artists (id, musicbrainz_id) VALUES (1, ?)`, id.String()))
 	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist A', 'Testing', true)`))
 
-	state := catalog.NewArtistCountryBackfillState()
-	otherState := catalog.NewArtistCountryBackfillState()
+	state := application.NewArtistCountryBackfillState()
+	otherState := application.NewArtistCountryBackfillState()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -440,7 +437,7 @@ func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- catalog.BackfillArtistCountries(ctx, store, caller, state)
+		done <- newBackfillCatalogService(store, caller, state).BackfillArtistCountries(ctx)
 	}()
 
 	select {
@@ -468,7 +465,7 @@ func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
 }
 
 type failingCountryArtistStore struct {
-	db.ArtistStore
+	ports.CatalogRepository
 }
 
 func (failingCountryArtistStore) ArtistsWithoutCountry(context.Context, int32) ([]*models.Artist, error) {
@@ -476,8 +473,8 @@ func (failingCountryArtistStore) ArtistsWithoutCountry(context.Context, int32) (
 }
 
 func TestBackfillArtistCountries_StateResetOnError(t *testing.T) {
-	state := catalog.NewArtistCountryBackfillState()
-	err := catalog.BackfillArtistCountries(context.Background(), failingCountryArtistStore{}, &mbz.MbzErrorCaller{}, state)
+	state := application.NewArtistCountryBackfillState()
+	err := newBackfillCatalogService(failingCountryArtistStore{}, &mbz.MbzErrorCaller{}, state).BackfillArtistCountries(context.Background())
 	require.Error(t, err)
 	assert.False(t, state.Running())
 }

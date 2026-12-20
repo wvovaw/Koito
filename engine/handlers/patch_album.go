@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // SetPrimaryAlbumAliasHandler sets the primary alias for a given album.
-func SetPrimaryAlbumAliasHandler(store db.AlbumStore) http.HandlerFunc {
+func SetPrimaryAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -32,7 +32,7 @@ func SetPrimaryAlbumAliasHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SetPrimaryAlbumAlias(ctx, albumID, body.Alias); err != nil {
+		if err = svc.SetPrimaryAlbumAlias(ctx, albumID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryAlbumAliasHandler: Failed to set album primary alias")
 			utils.WriteError(w, "failed to set primary alias", http.StatusInternalServerError)
 			return
@@ -43,7 +43,7 @@ func SetPrimaryAlbumAliasHandler(store db.AlbumStore) http.HandlerFunc {
 }
 
 // SetPrimaryAlbumArtistHandler sets whether a given artist is the primary artist for an album.
-func SetPrimaryAlbumArtistHandler(store db.ArtistStore) http.HandlerFunc {
+func SetPrimaryAlbumArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -71,7 +71,7 @@ func SetPrimaryAlbumArtistHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SetPrimaryAlbumArtist(ctx, albumID, artistID, *body.IsPrimary); err != nil {
+		if err = svc.SetPrimaryAlbumArtist(ctx, albumID, artistID, *body.IsPrimary); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryAlbumArtistHandler: Failed to set primary album artist")
 			utils.WriteError(w, "failed to set primary album artist", http.StatusInternalServerError)
 			return
@@ -82,7 +82,7 @@ func SetPrimaryAlbumArtistHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // UpdateAlbumHandler updates a given album.
-func UpdateAlbumHandler(store db.AlbumStore) http.HandlerFunc {
+func UpdateAlbumHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -110,24 +110,17 @@ func UpdateAlbumHandler(store db.AlbumStore) http.HandlerFunc {
 			return
 		}
 
-		updateOpts := db.UpdateAlbumOpts{ID: albumID}
-
+		var mbid uuid.UUID
 		if body.MBID != nil {
-			mbid, err := uuid.Parse(*body.MBID)
+			mbid, err = uuid.Parse(*body.MBID)
 			if err != nil {
 				l.Debug().Msg("UpdateAlbumHandler: Provided MusicBrainz ID is invalid")
 				utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
 				return
 			}
-			updateOpts.MusicBrainzID = mbid
 		}
 
-		if body.IsVariousArtists != nil {
-			updateOpts.VariousArtistsUpdate = true
-			updateOpts.VariousArtistsValue = *body.IsVariousArtists
-		}
-
-		if err = store.UpdateAlbum(ctx, updateOpts); err != nil {
+		if err = svc.UpdateAlbum(ctx, albumID, mbid, body.IsVariousArtists); err != nil {
 			l.Error().Err(err).Msg("UpdateAlbumHandler: Failed to update album")
 			utils.WriteError(w, "failed to update album", http.StatusInternalServerError)
 			return

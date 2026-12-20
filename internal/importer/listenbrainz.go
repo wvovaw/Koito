@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
@@ -79,12 +78,9 @@ func ImportListenBrainzFile(ctx context.Context, deps ImportOptions, r io.Reader
 			continue
 		}
 		opts := lbz.ToSubmitListenOpts(ctx, *payload, ts, cfg.ArtistSeparators())
-		opts.MbzCaller = deps.Mbzc
-		opts.ImageProvider = deps.ImageProvider
 		opts.UserID = 1
 		opts.SkipCacheImage = !cfg.FetchImagesDuringImport()
-		opts.ImageCache = deps.ImageCache
-		err = catalog.SubmitListen(ctx, deps.Store, opts)
+		err = deps.Catalog.SubmitListen(ctx, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import LastFM playback item")
 			return fmt.Errorf("ImportListenBrainzFile: %w", err)

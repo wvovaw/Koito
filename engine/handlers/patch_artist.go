@@ -5,12 +5,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func SetPrimaryArtistAliasHandler(store db.ArtistStore) http.HandlerFunc {
+func SetPrimaryArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -31,7 +31,7 @@ func SetPrimaryArtistAliasHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SetPrimaryArtistAlias(ctx, artistID, body.Alias); err != nil {
+		if err = svc.SetPrimaryArtistAlias(ctx, artistID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryArtistAliasHandler: Failed to set artist primary alias")
 			utils.WriteError(w, "failed to set primary alias", http.StatusInternalServerError)
 			return
@@ -42,7 +42,7 @@ func SetPrimaryArtistAliasHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // UpdateArtistHandler updates a given artist.
-func UpdateArtistHandler(store db.ArtistStore) http.HandlerFunc {
+func UpdateArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -69,19 +69,14 @@ func UpdateArtistHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		updateOpts := db.UpdateArtistOpts{ID: artistID}
-
-		if body.MBID != nil {
-			mbid, err := uuid.Parse(*body.MBID)
-			if err != nil {
-				l.Debug().Msg("UpdateArtistHandler: Provided MusicBrainz ID is invalid")
-				utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
-				return
-			}
-			updateOpts.MusicBrainzID = mbid
+		mbid, err := uuid.Parse(*body.MBID)
+		if err != nil {
+			l.Debug().Msg("UpdateArtistHandler: Provided MusicBrainz ID is invalid")
+			utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
+			return
 		}
 
-		if err = store.UpdateArtist(ctx, updateOpts); err != nil {
+		if err = svc.UpdateArtist(ctx, artistID, mbid); err != nil {
 			l.Error().Err(err).Msg("UpdateArtistHandler: Failed to update artist")
 			utils.WriteError(w, "failed to update artist", http.StatusInternalServerError)
 			return

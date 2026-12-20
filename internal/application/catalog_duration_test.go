@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -25,10 +24,10 @@ func TestBackfillDuration(t *testing.T) {
 
 	var err error
 
-	err = catalog.BackfillTrackDurationsFromMusicBrainz(context.Background(), store, &mbz.MbzErrorCaller{})
+	err = newTestCatalogService(store, &mbz.MbzErrorCaller{}, nil).BackfillTrackDurationsFromMusicBrainz(context.Background())
 	assert.NoError(t, err)
 
-	err = catalog.BackfillTrackDurationsFromMusicBrainz(ctx, store, mbzc)
+	err = newTestCatalogService(store, mbzc, nil).BackfillTrackDurationsFromMusicBrainz(ctx)
 	assert.NoError(t, err)
 
 	count, err := store.Count(`

@@ -3,13 +3,12 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func DeleteTrackHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func DeleteTrackHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -25,21 +24,20 @@ func DeleteTrackHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.Ha
 
 		l.Debug().Msgf("DeleteTrackHandler: Deleting track with ID %d", trackID)
 
-		err = store.DeleteTrack(ctx, trackID)
+		err = svc.DeleteTrack(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("DeleteTrackHandler: Failed to delete track")
 			utils.WriteError(w, "failed to delete track", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		l.Debug().Msgf("DeleteTrackHandler: Successfully deleted track with ID %d", trackID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
 // DeleteTrackAliasHandler deletes an alias for a given track.
-func DeleteTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
+func DeleteTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -60,7 +58,7 @@ func DeleteTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.DeleteTrackAlias(ctx, trackID, body.Alias); err != nil {
+		if err = svc.DeleteTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("DeleteTrackAliasHandler: Failed to delete track alias")
 			utils.WriteError(w, "failed to delete alias", http.StatusInternalServerError)
 			return
@@ -71,7 +69,7 @@ func DeleteTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 }
 
 // DeleteTrackArtistHandler removes an artist from a given track.
-func DeleteTrackArtistHandler(store db.DB) http.HandlerFunc {
+func DeleteTrackArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -90,10 +88,7 @@ func DeleteTrackArtistHandler(store db.DB) http.HandlerFunc {
 			return
 		}
 
-		if err = store.UpdateTrack(ctx, db.UpdateTrackOpts{
-			ID:            trackID,
-			RemoveArtists: []int32{artistID},
-		}); err != nil {
+		if err = svc.DeleteTrackArtist(ctx, trackID, artistID); err != nil {
 			l.Error().Err(err).Msg("RemoveTrackArtistHandler: Failed to remove artist from track")
 			utils.WriteError(w, "failed to remove artist from track", http.StatusInternalServerError)
 			return

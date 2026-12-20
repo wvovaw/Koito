@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/imagecache"
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
@@ -37,7 +36,7 @@ func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
 	app := buildApplication(store, mbzc, imageProvider, imageCache, cache)
 	ready := &atomic.Bool{}
 	r := chi.NewRouter()
-	bindRoutes(r, ready, store, mbzc, imageCache, imageProvider, cache, catalog.NewArtistCountryBackfillState(), app)
+	bindRoutes(r, ready, store, imageCache, cache, app)
 	return r, ready, store
 }
 

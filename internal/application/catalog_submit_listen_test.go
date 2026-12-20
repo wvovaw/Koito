@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/mbz"
 )
@@ -35,8 +35,7 @@ func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 	releaseGroupMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000011")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -51,7 +50,7 @@ func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 		UserID:            1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -86,8 +85,7 @@ func TestSubmitListen_CreateAllMbzIDsNoReleaseGroupID(t *testing.T) {
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -101,7 +99,7 @@ func TestSubmitListen_CreateAllMbzIDsNoReleaseGroupID(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -130,8 +128,7 @@ func TestSubmitListen_CreateAllNoMbzIDs(t *testing.T) {
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		TrackTitle:   "Tokyo Calling",
@@ -140,7 +137,7 @@ func TestSubmitListen_CreateAllNoMbzIDs(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -161,8 +158,7 @@ func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T)
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller: mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistMbzIDs: []uuid.UUID{
 			uuid.MustParse("00000000-0000-0000-0000-000000000000"),
 		},
@@ -172,7 +168,7 @@ func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T)
 		UserID:     1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -239,8 +235,7 @@ func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -254,7 +249,7 @@ func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -302,8 +297,7 @@ func TestSubmitListen_DoNotOverwriteMbzIDs(t *testing.T) {
 	releaseMbzID := uuid.MustParse("01000000-0000-0000-0000-000000000000")
 	existingReleaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00100000-0000-0000-0000-000000000000")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -317,7 +311,7 @@ func TestSubmitListen_DoNotOverwriteMbzIDs(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -361,8 +355,7 @@ func TestSubmitListen_MatchTrackFromMbzTitle(t *testing.T) {
 		Tracks: mbzTrackData,
 	}
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:      mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:    []string{"ATARASHII GAKKO!"},
 		Artist:         "ATARASHII GAKKO!",
 		TrackTitle:     "Tokyo Calling - Alt Title",
@@ -372,7 +365,7 @@ func TestSubmitListen_MatchTrackFromMbzTitle(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -410,8 +403,7 @@ func TestSubmitListen_VariousArtistsRelease(t *testing.T) {
 		Releases: mbzReleaseData,
 	}
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000202")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:  []string{"ARIANNE"},
 		Artist:       "ARIANNE",
 		TrackTitle:   "KOMM, SUSSER TOD (M-10 Director's Edit version)",
@@ -421,7 +413,7 @@ func TestSubmitListen_VariousArtistsRelease(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -459,8 +451,7 @@ func TestSubmitListen_MatchOneArtistMbzIDOneArtistName(t *testing.T) {
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!", "Fake Artist"},
 		Artist:      "ATARASHII GAKKO! feat. Fake Artist",
 		ArtistMbzIDs: []uuid.UUID{
@@ -474,7 +465,7 @@ func TestSubmitListen_MatchOneArtistMbzIDOneArtistName(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -525,8 +516,7 @@ func TestSubmitListen_MatchAllMbzIDsNoReleaseGroupIDNoTrackID(t *testing.T) {
 	}
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -539,7 +529,7 @@ func TestSubmitListen_MatchAllMbzIDsNoReleaseGroupIDNoTrackID(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -570,8 +560,7 @@ func TestSubmitListen_MatchNoMbzIDs(t *testing.T) {
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		TrackTitle:   "Tokyo Calling",
@@ -580,7 +569,7 @@ func TestSubmitListen_MatchNoMbzIDs(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -616,8 +605,7 @@ func TestSubmitListen_UpdateTrackDuration(t *testing.T) {
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:    mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:  []string{"ATARASHII GAKKO!"},
 		Artist:       "ATARASHII GAKKO!",
 		TrackTitle:   "Tokyo Calling",
@@ -627,7 +615,7 @@ func TestSubmitListen_UpdateTrackDuration(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -654,8 +642,7 @@ func TestSubmitListen_UpdateTrackDurationWithMbz(t *testing.T) {
 	mbzc := &mbz.MbzMockCaller{
 		Tracks: mbzTrackData,
 	}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:      mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames:    []string{"ATARASHII GAKKO!"},
 		Artist:         "ATARASHII GAKKO!",
 		TrackTitle:     "Tokyo Calling",
@@ -665,7 +652,7 @@ func TestSubmitListen_UpdateTrackDurationWithMbz(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -692,8 +679,7 @@ func TestSubmitListen_MatchFromTrackTitleNoMbzIDs(t *testing.T) {
 	mbzc := &mbz.MbzMockCaller{
 		Artists: mbzArtistData,
 	}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller: mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistMbzIDs: []uuid.UUID{
 			uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 		},
@@ -704,7 +690,7 @@ func TestSubmitListen_MatchFromTrackTitleNoMbzIDs(t *testing.T) {
 		UserID:       1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -746,8 +732,7 @@ func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -761,7 +746,7 @@ func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -827,8 +812,7 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -842,7 +826,7 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 		UserID:         1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -915,8 +899,7 @@ func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 	releaseGroupMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000011")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -931,7 +914,7 @@ func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 		UserID:            1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -962,8 +945,7 @@ func TestSubmitListen_MusicBrainzUnreachable(t *testing.T) {
 	releaseGroupMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000011")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!"},
 		Artist:      "ATARASHII GAKKO!",
 		ArtistMbzIDs: []uuid.UUID{
@@ -978,7 +960,7 @@ func TestSubmitListen_MusicBrainzUnreachable(t *testing.T) {
 		UserID:            1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved
@@ -1003,9 +985,8 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	releaseGroupMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000011")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
-	artistMbzIdMap := []catalog.ArtistMbidMap{{Artist: "ATARASHII GAKKO!", Mbid: artistMbzID}, {Artist: "Featured Artist", Mbid: artist2MbzID}}
-	opts := catalog.SubmitListenOpts{
-		MbzCaller:   mbzc,
+	artistMbzIdMap := []application.ArtistMbidMap{{Artist: "ATARASHII GAKKO!", Mbid: artistMbzID}, {Artist: "Featured Artist", Mbid: artist2MbzID}}
+	opts := application.SubmitListenOpts{
 		ArtistNames: []string{"ATARASHII GAKKO!", "Featured Artist"},
 		Artist:      "ATARASHII GAKKO! feat. Featured Artist",
 		ArtistMbzIDs: []uuid.UUID{
@@ -1021,7 +1002,7 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 		UserID:             1,
 	}
 
-	err := catalog.SubmitListen(ctx, store, opts)
+	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
 	// Verify that the listen was saved

@@ -1,6 +1,10 @@
 package ports
 
-import "github.com/gabehf/koito/internal/db"
+import (
+	"context"
+
+	"github.com/gabehf/koito/internal/db"
+)
 
 // Repository ports compose the existing db store interfaces for each
 // application service. db.DB/sqlite satisfies them until T63 introduces
@@ -12,6 +16,7 @@ type CatalogRepository interface {
 	db.TrackStore
 	db.TrackRedirectStore
 	db.ListenStore
+	PurgeAllData(ctx context.Context) error
 }
 
 type StatsRepository interface {

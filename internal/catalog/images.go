@@ -16,6 +16,8 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
+const ImageSourceUserUpload = "User Upload"
+
 // Finds any images in all image_cache folders and deletes them if they are not associated with
 // an album or artist.
 func PruneOrphanedImages(ctx context.Context, store db.ImageStore, cache *imagecache.Cache) error {

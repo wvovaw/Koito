@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db/sqlite"
 )
 
 type failingMergeArtistStore struct {
-	db.ArtistStore
+	ports.CatalogRepository
 	err error
 }
 
@@ -29,7 +29,7 @@ func (s failingMergeArtistStore) MergeArtists(context.Context, int32, int32, boo
 }
 
 type failingMergeAlbumStore struct {
-	db.AlbumStore
+	ports.CatalogRepository
 	err error
 }
 
@@ -38,7 +38,7 @@ func (s failingMergeAlbumStore) MergeAlbums(context.Context, int32, int32, bool)
 }
 
 type failingMergeTrackStore struct {
-	db.TrackStore
+	ports.CatalogRepository
 	err error
 }
 
@@ -59,19 +59,19 @@ func TestMergeHandlersHideStoreErrors(t *testing.T) {
 			name:    "artists",
 			route:   "/artist/{id}/merge",
 			target:  "/artist/1/merge",
-			handler: handlers.MergeArtistsHandler(failingMergeArtistStore{err: secret}, cache),
+			handler: handlers.MergeArtistsHandler(newTestCatalogService(failingMergeArtistStore{err: secret}, cache)),
 		},
 		{
 			name:    "albums",
 			route:   "/album/{id}/merge",
 			target:  "/album/1/merge",
-			handler: handlers.MergeAlbumsHandler(failingMergeAlbumStore{err: secret}, cache),
+			handler: handlers.MergeAlbumsHandler(newTestCatalogService(failingMergeAlbumStore{err: secret}, cache)),
 		},
 		{
 			name:    "tracks",
 			route:   "/track/{id}/merge",
 			target:  "/track/1/merge",
-			handler: handlers.MergeTracksHandler(failingMergeTrackStore{err: secret}, cache),
+			handler: handlers.MergeTracksHandler(newTestCatalogService(failingMergeTrackStore{err: secret}, cache)),
 		},
 	}
 	for _, tc := range tests {
@@ -115,7 +115,7 @@ func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 
 	cache := newTestCache(t)
 	r := chi.NewRouter()
-	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store, cache))
+	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(newTestCatalogService(store, cache)))
 
 	cache.Set("stats_merge_probe", "stale", time.Minute)
 

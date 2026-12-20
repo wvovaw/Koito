@@ -14,17 +14,20 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine"
-	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 func runTestImporter(store db.DB, mbzc mbz.MusicBrainzCaller) {
-	engine.RunImporter(logger.New(int(zerolog.InfoLevel)), store, mbzc, &images.MockFinder{}, imagecache.New(cfg.ConfigDir()))
+	catalogSvc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: mbzc,
+	})
+	engine.RunImporter(logger.New(int(zerolog.InfoLevel)), store, catalogSvc)
 }
 
 func TestImportMaloja(t *testing.T) {

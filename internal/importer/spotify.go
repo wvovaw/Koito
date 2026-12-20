@@ -8,7 +8,7 @@ import (
 	"path"
 	"time"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 )
@@ -56,9 +56,7 @@ func ImportSpotifyFile(ctx context.Context, deps ImportOptions, filename string)
 			l.Debug().Msg("Skipping non-track item")
 			continue
 		}
-		opts := catalog.SubmitListenOpts{
-			MbzCaller:        deps.Mbzc,
-			ImageProvider:    deps.ImageProvider,
+		opts := application.SubmitListenOpts{
 			Artist:           item.ArtistName,
 			TrackTitle:       item.TrackName,
 			ReleaseTitle:     item.AlbumName,
@@ -68,9 +66,8 @@ func ImportSpotifyFile(ctx context.Context, deps ImportOptions, filename string)
 			UserID:           1,
 			SkipCacheImage:   !cfg.FetchImagesDuringImport(),
 			ArtistSeparators: cfg.ArtistSeparators(),
-			ImageCache:       deps.ImageCache,
 		}
-		err = catalog.SubmitListen(ctx, deps.Store, opts)
+		err = deps.Catalog.SubmitListen(ctx, opts)
 		if err != nil {
 			l.Err(err).Msg("Failed to import spotify playback item")
 			return fmt.Errorf("ImportSpotifyFile: %w", err)

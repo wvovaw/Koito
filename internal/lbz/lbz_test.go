@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/lbz"
 )
 
@@ -93,13 +93,12 @@ func TestToSubmitListenOptsPrefersAdditionalInfo(t *testing.T) {
 	assert.Equal(t, "mp", opts.Client)
 	assert.EqualValues(t, 180, opts.Duration)
 	assert.Equal(t, time.Unix(1700000000, 0), opts.Time)
-	assert.Equal(t, []catalog.ArtistMbidMap{{Artist: "Mapped Artist", Mbid: mappedArtistID}}, opts.ArtistMbidMappings)
+	assert.Equal(t, []application.ArtistMbidMap{{Artist: "Mapped Artist", Mbid: mappedArtistID}}, opts.ArtistMbidMappings)
 	// Caller-specific fields are left for the caller to fill.
 	assert.Zero(t, opts.UserID)
 	assert.False(t, opts.IsNowPlaying)
 	assert.False(t, opts.SkipSaveListen)
 	assert.False(t, opts.SkipCacheImage)
-	assert.Nil(t, opts.MbzCaller)
 }
 
 func TestToSubmitListenOptsFallsBackToMBIDMapping(t *testing.T) {
@@ -169,7 +168,7 @@ func TestToSubmitListenOptsInvalidUUIDsAndArtistMappings(t *testing.T) {
 	assert.Equal(t, "Artist", opts.Artist)
 	assert.Equal(t, "Track", opts.TrackTitle)
 	// An invalid artist UUID is kept as uuid.Nil, matching the existing behavior.
-	assert.Equal(t, []catalog.ArtistMbidMap{{Artist: "Broken", Mbid: uuid.Nil}}, opts.ArtistMbidMappings)
+	assert.Equal(t, []application.ArtistMbidMap{{Artist: "Broken", Mbid: uuid.Nil}}, opts.ArtistMbidMappings)
 }
 
 func TestToSubmitListenOptsTime(t *testing.T) {

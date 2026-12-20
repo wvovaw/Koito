@@ -3,13 +3,13 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // CreateArtistAliasHandler creates a new alias for a given artist.
-func CreateArtistAliasHandler(store db.ArtistStore) http.HandlerFunc {
+func CreateArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -33,7 +33,7 @@ func CreateArtistAliasHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SaveArtistAliases(ctx, artistID, []string{body.Alias}, "Manual"); err != nil {
+		if err = svc.CreateArtistAlias(ctx, artistID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("CreateArtistAliasHandler: Failed to save artist alias")
 			utils.WriteError(w, "failed to save alias", http.StatusInternalServerError)
 			return

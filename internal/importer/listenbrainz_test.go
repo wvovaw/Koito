@@ -11,11 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/imagecache"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
-	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -66,10 +65,11 @@ func TestImportListenBrainzFile(t *testing.T) {
 	}, "\n")
 
 	opts := ImportOptions{
-		Store:         store,
-		Mbzc:          &mbz.MbzErrorCaller{},
-		ImageProvider: &images.MockFinder{},
-		ImageCache:    imagecache.New(t.TempDir()),
+		Store: store,
+		Catalog: application.NewCatalogService(application.CatalogDeps{
+			Repository:  store,
+			MusicBrainz: &mbz.MbzErrorCaller{},
+		}),
 	}
 	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader(input), "test.jsonl")
 	require.NoError(t, err)
@@ -98,10 +98,11 @@ func TestImportListenBrainzFile(t *testing.T) {
 func TestImportListenBrainzFileSkipsInvalidJSON(t *testing.T) {
 	store := newImporterTestStore(t)
 	opts := ImportOptions{
-		Store:         store,
-		Mbzc:          &mbz.MbzErrorCaller{},
-		ImageProvider: &images.MockFinder{},
-		ImageCache:    imagecache.New(t.TempDir()),
+		Store: store,
+		Catalog: application.NewCatalogService(application.CatalogDeps{
+			Repository:  store,
+			MusicBrainz: &mbz.MbzErrorCaller{},
+		}),
 	}
 	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader("{broken\n"), "test.jsonl")
 	require.NoError(t, err)
@@ -117,10 +118,11 @@ func TestImportListenBrainzFileSubmitError(t *testing.T) {
 	input := `{"listened_at":1749780612,"track_metadata":{"track_name":"Desert","artist_name":"OurR"}}`
 
 	opts := ImportOptions{
-		Store:         failing,
-		Mbzc:          &mbz.MbzErrorCaller{},
-		ImageProvider: &images.MockFinder{},
-		ImageCache:    imagecache.New(t.TempDir()),
+		Store: failing,
+		Catalog: application.NewCatalogService(application.CatalogDeps{
+			Repository:  failing,
+			MusicBrainz: &mbz.MbzErrorCaller{},
+		}),
 	}
 	err := ImportListenBrainzFile(context.Background(), opts, strings.NewReader(input), "test.jsonl")
 	require.Error(t, err)

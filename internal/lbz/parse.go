@@ -7,15 +7,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-// ToSubmitListenOpts maps a ListenBrainz payload to catalog.SubmitListenOpts.
+// ToSubmitListenOpts maps a ListenBrainz payload to application.SubmitListenOpts.
 // Fields supplied by the caller (MbzCaller, UserID, IsNowPlaying, SkipSaveListen,
 // SkipCacheImage) are left unset. A zero ListenedAt uses defaultTime.
-func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) catalog.SubmitListenOpts {
+func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) application.SubmitListenOpts {
 	l := logger.FromContext(ctx)
 
 	artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
@@ -62,7 +62,7 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		duration = payload.TrackMeta.AdditionalInfo.DurationMs / 1000
 	}
 
-	var artistMbidMap []catalog.ArtistMbidMap
+	var artistMbidMap []application.ArtistMbidMap
 	for _, a := range payload.TrackMeta.MBIDMapping.Artists {
 		if a.ArtistMBID == "" || a.ArtistName == "" {
 			continue
@@ -71,7 +71,7 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		if err != nil {
 			l.Debug().AnErr("error", err).Msgf("lbz: Failed to parse UUID for artist '%s'", a.ArtistName)
 		}
-		artistMbidMap = append(artistMbidMap, catalog.ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
+		artistMbidMap = append(artistMbidMap, application.ArtistMbidMap{Artist: a.ArtistName, Mbid: mbid})
 	}
 
 	listenedAt := defaultTime
@@ -79,7 +79,7 @@ func ToSubmitListenOpts(ctx context.Context, payload SubmitListenPayload, defaul
 		listenedAt = time.Unix(payload.ListenedAt, 0)
 	}
 
-	return catalog.SubmitListenOpts{
+	return application.SubmitListenOpts{
 		ArtistNames:        payload.TrackMeta.AdditionalInfo.ArtistNames,
 		Artist:             payload.TrackMeta.ArtistName,
 		ArtistMbzIDs:       artistMbzIDs,

@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 )
@@ -99,14 +99,12 @@ func ImportLastFMFile(ctx context.Context, deps ImportOptions, filename string) 
 				continue
 			}
 
-			var artistMbidMap []catalog.ArtistMbidMap
+			var artistMbidMap []application.ArtistMbidMap
 			if artistMbzID != uuid.Nil {
-				artistMbidMap = append(artistMbidMap, catalog.ArtistMbidMap{Artist: track.Artist.Text, Mbid: artistMbzID})
+				artistMbidMap = append(artistMbidMap, application.ArtistMbidMap{Artist: track.Artist.Text, Mbid: artistMbzID})
 			}
 
-			opts := catalog.SubmitListenOpts{
-				MbzCaller:          deps.Mbzc,
-				ImageProvider:      deps.ImageProvider,
+			opts := application.SubmitListenOpts{
 				Artist:             track.Artist.Text,
 				ArtistMbzIDs:       []uuid.UUID{artistMbzID},
 				TrackTitle:         track.Name,
@@ -119,9 +117,8 @@ func ImportLastFMFile(ctx context.Context, deps ImportOptions, filename string) 
 				UserID:             1,
 				SkipCacheImage:     !cfg.FetchImagesDuringImport(),
 				ArtistSeparators:   cfg.ArtistSeparators(),
-				ImageCache:         deps.ImageCache,
 			}
-			err = catalog.SubmitListen(ctx, deps.Store, opts)
+			err = deps.Catalog.SubmitListen(ctx, opts)
 			if err != nil {
 				l.Err(err).Msg("Failed to import LastFM playback item")
 				return fmt.Errorf("ImportLastFMFile: %w", err)

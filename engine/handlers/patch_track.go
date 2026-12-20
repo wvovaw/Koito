@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
 // SetPrimaryTrackAliasHandler sets the primary alias for a given track.
-func SetPrimaryTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
+func SetPrimaryTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -32,7 +32,7 @@ func SetPrimaryTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SetPrimaryTrackAlias(ctx, trackID, body.Alias); err != nil {
+		if err = svc.SetPrimaryTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackAliasHandler: Failed to set track primary alias")
 			utils.WriteError(w, "failed to set primary alias", http.StatusInternalServerError)
 			return
@@ -43,7 +43,7 @@ func SetPrimaryTrackAliasHandler(store db.TrackStore) http.HandlerFunc {
 }
 
 // SetPrimaryTrackArtistHandler sets whether a given artist is the primary artist for a track.
-func SetPrimaryTrackArtistHandler(store db.ArtistStore) http.HandlerFunc {
+func SetPrimaryTrackArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -71,7 +71,7 @@ func SetPrimaryTrackArtistHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		if err = store.SetPrimaryTrackArtist(ctx, trackID, artistID, *body.IsPrimary); err != nil {
+		if err = svc.SetPrimaryTrackArtist(ctx, trackID, artistID, *body.IsPrimary); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackArtistHandler: Failed to set primary track artist")
 			utils.WriteError(w, "failed to set primary track artist", http.StatusInternalServerError)
 			return
@@ -82,7 +82,7 @@ func SetPrimaryTrackArtistHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // UpdateTrackHandler updates a given track.
-func UpdateTrackHandler(store db.TrackStore) http.HandlerFunc {
+func UpdateTrackHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -109,19 +109,14 @@ func UpdateTrackHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		updateOpts := db.UpdateTrackOpts{ID: trackID}
-
-		if body.MBID != nil {
-			mbid, err := uuid.Parse(*body.MBID)
-			if err != nil {
-				l.Debug().Msg("UpdateTrackHandler: Provided MusicBrainz ID is invalid")
-				utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
-				return
-			}
-			updateOpts.MusicBrainzID = mbid
+		mbid, err := uuid.Parse(*body.MBID)
+		if err != nil {
+			l.Debug().Msg("UpdateTrackHandler: Provided MusicBrainz ID is invalid")
+			utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
+			return
 		}
 
-		if err = store.UpdateTrack(ctx, updateOpts); err != nil {
+		if err = svc.UpdateTrack(ctx, trackID, mbid); err != nil {
 			l.Error().Err(err).Msg("UpdateTrackHandler: Failed to update track")
 			utils.WriteError(w, "failed to update track", http.StatusInternalServerError)
 			return

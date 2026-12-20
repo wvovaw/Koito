@@ -33,9 +33,10 @@ func TestTrackRedirectHandlers(t *testing.T) {
 		) VALUES ('tool', 'no quarter (salival)', '', 'Tool', 'No Quarter (salival)', '', 1, 'merge', 1, 100)`))
 
 	r := chi.NewRouter()
-	r.Get("/redirects", handlers.GetTrackRedirectsHandler(store))
-	r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(store))
-	r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(store))
+	svc := newTestCatalogService(store, nil)
+	r.Get("/redirects", handlers.GetTrackRedirectsHandler(svc))
+	r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(svc))
+	r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(svc))
 
 	do := func(method, target, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -90,7 +91,7 @@ func TestMergeTracksHandlerCreatesRedirectWhenRequested(t *testing.T) {
 
 	cache := newTestCache(t)
 	r := chi.NewRouter()
-	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(store, cache))
+	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(newTestCatalogService(store, cache)))
 
 	req := httptest.NewRequest(http.MethodPost, "/track/1/merge", strings.NewReader(`{"merge_from_id":2,"create_redirect":true}`))
 	req.Header.Set("Content-Type", "application/json")

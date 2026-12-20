@@ -1,4 +1,4 @@
-package catalog
+package application
 
 import (
 	"context"
@@ -9,9 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/mbz"
 )
 
 var artistCountryRetryPause = 5 * time.Second
@@ -46,12 +45,19 @@ func (s *ArtistCountryBackfillState) setActive(active bool) {
 // для артистов без ID с достаточным числом прослушиваний, у которых страна
 // ещё не определялась (country_source IS NULL).
 // Вызывается один раз при старте.
-func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCaller mbz.MusicBrainzCaller, state *ArtistCountryBackfillState) error {
+func (s *CatalogService) BackfillArtistCountries(ctx context.Context) error {
+	state := s.BackfillState
+	if state == nil {
+		state = NewArtistCountryBackfillState()
+	}
 	state.setActive(true)
 	defer state.setActive(false)
 
-	l := logger.FromContext(ctx)
-	l.Info().Msg("BackfillArtistCountries: Starting backfill of artist countries from MusicBrainz")
+	if s.MusicBrainz == nil {
+		return fmt.Errorf("BackfillArtistCountries: musicbrainz caller not configured")
+	}
+	mbzCaller := s.MusicBrainz
+	store := s.Repository
 
 	var from int32 = 0
 
@@ -59,7 +65,6 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 		if ctx.Err() != nil {
 			return nil
 		}
-		l.Debug().Int32("ID", from).Msg("BackfillArtistCountries: Fetching artists to backfill from ID")
 		artists, err := store.ArtistsWithoutCountry(ctx, from)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -69,11 +74,6 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 		}
 
 		if len(artists) == 0 {
-			if from == 0 {
-				l.Info().Msg("BackfillArtistCountries: No artists need updating. Skipping backfill...")
-			} else {
-				l.Info().Msg("BackfillArtistCountries: Backfill complete")
-			}
 			return nil
 		}
 
@@ -85,12 +85,7 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 			var country string
 			var source db.InformationSource
 			if artist.MbzID != nil && *artist.MbzID != uuid.Nil {
-				l.Debug().
-					Str("name", artist.Name).
-					Str("mbz_id", artist.MbzID.String()).
-					Msg("BackfillArtistCountries: Backfilling country from MusicBrainz")
-
-				var mbzArtist *mbz.MusicBrainzArtist
+				var mbzArtist *ports.MusicBrainzArtist
 				for attempt := 1; attempt <= artistCountryMaxAttempts; attempt++ {
 					mbzArtist, err = mbzCaller.GetArtist(ctx, *artist.MbzID)
 					if err == nil {
@@ -109,9 +104,6 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 					}
 				}
 				if err != nil {
-					l.Warn().Err(err).
-						Str("name", artist.Name).
-						Msg("BackfillArtistCountries: Failed to fetch artist from MusicBrainz, skipping")
 					continue
 				}
 				country = mbzArtist.CountryCode()
@@ -120,11 +112,8 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 				if artist.ListenCount < artistCountryMinListensForSearch {
 					continue
 				}
-				l.Debug().
-					Str("name", artist.Name).
-					Msg("BackfillArtistCountries: Searching country by artist name")
 
-				var results []*mbz.MusicBrainzArtist
+				var results []*ports.MusicBrainzArtist
 				for attempt := 1; attempt <= artistCountryMaxAttempts; attempt++ {
 					results, err = mbzCaller.SearchArtists(ctx, artist.Name)
 					if err == nil {
@@ -143,9 +132,6 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 					}
 				}
 				if err != nil {
-					l.Warn().Err(err).
-						Str("name", artist.Name).
-						Msg("BackfillArtistCountries: Failed to search artist on MusicBrainz, skipping")
 					continue
 				}
 				countries := map[string]bool{}
@@ -166,21 +152,57 @@ func BackfillArtistCountries(ctx context.Context, store db.ArtistStore, mbzCalle
 				source = db.InformationSourceSearch
 			}
 
-			err = store.UpdateArtist(ctx, db.UpdateArtistOpts{
+			_ = store.UpdateArtist(ctx, db.UpdateArtistOpts{
 				ID:            artist.ID,
 				Country:       country,
 				CountrySource: source,
 			})
-			if err != nil {
-				l.Err(err).
-					Str("name", artist.Name).
-					Msg("BackfillArtistCountries: Failed to update artist country")
-			} else {
-				l.Info().
-					Str("name", artist.Name).
-					Str("country", country).
-					Msg("BackfillArtistCountries: Artist country backfilled successfully")
+		}
+	}
+}
+
+func (s *CatalogService) BackfillTrackDurationsFromMusicBrainz(ctx context.Context) error {
+	if s.MusicBrainz == nil {
+		return fmt.Errorf("BackfillTrackDurationsFromMusicBrainz: musicbrainz caller not configured")
+	}
+	store := s.Repository
+	mbzCaller := s.MusicBrainz
+
+	var from int32 = 0
+
+	for {
+		tracks, err := store.GetTracksWithNoDurationButHaveMbzID(ctx, from)
+		if err != nil {
+			return fmt.Errorf("BackfillTrackDurationsFromMusicBrainz: failed to fetch tracks for duration backfill: %w", err)
+		}
+
+		// nil, nil means no more results
+		if len(tracks) == 0 {
+			return nil
+		}
+
+		for _, track := range tracks {
+			from = track.ID
+
+			if track.MbzID == nil || *track.MbzID == uuid.Nil {
+				continue
 			}
+
+			mbzTrack, err := mbzCaller.GetTrack(ctx, *track.MbzID)
+			if err != nil {
+				continue
+			}
+
+			if mbzTrack.LengthMs <= 0 {
+				continue
+			}
+
+			durationSeconds := int32(mbzTrack.LengthMs / 1000)
+
+			_ = store.UpdateTrack(ctx, db.UpdateTrackOpts{
+				ID:       track.ID,
+				Duration: durationSeconds,
+			})
 		}
 	}
 }

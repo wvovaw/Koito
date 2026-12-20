@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 )
@@ -17,15 +17,18 @@ func TestSubmitListen_NowPlayingUsesInjectedCache(t *testing.T) {
 	cache := memkv.NewStore(time.Minute)
 	t.Cleanup(cache.Close)
 
-	err := catalog.SubmitListen(context.Background(), store, catalog.SubmitListenOpts{
-		MbzCaller:       &mbz.MbzErrorCaller{},
-		Artist:          "Now Artist",
-		TrackTitle:      "Now Track",
-		Time:            time.Now(),
-		UserID:          1,
-		IsNowPlaying:    true,
-		SkipSaveListen:  true,
-		NowPlayingCache: cache,
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: &mbz.MbzErrorCaller{},
+		Cache:       cache,
+	})
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		Artist:         "Now Artist",
+		TrackTitle:     "Now Track",
+		Time:           time.Now(),
+		UserID:         1,
+		IsNowPlaying:   true,
+		SkipSaveListen: true,
 	})
 	require.NoError(t, err)
 
@@ -44,8 +47,11 @@ func TestSubmitListen_NowPlayingNilCacheSafe(t *testing.T) {
 	store := newTestDB()
 
 	require.NotPanics(t, func() {
-		err := catalog.SubmitListen(context.Background(), store, catalog.SubmitListenOpts{
-			MbzCaller:      &mbz.MbzErrorCaller{},
+		svc := application.NewCatalogService(application.CatalogDeps{
+			Repository:  store,
+			MusicBrainz: &mbz.MbzErrorCaller{},
+		})
+		err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
 			Artist:         "Now Artist",
 			TrackTitle:     "Now Track",
 			Time:           time.Now(),

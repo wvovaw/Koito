@@ -48,6 +48,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Same(t, cache, app.Catalog.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.Catalog.Clock)
 	assert.IsType(t, ports.PassthroughTxManager{}, app.Catalog.TxManager)
+	assert.NotNil(t, app.Catalog.BackfillState)
 
 	assert.Same(t, store, app.Stats.Repository)
 	assert.Same(t, cache, app.Stats.Cache)

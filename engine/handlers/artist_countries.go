@@ -6,7 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
@@ -28,7 +28,7 @@ func noTimeframeParams(r *http.Request) bool {
 		q.Get("week") == "" && q.Get("from") == "" && q.Get("to") == ""
 }
 
-func GetArtistCountryCountsHandler(store db.ArtistStore, backfillState *catalog.ArtistCountryBackfillState) http.HandlerFunc {
+func GetArtistCountryCountsHandler(store db.ArtistStore, backfillState *application.ArtistCountryBackfillState) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)

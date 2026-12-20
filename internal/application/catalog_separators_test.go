@@ -1,4 +1,4 @@
-package catalog_test
+package application_test
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/gabehf/koito/internal/catalog"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/mbz"
 )
@@ -49,8 +49,7 @@ func TestSubmitListenUsesInjectedArtistSeparators(t *testing.T) {
 			t.Cleanup(func() { store.Close(context.Background()) })
 			ctx := context.Background()
 
-			err := catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
-				MbzCaller:        &mbz.MbzErrorCaller{},
+			err := newTestCatalogService(store, &mbz.MbzErrorCaller{}, nil).SubmitListen(ctx, application.SubmitListenOpts{
 				Artist:           tt.artist,
 				TrackTitle:       "Track",
 				ReleaseTitle:     "Album",

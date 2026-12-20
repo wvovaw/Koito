@@ -38,8 +38,8 @@ func TestDeleteListenHandlers(t *testing.T) {
 
 	cache := newTestCache(t)
 	r := chi.NewRouter()
-	r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(store, cache))
-	r.Delete("/listens", handlers.DeleteListenHandler(store, cache))
+	r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(newTestCatalogService(store, cache)))
+	r.Delete("/listens", handlers.DeleteListenHandler(newTestCatalogService(store, cache)))
 
 	do := func(method, target string, userID int32) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, target, nil)

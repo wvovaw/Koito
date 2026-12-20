@@ -4,17 +4,17 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GetTrackRedirectsHandler(store db.TrackRedirectStore) http.HandlerFunc {
+func GetTrackRedirectsHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 		l.Debug().Msg("GetTrackRedirectsHandler: Received request to list track redirects")
 
-		redirects, err := store.ListTrackRedirects(r.Context())
+		redirects, err := svc.ListTrackRedirects(r.Context())
 		if err != nil {
 			l.Err(err).Msg("GetTrackRedirectsHandler: Failed to list redirects")
 			utils.WriteError(w, "failed to get redirects", http.StatusInternalServerError)
@@ -24,7 +24,7 @@ func GetTrackRedirectsHandler(store db.TrackRedirectStore) http.HandlerFunc {
 	}
 }
 
-func UpdateTrackRedirectHandler(store db.TrackRedirectStore) http.HandlerFunc {
+func UpdateTrackRedirectHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 		id, err := utils.ParseIDParam(r, "id")
@@ -41,7 +41,7 @@ func UpdateTrackRedirectHandler(store db.TrackRedirectStore) http.HandlerFunc {
 			return
 		}
 
-		if err := store.SetTrackRedirectEnabled(r.Context(), id, *body.Enabled); errors.Is(err, db.ErrNotFound) {
+		if err := svc.SetTrackRedirectEnabled(r.Context(), id, *body.Enabled); errors.Is(err, application.ErrNotFound) {
 			utils.WriteError(w, "redirect not found", http.StatusNotFound)
 			return
 		} else if err != nil {
@@ -53,7 +53,7 @@ func UpdateTrackRedirectHandler(store db.TrackRedirectStore) http.HandlerFunc {
 	}
 }
 
-func DeleteTrackRedirectHandler(store db.TrackRedirectStore) http.HandlerFunc {
+func DeleteTrackRedirectHandler(svc *application.CatalogService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 		id, err := utils.ParseIDParam(r, "id")
@@ -62,7 +62,7 @@ func DeleteTrackRedirectHandler(store db.TrackRedirectStore) http.HandlerFunc {
 			return
 		}
 
-		if err := store.DeleteTrackRedirect(r.Context(), id); errors.Is(err, db.ErrNotFound) {
+		if err := svc.DeleteTrackRedirect(r.Context(), id); errors.Is(err, application.ErrNotFound) {
 			utils.WriteError(w, "redirect not found", http.StatusNotFound)
 			return
 		} else if err != nil {

@@ -1,4 +1,4 @@
-package catalog
+package application
 
 import "time"
 

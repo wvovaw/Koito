@@ -5,13 +5,12 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func SubmitListenWithIDHandler(store db.ListenStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func SubmitListenWithIDHandler(svc *application.CatalogService) http.HandlerFunc {
 	var defaultClientStr = "Koito Web UI"
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -47,18 +46,12 @@ func SubmitListenWithIDHandler(store db.ListenStore, cache *memkv.InMemoryStore)
 			client = defaultClientStr
 		}
 
-		if err = store.SaveListen(ctx, db.SaveListenOpts{
-			TrackID: body.TrackID,
-			Time:    time.Unix(body.Unix, 0),
-			UserID:  u.ID,
-			Client:  client,
-		}); err != nil {
+		if err = svc.SaveListen(ctx, body.TrackID, time.Unix(body.Unix, 0), u.ID, client); err != nil {
 			l.Err(err).Msg("SubmitListenWithIDHandler: Failed to submit listen")
 			utils.WriteError(w, "failed to submit listen", http.StatusInternalServerError)
 			return
 		}
 
-		invalidateStatsCache(cache)
 		w.WriteHeader(http.StatusCreated)
 	}
 }

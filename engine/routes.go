@@ -19,11 +19,8 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/application"
-	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/images"
-	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -40,11 +37,8 @@ func bindRoutes(
 	r *chi.Mux,
 	ready *atomic.Bool,
 	db db.DB,
-	mbz mbz.MusicBrainzCaller,
 	imageCache *imagecache.Cache,
-	imageProvider images.Provider,
 	cache *memkv.InMemoryStore,
-	backfillState *catalog.ArtistCountryBackfillState,
 	app *application.App,
 ) {
 	r.Use(chimiddleware.GetHead)
@@ -78,11 +72,11 @@ func bindRoutes(
 			r.Get("/top/tracks", handlers.GetTopTracksHandler(db))
 			r.Get("/top/albums", handlers.GetTopAlbumsHandler(db))
 			r.Get("/top/artists", handlers.GetTopArtistsHandler(db))
-			r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(db, backfillState))
+			r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(db, app.Catalog.BackfillState))
 			r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(db))
 
 			r.Get("/listens", handlers.GetListensHandler(db))
-			r.Get("/redirects", handlers.GetTrackRedirectsHandler(db))
+			r.Get("/redirects", handlers.GetTrackRedirectsHandler(app.Catalog))
 			r.Get("/listen-activity", handlers.GetListenActivityHandler(db))
 			r.Get("/first-activity", handlers.FirstActivityHandler(db))
 			r.Get("/now-playing", handlers.NowPlayingHandler(db, cache))
@@ -114,39 +108,39 @@ func bindRoutes(
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Authenticate(db, middleware.AuthModeSessionOrAPIKey))
 
-			r.Delete("/artist/{id}", handlers.DeleteArtistHandler(db, cache))
-			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(db))
-			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(db, cache))
-			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(db))
-			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(db))
+			r.Delete("/artist/{id}", handlers.DeleteArtistHandler(app.Catalog))
+			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(app.Catalog))
+			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(app.Catalog))
+			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(app.Catalog))
+			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(app.Catalog))
 			r.Patch("/artist/{id}/image", handlers.ReplaceArtistImageHandler(db, imageCache))
-			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(db))
+			r.Patch("/artist/{id}/aliases/primary", handlers.SetPrimaryArtistAliasHandler(app.Catalog))
 
-			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(db, cache))
-			r.Delete("/album/{id}/aliases", handlers.DeleteAlbumAliasHandler(db))
-			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(db, cache))
-			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(db))
-			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(db))
+			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(app.Catalog))
+			r.Delete("/album/{id}/aliases", handlers.DeleteAlbumAliasHandler(app.Catalog))
+			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(app.Catalog))
+			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(app.Catalog))
+			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(app.Catalog))
 			r.Patch("/album/{id}/image", handlers.ReplaceAlbumImageHandler(db, imageCache))
-			r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(db))
-			r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(db))
+			r.Patch("/album/{id}/aliases/primary", handlers.SetPrimaryAlbumAliasHandler(app.Catalog))
+			r.Patch("/album/{id}/artists/{artist_id}", handlers.SetPrimaryAlbumArtistHandler(app.Catalog))
 
-			r.Delete("/track/{id}", handlers.DeleteTrackHandler(db, cache))
-			r.Delete("/track/{id}/aliases", handlers.DeleteTrackAliasHandler(db))
-			r.Delete("/track/{id}/artists/{artist_id}", handlers.DeleteTrackArtistHandler(db))
-			r.Post("/track/{id}/merge", handlers.MergeTracksHandler(db, cache))
-			r.Post("/track/{id}/aliases", handlers.CreateTrackAliasHandler(db))
-			r.Post("/track/{id}/artists", handlers.AddTrackArtistsHandler(db))
-			r.Patch("/track/{id}", handlers.UpdateTrackHandler(db))
-			r.Patch("/track/{id}/aliases/primary", handlers.SetPrimaryTrackAliasHandler(db))
-			r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(db))
+			r.Delete("/track/{id}", handlers.DeleteTrackHandler(app.Catalog))
+			r.Delete("/track/{id}/aliases", handlers.DeleteTrackAliasHandler(app.Catalog))
+			r.Delete("/track/{id}/artists/{artist_id}", handlers.DeleteTrackArtistHandler(app.Catalog))
+			r.Post("/track/{id}/merge", handlers.MergeTracksHandler(app.Catalog))
+			r.Post("/track/{id}/aliases", handlers.CreateTrackAliasHandler(app.Catalog))
+			r.Post("/track/{id}/artists", handlers.AddTrackArtistsHandler(app.Catalog))
+			r.Patch("/track/{id}", handlers.UpdateTrackHandler(app.Catalog))
+			r.Patch("/track/{id}/aliases/primary", handlers.SetPrimaryTrackAliasHandler(app.Catalog))
+			r.Patch("/track/{id}/artists/{artist_id}", handlers.SetPrimaryTrackArtistHandler(app.Catalog))
 
-			r.Post("/listens", handlers.SubmitListenWithIDHandler(db, cache))
-			r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(db))
-			r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(db))
-			r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(db, cache))
+			r.Post("/listens", handlers.SubmitListenWithIDHandler(app.Catalog))
+			r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(app.Catalog))
+			r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(app.Catalog))
+			r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(app.Catalog))
 			// Deprecated: addressed by track id and timestamp; kept for older clients.
-			r.Delete("/listens", handlers.DeleteListenHandler(db, cache))
+			r.Delete("/listens", handlers.DeleteListenHandler(app.Catalog))
 
 			r.Get("/user/apikeys", handlers.GetApiKeysHandler(db))
 			r.Post("/user/apikeys", handlers.GenerateApiKeyHandler(db))
@@ -157,7 +151,7 @@ func bindRoutes(
 			r.Patch("/user", handlers.UpdateUserHandler(db))
 
 			r.Get("/export", handlers.ExportHandler(db))
-			r.Delete("/data", handlers.PurgeAllDataHandler(db, cache))
+			r.Delete("/data", handlers.PurgeAllDataHandler(app.Catalog))
 		})
 	})
 
@@ -169,7 +163,7 @@ func bindRoutes(
 		}))
 
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
-			Post("/submit-listens", handlers.LbzSubmitListenHandler(db, mbz, imageCache, imageProvider, cache))
+			Post("/submit-listens", handlers.LbzSubmitListenHandler(app.Catalog))
 		r.With(middleware.Authenticate(db, middleware.AuthModeAPIKey)).
 			Get("/validate-token", handlers.LbzValidateTokenHandler())
 	})
