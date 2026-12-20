@@ -1,7 +1,3 @@
-const getRewindYear = (): number => {
-  return new Date().getFullYear() - 1;
-};
-
 const getRewindParams = (): { month: number; year: number } => {
   const today = new Date();
   if (today.getMonth() == 0) {
@@ -51,62 +47,6 @@ function timeSince(date: Date) {
 
 export { timeSince };
 
-type hsl = {
-  h: number;
-  s: number;
-  l: number;
-};
-
-const hexToHSL = (hex: string): hsl => {
-  let r = 0,
-    g = 0,
-    b = 0;
-  hex = hex.replace("#", "");
-
-  if (hex.length === 3) {
-    r = parseInt(hex[0] + hex[0], 16);
-    g = parseInt(hex[1] + hex[1], 16);
-    b = parseInt(hex[2] + hex[2], 16);
-  } else if (hex.length === 6) {
-    r = parseInt(hex.substring(0, 2), 16);
-    g = parseInt(hex.substring(2, 4), 16);
-    b = parseInt(hex.substring(4, 6), 16);
-  }
-
-  r /= 255;
-  g /= 255;
-  b /= 255;
-
-  const max = Math.max(r, g, b),
-    min = Math.min(r, g, b);
-  let h = 0,
-    s = 0,
-    l = (max + min) / 2;
-
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r:
-        h = (g - b) / d + (g < b ? 6 : 0);
-        break;
-      case g:
-        h = (b - r) / d + 2;
-        break;
-      case b:
-        h = (r - g) / d + 4;
-        break;
-    }
-    h /= 6;
-  }
-
-  return {
-    h: Math.round(h * 360),
-    s: Math.round(s * 100),
-    l: Math.round(l * 100),
-  };
-};
-
 const timeListenedString = (seconds: number) => {
   if (!seconds) return "";
 
@@ -114,26 +54,8 @@ const timeListenedString = (seconds: number) => {
   return `${minutes} minutes listened`;
 };
 
-const parseHex = (h: string): [number, number, number] => [
-  parseInt(h.slice(1, 3), 16),
-  parseInt(h.slice(3, 5), 16),
-  parseInt(h.slice(5, 7), 16),
-];
-
-function blendColors(hex1: string, hex2: string, t: number): string {
-  const [r1, g1, b1] = parseHex(hex1);
-  const [r2, g2, b2] = parseHex(hex2);
-
-  const r = Math.round(r1 + (r2 - r1) * t);
-  const g = Math.round(g1 + (g2 - g1) * t);
-  const b = Math.round(b1 + (b2 - b1) * t);
-
-  return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
-}
-
 function formatPlays(n: number): string {
   return `${n} play${n === 1 ? "" : "s"}`;
 }
 
-export { hexToHSL, timeListenedString, getRewindYear, getRewindParams, blendColors, formatPlays };
-export type { hsl };
+export { timeListenedString, getRewindParams, formatPlays };

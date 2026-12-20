@@ -233,8 +233,6 @@ function deleteListen(listen: Listen): Promise<Response> {
     method: "DELETE",
   });
 }
-function getExport() {}
-
 function getRewindStats(args: timeframe): Promise<RewindStats> {
   return apiFetch<RewindStats>("/apis/web/v1/summary", {
     week: args.week,
@@ -273,7 +271,6 @@ export {
   deleteTrackRedirect,
   getAlbum,
   setAlbumVariousArtists,
-  getExport,
   submitListen,
   getRewindStats,
 };

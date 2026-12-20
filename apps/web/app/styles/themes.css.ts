@@ -19,8 +19,6 @@ export type Theme = {
   success: string;
 };
 
-export const THEME_KEYS = ["--color"];
-
 export const themes: Record<string, Theme> = {
   yuu: {
     bg: "#191310",

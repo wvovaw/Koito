@@ -50,7 +50,6 @@ export default function ThemeHelper() {
         <ActivityGrid />
       </div>
       <div className="container justify-center flex flex-wrap gap-10">
-        {/*<TopAlbums period="all_time" limit={homeItems} />*/}
         <TopArtistsCard period="all_time" />
         <TopAlbumsCard period="all_time" />
         <TopTracks period="all_time" limit={homeItems} />

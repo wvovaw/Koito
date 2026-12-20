@@ -593,3 +593,15 @@
   (`pnpm-lock.yaml` −46 строк; `react-is` остаётся транзитивно для recharts).
   `pnpm install --frozen-lockfile`, `pnpm --filter @koito/web build`, test (23 файла/93 теста),
   typecheck/lint/fmt и `make check` зелёные.
+
+### T38 — удаление мёртвого frontend-кода
+
+- После grep-аудита удалены компоненты `ActivityOptsSelector`, `MediaItemNote`, `PinnedItemGrid`,
+  `PinnedItem`, `TopThreeAlbums`, `TopAlbums` (не `TopAlbumsCard`), дубль
+  `primitives/MediaItemSkeleton`; иконки `ChartIcon`, `CheckCircleIcon`, `GraphIcon`, `HomeIcon`,
+  `ImageIcon`, `MergeIcon`, `SearchIcon` (оставлен `MbzIcon`); `types/timeframe.ts` (пустой
+  каталог удалён); неиспользуемые утилиты `getRewindYear`, `hexToHSL`, `blendColors`, `parseHex`,
+  тип `hsl` из `utils.ts`; `THEME_KEYS` из `styles/themes.css.ts`; пустая `getExport()` из
+  `api/api.ts`. Убраны закомментированные ссылки в `Home.tsx`/`ThemeHelper.tsx`.
+- `getRewindStats`/интерфейс `timeframe` в api.ts оставлены (вне перечня T38). Проверки:
+  test 23 файла/93 теста, typecheck, build, `make check`; oxlint 45 → 42 warnings.

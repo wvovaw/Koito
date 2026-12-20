@@ -25,7 +25,6 @@ export default function Home() {
           <ActivityGrid configurable />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10 gap-y-12 items-start">
-          {/*<PinnedItemGrid />*/}
           <TopArtistsCard period={artistsPeriod} onPeriodChange={setArtistsPeriod} />
           <TopAlbumsCard period={albumsPeriod} onPeriodChange={setAlbumsPeriod} />
           <TopTracks period={tracksPeriod} onPeriodChange={setTracksPeriod} limit={10} className="min-w-0 w-full" />
