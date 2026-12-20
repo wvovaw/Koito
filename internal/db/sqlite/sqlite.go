@@ -34,11 +34,7 @@ func New(configDir string) (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.New: ping: %w", err)
 	}
 
-	goose.SetBaseFS(migrations_sqlite.Files)
-	if err := goose.SetDialect("sqlite3"); err != nil {
-		return nil, fmt.Errorf("sqlite: set dialect: %w", err)
-	}
-	if err := goose.Up(db, "."); err != nil {
+	if err := migrateDB(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite.New: goose: %w", err)
 	}
@@ -67,16 +63,31 @@ func NewInMemory() (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.NewInMemory: ping: %w", err)
 	}
 
-	goose.SetBaseFS(migrations_sqlite.Files)
-	if err := goose.SetDialect("sqlite3"); err != nil {
-		return nil, fmt.Errorf("sqlite: set dialect: %w", err)
-	}
-	if err := goose.Up(sqldb, "."); err != nil {
+	if err := migrateDB(sqldb); err != nil {
 		_ = sqldb.Close()
 		return nil, fmt.Errorf("sqlite.NewInMemory: goose: %w", err)
 	}
 
 	return &Sqlite{db: sqldb}, nil
+}
+
+// migrateDB applies embedded migrations through an isolated goose provider, so
+// concurrent databases never share goose package-level state. The provider is
+// not closed because Provider.Close closes the underlying *sql.DB.
+func migrateDB(db *sql.DB) error {
+	provider, err := goose.NewProvider(
+		goose.DialectSQLite3,
+		db,
+		migrations_sqlite.Files,
+		goose.WithDisableGlobalRegistry(true),
+	)
+	if err != nil {
+		return fmt.Errorf("new provider: %w", err)
+	}
+	if _, err := provider.Up(context.Background()); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Not part of the DB interface this package implements. Only used for testing.

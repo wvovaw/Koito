@@ -162,7 +162,7 @@
   depends: T42, T43.
 - [x] **T45** · `M2` · BE — убрать глобальный `images.imgsrc`/`sync.Once`, внедрять image providers;
   тесты с mock/fake. depends: T44.
-- [ ] **T46** · `M2` · BE — убрать глобальный logger и goose-глобалы, настроить в composition root/
+- [x] **T46** · `M2` · BE — убрать глобальный logger и goose-глобалы, настроить в composition root/
   адаптере; тесты. depends: T44.
 - [ ] **T47** · `M2` · BE — убрать `memkv`-глобал и `artistCountryBackfillActive`, внедрять cache/state
   в сервис; тесты. depends: T44.

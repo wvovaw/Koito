@@ -38,9 +38,7 @@ func initLogger(getenv func(string) string, version string, w io.Writer) (*zerol
 		return nil, nil, fmt.Errorf("failed to load configuration: %w", err)
 	}
 
-	logger.Init(cfg.LogLevel())
-
-	l := logger.Get()
+	l := logger.New(cfg.LogLevel())
 
 	if cfg.StructuredLogging() {
 		l.Debug().Msg("Engine: Enabling structured logging")

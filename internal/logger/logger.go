@@ -8,8 +8,6 @@ import (
 	"github.com/rs/zerolog"
 )
 
-var logger = *New(int(zerolog.InfoLevel))
-
 // Define a key type to avoid context key collisions
 type contextKey string
 
@@ -25,14 +23,6 @@ func New(level int) *zerolog.Logger {
 		// Caller().
 		Logger()
 	return &l
-}
-
-func Init(level int) {
-	logger = *New(level)
-}
-
-func Get() *zerolog.Logger {
-	return &logger
 }
 
 // injects the logger into context

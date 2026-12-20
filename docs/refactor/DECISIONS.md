@@ -729,3 +729,22 @@
   провайдера в LBZ handler; arch-тест запрещает глобальный `imgsrc`/`sync.Once` и
   пакетные вызовы `images.*` в catalog. `make check` и `go build ./...` зелёные, oxlint
   42 warnings.
+
+### T46 — удаление глобального logger и goose-глобалов
+
+- `internal/logger`: удалены пакетная переменная `logger` и функции `Init`/`Get`; остались
+  `New(level)` (экземплярный логгер), `Inject`, `NewContext`, `FromContext` (fallback без
+  глобального состояния). `engine.initLogger` создаёт логгер через `logger.New(cfg.LogLevel())`;
+  тесты используют явный `logger.New(...)`.
+- `internal/db/sqlite`: `migrateDB` применяет embedded-миграции через изолированный
+  `goose.NewProvider(goose.DialectSQLite3, db, migrations_sqlite.Files,
+  goose.WithDisableGlobalRegistry(true))` + `provider.Up(context.Background())`;
+  `goose.SetBaseFS`/`SetDialect`/пакетный `Up` удалены. `Provider.Close()` не вызывается,
+  т.к. закрывает `*sql.DB`; БД закрывается при ошибках миграции.
+- Добавлены arch-тесты `internal/logger/arch_test.go` (запрет `logger`/`Init`/`Get`) и
+  расширение `internal/db/sqlite/arch_test.go` (запрет package-level `goose.*`);
+  тесты sqlite покрывают версию схемы, идемпотентное переоткрытие, ошибки и параллельное
+  создание 8 in-memory БД. `go test -race ./internal/db/sqlite ./internal/logger` и
+  `make check` зелёные, oxlint 42 warnings.
+- Замечание: `logger.New` по-прежнему выставляет `zerolog.TimeFieldFormat` (глобальная
+  настройка zerolog) для сохранения формата времени; вне T46.

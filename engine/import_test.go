@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -23,7 +24,7 @@ import (
 )
 
 func runTestImporter(store db.DB, mbzc mbz.MusicBrainzCaller) {
-	engine.RunImporter(logger.Get(), store, mbzc, &images.MockFinder{}, imagecache.New(cfg.ConfigDir()))
+	engine.RunImporter(logger.New(int(zerolog.InfoLevel)), store, mbzc, &images.MockFinder{}, imagecache.New(cfg.ConfigDir()))
 }
 
 func TestImportMaloja(t *testing.T) {
