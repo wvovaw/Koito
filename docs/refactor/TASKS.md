@@ -36,7 +36,7 @@
 - [x] **T02** · `M0` · BE · только тесты — `engine/handlers/apikeys_test.go`: свои ключи
   generate/get/update/delete, 400/401/201/204/500, пустой/битый payload, ошибки store.
   depends: —; ∥ T01; acceptance: тесты через `httptest`/in-memory SQLite.
-- [ ] **T03** · `M0` · BE · только тесты — `engine/middleware/authenticate_test.go`: cookie/API key/
+- [x] **T03** · `M0` · BE · только тесты — `engine/middleware/authenticate_test.go`: cookie/API key/
   SessionOrAPIKey/LoginGate, невалидные токены, ошибка БД, `GetUserFromContext`, `next` не вызван при 401.
   depends: —; ∥ T01/T02/T04; acceptance: покров режимов 0%.
 - [ ] **T04** · `M0` · BE · только тесты — `engine/handlers/auth_test.go` + `route_auth_test.go`:
