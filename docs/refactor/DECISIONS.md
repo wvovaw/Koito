@@ -135,3 +135,20 @@
 - Добавлены табличные unit-тесты `TestWriteError` (Content-Type, статус, экранирование
   спецсимволов/unicode, валидность JSON, один `\n`) и проверки заголовка/тела 429 в
   `TestRouteAuth_LoginRateLimit`; существующие тесты от старого формата не зависели.
+
+### T11 — bootstrap OpenAPI 3.1.0 и сверка с маршрутами
+
+- Создан `api/openapi.yaml` (OpenAPI 3.1.0, source of truth): `info`, `servers: /`,
+  `components.securitySchemes` (`cookieAuth` — cookie `koito_session`, `apiKeyAuth` — `Authorization:
+  Token <key>`), схемы `Error`, `ImageList`, `User`, `ApiKey`, `ConfigResponse`, `LoginRequest`,
+  `UpdateUserRequest`, `GenerateApiKeyRequest`, `UpdateApiKeyRequest` и 11 bootstrap-операций
+  (публичные/служебные + auth + user/apikeys).
+- Добавлен `engine/openapi_test.go` (package `engine`): парсит spec через `gopkg.in/yaml.v3`
+  (перенесён из indirect в direct в `go.mod`), проверяет метаданные/схемы/security, уникальность
+  `operationId`, структуру ответов/параметров, разрешение всех `$ref`, а также что каждая
+  операция spec реально зарегистрирована в роутере (`chi.Walk` после `bindRoutes`, фильтр
+  `/apis/...` и `/image/...`). На T11 зафиксировано 11 операций; T12/T13 должны поднять счётчик
+  до 68 и усилить проверку до точного равенства.
+- Уточнено: `ParseImageSize` принимает только 5 размеров (`64x64`…`1000x1000`), без
+  `source.webp`; T09-документ поправлен. `GET /image` 404/500 в spec описаны как целевой
+  `Error` JSON (T73), `PATCH/DELETE /user/apikeys/{id}` 404 — целевое T14.

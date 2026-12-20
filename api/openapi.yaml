@@ -1,0 +1,564 @@
+openapi: 3.1.0
+info:
+  title: Koito API
+  version: 1.0.0
+  description: |
+    Koito HTTP API contract. This file is the source of truth for the API.
+
+    Authentication uses either the `koito_session` cookie (`cookieAuth`) or an API key
+    in the `Authorization: Token <key>` header (`apiKeyAuth`, not Bearer).
+    Endpoints that require authentication list both schemes as alternatives.
+    Public and service endpoints declare `security: []`.
+
+    Errors are returned as `application/json` with the `Error` schema
+    (`{"error":"..."}`), except for the health check 503 plain-text response and
+    the default SVG image response.
+servers:
+  - url: /
+    description: Current host (same-origin relative paths)
+paths:
+  /image/{image_id}/{filename}:
+    get:
+      operationId: getImage
+      tags:
+        - images
+      summary: Get a cached image
+      description: |
+        Public endpoint; no authentication required.
+
+        Serves cached WebP image sizes (`64x64.webp`, `128x128.webp`, `300x300.webp`,
+        `640x640.webp`, `1000x1000.webp`) with `Cache-Control: public, max-age=2592000`.
+        When the requested image is missing and the source is unavailable or the size
+        cannot be parsed, a default SVG is served with status 200 and
+        `Cache-Control: no-store`. Invalid UUIDs and missing images return 404.
+        Error bodies are being normalized to `Error` JSON (T73).
+      security: []
+      parameters:
+        - name: image_id
+          in: path
+          required: true
+          description: Image UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: filename
+          in: path
+          required: true
+          description: Cached image filename, for example `300x300.webp`.
+          schema:
+            type: string
+            pattern: '^(64x64|128x128|300x300|640x640|1000x1000)\.webp$'
+      responses:
+        "200":
+          description: Cached WebP image, or a default SVG placeholder.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=2592000` for WebP images; `no-store` for the default SVG.'
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Invalid image UUID or image not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/config:
+    get:
+      operationId: getConfig
+      tags:
+        - system
+      summary: Get server web configuration
+      description: Public endpoint; no authentication required.
+      security: []
+      responses:
+        "200":
+          description: Server configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigResponse'
+  /apis/web/v1/health:
+    get:
+      operationId: getHealth
+      tags:
+        - system
+      summary: Check service readiness
+      description: |
+        Public endpoint; no authentication required.
+        Returns 200 with an empty body when ready, or 503 with plain text `not ready`.
+      security: []
+      responses:
+        "200":
+          description: Service is ready (empty body).
+        "503":
+          description: Service is not ready (plain text, not JSON).
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: not ready
+  /apis/web/v1/login:
+    post:
+      operationId: login
+      tags:
+        - auth
+      summary: Log in and create a session
+      description: |
+        Public endpoint; no authentication required.
+
+        Sets the `koito_session` cookie (`HttpOnly`, `Path=/`; 24 hours, or 30 days
+        when `remember_me` is true). Rate limited to 10 requests per minute unless
+        `KOITO_DISABLE_RATE_LIMIT` is set; the 11th request returns 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        "204":
+          description: Login successful; session cookie set.
+          headers:
+            Set-Cookie:
+              description: '`koito_session=<uuid>; Path=/; HttpOnly; Expires=...` (24 hours, or 30 days with `remember_me: true`; `Secure` is currently false, see T15).'
+              schema:
+                type: string
+        "400":
+          description: Missing username/password or invalid JSON body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Invalid credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "429":
+          description: Too many login attempts (rate limit exceeded).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/logout:
+    post:
+      operationId: logout
+      tags:
+        - auth
+      summary: Log out and clear the session cookie
+      description: |
+        Public endpoint; no authentication required. Always returns 204 and clears
+        the `koito_session` cookie, deleting the session when a valid cookie is present.
+      security: []
+      responses:
+        "204":
+          description: Logged out; session cookie cleared.
+          headers:
+            Set-Cookie:
+              description: '`koito_session=; Path=/; HttpOnly; Max-Age=0` (clears the cookie).'
+              schema:
+                type: string
+  /apis/web/v1/user:
+    get:
+      operationId: getCurrentUser
+      tags:
+        - users
+      summary: Get the authenticated user
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: Authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateCurrentUser
+      tags:
+        - users
+      summary: Update the authenticated user
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        At least one of `username` or `password` must be provided.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        "204":
+          description: User updated.
+        "400":
+          description: Invalid request body, no changes specified, or invalid username/password (T19).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: Username conflict (target behavior for T19; currently returned as 500).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/user/apikeys:
+    get:
+      operationId: listApiKeys
+      tags:
+        - api-keys
+      summary: List the authenticated user's API keys
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Returns an empty array `[]` when there are no keys (target; currently `null`
+        until T73).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: API keys owned by the authenticated user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiKey'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createApiKey
+      tags:
+        - api-keys
+      summary: Create an API key
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateApiKeyRequest'
+      responses:
+        "201":
+          description: API key created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        "400":
+          description: Invalid JSON body or missing/empty label.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/user/apikeys/{id}:
+    patch:
+      operationId: updateApiKey
+      tags:
+        - api-keys
+      summary: Update an API key label
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Ownership scoping and 404 for missing/foreign keys are the target behavior
+        for T14; currently nonexistent or foreign keys still return 204.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: API key ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApiKeyRequest'
+      responses:
+        "204":
+          description: API key label updated.
+        "400":
+          description: Invalid API key ID or invalid JSON body/missing label.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: API key not found or not owned by the authenticated user (target T14; currently not enforced).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteApiKey
+      tags:
+        - api-keys
+      summary: Delete an API key
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Ownership scoping and 404 for missing/foreign keys are the target behavior
+        for T14; currently deletion is not scoped by owner.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: API key ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: API key deleted.
+        "400":
+          description: Invalid API key ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: API key not found or not owned by the authenticated user (target T14; currently not enforced).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: koito_session
+      description: Session cookie set by `POST /apis/web/v1/login` (`HttpOnly`, `Path=/`).
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'API key in the format `Token <key>` (the `token ` prefix is case-insensitive; `Bearer` is not accepted).'
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message.
+    ImageList:
+      type: object
+      required:
+        - xs
+        - small
+        - medium
+        - large
+        - xl
+      properties:
+        xs:
+          type: string
+          description: URL for the 64x64 image.
+        small:
+          type: string
+          description: URL for the 128x128 image.
+        medium:
+          type: string
+          description: URL for the 300x300 image.
+        large:
+          type: string
+          description: URL for the 640x640 image.
+        xl:
+          type: string
+          description: URL for the 1000x1000 image.
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - role
+      properties:
+        id:
+          type: integer
+          format: int32
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - user
+    ApiKey:
+      type: object
+      required:
+        - id
+        - key
+        - label
+        - user_id
+        - created_at
+      properties:
+        id:
+          type: integer
+          format: int32
+        key:
+          type: string
+          description: API key value. Currently returned by both list and create responses; hashing/redaction policy is tracked in T15 (D06).
+        label:
+          type: string
+        user_id:
+          type: integer
+          format: int32
+        created_at:
+          type: string
+          format: date-time
+    ConfigResponse:
+      type: object
+      required:
+        - default_theme
+      properties:
+        default_theme:
+          type: string
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+        remember_me:
+          type: boolean
+          default: false
+          description: When true, the session lasts 30 days instead of 24 hours.
+    UpdateUserRequest:
+      type: object
+      description: At least one of `username` or `password` must be provided.
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: '^[a-zA-Z0-9_.-]+$'
+        password:
+          type: string
+          minLength: 8
+          description: Passwords longer than 128 characters are truncated by the store.
+    GenerateApiKeyRequest:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+    UpdateApiKeyRequest:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1

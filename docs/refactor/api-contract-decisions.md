@@ -197,7 +197,7 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
 
 | Операция | Auth | Статусы / тело / заголовки | Целевое / заметки |
 | --- | --- | --- | --- |
-| `GET /image/{image_id}/{filename}` | public | 200 `image/webp`, `Cache-Control: public, max-age=2592000`; дефолт SVG 200 `image/svg+xml`, `no-store`; 404/500 | ошибки сейчас plain/пустые → `Error` (T73); 5 MiB `RequestSize` висит тут, но не на multipart; filename/размеры — `64x64/128x128/300x300/640x640/1000x1000/source` + `.webp` |
+| `GET /image/{image_id}/{filename}` | public | 200 `image/webp`, `Cache-Control: public, max-age=2592000`; дефолт SVG 200 `image/svg+xml`, `no-store`; 404/500 | ошибки сейчас plain/пустые → `Error` (T73); 5 MiB `RequestSize` висит тут, но не на multipart; filename/размеры — `64x64/128x128/300x300/640x640/1000x1000` + `.webp` (T11: `ParseImageSize` не принимает `source.webp`) |
 | `GET /apis/web/v1/config` | public | 200 `{"default_theme": string}` | — |
 | `GET /apis/web/v1/health` | public | 200 пустое тело; 503 plain text `not ready` | 503 — явное исключение из JSON-ошибок; 200 без `Content-Type`/тела |
 | `POST /apis/web/v1/login` | public | body `{username, password, remember_me?}`; 204 + `Set-Cookie: koito_session` (`HttpOnly; Path=/`; 24 ч/30 дн); 400; 401; 429; 500 | 11-й запрос/мин → 429; 429 body → `Error` (T10); 400/401/500 сейчас `text/plain` → `Error`; cookie `Secure`/`SameSite` — T15 |
