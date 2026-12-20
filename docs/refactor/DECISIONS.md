@@ -1000,3 +1000,28 @@
 - Проверки: typecheck (TS 6.0.3), lint (42 warnings / 0 errors), fmt:check, test
   (31 файл / 188 тестов), build, `make check` зелёные; `openapi-fetch.createClient`
   импортируется. Коммит `f161cca`.
+
+### T55 — единый типизированный API-клиент
+
+- Создан `apps/web/app/shared/api/client.ts`: `createClient(options?)` оборачивает
+  `openapi-fetch` (`Client<paths>`) с абсолютным base URL (`VITE_API_BASE_URL` →
+  `window.location.origin` → `http://localhost:3000`; явный `baseUrl` имеет приоритет),
+  инжектируемым `fetch`, `credentials: same-origin`, нормализацией сетевых/abort ошибок в
+  `ApiError` (`status=0`, `aborted`, `cause`).
+- `ApiError` + `unwrap(result)`/`toApiError`: 2xx JSON → типизированные данные,
+  204/пустой 200 → `undefined`, 4xx/5xx JSON `{error}`/plain/legacy JSON-string/пустое
+  тело → нормализованный `ApiError` (`status`,`body`,`message`); non-JSON 2xx и
+  сетевые/abort ошибки не дают `SyntaxError`. JSON-мутации сериализуются в JSON с
+  `Content-Type: application/json`; `FormData`/`Blob`/`URLSearchParams`/string
+  передаются без изменений (boundary сохраняется). `paths`/`components`/`operations`
+  и доменные алиасы (`Artist`, `Album`, `Track`, `Listen`, `ApiKey`, `CreatedApiKey`,
+  `Config`, `User`, `Stats`, `SearchResponse`, `RewindStats`, DTO запросов и LBZ и т.д.)
+  реэкспортированы из generated schema.
+- Добавлен `client.test.ts` (13 smoke-тестов): base URL, path/query, headers/credentials,
+  JSON POST/Content-Type, multipart FormData boundary, 204/пустой 200, JSON/plain/legacy/
+  пустые ошибки, non-JSON 2xx, network reject, pre-abort/AbortError, cause. Vitest —
+  32 файла / 201 тест; typecheck/lint (42 warnings)/fmt/build/`make check` зелёные.
+- Замечания для T56–T58: `openapi-fetch` не бросает HTTP-ошибки — использовать
+  `unwrap(await client.GET(...))`; для multipart `FormData` пока требуется приведение к
+  `ImageUploadRequest` (отдельный helper вне T55); при другом origin для cookie-сессии
+  нужен явный `credentials: "include"`.
