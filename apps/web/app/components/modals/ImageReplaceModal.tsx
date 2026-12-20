@@ -51,6 +51,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
         <input
           type="text"
           autoFocus
+          aria-label="Image URL"
           placeholder={`Enter image URL, or drag-and-drop a local file`}
           className="w-full mx-auto fg bg rounded p-2"
           value={query}
@@ -69,6 +70,8 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
           <div className="flex flex-col items-center mt-6">
             <SubHeader>Suggested Image (Click to Apply)</SubHeader>
             <button
+              type="button"
+              aria-label="Use suggested image"
               className="mt-4"
               disabled={loading}
               onClick={() => doImageReplace(`https://coverartarchive.org/release/${musicbrainzId}/front`)}

@@ -106,6 +106,7 @@ export default function MediaLayout(props: Props) {
                 {props.musicbrainzId && (
                   <Link
                     title="View on MusicBrainz"
+                    aria-label="View on MusicBrainz"
                     target="_blank"
                     to={`https://musicbrainz.org/${props.type.toLowerCase()}/${props.musicbrainzId}`}
                   >
@@ -117,7 +118,9 @@ export default function MediaLayout(props: Props) {
                     {props.type === "Track" && (
                       <>
                         <button
+                          type="button"
                           title="Add Listen"
+                          aria-label="Add Listen"
                           className="hover:cursor-pointer"
                           onClick={() => setAddListenModalOpen(true)}
                         >
@@ -126,13 +129,21 @@ export default function MediaLayout(props: Props) {
                         <AddListenModal open={addListenModalOpen} setOpen={setAddListenModalOpen} trackid={props.id} />
                       </>
                     )}
-                    <button title="Edit Item" className="hover:cursor-pointer" onClick={() => setRenameModalOpen(true)}>
+                    <button
+                      type="button"
+                      title="Edit Item"
+                      aria-label="Edit Item"
+                      className="hover:cursor-pointer"
+                      onClick={() => setRenameModalOpen(true)}
+                    >
                       <Edit size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
                     </button>
 
                     {props.type !== "Track" && (
                       <button
+                        type="button"
                         title="Replace Image"
+                        aria-label="Replace Image"
                         className="hover:cursor-pointer"
                         onClick={() => setImageModalOpen(true)}
                       >
@@ -140,14 +151,18 @@ export default function MediaLayout(props: Props) {
                       </button>
                     )}
                     <button
+                      type="button"
                       title="Merge Items"
+                      aria-label="Merge Items"
                       className="hover:cursor-pointer"
                       onClick={() => setMergeModalOpen(true)}
                     >
                       <Merge size={iconSize} className="hover:stroke-(--color-fg-secondary)" />
                     </button>
                     <button
+                      type="button"
                       title="Delete Item"
+                      aria-label="Delete Item"
                       className="hover:cursor-pointer"
                       onClick={() => setDeleteModalOpen(true)}
                     >

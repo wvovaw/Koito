@@ -42,6 +42,7 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
       <input
         {...getInputProps()}
         value={query}
+        aria-label="Add an artist"
         placeholder="Add an artist"
         className="mx-auto fg bg rounded-md p-3 w-full"
       />

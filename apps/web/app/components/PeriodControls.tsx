@@ -170,6 +170,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
         <PeriodSelector current={period} setter={handleSetPeriod} disableCache />
         <div className="flex gap-3">
           <select
+            aria-label="Year"
             value={year ?? ""}
             onChange={(e) => handleSetYear(e.target.value)}
             className="px-2 py-1 rounded border border-gray-400"
@@ -182,6 +183,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
             ))}
           </select>
           <select
+            aria-label="Month"
             value={month ?? ""}
             onChange={(e) => handleSetMonth(e.target.value)}
             className="px-2 py-1 rounded border border-gray-400"
@@ -194,6 +196,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
             ))}
           </select>
           <select
+            aria-label="Week"
             value={week ?? ""}
             onChange={(e) => handleSetWeek(e.target.value)}
             className="px-2 py-1 rounded border border-gray-400"

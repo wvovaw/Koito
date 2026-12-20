@@ -63,6 +63,7 @@ export default function ThemeHelper() {
         <div className="flex flex-col items-center gap-3 bg-secondary p-5 rounded-lg">
           <textarea
             name="custom-theme"
+            aria-label="Custom theme JSON"
             onChange={(e) => setCustom(e.target.value)}
             id="custom-theme-input"
             className="bg-(--color-bg) w-[300px] p-5 h-full rounded-md"
@@ -83,6 +84,7 @@ export default function ThemeHelper() {
             <input
               name="koito-update-username"
               type="text"
+              aria-label="Update username"
               placeholder="Update username"
               className="w-full mx-auto fg bg rounded p-2"
             />
@@ -94,12 +96,14 @@ export default function ThemeHelper() {
             <input
               name="koito-update-password"
               type="password"
+              aria-label="Update password"
               placeholder="Update password"
               className="w-full mx-auto fg bg rounded p-2"
             />
             <input
               name="koito-confirm-password"
               type="password"
+              aria-label="Confirm password"
               placeholder="Confirm password"
               className="w-full mx-auto fg bg rounded p-2"
             />
@@ -108,7 +112,7 @@ export default function ThemeHelper() {
             </AsyncButton>
           </div>
           <div className="flex gap-2 mt-3">
-            <input type="checkbox" name="reverse-merge-order" onChange={() => {}} />
+            <input type="checkbox" id="reverse-merge-order" name="reverse-merge-order" onChange={() => {}} />
             <label htmlFor="reverse-merge-order">Example checkbox</label>
           </div>
           <p className="success">successfully displayed example text</p>

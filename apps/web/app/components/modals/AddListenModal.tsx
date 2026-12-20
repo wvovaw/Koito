@@ -47,6 +47,7 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
       <div className="flex flex-col items-center gap-4">
         <input
           type="datetime-local"
+          aria-label="Listen time"
           className="w-full mx-auto fg bg rounded p-2"
           value={formatForDatetimeLocal(ts)}
           onChange={(e) => setTS(new Date(e.target.value))}

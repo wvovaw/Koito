@@ -107,6 +107,7 @@ export default function AliasManager({ type, id }: Props) {
               confirm
               disabled={v.is_primary}
               danger
+              ariaLabel="Delete alias"
             >
               <Trash size={16} />
             </AsyncButton>
@@ -115,6 +116,7 @@ export default function AliasManager({ type, id }: Props) {
         <div className="flex gap-2 w-3/5">
           <input
             type="text"
+            aria-label="New alias"
             placeholder="Add a new alias"
             className="mx-auto fg bg rounded-md p-3 flex-grow"
             value={input}

@@ -148,6 +148,7 @@ export default function MergeModal(props: Props) {
             <div className="flex items-center gap-2 mt-3">
               <input
                 type="checkbox"
+                id="create-redirect"
                 name="create-redirect"
                 checked={createRedirect}
                 onChange={() => setCreateRedirect(!createRedirect)}
@@ -159,6 +160,7 @@ export default function MergeModal(props: Props) {
             <div className="flex items-center gap-2 mt-3">
               <input
                 type="checkbox"
+                id="replace-image"
                 name="replace-image"
                 checked={replaceImage}
                 onChange={() => setReplaceImage(!replaceImage)}

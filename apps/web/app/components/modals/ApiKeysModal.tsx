@@ -138,10 +138,21 @@ export default function ApiKeysModal() {
             >
               {expandedKey === v.key ? v.key : `${v.key.slice(0, 8)}... ${v.label}`}
             </div>
-            <button onClick={(e) => handleCopy(e, v.key)} className="large-button px-5 rounded-md">
+            <button
+              type="button"
+              aria-label="Copy API key"
+              onClick={(e) => handleCopy(e, v.key)}
+              className="large-button px-5 rounded-md"
+            >
               <Copy size={16} />
             </button>
-            <AsyncButton loading={loading} onClick={() => handleDeleteApiKey(v.id)} confirm danger>
+            <AsyncButton
+              loading={loading}
+              onClick={() => handleDeleteApiKey(v.id)}
+              confirm
+              danger
+              ariaLabel="Delete API key"
+            >
               <Trash size={16} />
             </AsyncButton>
           </div>
@@ -149,6 +160,7 @@ export default function ApiKeysModal() {
         <div className="flex gap-2 w-3/5">
           <input
             type="text"
+            aria-label="New API key label"
             placeholder="Add a label for a new API key"
             className="mx-auto fg bg rounded-md p-3 flex-grow"
             value={input}

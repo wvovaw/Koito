@@ -116,7 +116,7 @@
   `AppProviders` из `root.tsx`; unit-тесты обёртки. depends: T06/T07; можно ∥ backend M1.
 - [x] **T28** · `M1` · FE — обёртка `reloadPage()` вместо прямых `window.location.reload()`;
   изоляция `color.js.average` в util/хук; тесты через мок обёртки. depends: —.
-- [ ] **T29** · `M1` · FE — доступные имена: `aria-label` иконочным кнопкам, исправить
+- [x] **T29** · `M1` · FE — доступные имена: `aria-label` иконочным кнопкам, исправить
   `htmlFor`/`id` в `LoginForm`; проверить основные интерактивные элементы. depends: —.
 - [ ] **T30** · `M1` · FE — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать
   двойной `fetcher.load`/неверный ключ, выровнять `page`, убрать `as any`; тест. depends: T06/T07.

@@ -127,6 +127,7 @@ export default function ArtistManager({ type, id }: Props) {
                 confirm
                 disabled={v.is_primary}
                 danger
+                ariaLabel="Remove artist"
               >
                 <Trash size={16} />
               </AsyncButton>

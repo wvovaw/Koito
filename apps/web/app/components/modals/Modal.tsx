@@ -98,6 +98,8 @@ export function Modal({
       >
         {children}
         <button
+          type="button"
+          aria-label="Close"
           onClick={onClose}
           className="absolute text-xl top-1 right-2 sm:top-3 sm:right-4 text-(--color-fg-tertiary) hover:text-(--color-fg) hover:cursor-pointer"
         >

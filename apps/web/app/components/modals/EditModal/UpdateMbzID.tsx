@@ -38,6 +38,7 @@ export default function UpdateMbzID({ type, id }: Props) {
       <div className="flex gap-2 w-3/5">
         <input
           type="text"
+          aria-label="MusicBrainz ID"
           placeholder="Update MusicBrainz ID"
           className="mx-auto fg bg rounded-md p-3 flex-grow"
           value={input}

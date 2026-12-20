@@ -58,6 +58,8 @@ export default function ActivityOptsSelector({
   return (
     <div className="relative w-full">
       <button
+        type="button"
+        aria-label="Toggle options"
         onClick={() => setMenuOpen(!collapsed)}
         className="absolute left-[75px] -top-9 text-muted hover:color-fg transition"
         title="Toggle options"

@@ -7,6 +7,7 @@ type Props = {
   disabled?: boolean;
   confirm?: boolean;
   danger?: boolean;
+  ariaLabel?: string;
 };
 
 export function AsyncButton(props: Props) {
@@ -27,8 +28,10 @@ export function AsyncButton(props: Props) {
 
   return (
     <button
+      type="button"
       onClick={handleClick}
       disabled={props.loading || props.disabled}
+      aria-label={props.ariaLabel}
       className={`relative large-button flex disabled:opacity-50 items-center ${props.danger ? "danger" : ""}`}
     >
       <span className={props.loading ? "invisible" : "visible"}>

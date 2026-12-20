@@ -44,6 +44,7 @@ export default function LoginForm() {
             name="koito-username"
             type="text"
             placeholder="Username"
+            aria-label="Username"
             className="w-full mx-auto fg bg rounded p-2"
             onChange={(e) => setUsername(e.target.value)}
           />
@@ -51,12 +52,13 @@ export default function LoginForm() {
             name="koito-password"
             type="password"
             placeholder="Password"
+            aria-label="Password"
             className="w-full mx-auto fg bg rounded p-2"
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex gap-2 items-center">
             <input type="checkbox" name="koito-remember" id="koito-remember" onChange={() => setRemember(!remember)} />
-            <label htmlFor="kotio-remember">Remember me</label>
+            <label htmlFor="koito-remember">Remember me</label>
           </div>
           <AsyncButton loading={loading} onClick={loginHandler}>
             Login

@@ -113,6 +113,8 @@ export default function RewindPage() {
               <>
                 <div className="flex items-center gap-6 justify-around">
                   <button
+                    type="button"
+                    aria-label="Previous year"
                     onClick={() => navigateYear("prev")}
                     className="p-2 disabled:opacity-0"
                     disabled={
@@ -124,6 +126,8 @@ export default function RewindPage() {
                   </button>
                   <p className="font-medium text-xl text-center w-30">{year}</p>
                   <button
+                    type="button"
+                    aria-label="Next year"
                     onClick={() => navigateYear("next")}
                     className="p-2 disabled:opacity-0"
                     disabled={isFuture(0, year + 1)}

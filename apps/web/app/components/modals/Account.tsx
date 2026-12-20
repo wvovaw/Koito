@@ -75,6 +75,7 @@ export default function Account() {
             <input
               name="koito-update-username"
               type="text"
+              aria-label="Update username"
               placeholder="Update username"
               className="w-full mx-auto fg bg rounded p-2"
               value={username}
@@ -92,6 +93,7 @@ export default function Account() {
             <input
               name="koito-update-password"
               type="password"
+              aria-label="Update password"
               placeholder="Update password"
               className="w-full mx-auto fg bg rounded p-2"
               value={password}
@@ -100,6 +102,7 @@ export default function Account() {
             <input
               name="koito-confirm-password"
               type="password"
+              aria-label="Confirm new password"
               placeholder="Confirm new password"
               className="w-full mx-auto fg bg rounded p-2"
               value={confirmPw}

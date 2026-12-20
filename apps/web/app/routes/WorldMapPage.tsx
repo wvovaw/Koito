@@ -208,6 +208,7 @@ export default function WorldMapPage() {
             </h2>
             <input
               type="text"
+              aria-label="Search artists"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search artists"

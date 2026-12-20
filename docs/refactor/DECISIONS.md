@@ -448,3 +448,21 @@
   `LoginForm.test.tsx` (мок `~/utils/pageReload`: успешный login 204 вызывает reloadPage один раз).
   Глобальный мок color.js в `test/setup.ts` оставлен. `pnpm --filter @koito/web test` — 7 файлов /
   30 тестов; build и `make check` зелёные.
+
+### T29 — доступные имена и LoginForm labels
+
+- `LoginForm`: исправлен `htmlFor="koito-remember"`; Username/Password получили `aria-label`.
+  Дополнительно у чекбоксов MergeModal/ThemeHelper добавлены недостающие `id`, у основных
+  инпутов/селектов (Account, AddListenModal, ApiKeysModal, AliasManager, UpdateMbzID,
+  ImageReplaceModal, SearchModal, PeriodControls, WorldMapPage, SetVariousArtist, ComboBox,
+  MergeComboBox) — понятные `aria-label`.
+- `AsyncButton` получил опциональный `ariaLabel`, проброшенный в `aria-label`, и `type="button"`.
+  `Modal` close-кнопка — `aria-label="Close"`; `MediaLayout` иконочные кнопки/ссылка
+  MusicBrainz — явные `aria-label`; `RewindPage` стрелки — Previous/Next year;
+  `ImageReplaceModal` suggested image — Use suggested image; `ApiKeysModal` — Copy/Delete API key;
+  `AliasManager`/`ArtistManager` — Delete alias/Remove artist; `ActivityOptsSelector` — Toggle
+  options. `ListensTable`/`SidebarItem` и др. уже имели доступные имена и проверены.
+- Тесты: LoginForm (label Username/Password/Remember me + remember=true), `Modal.test.tsx`
+  (портал, Close вызывает onClose, закрытое состояние), `AsyncButton.test.tsx` (ariaLabel/type).
+  Vitest: 9 файлов / 35 тестов; `make check` зелёный.
+- Вне scope: кликабельные `div`/ячейки (ThemeOption/ActivityGrid) не переводились в кнопки.

@@ -99,6 +99,7 @@ export default function SearchModal({ open, setOpen }: Props) {
           <input
             type="text"
             autoFocus
+            aria-label="Search for an artist, album, or track"
             placeholder="Search for an artist, album, or track"
             className="w-full mx-auto fg bg rounded p-2"
             onChange={(e) => setQuery(e.target.value)}

@@ -29,4 +29,25 @@ describe("LoginForm", () => {
     await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
     expect(login).toHaveBeenCalledWith("admin", "secret", false);
   });
+
+  it("associates labels with inputs and sends remember=true when checked", async () => {
+    vi.mocked(login).mockResolvedValue(new Response(null, { status: 204 }));
+    const user = userEvent.setup();
+
+    render(<LoginForm />);
+
+    const username = screen.getByLabelText("Username");
+    const password = screen.getByLabelText("Password");
+    const remember = screen.getByLabelText("Remember me");
+    expect(remember).toHaveAttribute("type", "checkbox");
+    expect(remember).toHaveAttribute("id", "koito-remember");
+
+    await user.type(username, "admin");
+    await user.type(password, "secret");
+    await user.click(remember);
+    expect(remember).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Login" }));
+
+    await waitFor(() => expect(login).toHaveBeenCalledWith("admin", "secret", true));
+  });
 });

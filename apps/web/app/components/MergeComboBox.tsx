@@ -207,6 +207,7 @@ export default function MergeComboBox(props: Props) {
         {...getInputProps({
           placeholder: `Search for ${article} ${props.type.toLowerCase()}...`,
         })}
+        aria-label={`Search for ${article} ${props.type.toLowerCase()}`}
         autoFocus
         className="w-full fg bg border rounded-(--border-radius) px-3 py-1.5"
       />

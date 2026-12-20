@@ -56,6 +56,7 @@ export default function SetVariousArtists({ id }: Props) {
         <select
           name="mark-various-artists"
           id="mark-various-artists"
+          aria-label="Mark as Various Artists"
           className="w-30 px-3 py-2 rounded-md"
           value={va.toString()}
           onChange={(e) => {
