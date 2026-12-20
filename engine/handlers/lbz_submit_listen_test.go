@@ -27,12 +27,13 @@ import (
 )
 
 type relayRecorder struct {
-	server *httptest.Server
-	count  atomic.Int32
-	mu     sync.Mutex
-	auth   string
-	path   string
-	body   []byte
+	server      *httptest.Server
+	count       atomic.Int32
+	mu          sync.Mutex
+	auth        string
+	contentType string
+	path        string
+	body        []byte
 }
 
 func newRelayRecorder(t *testing.T) *relayRecorder {
@@ -42,6 +43,7 @@ func newRelayRecorder(t *testing.T) *relayRecorder {
 		body, _ := io.ReadAll(req.Body)
 		r.mu.Lock()
 		r.auth = req.Header.Get("Authorization")
+		r.contentType = req.Header.Get("Content-Type")
 		r.path = req.URL.Path
 		r.body = body
 		r.mu.Unlock()
@@ -320,6 +322,8 @@ func TestLbzSubmitListenDoesNotRelayErrors(t *testing.T) {
 		h := LbzSubmitListenHandler(failing, &mbz.MbzMockCaller{})
 		rec := doLbzSubmitRequest(h, validBody, user)
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		require.Equal(t, `{"status": "internal server error"}`, rec.Body.String())
 	})
 
 	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
@@ -338,15 +342,18 @@ func TestLbzSubmitListenRelaysSuccessfulSubmission(t *testing.T) {
 
 	rec := doLbzSubmitRequest(h, body, user)
 	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, `{"status": "ok"}`, rec.Body.String())
 	count, err := store.Count("SELECT COUNT(*) FROM listens")
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
 
 	require.Eventually(t, func() bool { return relay.count.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
 	relay.mu.Lock()
-	gotAuth, gotPath, gotBody := relay.auth, relay.path, string(relay.body)
+	gotAuth, gotContentType, gotPath, gotBody := relay.auth, relay.contentType, relay.path, string(relay.body)
 	relay.mu.Unlock()
 	require.Equal(t, "Token relay-token", gotAuth)
+	require.Equal(t, "application/json", gotContentType)
 	require.Equal(t, "/submit-listens", gotPath)
 	require.Equal(t, body, gotBody)
 	require.Eventually(t, func() bool { return len(lbzRelaySem) == 0 }, 2*time.Second, time.Millisecond)

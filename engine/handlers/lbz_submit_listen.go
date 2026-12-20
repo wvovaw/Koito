@@ -236,9 +236,9 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			}
 			if err != nil {
 				l.Err(err).Msg("LbzSubmitListenHandler: Failed to submit listen")
-				w.WriteHeader(http.StatusInternalServerError)
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte("{\"status\": \"internal server error\"}"))
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"status": "internal server error"}`))
 				return
 			}
 		}
@@ -250,9 +250,9 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		}
 		startLbzRelay(requestBytes, l)
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
-		w.WriteHeader(http.StatusOK)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte("{\"status\": \"ok\"}"))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status": "ok"}`))
 	}
 }
 
@@ -282,39 +282,47 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 		initialBackoff   = 5 * time.Second
 		maxBackoff       = 40 * time.Second
 	)
-	l.Debug().Msg("doLbzRelay: Building ListenBrainz relay request")
-	req, err := http.NewRequest("POST", cfg.LbzRelayUrl()+"/submit-listens", bytes.NewBuffer(requestBytes))
-	if err != nil {
-		l.Err(err).Msg("doLbzRelay: Failed to build ListenBrainz relay request")
-		return
-	}
-	req.Header.Add("Authorization", "Token "+cfg.LbzRelayToken())
-	req.Header.Add("Content-Type", "application/json")
-
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 	}
+	doLbzRelayWithClient(requestBytes, l, client, initialBackoff, maxBackoff, maxRetryDuration)
+}
 
-	var resp *http.Response
-	var body []byte
+func doLbzRelayWithClient(requestBytes []byte, l *zerolog.Logger, client *http.Client, initialBackoff, maxBackoff, maxRetryDuration time.Duration) {
+	url := cfg.LbzRelayUrl() + "/submit-listens"
+	token := cfg.LbzRelayToken()
+
 	start := time.Now()
 	backoff := initialBackoff
 
 	for {
-		l.Debug().Msg("doLbzRelay: Sending ListenBrainz relay request")
-		resp, err = client.Do(req)
+		l.Debug().Msg("doLbzRelay: Building ListenBrainz relay request")
+		req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(requestBytes))
 		if err != nil {
+			l.Err(err).Msg("doLbzRelay: Failed to build ListenBrainz relay request")
+			return
+		}
+		req.Header.Set("Authorization", "Token "+token)
+		req.Header.Set("Content-Type", "application/json")
+
+		l.Debug().Msg("doLbzRelay: Sending ListenBrainz relay request")
+		resp, err := client.Do(req)
+		if err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			l.Err(err).Msg("doLbzRelay: Failed to send ListenBrainz relay request")
 			return
 		}
-		defer func() { _ = resp.Body.Close() }()
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			_ = resp.Body.Close()
 			l.Info().Msg("doLbzRelay: Successfully relayed ListenBrainz submission")
 			return
 		}
 
-		body, _ = io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		_ = resp.Body.Close()
 
 		if resp.StatusCode >= 500 && time.Since(start)+backoff <= maxRetryDuration {
 			l.Warn().

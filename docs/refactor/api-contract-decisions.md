@@ -180,11 +180,9 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
 - LBZ: `LbzSubmitListenRequest` (`listen_type`: `single|playing_now|import`, по умолчанию
   `single`; `payload`: 1..1000 элементов, не-`import` ровно 1; `track_metadata.artist_name`
   и `track_name` обязательны), успех 200 `{"status":"ok"}`; `validate-token` — 200
-  `LbzValidateResponse` (`code`, `message`, `valid`, `user_name`). Сейчас в submit-listens
-  `Content-Type` ставится после `WriteHeader` (заголовок не попадает в ответ), relay может
-  запускаться до декода/валидации/auth; в validate-token при `u == nil` — двойной
-  `WriteHeader`/`WriteJSON`. Целевое T16–T18/T17: корректные заголовки/статусы, валидация и
-  auth до relay, не релеить ошибки.
+  `LbzValidateResponse` (`code`, `message`, `valid`, `user_name`). T16/T17: валидация/auth до relay, ошибки не релеятся, `Content-Type` до `WriteHeader`,
+  успех `{"status":"ok"}`, 500 `{"status":"internal server error"}`. В validate-token при
+  `u == nil` ещё двойной `WriteHeader`/`WriteJSON` — исправляется T18.
 
 ## Матрица операций
 
@@ -279,7 +277,7 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
 
 | Операция | Auth | Статусы / тело / заголовки | Целевое / заметки |
 | --- | --- | --- | --- |
-| `POST /apis/listenbrainz/1/submit-listens` | APIKey | body `LbzSubmitListenRequest` (payload 1..1000; non-import — 1; `artist_name`/`track_name` обязательны); 200 `{"status":"ok"}`; 400; 401; 500 `{"status":"internal server error"}` | сейчас `Content-Type` ставится после `WriteHeader`, relay запускается до декода/auth/валидации; T16–T17: валидация/auth до relay, ошибки не релеить, корректные `WriteHeader`/`Content-Type`; ошибки → `Error` (согласовать body в T16/T18) |
+| `POST /apis/listenbrainz/1/submit-listens` | APIKey | body `LbzSubmitListenRequest` (payload 1..1000; non-import — 1; `artist_name`/`track_name` обязательны); 200 `{"status":"ok"}`; 400; 401; 500 `{"status":"internal server error"}` | T16/T17: валидация/auth до relay, ошибки не релеить, корректные `Content-Type`/`WriteHeader`; успех `{"status":"ok"}`, 500 `{"status":"internal server error"}`; 400/401 — `Error` |
 | `GET /apis/listenbrainz/1/validate-token` | APIKey | 200 `LbzValidateResponse` (`code:200`, `message`, `valid:true`, `user_name`); 401 при невалидном ключе | сейчас при `u==nil` двойной `WriteHeader(401)` + `WriteJSON(200)` (заголовок теряется); T18: один корректный 401 JSON; выбор тела 401 (`Error` vs `LbzValidateResponse`) зафиксировать в T16/T18 |
 
 ## Что менять в T10–T13

@@ -3262,11 +3262,12 @@ paths:
         requests must contain exactly one item. Each item requires
         `track_metadata.artist_name` and `track_metadata.track_name`.
 
-        Target (T16/T17): decode, validate and authenticate before relay, do not
-        relay error responses, and set `Content-Type: application/json` before
-        `WriteHeader`. Currently the `Content-Type` header is set after
-        `WriteHeader` (so it is not sent) and the relay may start before
-        decode/auth/validation.
+        The request body is decoded, authenticated and validated before any
+        listens are stored or relayed. Error responses (400/401/500) are never
+        relayed, and the optional ListenBrainz relay starts only after the
+        submission succeeds. Responses use `Content-Type: application/json`;
+        success returns `{"status":"ok"}` and a submission failure returns `500`
+        with `{"status":"internal server error"}`.
       security:
         - apiKeyAuth: []
       requestBody:
@@ -3295,7 +3296,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: 'Listen submission failed (currently `{"status": "internal server error"}`; headers/status ordering fixed in T17).'
+          description: 'Listen submission failed; returns `{"status":"internal server error"}` with `Content-Type: application/json`.'
           content:
             application/json:
               schema:

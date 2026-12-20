@@ -250,3 +250,20 @@
   дефолт `listen_type`, невалидные UUID, отсутствие relay на ошибках, успешный relay для
   `single`/`playing_now` и лимит 4 одновременных relay. Внутренности `doLbzRelay` оставлены
   для T17.
+
+### T17 — надёжность LBZ relay и заголовки ответа
+
+- `doLbzRelay` делегирует логику в тестируемую `doLbzRelayWithClient` (инъекция клиента
+  и backoff-параметров). На каждую попытку создаётся новый `*http.Request` с `bytes.NewReader`,
+  заново выставляются `Authorization: Token <token>` и `Content-Type: application/json`; тело
+  полностью отправляется на ретраях.
+- `resp.Body` закрывается явно в каждой итерации (2xx, не-2xx, ошибка `client.Do` при
+  `resp != nil`); для лога не-2xx читается не более 64 KiB. Политика ретраев 5xx/backoff
+  5s→40s/3m сохранена.
+- В `LbzSubmitListenHandler` `Content-Type: application/json` теперь ставится до `WriteHeader`
+  в success 200 и submit error 500; тела сохранены совместимыми с `long_test.go`
+  (`{"status": "ok"}` / `{"status": "internal server error"}`).
+- Добавлены `lbz_relay_test.go` (httptest/fake RoundTripper: ретрай 500→200 с полным телом,
+  закрытие Body на всех ветках, 400 без ретрая, исчерпание ретраев, ошибка `client.Do`) и
+  проверки заголовков/тела в handler-тестах. `api/openapi.yaml` обновлён под фактический
+  контракт LBZ submit-listens.
