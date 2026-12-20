@@ -103,7 +103,7 @@
   depends: —; ∥ T20/T21.
 - [x] **T23** · `M1` · BE — очередь: context-aware вызовы, безопасное закрытие канала, `Shutdown`,
   без потери задач; тесты. depends: —.
-- [ ] **T24** · `M1` · BE — `memkv.Close` идемпотентный (`sync.Once`), тесты TTL/истечения/DeletePrefix/
+- [x] **T24** · `M1` · BE — `memkv.Close` идемпотентный (`sync.Once`), тесты TTL/истечения/DeletePrefix/
   повторного Close. depends: —.
 - [ ] **T25** · `M1` · BE — CORS web API (полные методы/заголовки) и LBZ CORS; тесты preflight/headers.
   depends: —.

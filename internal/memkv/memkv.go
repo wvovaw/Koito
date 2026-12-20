@@ -16,6 +16,8 @@ type InMemoryStore struct {
 	defaultExpiration time.Duration
 	mu                sync.RWMutex
 	stopJanitor       chan struct{}
+	janitorDone       chan struct{}
+	closeOnce         sync.Once
 }
 
 var Store *InMemoryStore
@@ -29,6 +31,7 @@ func NewStore(defaultExpiration time.Duration) *InMemoryStore {
 		data:              make(map[string]item),
 		defaultExpiration: defaultExpiration,
 		stopJanitor:       make(chan struct{}),
+		janitorDone:       make(chan struct{}),
 	}
 
 	go s.janitor(1 * time.Minute)
@@ -93,6 +96,8 @@ func (s *InMemoryStore) DeletePrefix(prefix string) {
 }
 
 func (s *InMemoryStore) janitor(interval time.Duration) {
+	defer close(s.janitorDone)
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -120,5 +125,8 @@ func (s *InMemoryStore) cleanup() {
 }
 
 func (s *InMemoryStore) Close() {
-	close(s.stopJanitor)
+	s.closeOnce.Do(func() {
+		close(s.stopJanitor)
+		<-s.janitorDone
+	})
 }
