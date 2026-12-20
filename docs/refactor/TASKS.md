@@ -124,7 +124,7 @@
   мутации `Date`, убрать impure-вызовы в рендере; unit-тесты. depends: T06.
 - [x] **T32** · `M1` · FE — `ImageDropHandler`/`MediaLayout`: явный `itemType`/`id`, endpoint обложки
   трека, зависимости эффекта, отображение ошибки; тест. depends: T07.
-- [ ] **T33** · `M1` · FE — `AppProvider`: error state + retry при ошибке `getCfg()`, проверка `res.ok`
+- [x] **T33** · `M1` · FE — `AppProvider`: error state + retry при ошибке `getCfg()`, проверка `res.ok`
   `/user`, убрать/реализовать мёртвые поля; тесты. depends: T27.
 - [ ] **T34** · `M1` · FE — `ErrorBoundary`: обернуть в `QueryClientProvider`, исправить `/yuu.jpg`,
   проверить открытие Settings/API Keys из ошибки; тест. depends: T27.

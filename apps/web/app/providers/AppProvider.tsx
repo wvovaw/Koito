@@ -1,8 +1,10 @@
-import { getCfg, type User } from "api/api";
-import { createContext, useContext, useEffect, useState } from "react";
+import { apiFetch, getCfg, type User } from "api/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import semver from "semver";
 
 import pkg from "../../package.json";
+
+const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
 
 function isNewerVersion(current: string, latest: string): boolean {
   if (!semver.valid(current) || !semver.valid(latest)) {
@@ -13,14 +15,10 @@ function isNewerVersion(current: string, latest: string): boolean {
 
 interface AppContextType {
   user: User | null | undefined;
-  configurableHomeActivity: boolean;
-  homeItems: number;
   defaultTheme: string;
   currentVersion: string;
   updateAvailable: boolean;
   firstActivity: Date | undefined;
-  setConfigurableHomeActivity: (value: boolean) => void;
-  setHomeItems: (value: number) => void;
   setUsername: (value: string) => void;
 }
 
@@ -37,80 +35,118 @@ export const useAppContext = () => {
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [defaultTheme, setDefaultTheme] = useState<string | undefined>(undefined);
-  const [configurableHomeActivity, setConfigurableHomeActivity] = useState<boolean>(false);
-  const [homeItems, setHomeItems] = useState<number>(0);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const configRequestRef = useRef(0);
 
-  const setUsername = (value: string) => {
-    if (!user) {
-      return;
-    }
-    setUser({ ...user, username: value });
-  };
-
-  const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
+  const setUsername = useCallback((value: string) => {
+    setUser((current) => (current ? { ...current, username: value } : current));
+  }, []);
 
   const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
   const [firstActivity, setFirstActivity] = useState<Date | undefined>();
 
   useEffect(() => {
-    fetch("/apis/web/v1/user")
-      .then((res) => res.json())
+    let active = true;
+
+    apiFetch<User>("/apis/web/v1/user")
       .then((data) => {
-        if (data.error) {
-          setUser(null);
-        } else {
+        if (!active) return;
+        if (data && typeof data === "object" && !("error" in data)) {
           setUser(data);
+        } else {
+          setUser(null);
         }
       })
-      .catch(() => setUser(null));
+      .catch(() => {
+        if (active) setUser(null);
+      });
 
-    setConfigurableHomeActivity(true);
-    setHomeItems(12);
-
-    getCfg().then((cfg) => {
-      if (cfg.default_theme !== "") {
-        setDefaultTheme(cfg.default_theme);
-      } else {
-        setDefaultTheme("yuu");
-      }
-    });
-
-    fetch("/apis/web/v1/first-activity")
-      .then((r) => r.json())
+    apiFetch<{ time?: string }>("/apis/web/v1/first-activity")
       .then((data) => {
-        if (!data.error) {
-          setFirstActivity(new Date(data.time));
+        if (!active) return;
+        if (data && typeof data === "object" && !("error" in data) && data.time) {
+          const time = new Date(data.time);
+          if (!Number.isNaN(time.getTime())) {
+            setFirstActivity(time);
+          }
         }
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loadConfig = useCallback(() => {
+    const requestId = ++configRequestRef.current;
+
+    getCfg()
+      .then((cfg) => {
+        if (configRequestRef.current !== requestId) return;
+        setDefaultTheme(cfg.default_theme || "yuu");
+        setConfigError(null);
+      })
+      .catch((error: unknown) => {
+        if (configRequestRef.current !== requestId) return;
+        setConfigError(error instanceof Error && error.message ? error.message : "Unknown error");
+      });
   }, []);
 
   useEffect(() => {
-    fetch("https://api.github.com/repos/gabehf/koito/releases/latest")
-      .then((r) => r.json())
-      .then((r) => {
-        setUpdateAvailable(isNewerVersion(currentVersion, r.tag_name));
+    loadConfig();
+    return () => {
+      configRequestRef.current += 1;
+    };
+  }, [loadConfig]);
+
+  useEffect(() => {
+    let active = true;
+
+    apiFetch<{ tag_name?: string }>("https://api.github.com/repos/gabehf/koito/releases/latest")
+      .then((release) => {
+        if (!active || !release?.tag_name) return;
+        setUpdateAvailable(isNewerVersion(currentVersion, release.tag_name));
       })
-      .catch((err) => console.log(err));
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Block rendering the app until config is loaded
-  if (user === undefined || defaultTheme === undefined) {
-    return null;
+  const retryConfig = () => {
+    setConfigError(null);
+    loadConfig();
+  };
+
+  const contextValue = useMemo<AppContextType | null>(() => {
+    if (defaultTheme === undefined) return null;
+    return {
+      user,
+      defaultTheme,
+      currentVersion,
+      updateAvailable,
+      firstActivity,
+      setUsername,
+    };
+  }, [user, defaultTheme, updateAvailable, firstActivity, setUsername]);
+
+  if (configError !== null) {
+    return (
+      <div role="alert" className="flex flex-col items-center justify-center gap-4 p-8">
+        <p>Failed to load configuration: {configError}</p>
+        <button type="button" className="default" onClick={retryConfig}>
+          Retry
+        </button>
+      </div>
+    );
   }
 
-  const contextValue: AppContextType = {
-    user,
-    configurableHomeActivity,
-    homeItems,
-    defaultTheme,
-    currentVersion,
-    updateAvailable,
-    firstActivity,
-    setConfigurableHomeActivity,
-    setHomeItems,
-    setUsername,
-  };
+  // Block rendering the app until config is loaded
+  if (user === undefined || contextValue === null) {
+    return null;
+  }
 
   return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 };

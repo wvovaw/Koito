@@ -517,3 +517,21 @@
   network ошибки, non-image, rerender dependencies, unmount) и `MediaLayout.test.tsx`
   (маппинг Artist/Album/Track, стабильность onComplete). Vitest 14 файлов / 72 теста; lint
   warnings 51 → 49; build и `make check` зелёные.
+
+### T33 — AppProvider: ошибки конфигурации, retry и чистка контекста
+
+- Из `AppContext` удалены неиспользуемые `configurableHomeActivity`/`homeItems` и сеттеры;
+  остались `user`, `defaultTheme`, `currentVersion`, `updateAvailable`, `firstActivity`,
+  `setUsername`; `contextValue` мемоизирован, `setUsername` через `useCallback`, версия вынесена
+  на уровень модуля.
+- Bootstrap-запросы `/user` и `/first-activity` переведены на `apiFetch` (проверка res.ok/JSON,
+  ошибки/не-JSON → `user=null`/`firstActivity=undefined`, без падений); GitHub releases — через
+  `apiFetch` с проверкой `tag_name`; при unmount/устаревших запросах setState защищён
+  `active`/`requestId`.
+- При ошибке `getCfg()` показывается error UI (`role="alert"` + кнопка `Retry`), дети не
+  рендерятся; retry снова запрашивает конфиг (повторная ошибка возвращает alert, успех задаёт
+  `default_theme || "yuu"` и рендерит приложение).
+- Тесты `AppProvider.test.tsx`: успешный bootstrap + `setUsername`, retry после 500 (повторная
+  ошибка/успех, счётчик запросов), `/user` 401/500 non-JSON → `null`, `/first-activity` 500 не
+  ломает загрузку. Vitest 15 файлов / 77 тестов; oxlint warnings 49 → 45; build и `make check`
+  зелёные.
