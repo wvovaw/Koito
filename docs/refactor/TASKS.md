@@ -89,7 +89,7 @@
   ошибки; ограничить число relay-горутин; тесты валидации/частичного батча/401. depends: T04.
 - [x] **T17** · `M1` · BE — `doLbzRelay`: закрытие тела в каждом цикле, пересоздание запроса на ретрай,
   корректные `WriteHeader`/`Content-Type`; httptest-тесты. depends: T16.
-- [ ] **T18** · `M1` · BE — убрать `return`-баги (`get_first_activity`, `now_playing`, `lbz_validate`),
+- [x] **T18** · `M1` · BE — убрать `return`-баги (`get_first_activity`, `now_playing`, `lbz_validate`),
   проверить статусы/тела; тесты. depends: T04.
 - [ ] **T19** · `M1` · BE — заголовки экспорта после auth/подготовки, не отдавать `err.Error()` в
   merge, маппить ошибки `UpdateUser` в 400/409; тесты. depends: T05.

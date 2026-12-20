@@ -10,7 +10,6 @@ import (
 
 type LbzValidateResponse struct {
 	Code     int    `json:"code"`
-	Error    string `json:"error,omitempty"`
 	Message  string `json:"message,omitempty"`
 	Valid    bool   `json:"valid,omitempty"`
 	UserName string `json:"user_name,omitempty"`
@@ -24,20 +23,18 @@ func LbzValidateTokenHandler() http.HandlerFunc {
 		l.Debug().Msg("LbzValidateTokenHandler: Validating user token")
 
 		u := middleware.GetUserFromContext(ctx)
-		var response LbzValidateResponse
 		if u == nil {
 			l.Debug().Msg("LbzValidateTokenHandler: Invalid token, user not found in context")
-			response.Code = http.StatusUnauthorized
-			response.Error = "Incorrect Authorization"
-			w.WriteHeader(http.StatusUnauthorized)
-			utils.WriteJSON(w, http.StatusOK, response)
-		} else {
-			l.Debug().Msgf("LbzValidateTokenHandler: Token valid for user '%s'", u.Username)
-			response.Code = http.StatusOK
-			response.Message = "Token valid."
-			response.Valid = true
-			response.UserName = u.Username
-			utils.WriteJSON(w, http.StatusOK, response)
+			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+			return
 		}
+
+		l.Debug().Msgf("LbzValidateTokenHandler: Token valid for user '%s'", u.Username)
+		utils.WriteJSON(w, http.StatusOK, LbzValidateResponse{
+			Code:     http.StatusOK,
+			Message:  "Token valid.",
+			Valid:    true,
+			UserName: u.Username,
+		})
 	}
 }

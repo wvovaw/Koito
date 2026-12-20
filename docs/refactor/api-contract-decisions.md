@@ -176,7 +176,7 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
   webp-размеры `64x64`, `128x128`, `300x300`, `640x640`, `1000x1000`, `source`), `Cache-Control:
   public, max-age=2592000`; при отсутствии кэша и источника — 404; при ошибке скачивания/
   неизвестном размере — дефолтная SVG 200 `image/svg+xml`, `Cache-Control: no-store`;
-  невалидный UUID/размер — 404. Сейчас 404/500 — не JSON (см. формат ошибок).
+  невалидный UUID/размер — 404. T11/T13/T18: ошибки/статусы first-activity и now-playing приведены к контракту (idle без `track`, один 500 `Error`).
 - LBZ: `LbzSubmitListenRequest` (`listen_type`: `single|playing_now|import`, по умолчанию
   `single`; `payload`: 1..1000 элементов, не-`import` ровно 1; `track_metadata.artist_name`
   и `track_name` обязательны), успех 200 `{"status":"ok"}`; `validate-token` — 200

@@ -1112,6 +1112,7 @@ func TestNowPlaying(t *testing.T) {
 	var result handlers.NowPlayingResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
 	require.False(t, result.CurrentlyPlaying)
+	require.Nil(t, result.Track)
 
 	body := `{
 		"listen_type": "playing_now",
@@ -1155,5 +1156,6 @@ func TestNowPlaying(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&result))
 	require.True(t, result.CurrentlyPlaying)
+	require.NotNil(t, result.Track)
 	require.Equal(t, "花の塔", result.Track.Title)
 }

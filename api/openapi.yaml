@@ -2959,11 +2959,9 @@ paths:
         requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
         otherwise 401.
 
-        Returns the timestamp of the earliest listen. Target (T18): 200 with
-        `{time}` as RFC3339, and 500 with `Error` JSON when there are no listens or
-        the store fails. Currently a store error writes 500 without returning and
-        then writes a second JSON body, and no listens resolves to the Unix epoch in
-        that malformed response.
+        Returns the timestamp of the earliest listen: 200 with `{time}` as
+        RFC3339, or 500 with `Error` JSON when there are no listens or the store
+        fails.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -2983,7 +2981,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         "500":
-          description: Internal server error or no listens (currently malformed due to missing `return`; T18).
+          description: Internal server error or no listens.
           content:
             application/json:
               schema:
@@ -2999,11 +2997,11 @@ paths:
         requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
         otherwise 401.
 
-        Returns the in-memory now-playing state. Target (T18): when idle
-        `{"currently_playing": false}` with no `track` field, and when playing
-        `{"currently_playing": true, "track": Track}`; the response schema is
-        `oneOf`. Currently the idle response also contains a zero-value `track`
-        object; the 500 branches write `Error` JSON (T18 aligns the structure).
+        Returns the in-memory now-playing state. When idle, responds
+        `{"currently_playing": false}` with no `track` field; when playing,
+        `{"currently_playing": true, "track": Track}` (see the `NowPlaying`
+        `oneOf` schema). Responds 500 with `Error` JSON if the in-memory value is
+        invalid or the track lookup fails.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -3312,11 +3310,8 @@ paths:
         `Authorization: Token <key>` (the session cookie is not accepted).
 
         Returns `LbzValidateResponse` with `code: 200`, `valid: true`,
-        `user_name` and `message` for a valid key. Currently the handler's
-        `u == nil` branch writes 401 and then writes a 200 `LbzValidateResponse`
-        (double `WriteHeader`, T18); the auth middleware returns `Error` JSON for
-        an invalid key. Target (T16/T18): a single 401 JSON body (final body to be
-        agreed in T16/T18).
+        `user_name` and `message` for a valid key. An invalid or missing key
+        responds 401 with `Error` JSON.
       security:
         - apiKeyAuth: []
       responses:
@@ -3327,13 +3322,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/LbzValidateResponse'
         "401":
-          description: Unauthorized (missing or invalid API key). Currently middleware returns `Error`; the handler's `u == nil` branch writes `LbzValidateResponse` after a 401 (T18).
+          description: Unauthorized (missing or invalid API key).
           content:
             application/json:
               schema:
-                anyOf:
-                  - $ref: '#/components/schemas/Error'
-                  - $ref: '#/components/schemas/LbzValidateResponse'
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     Limit:
@@ -4161,7 +4154,7 @@ components:
           description: Timestamp of the earliest listen (RFC3339, UTC).
     NowPlayingNotPlaying:
       type: object
-      description: 'Target (T18): idle state with no `track` field. Currently the response also includes a zero-value `track` object.'
+      description: Idle state with no `track` field.
       required:
         - currently_playing
       properties:
@@ -4708,9 +4701,6 @@ components:
       properties:
         code:
           type: integer
-        error:
-          type: string
-          description: Present only on error (`omitempty`).
         message:
           type: string
           description: Present only when set (`omitempty`).

@@ -267,3 +267,16 @@
   закрытие Body на всех ветках, 400 без ретрая, исчерпание ретраев, ошибка `client.Do`) и
   проверки заголовков/тела в handler-тестах. `api/openapi.yaml` обновлён под фактический
   контракт LBZ submit-listens.
+
+### T18 — return-баги first-activity/now-playing/lbz-validate
+
+- `FirstActivityHandler`: добавлен `return` после 500; ошибка store/отсутствие listens даёт один
+  JSON `Error` 500, успех — 200 `{"time": RFC3339}`; добавлены тесты success/error/no-listens.
+- `NowPlayingHandler`: `NowPlayingResponse.Track` стал `*models.Track` с `omitempty`; idle
+  отдаёт ровно `{"currently_playing":false}` без `track`, playing — `currently_playing: true` +
+  `track`; все ветки завершаются `return`, ошибки type assertion/GetTrack дают один 500 `Error`.
+  `engine/long_test.go` обновлён под указатель; добавлены handler-тесты.
+- `LbzValidateTokenHandler`: убран двойной `WriteHeader`/`WriteJSON`; при `u == nil` — один
+  `401` `Error` JSON (`{"error":"unauthorized"}`), успех — 200 `LbzValidateResponse` без поля
+  `error` (поле удалено из структуры и OpenAPI). 401 `validate-token` в spec теперь только
+  `Error`; устаревшие пометки T18 убраны также у first-activity/now-playing.

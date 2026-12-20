@@ -17,10 +17,11 @@ func FirstActivityHandler(store db.ListenStore) http.HandlerFunc {
 		unix, err := store.GetFirstListenUnix(ctx)
 		if err != nil {
 			l.Debug().Err(err).Msg("Failed to get first listen unix")
-			utils.WriteError(w, "failed to get first listen activity", 500)
+			utils.WriteError(w, "failed to get first listen activity", http.StatusInternalServerError)
+			return
 		}
 
-		utils.WriteJSON(w, 200, struct {
+		utils.WriteJSON(w, http.StatusOK, struct {
 			Time time.Time `json:"time"`
 		}{
 			Time: time.Unix(unix, 0).UTC(),
