@@ -435,3 +435,16 @@
   `api/client.test.ts` и `AppProviders.test.tsx` покрывают URL/query/ошибки/204/представителей
   `api.ts` и фабрику QueryClient. `pnpm --filter @koito/web test` — 4 файла / 25 тестов; build и
   `make check` зелёные.
+
+### T28 — reloadPage и изоляция color.js
+
+- Созданы `app/utils/pageReload.ts` (`reloadPage(location = window.location)` — единственное место
+  с `window.location.reload()`), `app/utils/color.ts` (`averageColor`/`toRgba` — единственный
+  импорт `color.js` в приложении). Все 6 прямых reload в `MediaLayout`, `ImageReplaceModal`,
+  `LoginForm`, `MergeModal`, `Account`, `AliasManager` заменены на `reloadPage()`;
+  `MediaLayout`/`ChartLayout` используют `averageColor` + `toRgba` с `.catch(() => {})`,
+  сохраняя fallback `(--color-bg)`. Логика инвалидации/reload не менялась (T36).
+- Тесты: `pageReload.test.ts` (fake location), `color.test.ts` (мок color.js),
+  `LoginForm.test.tsx` (мок `~/utils/pageReload`: успешный login 204 вызывает reloadPage один раз).
+  Глобальный мок color.js в `test/setup.ts` оставлен. `pnpm --filter @koito/web test` — 7 файлов /
+  30 тестов; build и `make check` зелёные.

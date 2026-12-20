@@ -4,6 +4,8 @@ import { useNavigate } from "react-router";
 
 import type { MergeFunc, MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
 
+import { reloadPage } from "~/utils/pageReload";
+
 import { AsyncButton } from "../AsyncButton";
 import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
 import SubHeader from "../primitives/SubHeader";
@@ -46,7 +48,7 @@ export default function MergeModal(props: Props) {
 
   const finishMerge = () => {
     if (mergeOrderReversed) {
-      window.location.reload();
+      reloadPage();
     } else {
       navigate(`/${props.type.toLowerCase()}/${mergeTarget.id}`);
       closeMergeModal();

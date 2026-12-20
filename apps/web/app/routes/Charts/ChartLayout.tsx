@@ -1,9 +1,9 @@
 import { type PaginatedResponse } from "api/api";
-import { average } from "color.js";
 import { useEffect, useState } from "react";
 import { useFetcher, useLocation, useNavigate } from "react-router";
 
 import PeriodControls from "~/components/PeriodControls";
+import { averageColor, toRgba } from "~/utils/color";
 
 interface ChartLayoutProps<T> {
   title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
@@ -37,9 +37,11 @@ export default function ChartLayout<T>({ title, initialData, endpoint, render }:
     const img = (data.items[0] as any)?.item?.image;
     if (!img) return;
 
-    average(img.small, { amount: 1 }).then((color) => {
-      setBgColor(`rgba(${color[0]},${color[1]},${color[2]},0.2)`);
-    });
+    averageColor(img.small)
+      .then((color) => {
+        setBgColor(toRgba(color));
+      })
+      .catch(() => {});
   }, [data]);
 
   useEffect(() => {

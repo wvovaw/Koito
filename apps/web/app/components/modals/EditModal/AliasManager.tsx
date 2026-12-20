@@ -4,6 +4,7 @@ import { Trash } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import SubHeader from "~/components/primitives/SubHeader";
+import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../../AsyncButton";
 
@@ -50,7 +51,7 @@ export default function AliasManager({ type, id }: Props) {
     setLoading(true);
     setPrimaryAlias(type, id, alias).then((r) => {
       if (r.ok) {
-        window.location.reload();
+        reloadPage();
       } else {
         r.json().then((body) => setError(body.error));
       }

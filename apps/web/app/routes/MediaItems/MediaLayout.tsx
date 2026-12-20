@@ -1,5 +1,4 @@
 import { type ImageList, type MergeOptions, type SearchResponse } from "api/api";
-import { average } from "color.js";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -15,6 +14,8 @@ import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
 import MergeModal from "~/components/modals/MergeModal";
 import useWindowWidth from "~/hooks/useWindowWidth";
 import { useAppContext } from "~/providers/AppProvider";
+import { averageColor, toRgba } from "~/utils/color";
+import { reloadPage } from "~/utils/pageReload";
 import { timeListenedString } from "~/utils/utils";
 
 export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<Response>;
@@ -38,7 +39,7 @@ interface Props {
 }
 
 const replaceImageCallback = () => {
-  window.location.reload();
+  reloadPage();
 };
 
 export default function MediaLayout(props: Props) {
@@ -51,9 +52,11 @@ export default function MediaLayout(props: Props) {
   const { user } = useAppContext();
 
   useEffect(() => {
-    average(props.img.xs, { amount: 1 }).then((color) => {
-      setBgColor(`rgba(${color[0]},${color[1]},${color[2]},0.2)`);
-    });
+    averageColor(props.img.xs)
+      .then((color) => {
+        setBgColor(toRgba(color));
+      })
+      .catch(() => {});
   }, [props.img]);
 
   const title = `${props.title} - Koito`;

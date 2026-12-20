@@ -1,6 +1,8 @@
 import { replaceImage } from "api/api";
 import { useState } from "react";
 
+import { reloadPage } from "~/utils/pageReload";
+
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 import { Modal } from "./Modal";
@@ -27,7 +29,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
     replaceImage(type.toLowerCase(), id.toString(), formData)
       .then((r) => {
         if (r.status >= 200 && r.status < 300) {
-          window.location.reload();
+          reloadPage();
         } else {
           r.json().then((body) => setError(body.error));
           setLoading(false);

@@ -1,6 +1,8 @@
 import { login } from "api/api";
 import { useState } from "react";
 
+import { reloadPage } from "~/utils/pageReload";
+
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
@@ -17,7 +19,7 @@ export default function LoginForm() {
       login(username, password, remember)
         .then((r) => {
           if (r.status >= 200 && r.status < 300) {
-            window.location.reload();
+            reloadPage();
           } else {
             r.json().then((body) => setError(body.error));
           }

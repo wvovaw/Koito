@@ -2,6 +2,7 @@ import { logout, updateUser } from "api/api";
 import { useState } from "react";
 
 import { useAppContext } from "~/providers/AppProvider";
+import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -20,7 +21,7 @@ export default function Account() {
     logout()
       .then((r) => {
         if (r.ok) {
-          window.location.reload();
+          reloadPage();
         } else {
           r.json().then((body) => setError(body.error));
         }
