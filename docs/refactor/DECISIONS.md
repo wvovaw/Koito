@@ -376,3 +376,19 @@
 - Новый `internal/memkv/memkv_test.go`: Set/Get/перезапись/Delete, `DeletePrefix` только по
   префиксу, явный/default TTL и истечение через `Get`, 0/отрицательный expiration, повторный и
   параллельный (32 горутины) Close, работоспособность store после Close. `go test -race` зелёный.
+
+### T25 — CORS web API и ListenBrainz
+
+- Web CORS (`KOITO_CORS_ALLOWED_ORIGINS`) ограничен группой `/apis/web/v1` и больше не
+  перехватывает preflight LBZ. При пустом списке CORS не включается.
+- Методы web API: `GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS`; заголовки:
+  `Authorization, Content-Type, Accept, X-Request-ID`; exposed: `Content-Disposition,
+  X-Request-ID`. Для явных origin включён `AllowCredentials: true`; при наличии `*` — `false`
+  (иначе браузер отвергает wildcard+credentials).
+- LBZ CORS (`/apis/listenbrainz/1`): всегда `AllowedOrigins: *`, методы
+  `GET, POST, HEAD, OPTIONS`, заголовки `Content-Type, Authorization`; preflight/actual
+  проверены в том числе при одновременно заданных web origins.
+- Для тестов добавлен `cfg.SetAllowedOrigins`; новый `engine/route_cors_test.go` покрывает
+  preflight всех методов, отказ для чужого origin/method/header, actual GET `/config`,
+  wildcard без credentials, пустые origins, LBZ preflight и authenticated GET `/validate-token`.
+  Обновлено описание env в `apps/docs/.../configuration.md`.

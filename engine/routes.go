@@ -36,18 +36,16 @@ func bindRoutes(
 	db db.DB,
 	mbz mbz.MusicBrainzCaller,
 ) {
-	if len(cfg.AllowedOrigins()) != 0 && cfg.AllowedOrigins()[0] != "" {
-		r.Use(cors.Handler(cors.Options{
-			AllowedOrigins: cfg.AllowedOrigins(),
-			AllowedMethods: []string{"GET", "OPTIONS", "HEAD"},
-		}))
-	}
 	r.Use(chimiddleware.GetHead)
 
 	r.With(chimiddleware.RequestSize(5<<20)).
 		Get("/image/{image_id}/{filename}", handlers.ImageHandler(db))
 
 	r.Route("/apis/web/v1", func(r chi.Router) {
+		if origins := cfg.AllowedOrigins(); len(origins) != 0 && origins[0] != "" {
+			r.Use(cors.Handler(webCORSOptions(origins)))
+		}
+
 		r.Get("/config", handlers.GetCfgHandler())
 
 		r.Group(func(r chi.Router) {
@@ -155,6 +153,7 @@ func bindRoutes(
 	r.Route("/apis/listenbrainz/1", func(r chi.Router) {
 		r.Use(cors.Handler(cors.Options{
 			AllowedOrigins: []string{"*"},
+			AllowedMethods: []string{"GET", "POST", "HEAD", "OPTIONS"},
 			AllowedHeaders: []string{"Content-Type", "Authorization"},
 		}))
 
@@ -172,6 +171,23 @@ func bindRoutes(
 	// serve client public files
 	filesDir = http.Dir(filepath.Join(workDir, webPublicDir))
 	publicServer(r, "/public", filesDir)
+}
+
+func webCORSOptions(origins []string) cors.Options {
+	allowCredentials := true
+	for _, origin := range origins {
+		if origin == "*" {
+			allowCredentials = false
+			break
+		}
+	}
+	return cors.Options{
+		AllowedOrigins:   origins,
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "Accept", "X-Request-ID"},
+		ExposedHeaders:   []string{"Content-Disposition", "X-Request-ID"},
+		AllowCredentials: allowCredentials,
+	}
 }
 
 func fileServer(r chi.Router, path string, root http.FileSystem) {

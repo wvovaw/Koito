@@ -153,7 +153,7 @@ If the environment variable is defined without **and** with the suffix at the sa
 ##### KOITO_CORS_ALLOWED_ORIGINS
 
 - Default: No CORS policy
-- Description: A comma separated list of origins to allow CORS requests from. The special value `*` allows CORS requests from all origins.
+- Description: A comma separated list of origins to allow CORS requests from. Applies to the web API (`/apis/web/v1`) with all standard HTTP methods and `Authorization`, `Content-Type`, `Accept` headers; explicit origins also receive `Access-Control-Allow-Credentials: true`. The special value `*` allows CORS requests from all origins without credentials. The ListenBrainz-compatible API (`/apis/listenbrainz/1`) always allows all origins.
 
 :::danger
 Environment variables below this notice are deprecated, and will not work with current versions of Koito.

@@ -19,3 +19,9 @@ func SetLbzRelay(enabled bool, relayURL, token string) {
 	globalConfig.lbzRelayUrl = relayURL
 	globalConfig.lbzRelayToken = token
 }
+
+func SetAllowedOrigins(origins []string) {
+	lock.Lock()
+	defer lock.Unlock()
+	globalConfig.allowedOrigins = append([]string(nil), origins...)
+}
