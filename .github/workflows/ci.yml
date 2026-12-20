@@ -76,6 +76,12 @@ jobs:
       - name: Install dependencies
         run: make web.deps
 
+      - name: Generate API types
+        run: make api.gen.ts
+
+      - name: Check API types drift
+        run: git diff --exit-code -- apps/web/app/shared/api/generated/schema.d.ts
+
       - name: Typecheck
         run: make web.typecheck
 

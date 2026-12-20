@@ -985,3 +985,18 @@
   `Location.String()`; `GET /top/*` на ошибку store отдают 400, interest-хендлеры
   отдают текст ошибки — текущий контракт до T73; `RequestIDHook` пока не подключён к
   логгеру.
+
+### T54 — генерация TypeScript-типов из OpenAPI
+
+- В `apps/web/package.json` добавлены runtime `openapi-fetch@^0.17.0` и dev
+  `openapi-typescript@^7.13.0`, скрипт `api:gen` (`openapi-typescript
+  ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts`); lockfile обновлён.
+- Сгенерирован `apps/web/app/shared/api/generated/schema.d.ts` (68 операций,
+  `CreatedApiKey`/обновлённые схемы T51). Generated-каталог исключён из `oxlint` и
+  `oxfmt`, чтобы стиль генератора не конфликтовал с форматтером и не добавлял warning'ы.
+- В `Makefile` добавлена цель `api.gen.ts`; в CI web-job добавлены генерация типов и
+  ранняя drift-проверка `git diff --exit-code -- .../schema.d.ts` (полноценный
+  read-only `api.check` — T78). Повторный запуск генерации не меняет файл.
+- Проверки: typecheck (TS 6.0.3), lint (42 warnings / 0 errors), fmt:check, test
+  (31 файл / 188 тестов), build, `make check` зелёные; `openapi-fetch.createClient`
+  импортируется. Коммит `f161cca`.

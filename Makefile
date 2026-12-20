@@ -11,7 +11,7 @@ endif
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
-	go.dev go.build web.dev web.build docs.dev
+	api.gen.ts go.dev go.build web.dev web.build docs.dev
 
 export CGO_CFLAGS := -I$(CURDIR)/build/cgo
 
@@ -132,6 +132,12 @@ web.lint.fix: ## oxlint --fix
 
 web.fmt.fix: ## oxfmt
 	$(PNPM) --filter $(WEB) fmt
+
+# ---------------------------------------------------------------------------
+### api generation
+# ---------------------------------------------------------------------------
+api.gen.ts: ## generate OpenAPI TypeScript types (writes schema.d.ts)
+	$(PNPM) --filter $(WEB) api:gen
 
 # ---------------------------------------------------------------------------
 ### dev

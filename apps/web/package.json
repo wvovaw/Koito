@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "api:gen": "openapi-typescript ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts",
     "build": "react-router build",
     "dev": "react-router dev",
     "start": "react-router-serve ./build/server/index.js",
@@ -27,6 +28,7 @@
     "downshift": "^9.3.2",
     "isbot": "^5.1.40",
     "lucide-react": "^1.14.0",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-router": "^7.15.0",
@@ -53,6 +55,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "msw": "^3.0.12",
+    "openapi-typescript": "^7.13.0",
     "oxfmt": "^0.62.0",
     "oxlint": "^1.77.0",
     "tailwindcss": "^4.3.0",

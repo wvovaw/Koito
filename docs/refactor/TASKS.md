@@ -181,7 +181,7 @@
 
 ### API-клиент и frontend
 
-- [ ] **T54** · `M2` · API/FE — `api.gen.ts`: добавить `openapi-typescript` (dev) + `openapi-fetch`
+- [x] **T54** · `M2` · API/FE — `api.gen.ts`: добавить `openapi-typescript` (dev) + `openapi-fetch`
   (runtime), скрипт генерации `schema.d.ts` → `apps/web/app/shared/api/generated/`, Make/CI-цель
   `api.gen.ts`; проверить совместимость TS 6/oxlint/oxfmt. depends: T13.
 - [ ] **T55** · `M2` · API/FE — `shared/api/client.ts`: единый `createClient`, `ApiError`, разбор

@@ -24,5 +24,5 @@ export default defineConfig({
     "react/memo-dependencies": "warn",
     "react/refs": "warn",
   },
-  ignorePatterns: ["build", ".react-router", "node_modules", "public"],
+  ignorePatterns: ["build", ".react-router", "node_modules", "public", "app/shared/api/generated"],
 });
