@@ -11,13 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 )
 
 type nowPlayingTestStore struct {
-	db.TrackStore
+	ports.StatsRepository
 	track *models.Track
 	err   error
 }
@@ -30,10 +31,10 @@ func (s nowPlayingTestStore) GetTrack(context.Context, db.GetTrackOpts) (*models
 }
 
 func TestNowPlayingHandler(t *testing.T) {
-	do := func(store db.TrackStore, cache *memkv.InMemoryStore) *httptest.ResponseRecorder {
+	do := func(store ports.StatsRepository, cache *memkv.InMemoryStore) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/now-playing", nil)
-		handlers.NowPlayingHandler(store, cache).ServeHTTP(rec, req)
+		handlers.NowPlayingHandler(newTestAnalyticsService(store, cache, nil)).ServeHTTP(rec, req)
 		return rec
 	}
 

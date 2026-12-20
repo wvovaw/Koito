@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GetArtistHandler(store db.ArtistStore) func(w http.ResponseWriter, r *http.Request) {
+func GetArtistHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -25,7 +25,7 @@ func GetArtistHandler(store db.ArtistStore) func(w http.ResponseWriter, r *http.
 
 		l.Debug().Msgf("GetArtistHandler: Retrieving artist with ID %d", id)
 
-		artist, err := store.GetArtist(ctx, db.GetArtistOpts{ID: id})
+		artist, err := svc.GetArtist(ctx, id)
 		if err != nil {
 			l.Err(err).Msgf("GetArtistHandler: Failed to retrieve artist with ID %d", id)
 			utils.WriteError(w, "artist with specified id could not be found", http.StatusNotFound)
@@ -38,7 +38,7 @@ func GetArtistHandler(store db.ArtistStore) func(w http.ResponseWriter, r *http.
 }
 
 // GetArtistAliasesHandler retrieves all aliases for a given artist.
-func GetArtistAliasesHandler(store db.ArtistStore) http.HandlerFunc {
+func GetArtistAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -50,7 +50,7 @@ func GetArtistAliasesHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		aliases, err := store.GetAllArtistAliases(ctx, artistID)
+		aliases, err := svc.GetArtistAliases(ctx, artistID)
 		if err != nil {
 			l.Err(err).Msg("GetArtistAliasesHandler: Failed to get artist aliases")
 			utils.WriteError(w, "failed to retrieve aliases", http.StatusInternalServerError)
@@ -62,7 +62,7 @@ func GetArtistAliasesHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // GetArtistInterestHandler retrieves interest data for a given artist.
-func GetArtistInterestHandler(store db.ListenStore) http.HandlerFunc {
+func GetArtistInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -81,10 +81,7 @@ func GetArtistInterestHandler(store db.ListenStore) http.HandlerFunc {
 			return
 		}
 
-		interest, err := store.GetInterest(ctx, db.GetInterestOpts{
-			ArtistID: artistID,
-			Buckets:  buckets,
-		})
+		interest, err := svc.GetArtistInterest(ctx, artistID, buckets)
 		if err != nil {
 			l.Err(err).Msg("GetArtistInterestHandler: Failed to query interest")
 			utils.WriteError(w, "failed to retrieve interest: "+err.Error(), http.StatusInternalServerError)

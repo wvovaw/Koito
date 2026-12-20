@@ -21,7 +21,6 @@ import (
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -38,7 +37,6 @@ func bindRoutes(
 	ready *atomic.Bool,
 	db db.DB,
 	imageCache *imagecache.Cache,
-	cache *memkv.InMemoryStore,
 	app *application.App,
 ) {
 	r.Use(chimiddleware.GetHead)
@@ -55,34 +53,34 @@ func bindRoutes(
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Authenticate(db, middleware.AuthModeLoginGate))
-			r.Get("/artist/{id}", handlers.GetArtistHandler(db))                  // done
-			r.Get("/artist/{id}/aliases", handlers.GetArtistAliasesHandler(db))   // done
-			r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(db)) // done
+			r.Get("/artist/{id}", handlers.GetArtistHandler(app.Analytics))
+			r.Get("/artist/{id}/aliases", handlers.GetArtistAliasesHandler(app.Analytics))
+			r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(app.Analytics))
 
-			r.Get("/album/{id}", handlers.GetAlbumHandler(db))                   // done
-			r.Get("/album/{id}/artists", handlers.GetArtistsForAlbumHandler(db)) // done
-			r.Get("/album/{id}/aliases", handlers.GetAlbumAliasesHandler(db))    // done
-			r.Get("/album/{id}/interest", handlers.GetAlbumInterestHandler(db))  // done
+			r.Get("/album/{id}", handlers.GetAlbumHandler(app.Analytics))
+			r.Get("/album/{id}/artists", handlers.GetArtistsForAlbumHandler(app.Analytics))
+			r.Get("/album/{id}/aliases", handlers.GetAlbumAliasesHandler(app.Analytics))
+			r.Get("/album/{id}/interest", handlers.GetAlbumInterestHandler(app.Analytics))
 
-			r.Get("/track/{id}", handlers.GetTrackHandler(db))                   // done
-			r.Get("/track/{id}/artists", handlers.GetArtistsForTrackHandler(db)) // done
-			r.Get("/track/{id}/aliases", handlers.GetTrackAliasesHandler(db))    // done
-			r.Get("/track/{id}/interest", handlers.GetTrackInterestHandler(db))  // done
+			r.Get("/track/{id}", handlers.GetTrackHandler(app.Analytics))
+			r.Get("/track/{id}/artists", handlers.GetArtistsForTrackHandler(app.Analytics))
+			r.Get("/track/{id}/aliases", handlers.GetTrackAliasesHandler(app.Analytics))
+			r.Get("/track/{id}/interest", handlers.GetTrackInterestHandler(app.Analytics))
 
-			r.Get("/top/tracks", handlers.GetTopTracksHandler(db))
-			r.Get("/top/albums", handlers.GetTopAlbumsHandler(db))
-			r.Get("/top/artists", handlers.GetTopArtistsHandler(db))
-			r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(db, app.Catalog.BackfillState))
-			r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(db))
+			r.Get("/top/tracks", handlers.GetTopTracksHandler(app.Analytics))
+			r.Get("/top/albums", handlers.GetTopAlbumsHandler(app.Analytics))
+			r.Get("/top/artists", handlers.GetTopArtistsHandler(app.Analytics))
+			r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(app.Analytics))
+			r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(app.Analytics))
 
-			r.Get("/listens", handlers.GetListensHandler(db))
+			r.Get("/listens", handlers.GetListensHandler(app.Analytics))
 			r.Get("/redirects", handlers.GetTrackRedirectsHandler(app.Catalog))
-			r.Get("/listen-activity", handlers.GetListenActivityHandler(db))
-			r.Get("/first-activity", handlers.FirstActivityHandler(db))
-			r.Get("/now-playing", handlers.NowPlayingHandler(db, cache))
-			r.Get("/stats", handlers.StatsHandler(db, cache))
-			r.Get("/search", handlers.SearchHandler(db))
-			r.Get("/summary", handlers.SummaryHandler(db))
+			r.Get("/listen-activity", handlers.GetListenActivityHandler(app.Analytics))
+			r.Get("/first-activity", handlers.FirstActivityHandler(app.Analytics))
+			r.Get("/now-playing", handlers.NowPlayingHandler(app.Analytics))
+			r.Get("/stats", handlers.StatsHandler(app.Stats))
+			r.Get("/search", handlers.SearchHandler(app.Analytics))
+			r.Get("/summary", handlers.SummaryHandler(app.Analytics))
 		})
 		r.Post("/logout", handlers.LogoutHandler(db))
 		if !cfg.RateLimitDisabled() {

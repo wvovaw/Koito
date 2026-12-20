@@ -33,6 +33,20 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"patch_artist.go",
 		"patch_album.go",
 		"patch_track.go",
+		"stats.go",
+		"get_top_artists.go",
+		"get_top_albums.go",
+		"get_top_tracks.go",
+		"get_summary.go",
+		"get_listen_activity.go",
+		"get_listens.go",
+		"get_first_activity.go",
+		"artist_countries.go",
+		"get_artist.go",
+		"get_album.go",
+		"get_track.go",
+		"now_playing.go",
+		"search.go",
 	}
 
 	forbidden := []string{
@@ -42,6 +56,7 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"github.com/gabehf/koito/internal/images",
 		"github.com/gabehf/koito/internal/mbz",
 		"github.com/gabehf/koito/internal/memkv",
+		"github.com/gabehf/koito/internal/summary",
 	}
 	isForbidden := func(path string) bool {
 		for _, prefix := range forbidden {

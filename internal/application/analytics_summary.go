@@ -1,4 +1,4 @@
-package summary
+package application
 
 import (
 	"context"
@@ -25,30 +25,21 @@ type Summary struct {
 	NewArtists       int                             `json:"new_artists"`
 }
 
-type summaryStore interface {
-	db.ArtistStore
-	db.AlbumStore
-	db.TrackStore
-	db.ListenStore
-}
+func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Timeframe) (*Summary, error) {
+	summary := new(Summary)
 
-func GenerateSummary(ctx context.Context, store summaryStore, userId int32, timeframe db.Timeframe, title string) (summary *Summary, err error) {
-	// l := logger.FromContext(ctx)
-
-	summary = new(Summary)
-
-	topArtists, err := store.GetTopArtistsPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
+	topArtists, err := s.Repository.GetTopArtistsPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopArtists = topArtists.Items
 	// replace ListenCount and TimeListened with stats from timeframe
 	for i, artist := range summary.TopArtists {
-		timelistened, err := store.CountTimeListenedToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
+		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
-		listens, err := store.CountListensToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
+		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
@@ -56,18 +47,18 @@ func GenerateSummary(ctx context.Context, store summaryStore, userId int32, time
 		summary.TopArtists[i].Item.ListenCount = listens
 	}
 
-	topAlbums, err := store.GetTopAlbumsPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
+	topAlbums, err := s.Repository.GetTopAlbumsPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopAlbums = topAlbums.Items
 	// replace ListenCount and TimeListened with stats from timeframe
 	for i, album := range summary.TopAlbums {
-		timelistened, err := store.CountTimeListenedToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
+		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
-		listens, err := store.CountListensToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
+		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
@@ -75,18 +66,18 @@ func GenerateSummary(ctx context.Context, store summaryStore, userId int32, time
 		summary.TopAlbums[i].Item.ListenCount = listens
 	}
 
-	topTracks, err := store.GetTopTracksPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
+	topTracks, err := s.Repository.GetTopTracksPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopTracks = topTracks.Items
 	// replace ListenCount and TimeListened with stats from timeframe
 	for i, track := range summary.TopTracks {
-		timelistened, err := store.CountTimeListenedToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
+		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
-		listens, err := store.CountListensToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
+		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
 		if err != nil {
 			return nil, fmt.Errorf("GenerateSummary: %w", err)
 		}
@@ -101,44 +92,44 @@ func GenerateSummary(ctx context.Context, store summaryStore, userId int32, time
 		daycount = 1
 	}
 
-	tmp, err := store.CountTimeListened(ctx, timeframe)
+	tmp, err := s.Repository.CountTimeListened(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.MinutesListened = int(tmp) / 60
 	summary.AvgMinutesPerDay = summary.MinutesListened / daycount
-	tmp, err = store.CountListens(ctx, timeframe)
+	tmp, err = s.Repository.CountListens(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.Plays = int(tmp)
 	summary.AvgPlaysPerDay = float32(summary.Plays) / float32(daycount)
-	tmp, err = store.CountTracks(ctx, timeframe)
+	tmp, err = s.Repository.CountTracks(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.UniqueTracks = int(tmp)
-	tmp, err = store.CountAlbums(ctx, timeframe)
+	tmp, err = s.Repository.CountAlbums(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.UniqueAlbums = int(tmp)
-	tmp, err = store.CountArtists(ctx, timeframe)
+	tmp, err = s.Repository.CountArtists(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.UniqueArtists = int(tmp)
-	tmp, err = store.CountNewTracks(ctx, timeframe)
+	tmp, err = s.Repository.CountNewTracks(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.NewTracks = int(tmp)
-	tmp, err = store.CountNewAlbums(ctx, timeframe)
+	tmp, err = s.Repository.CountNewAlbums(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.NewAlbums = int(tmp)
-	tmp, err = store.CountNewArtists(ctx, timeframe)
+	tmp, err = s.Repository.CountNewArtists(ctx, timeframe)
 	if err != nil {
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}

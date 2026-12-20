@@ -48,7 +48,7 @@ func TestStatsCacheInvalidatedByListenMutations(t *testing.T) {
 	))
 
 	r := chi.NewRouter()
-	r.Get("/stats", handlers.StatsHandler(store, cache))
+	r.Get("/stats", handlers.StatsHandler(newTestStatsService(store, cache)))
 	svc := newTestCatalogService(store, cache)
 	r.Post("/listens", handlers.SubmitListenWithIDHandler(svc))
 	r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(svc))
@@ -114,10 +114,10 @@ func TestStatsCachesAreIsolated(t *testing.T) {
 	}
 
 	rA := chi.NewRouter()
-	rA.Get("/stats", handlers.StatsHandler(store, cacheA))
+	rA.Get("/stats", handlers.StatsHandler(newTestStatsService(store, cacheA)))
 	rA.Post("/listens", handlers.SubmitListenWithIDHandler(newTestCatalogService(store, cacheA)))
 	rB := chi.NewRouter()
-	rB.Get("/stats", handlers.StatsHandler(store, cacheB))
+	rB.Get("/stats", handlers.StatsHandler(newTestStatsService(store, cacheB)))
 
 	require.EqualValues(t, 1, getStats(rA).ListenCount)
 	require.EqualValues(t, 1, getStats(rB).ListenCount)

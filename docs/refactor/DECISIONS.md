@@ -830,3 +830,30 @@
   LBZ-батче и на alias/redirect-мутациях); логирование в перенесённой catalog-логике
   удалено из-за arch-запрета logger в application (при необходимости — logger-порт).
   Read-сценарии, now-playing read, image-логика и Koito-импорт остаются до T50–T53.
+
+### T50 — StatsService и AnalyticsService
+
+- `StatsService` реализует /stats: расчёт listens/tracks/albums/artists/time listened/
+  active days/longest streak, кэш с ключом `stats_<query>_<timezone>` и TTL 30m,
+  долгоживущий `singleflight.Group` (поле сервиса, повторная проверка кэша, ошибки не
+  кэшируются, разные ключи не смешиваются). Префикс/ключ/инвалидация вынесены в общий
+  helper application; CatalogService использует его же.
+- `AnalyticsService` реализует top artists/albums/tracks, summary (логика перенесена из
+  `internal/summary`, пакет удалён), listen activity (перенос `processActivity`/
+  `normalizeToStep`/`addStep`, streak), countries + `BackfillActive` через общий
+  `ArtistCountryBackfillState`, interest artist/album/track, item/alias/artists reads,
+  now-playing (ключ `"1"`), search (включая `id:`), listens, first activity.
+- Composition root: общий `BackfillState` передаётся в CatalogService и AnalyticsService;
+  `Analytics` добавлен в `application.App`; `bindRoutes` больше не получает memkv напрямую.
+- Мигрированы read-handler'ы: `stats`, `get_top_*`, `get_summary`, `get_listen_activity`,
+  `get_listens`, `get_first_activity`, `artist_countries`, `get_artist`, `get_album`,
+  `get_track`, `now_playing`, `search`; `stats_cache.go` удалён. Query/timeframe парсинг
+  остался в `handlers.go` (пока использует db-типы для opts).
+- Тесты: `stats_service_test.go` (cache hit/miss/TTL/ключи, singleflight, ошибки,
+  invalidation), `stats_internal_test.go`, `analytics_service_test.go` (все read-сценарии),
+  `engine/handlers/read_handlers_test.go` (статусы/ошибки), arch-тест расширен на
+  read-handler'ы. `make check`, `go build ./...`, `go test -race ./internal/application/...
+  ./engine/...` зелёные; oxlint 42 warnings.
+- Наблюдения: singleflight использует контекст первого запроса (отмена лидера отменяет
+  ожидающих — стандартное поведение); широкий `ports.StatsRepository` будет сужен в T63;
+  `bindRoutes` можно дальше упрощать при T51–T53 (оставшиеся auth/image/export handler'ы).

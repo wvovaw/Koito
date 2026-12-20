@@ -11,3 +11,18 @@ func newTestCatalogService(repo ports.CatalogRepository, cache ports.Cache) *app
 		Cache:      cache,
 	})
 }
+
+func newTestStatsService(repo ports.StatsRepository, cache ports.Cache) *application.StatsService {
+	return application.NewStatsService(application.StatsDeps{
+		Repository: repo,
+		Cache:      cache,
+	})
+}
+
+func newTestAnalyticsService(repo ports.StatsRepository, cache ports.Cache, state *application.ArtistCountryBackfillState) *application.AnalyticsService {
+	return application.NewAnalyticsService(application.AnalyticsDeps{
+		Repository:    repo,
+		Cache:         cache,
+		BackfillState: state,
+	})
+}

@@ -34,6 +34,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	require.NotNil(t, app)
 	require.NotNil(t, app.Catalog)
 	require.NotNil(t, app.Stats)
+	require.NotNil(t, app.Analytics)
 	require.NotNil(t, app.Auth)
 	require.NotNil(t, app.Images)
 	require.NotNil(t, app.ImportExport)
@@ -53,6 +54,11 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Same(t, store, app.Stats.Repository)
 	assert.Same(t, cache, app.Stats.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.Stats.Clock)
+
+	assert.Same(t, store, app.Analytics.Repository)
+	assert.Same(t, cache, app.Analytics.Cache)
+	assert.IsType(t, ports.SystemClock{}, app.Analytics.Clock)
+	assert.Same(t, app.Catalog.BackfillState, app.Analytics.BackfillState)
 
 	assert.Same(t, store, app.Auth.Repository)
 	assert.IsType(t, ports.SystemClock{}, app.Auth.Clock)

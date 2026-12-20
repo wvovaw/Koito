@@ -170,7 +170,7 @@
   MBZ, ImageProvider, ImageCache) и сборка графа в composition root. depends: T44–T47.
 - [x] **T49** · `M2` · BE — `CatalogService`: submit listen, ассоциации, merge/delete/redirects, MBZ;
   handlers тонкие; unit-тесты с fake-портами. depends: T48.
-- [ ] **T50** · `M2` · BE — `StatsService`/`AnalyticsService`: top/summary/activity/countries/interest,
+- [x] **T50** · `M2` · BE — `StatsService`/`AnalyticsService`: top/summary/activity/countries/interest,
   единая инвалидация кэша, долгоживущий `singleflight`; тесты. depends: T48.
 - [ ] **T51** · `M2` · BE — `AuthService`: пользователи, сессии, API-ключи, login gate; тонкие handlers;
   тесты; хеширование API-ключей (SHA-256) и одноразовый показ ключа (D06/T15). depends: T48.

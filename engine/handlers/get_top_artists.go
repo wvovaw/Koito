@@ -3,12 +3,12 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GetTopArtistsHandler(store db.ArtistStore) func(w http.ResponseWriter, r *http.Request) {
+func GetTopArtistsHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -18,7 +18,7 @@ func GetTopArtistsHandler(store db.ArtistStore) func(w http.ResponseWriter, r *h
 		opts := OptsFromRequest(r)
 		l.Debug().Msgf("GetTopArtistsHandler: Retrieving top artists with options: %+v", opts)
 
-		artists, err := store.GetTopArtistsPaginated(ctx, opts)
+		artists, err := svc.GetTopArtists(ctx, opts)
 		if err != nil {
 			l.Err(err).Msg("GetTopArtistsHandler: Failed to retrieve top artists")
 			utils.WriteError(w, "failed to get artists", http.StatusBadRequest)

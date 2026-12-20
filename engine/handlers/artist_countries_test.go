@@ -52,9 +52,10 @@ func addCountryArtist(t *testing.T, store *sqlite.Sqlite, id int32, name string,
 }
 
 func newArtistCountriesRouter(store *sqlite.Sqlite, backfillState *application.ArtistCountryBackfillState) http.Handler {
+	analytics := newTestAnalyticsService(store, nil, backfillState)
 	r := chi.NewRouter()
-	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(store, backfillState))
-	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(store))
+	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(analytics))
+	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(analytics))
 	return r
 }
 

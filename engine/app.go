@@ -27,6 +27,7 @@ func buildApplication(
 	txManager := ports.PassthroughTxManager{}
 	provider := imageProviderAdapter{provider: imageProvider}
 	imageCachePort := imageCacheAdapter{cache: imageCache}
+	backfillState := application.NewArtistCountryBackfillState()
 
 	return application.New(application.AppDeps{
 		Catalog: application.CatalogDeps{
@@ -37,11 +38,18 @@ func buildApplication(
 			Cache:         cache,
 			Clock:         clock,
 			TxManager:     txManager,
+			BackfillState: backfillState,
 		},
 		Stats: application.StatsDeps{
 			Repository: store,
 			Cache:      cache,
 			Clock:      clock,
+		},
+		Analytics: application.AnalyticsDeps{
+			Repository:    store,
+			Cache:         cache,
+			Clock:         clock,
+			BackfillState: backfillState,
 		},
 		Auth: application.AuthDeps{
 			Repository: store,

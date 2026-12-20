@@ -3,12 +3,12 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GetTopTracksHandler(store db.TrackStore) func(w http.ResponseWriter, r *http.Request) {
+func GetTopTracksHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -18,7 +18,7 @@ func GetTopTracksHandler(store db.TrackStore) func(w http.ResponseWriter, r *htt
 		opts := OptsFromRequest(r)
 		l.Debug().Msgf("GetTopTracksHandler: Retrieving top tracks with options: %+v", opts)
 
-		tracks, err := store.GetTopTracksPaginated(ctx, opts)
+		tracks, err := svc.GetTopTracks(ctx, opts)
 		if err != nil {
 			l.Err(err).Msg("GetTopTracksHandler: Failed to retrieve top tracks")
 			utils.WriteError(w, "failed to get tracks", http.StatusBadRequest)

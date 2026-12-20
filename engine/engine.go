@@ -235,7 +235,7 @@ func Run(
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, imageCache, cache, app)
+	bindRoutes(mux, &ready, store, imageCache, app)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),

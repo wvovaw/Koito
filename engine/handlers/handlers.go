@@ -2,6 +2,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +16,107 @@ import (
 
 const defaultLimitSize = 100
 const maximumLimit = 500
+
+func noTimeframeParams(r *http.Request) bool {
+	q := r.URL.Query()
+	return q.Get("period") == "" && q.Get("year") == "" && q.Get("month") == "" &&
+		q.Get("week") == "" && q.Get("from") == "" && q.Get("to") == ""
+}
+
+func timeframeDefaultAllTime(r *http.Request) db.Timeframe {
+	tf := TimeframeFromRequest(r)
+	if noTimeframeParams(r) {
+		tf.Period = db.PeriodAllTime
+	}
+	return tf
+}
+
+func optsDefaultAllTime(r *http.Request) db.GetItemsOpts {
+	opts := OptsFromRequest(r)
+	if noTimeframeParams(r) {
+		opts.Timeframe.Period = db.PeriodAllTime
+	}
+	return opts
+}
+
+func listenActivityOptsFromRequest(r *http.Request) (db.ListenActivityOpts, error) {
+	l := logger.FromContext(r.Context())
+
+	rangeStr := r.URL.Query().Get("range")
+	_range, err := strconv.Atoi(rangeStr)
+	if err != nil && rangeStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid range parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid range parameter")
+	}
+
+	monthStr := r.URL.Query().Get("month")
+	month, err := strconv.Atoi(monthStr)
+	if err != nil && monthStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid month parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid month parameter")
+	}
+
+	yearStr := r.URL.Query().Get("year")
+	year, err := strconv.Atoi(yearStr)
+	if err != nil && yearStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid year parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid year parameter")
+	}
+
+	artistIdStr := r.URL.Query().Get("artist_id")
+	artistId, err := strconv.Atoi(artistIdStr)
+	if err != nil && artistIdStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid artist ID parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid artist ID parameter")
+	}
+
+	albumIdStr := r.URL.Query().Get("album_id")
+	albumId, err := strconv.Atoi(albumIdStr)
+	if err != nil && albumIdStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid album ID parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid album ID parameter")
+	}
+
+	trackIdStr := r.URL.Query().Get("track_id")
+	trackId, err := strconv.Atoi(trackIdStr)
+	if err != nil && trackIdStr != "" {
+		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid track ID parameter")
+		return db.ListenActivityOpts{}, errors.New("invalid track ID parameter")
+	}
+
+	var step db.StepInterval
+	switch strings.ToLower(r.URL.Query().Get("step")) {
+	case "day":
+		step = db.StepDay
+	case "week":
+		step = db.StepWeek
+	case "month":
+		step = db.StepMonth
+	case "year":
+		step = db.StepYear
+	default:
+		l.Debug().Msgf("GetListenActivityHandler: Using default value '%s' for step", db.StepDefault)
+		step = db.StepDay
+	}
+
+	opts := db.ListenActivityOpts{
+		Step:     step,
+		Range:    _range,
+		Month:    month,
+		Year:     year,
+		Timezone: parseTZ(r),
+		AlbumID:  int32(albumId),
+		ArtistID: int32(artistId),
+		TrackID:  int32(trackId),
+	}
+
+	if strings.ToLower(opts.Timezone.String()) == "local" {
+		opts.Timezone, _ = time.LoadLocation("UTC")
+		l.Warn().Msg("GetListenActivityHandler: Timezone is unset, using UTC")
+	}
+
+	return opts, nil
+}
 
 func OptsFromRequest(r *http.Request) db.GetItemsOpts {
 	l := logger.FromContext(r.Context())

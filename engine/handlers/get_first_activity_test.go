@@ -12,12 +12,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db/sqlite"
 )
 
 type firstActivityTestStore struct {
-	db.ListenStore
+	ports.StatsRepository
 	unix int64
 	err  error
 }
@@ -35,7 +35,7 @@ func TestFirstActivityHandler(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/first-activity", nil)
 
-		handlers.FirstActivityHandler(firstActivityTestStore{unix: want.Unix()}).ServeHTTP(rec, req)
+		handlers.FirstActivityHandler(newTestAnalyticsService(firstActivityTestStore{unix: want.Unix()}, nil, nil)).ServeHTTP(rec, req)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
@@ -51,7 +51,7 @@ func TestFirstActivityHandler(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/first-activity", nil)
 
-		handlers.FirstActivityHandler(firstActivityTestStore{err: errors.New("db down")}).ServeHTTP(rec, req)
+		handlers.FirstActivityHandler(newTestAnalyticsService(firstActivityTestStore{err: errors.New("db down")}, nil, nil)).ServeHTTP(rec, req)
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
@@ -70,7 +70,7 @@ func TestFirstActivityHandler(t *testing.T) {
 
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/first-activity", nil)
-		handlers.FirstActivityHandler(store).ServeHTTP(rec, req)
+		handlers.FirstActivityHandler(newTestAnalyticsService(store, nil, nil)).ServeHTTP(rec, req)
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))

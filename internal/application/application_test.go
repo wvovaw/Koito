@@ -31,6 +31,7 @@ func (f *fakeTxManager) WithinTx(ctx context.Context, fn func(context.Context) e
 
 type stubCatalogRepo struct{ ports.CatalogRepository }
 type stubStatsRepo struct{ ports.StatsRepository }
+type stubAnalyticsRepo struct{ ports.StatsRepository }
 type stubAuthRepo struct{ ports.AuthRepository }
 type stubImageRepo struct{ ports.ImageRepository }
 type stubImportExportRepo struct{ ports.ImportExportRepository }
@@ -100,6 +101,29 @@ func TestNewStatsServiceStoresDeps(t *testing.T) {
 	assert.Equal(t, repo, svc.Repository)
 	assert.Equal(t, cache, svc.Cache)
 	assert.Equal(t, clock, svc.Clock)
+}
+
+func TestNewAnalyticsServiceStoresDeps(t *testing.T) {
+	repo := &stubAnalyticsRepo{}
+	cache := &stubCache{}
+	clock := fakeClock{now: time.Unix(567, 0).UTC()}
+	state := application.NewArtistCountryBackfillState()
+
+	svc := application.NewAnalyticsService(application.AnalyticsDeps{
+		Repository:    repo,
+		Cache:         cache,
+		Clock:         clock,
+		BackfillState: state,
+	})
+
+	require.NotNil(t, svc)
+	assert.Equal(t, repo, svc.Repository)
+	assert.Equal(t, cache, svc.Cache)
+	assert.Equal(t, clock, svc.Clock)
+	assert.Same(t, state, svc.BackfillState)
+
+	withDefaultState := application.NewAnalyticsService(application.AnalyticsDeps{Repository: repo})
+	assert.NotNil(t, withDefaultState.BackfillState)
 }
 
 func TestNewAuthServiceStoresDeps(t *testing.T) {
@@ -176,6 +200,7 @@ func TestNewAppWiresServices(t *testing.T) {
 	tx := &fakeTxManager{}
 	catalogRepo := &stubCatalogRepo{}
 	statsRepo := &stubStatsRepo{}
+	analyticsRepo := &stubAnalyticsRepo{}
 	authRepo := &stubAuthRepo{}
 	imageRepo := &stubImageRepo{}
 	importExportRepo := &stubImportExportRepo{}
@@ -196,6 +221,11 @@ func TestNewAppWiresServices(t *testing.T) {
 		},
 		Stats: application.StatsDeps{
 			Repository: statsRepo,
+			Cache:      cache,
+			Clock:      clock,
+		},
+		Analytics: application.AnalyticsDeps{
+			Repository: analyticsRepo,
 			Cache:      cache,
 			Clock:      clock,
 		},
@@ -225,11 +255,13 @@ func TestNewAppWiresServices(t *testing.T) {
 	require.NotNil(t, app)
 	require.NotNil(t, app.Catalog)
 	require.NotNil(t, app.Stats)
+	require.NotNil(t, app.Analytics)
 	require.NotNil(t, app.Auth)
 	require.NotNil(t, app.Images)
 	require.NotNil(t, app.ImportExport)
 	assert.Equal(t, catalogRepo, app.Catalog.Repository)
 	assert.Equal(t, statsRepo, app.Stats.Repository)
+	assert.Equal(t, analyticsRepo, app.Analytics.Repository)
 	assert.Equal(t, authRepo, app.Auth.Repository)
 	assert.Equal(t, imageRepo, app.Images.Repository)
 	assert.Equal(t, importExportRepo, app.ImportExport.Repository)
@@ -238,4 +270,6 @@ func TestNewAppWiresServices(t *testing.T) {
 	assert.Equal(t, imageCache, app.Catalog.ImageCache)
 	assert.Equal(t, cache, app.Stats.Cache)
 	assert.Equal(t, clock, app.Stats.Clock)
+	assert.Equal(t, cache, app.Analytics.Cache)
+	assert.Equal(t, clock, app.Analytics.Clock)
 }

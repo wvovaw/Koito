@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func GetTrackHandler(store db.TrackStore) func(w http.ResponseWriter, r *http.Request) {
+func GetTrackHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -25,7 +25,7 @@ func GetTrackHandler(store db.TrackStore) func(w http.ResponseWriter, r *http.Re
 
 		l.Debug().Msgf("GetTrackHandler: Retrieving track with ID %d", id)
 
-		track, err := store.GetTrack(ctx, db.GetTrackOpts{ID: id})
+		track, err := svc.GetTrack(ctx, id)
 		if err != nil {
 			l.Err(err).Msgf("GetTrackHandler: Failed to retrieve track with ID %d", id)
 			utils.WriteError(w, "track with specified id could not be found", http.StatusNotFound)
@@ -38,7 +38,7 @@ func GetTrackHandler(store db.TrackStore) func(w http.ResponseWriter, r *http.Re
 }
 
 // GetTrackAliasesHandler retrieves all aliases for a given track.
-func GetTrackAliasesHandler(store db.TrackStore) http.HandlerFunc {
+func GetTrackAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -50,7 +50,7 @@ func GetTrackAliasesHandler(store db.TrackStore) http.HandlerFunc {
 			return
 		}
 
-		aliases, err := store.GetAllTrackAliases(ctx, trackID)
+		aliases, err := svc.GetTrackAliases(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("GetTrackAliasesHandler: Failed to get track aliases")
 			utils.WriteError(w, "failed to retrieve aliases", http.StatusInternalServerError)
@@ -62,7 +62,7 @@ func GetTrackAliasesHandler(store db.TrackStore) http.HandlerFunc {
 }
 
 // GetArtistsForTrackHandler retrieves all artists for a given track.
-func GetArtistsForTrackHandler(store db.ArtistStore) http.HandlerFunc {
+func GetArtistsForTrackHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -74,7 +74,7 @@ func GetArtistsForTrackHandler(store db.ArtistStore) http.HandlerFunc {
 			return
 		}
 
-		artists, err := store.GetArtistsForTrack(ctx, trackID)
+		artists, err := svc.GetArtistsForTrack(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("GetArtistsForTrackHandler: Failed to retrieve artists")
 			utils.WriteError(w, "failed to retrieve artists", http.StatusInternalServerError)
@@ -86,7 +86,7 @@ func GetArtistsForTrackHandler(store db.ArtistStore) http.HandlerFunc {
 }
 
 // GetTrackInterestHandler retrieves interest data for a given track.
-func GetTrackInterestHandler(store db.ListenStore) http.HandlerFunc {
+func GetTrackInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
@@ -105,10 +105,7 @@ func GetTrackInterestHandler(store db.ListenStore) http.HandlerFunc {
 			return
 		}
 
-		interest, err := store.GetInterest(ctx, db.GetInterestOpts{
-			TrackID: trackID,
-			Buckets: buckets,
-		})
+		interest, err := svc.GetTrackInterest(ctx, trackID, buckets)
 		if err != nil {
 			l.Err(err).Msg("GetTrackInterestHandler: Failed to query interest")
 			utils.WriteError(w, "failed to retrieve interest: "+err.Error(), http.StatusInternalServerError)

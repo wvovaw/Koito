@@ -13,9 +13,6 @@ import (
 // ErrNotFound mirrors the repository not-found sentinel for transport callers.
 var ErrNotFound = db.ErrNotFound
 
-// StatsCacheKeyPrefix identifies every key StatsHandler writes to the cache.
-const StatsCacheKeyPrefix = "stats_"
-
 type CatalogDeps struct {
 	Repository    ports.CatalogRepository
 	MusicBrainz   ports.MusicBrainzCaller
@@ -56,9 +53,7 @@ func NewCatalogService(deps CatalogDeps) *CatalogService {
 }
 
 func (s *CatalogService) invalidateStats() {
-	if s.Cache != nil {
-		s.Cache.DeletePrefix(StatsCacheKeyPrefix)
-	}
+	invalidateStatsCache(s.Cache)
 }
 
 func (s *CatalogService) getArtistImage(ctx context.Context, opts ports.ArtistImageOpts) (string, error) {

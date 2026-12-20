@@ -1,11 +1,11 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
-	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -15,29 +15,26 @@ type NowPlayingResponse struct {
 	Track            *models.Track `json:"track,omitempty"`
 }
 
-func NowPlayingHandler(store db.TrackStore, cache *memkv.InMemoryStore) http.HandlerFunc {
+func NowPlayingHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("NowPlayingHandler: Got request")
 
-		// Hardcoded user id as 1. Not great but it works until (if) multi-user is supported.
-		trackIdI, ok := cache.Get("1")
-		if !ok {
-			utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: false})
-			return
-		}
-		trackId, ok := trackIdI.(int32)
-		if !ok {
-			l.Debug().Msg("NowPlayingHandler: Failed type assertion for trackIdI")
-			utils.WriteError(w, "internal server error", http.StatusInternalServerError)
-			return
-		}
-		track, err := store.GetTrack(ctx, db.GetTrackOpts{ID: trackId})
+		track, err := svc.NowPlaying(ctx)
 		if err != nil {
+			if errors.Is(err, application.ErrInvalidNowPlayingCache) {
+				l.Debug().Msg("NowPlayingHandler: Failed type assertion for trackIdI")
+				utils.WriteError(w, "internal server error", http.StatusInternalServerError)
+				return
+			}
 			l.Error().Err(err).Msg("NowPlayingHandler: Failed to get track from database")
 			utils.WriteError(w, "failed to fetch currently playing track from database", http.StatusInternalServerError)
+			return
+		}
+		if track == nil {
+			utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: false})
 			return
 		}
 		utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: true, Track: track})

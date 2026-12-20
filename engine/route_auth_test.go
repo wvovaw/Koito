@@ -36,7 +36,7 @@ func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
 	app := buildApplication(store, mbzc, imageProvider, imageCache, cache)
 	ready := &atomic.Bool{}
 	r := chi.NewRouter()
-	bindRoutes(r, ready, store, imageCache, cache, app)
+	bindRoutes(r, ready, store, imageCache, app)
 	return r, ready, store
 }
 
