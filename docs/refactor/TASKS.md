@@ -33,7 +33,7 @@
 - [x] **T01** · `M0` · BE · только тесты — `internal/db/sqlite/user_test.go`: валидация username/пароля,
   SaveUser/GetUserByUsername/GetAdminUser/UpdateUser, сессии, базовые API-ключи (свои ключи).
   depends: —; acceptance: пакет зелёный, тесты детерминированы/изолированы.
-- [ ] **T02** · `M0` · BE · только тесты — `engine/handlers/apikeys_test.go`: свои ключи
+- [x] **T02** · `M0` · BE · только тесты — `engine/handlers/apikeys_test.go`: свои ключи
   generate/get/update/delete, 400/401/201/204/500, пустой/битый payload, ошибки store.
   depends: —; ∥ T01; acceptance: тесты через `httptest`/in-memory SQLite.
 - [ ] **T03** · `M0` · BE · только тесты — `engine/middleware/authenticate_test.go`: cookie/API key/
