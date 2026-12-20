@@ -4,24 +4,17 @@ import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import TopItemList from "~/components/TopItemList";
 
 import ChartLayout from "./ChartLayout";
+import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const page = url.searchParams.get("page") || "0";
-  url.searchParams.set("page", page);
-
-  const res = await fetch(`/apis/web/v1/top/albums?${url.searchParams.toString()}`);
-  if (!res.ok) {
-    throw new Response("Failed to load top albums", { status: 500 });
-  }
-
-  const top_albums: PaginatedResponse<Album> = await res.json();
-  return { top_albums };
+  return loadChartPage<Ranked<Album>>(request, "/apis/web/v1/top/albums", "Failed to load top albums");
 }
 
+export const shouldRevalidate = shouldRevalidateChartSearch;
+
 export default function AlbumChart() {
-  const { top_albums: initialData } = useLoaderData<{
-    top_albums: PaginatedResponse<Ranked<Album>>;
+  const { data: initialData } = useLoaderData<{
+    data: PaginatedResponse<Ranked<Album>>;
   }>();
 
   return (

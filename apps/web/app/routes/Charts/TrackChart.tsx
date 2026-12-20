@@ -4,24 +4,17 @@ import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 import TopItemList from "~/components/TopItemList";
 
 import ChartLayout from "./ChartLayout";
+import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const page = url.searchParams.get("page") || "0";
-  url.searchParams.set("page", page);
-
-  const res = await fetch(`/apis/web/v1/top/tracks?${url.searchParams.toString()}`);
-  if (!res.ok) {
-    throw new Response("Failed to load top tracks", { status: 500 });
-  }
-
-  const top_tracks: PaginatedResponse<Track> = await res.json();
-  return { top_tracks };
+  return loadChartPage<Ranked<Track>>(request, "/apis/web/v1/top/tracks", "Failed to load top tracks");
 }
 
+export const shouldRevalidate = shouldRevalidateChartSearch;
+
 export default function TrackChart() {
-  const { top_tracks: initialData } = useLoaderData<{
-    top_tracks: PaginatedResponse<Ranked<Track>>;
+  const { data: initialData } = useLoaderData<{
+    data: PaginatedResponse<Ranked<Track>>;
   }>();
 
   return (

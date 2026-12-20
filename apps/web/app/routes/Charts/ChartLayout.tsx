@@ -1,9 +1,34 @@
-import { type PaginatedResponse } from "api/api";
-import { useEffect, useState } from "react";
+import { type ImageList, type PaginatedResponse } from "api/api";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher, useLocation, useNavigate } from "react-router";
 
 import PeriodControls from "~/components/PeriodControls";
 import { averageColor, toRgba } from "~/utils/color";
+
+import { normalizePage } from "./chartLoader";
+
+function isImageList(value: unknown): value is ImageList {
+  return typeof value === "object" && value !== null && "small" in value && typeof value.small === "string";
+}
+
+function getFirstItemImage<T>(data: PaginatedResponse<T>): ImageList | undefined {
+  const first: unknown = data.items[0];
+  if (!first || typeof first !== "object") return undefined;
+
+  if ("item" in first) {
+    const item = first.item;
+    if (item && typeof item === "object" && "image" in item && isImageList(item.image)) {
+      return item.image;
+    }
+  }
+  if ("track" in first) {
+    const track = first.track;
+    if (track && typeof track === "object" && "image" in track && isImageList(track.image)) {
+      return track.image;
+    }
+  }
+  return undefined;
+}
 
 interface ChartLayoutProps<T> {
   title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
@@ -20,21 +45,21 @@ interface ChartLayoutProps<T> {
 export default function ChartLayout<T>({ title, initialData, endpoint, render }: ChartLayoutProps<T>) {
   const pgTitle = `${title} - Koito`;
 
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ data: PaginatedResponse<T> }>();
   const location = useLocation();
   const navigate = useNavigate();
 
   const currentParams = new URLSearchParams(location.search);
-  const currentPage = parseInt(currentParams.get("page") || "1", 10);
+  const currentPage = normalizePage(currentParams.get("page"));
 
-  const data: PaginatedResponse<T> = fetcher.data?.[endpoint] ? fetcher.data[endpoint] : initialData;
+  const data: PaginatedResponse<T> = fetcher.data?.data ?? initialData;
 
   const [bgColor, setBgColor] = useState<string>("(--color-bg)");
 
   useEffect(() => {
     if ((data?.items?.length ?? 0) === 0) return;
 
-    const img = (data.items[0] as any)?.item?.image;
+    const img = getFirstItemImage(data);
     if (!img) return;
 
     averageColor(img.small)
@@ -44,16 +69,17 @@ export default function ChartLayout<T>({ title, initialData, endpoint, render }:
       .catch(() => {});
   }, [data]);
 
+  const previousSearch = useRef(location.search);
   useEffect(() => {
-    fetcher.load(`/${endpoint}?${currentParams.toString()}`);
-  }, [location.search]);
+    if (previousSearch.current === location.search) return;
+    previousSearch.current = location.search;
+    fetcher.load(`/${endpoint}${location.search}`);
+  }, [endpoint, fetcher, location.search]);
 
   const setPage = (nextPage: number) => {
     const nextParams = new URLSearchParams(location.search);
     nextParams.set("page", String(nextPage));
-    const url = `/${endpoint}?${nextParams.toString()}`;
-    fetcher.load(url);
-    navigate(url, { replace: false });
+    navigate(`/${endpoint}?${nextParams.toString()}`);
   };
 
   const handleNextPage = () => setPage(currentPage + 1);

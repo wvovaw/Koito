@@ -6,24 +6,17 @@ import ListensTable from "~/components/ListensTable";
 import TrackMergeModal from "~/components/modals/TrackMergeModal";
 
 import ChartLayout from "./ChartLayout";
+import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
 
 export async function clientLoader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const page = url.searchParams.get("page") || "0";
-  url.searchParams.set("page", page);
-
-  const res = await fetch(`/apis/web/v1/listens?${url.searchParams.toString()}`);
-  if (!res.ok) {
-    throw new Response("Failed to load top tracks", { status: 500 });
-  }
-
-  const listens: PaginatedResponse<Listen> = await res.json();
-  return { listens };
+  return loadChartPage<Listen>(request, "/apis/web/v1/listens", "Failed to load listens");
 }
 
+export const shouldRevalidate = shouldRevalidateChartSearch;
+
 export default function Listens() {
-  const { listens: initialData } = useLoaderData<{
-    listens: PaginatedResponse<Listen>;
+  const { data: initialData } = useLoaderData<{
+    data: PaginatedResponse<Listen>;
   }>();
 
   // Track deleted ids instead of replacing the page payload, so pagination

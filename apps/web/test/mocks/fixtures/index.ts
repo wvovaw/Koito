@@ -145,7 +145,7 @@ export const topArtistsFixture: PaginatedResponse<Ranked<Artist>> = {
   ],
   total_record_count: 2,
   has_next_page: false,
-  current_page: 0,
+  current_page: 1,
   items_per_page: 5,
 };
 
@@ -156,7 +156,7 @@ export const topAlbumsFixture: PaginatedResponse<Ranked<Album>> = {
   ],
   total_record_count: 2,
   has_next_page: false,
-  current_page: 0,
+  current_page: 1,
   items_per_page: 5,
 };
 
@@ -167,7 +167,7 @@ export const topTracksFixture: PaginatedResponse<Ranked<Track>> = {
   ],
   total_record_count: 2,
   has_next_page: false,
-  current_page: 0,
+  current_page: 1,
   items_per_page: 10,
 };
 
@@ -196,7 +196,7 @@ export const listensFixture: PaginatedResponse<Listen> = {
   ],
   total_record_count: 2,
   has_next_page: true,
-  current_page: 0,
+  current_page: 1,
   items_per_page: 28,
 };
 

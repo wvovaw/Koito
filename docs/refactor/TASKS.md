@@ -118,7 +118,7 @@
   изоляция `color.js.average` в util/хук; тесты через мок обёртки. depends: —.
 - [x] **T29** · `M1` · FE — доступные имена: `aria-label` иконочным кнопкам, исправить
   `htmlFor`/`id` в `LoginForm`; проверить основные интерактивные элементы. depends: —.
-- [ ] **T30** · `M1` · FE — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать
+- [x] **T30** · `M1` · FE — `ChartLayout`/`AlbumChart`/`ArtistChart`/`TrackChart`/`Listens`: убрать
   двойной `fetcher.load`/неверный ключ, выровнять `page`, убрать `as any`; тест. depends: T06/T07.
 - [ ] **T31** · `M1` · FE — `PeriodControls`: исправить `yearLowerLimit`, чистые функции дат без
   мутации `Date`, убрать impure-вызовы в рендере; unit-тесты. depends: T06.

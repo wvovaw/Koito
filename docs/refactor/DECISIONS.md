@@ -466,3 +466,21 @@
   (портал, Close вызывает onClose, закрытое состояние), `AsyncButton.test.tsx` (ariaLabel/type).
   Vitest: 9 файлов / 35 тестов; `make check` зелёный.
 - Вне scope: кликабельные `div`/ячейки (ThemeOption/ActivityGrid) не переводились в кнопки.
+
+### T30 — chart loaders, единый контракт и пагинация
+
+- Новый `routes/Charts/chartLoader.ts`: `normalizePage` (отсутствие/0/невалидное/отрицательное → 1),
+  `loadChartPage` (URL с `page`, `apiFetch`, ошибка → `Response 500`), `shouldRevalidateChartSearch`
+  (при смене только search на том же pathname route-loader не ревалидируется, чтобы не было
+  дубля запроса).
+- Все 4 loader’а (`AlbumChart`, `ArtistChart`, `TrackChart`, `Listens`) возвращают единый
+  `{ data: PaginatedResponse<T> }`; типы исправлены (`Artist` у ArtistChart). `ChartLayout`
+  типизирует `useFetcher<{ data: ... }>()` и читает `fetcher.data?.data ?? initialData`.
+- `setPage` только вызывает `navigate`; effect на `location.search` делает единственный
+  `fetcher.load` при реальном изменении search (на маунте не грузит повторно); Prev/Next и
+  `page` считаются через `normalizePage`. `as any` заменён на `getFirstItemImage<T>` с
+  type-guards (Ranked `item.image` и Listen `track.image`); градиент работает и для listens.
+- `Charts.test.tsx`: табличный тест loader’ов (page 1/2/0/invalid, `{data}`, ошибка 500),
+  интеграционный тест с `createRoutesStub` + MSW: ровно один запрос на маунт/Next, данные page 2,
+  состояние Prev/Next, смена периода → один запрос с `period=week&page=1`. Фикстуры
+  `current_page` исправлены с 0 на 1; Vitest 10 файлов / 41 тест; build и `make check` зелёные.
