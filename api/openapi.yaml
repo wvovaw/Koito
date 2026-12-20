@@ -488,6 +488,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteArtist
+      tags:
+        - artists
+      summary: Delete an artist
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Target (T65/T73): a missing artist returns 404; currently deleting a
+        nonexistent ID still returns 204 because `RowsAffected` is not checked.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Artist deleted.
+        "400":
+          description: Invalid artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateArtist
+      tags:
+        - artists
+      summary: Update an artist
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Updates the artist's MusicBrainz ID (`mbid` must be a UUID string).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateArtistRequest'
+      responses:
+        "204":
+          description: Artist updated.
+        "400":
+          description: Invalid artist ID, invalid JSON body, no updatable fields, or invalid MusicBrainz ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/artist/{id}/aliases:
     get:
       operationId: getArtistAliases
@@ -532,6 +621,98 @@ paths:
                 $ref: '#/components/schemas/Error'
         "401":
           description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createArtistAlias
+      tags:
+        - artists
+      summary: Create an artist alias
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Creates a manual alias and returns 201 with an empty body.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "201":
+          description: Alias created (empty body).
+        "400":
+          description: Invalid artist ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteArtistAlias
+      tags:
+        - artists
+      summary: Delete an artist alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Alias deleted.
+        "400":
+          description: Invalid artist ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
           content:
             application/json:
               schema:
@@ -602,6 +783,167 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/merge:
+    post:
+      operationId: mergeArtists
+      tags:
+        - artists
+      summary: Merge artists
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Merges artist `merge_from_id` into the path artist `id`; `replace_image`
+        controls whether the source image replaces the target image.
+        Target (T19): generic 500 without raw store error text; currently the
+        response includes `err.Error()`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Target artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeArtistRequest'
+      responses:
+        "204":
+          description: Artists merged.
+        "400":
+          description: Invalid artist ID, invalid JSON body, or missing/invalid `merge_from_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text until T19.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/image:
+    patch:
+      operationId: replaceArtistImage
+      tags:
+        - artists
+      summary: Replace an artist image
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Accepts `multipart/form-data` with either `image_url` (a URL validated by a
+        HEAD request that must return 200 with `Content-Type: image/*`) or an uploaded
+        `image` file whose content is sniffed and must be `image/*`. A missing or
+        invalid image returns 400. There is no request body size limit on this
+        endpoint in current code (the 5 MiB limit applies only to `GET /image/...`).
+        Target (T73): a missing artist returns 404 and update/delete failures return
+        500; currently a missing artist returns 400.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUploadRequest'
+      responses:
+        "200":
+          description: Image replaced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResponse'
+        "400":
+          description: Invalid artist ID, invalid image URL, non-image upload, missing file, or artist not found (current behavior).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Artist not found (target T73; currently returned as 400).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Failed to update the artist image or delete the old image file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/aliases/primary:
+    patch:
+      operationId: setPrimaryArtistAlias
+      tags:
+        - artists
+      summary: Set an artist's primary alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Primary alias updated.
+        "400":
+          description: Invalid artist ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (for example alias not found in the store).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/album/{id}:
     get:
       operationId: getAlbum
@@ -657,6 +999,95 @@ paths:
                 $ref: '#/components/schemas/Error'
         "500":
           description: Internal server error (target for non-not-found store failures; T73).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteAlbum
+      tags:
+        - albums
+      summary: Delete an album
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Target (T65/T73): a missing album returns 404; currently deleting a
+        nonexistent ID still returns 204 because `RowsAffected` is not checked.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Album deleted.
+        "400":
+          description: Invalid album ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateAlbum
+      tags:
+        - albums
+      summary: Update an album
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        At least one of `mbid` (UUID string) or `is_various_artists` must be provided.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAlbumRequest'
+      responses:
+        "204":
+          description: Album updated.
+        "400":
+          description: Invalid album ID, invalid JSON body, no updatable fields, or invalid MusicBrainz ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
           content:
             application/json:
               schema:
@@ -771,6 +1202,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAlbumAlias
+      tags:
+        - albums
+      summary: Create an album alias
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Creates a manual alias and returns 201 with an empty body.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "201":
+          description: Alias created (empty body).
+        "400":
+          description: Invalid album ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteAlbumAlias
+      tags:
+        - albums
+      summary: Delete an album alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Alias deleted.
+        "400":
+          description: Invalid album ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/album/{id}/interest:
     get:
       operationId: getAlbumInterest
@@ -827,6 +1350,222 @@ paths:
                 $ref: '#/components/schemas/Error'
         "500":
           description: 'Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/merge:
+    post:
+      operationId: mergeAlbums
+      tags:
+        - albums
+      summary: Merge albums
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Merges album `merge_from_id` into the path album `id`; `replace_image`
+        controls whether the source image replaces the target image.
+        Target (T19): generic 500 without raw store error text; currently the
+        response includes `err.Error()`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Target album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeAlbumRequest'
+      responses:
+        "204":
+          description: Albums merged.
+        "400":
+          description: Invalid album ID, invalid JSON body, or missing/invalid `merge_from_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text until T19.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/image:
+    patch:
+      operationId: replaceAlbumImage
+      tags:
+        - albums
+      summary: Replace an album image
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Accepts `multipart/form-data` with either `image_url` (a URL validated by a
+        HEAD request that must return 200 with `Content-Type: image/*`) or an uploaded
+        `image` file whose content is sniffed and must be `image/*`. A missing or
+        invalid image returns 400. There is no request body size limit on this
+        endpoint in current code (the 5 MiB limit applies only to `GET /image/...`).
+        Target (T73): a missing album returns 404 and update/delete failures return
+        500; currently a missing album returns 400.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImageUploadRequest'
+      responses:
+        "200":
+          description: Image replaced.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploadResponse'
+        "400":
+          description: Invalid album ID, invalid image URL, non-image upload, missing file, or album not found (current behavior).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Album not found (target T73; currently returned as 400).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Failed to update the album image or delete the old image file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/aliases/primary:
+    patch:
+      operationId: setPrimaryAlbumAlias
+      tags:
+        - albums
+      summary: Set an album's primary alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Primary alias updated.
+        "400":
+          description: Invalid album ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (for example alias not found in the store).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/artists/{artist_id}:
+    patch:
+      operationId: setPrimaryAlbumArtist
+      tags:
+        - albums
+        - artists
+      summary: Set whether an artist is primary for an album
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: artist_id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPrimaryArtistRequest'
+      responses:
+        "204":
+          description: Primary artist flag updated.
+        "400":
+          description: Invalid album/artist ID, invalid JSON body, or missing `is_primary`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
           content:
             application/json:
               schema:
@@ -891,6 +1630,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteTrack
+      tags:
+        - tracks
+      summary: Delete a track
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Target (T65/T73): a missing track returns 404; currently deleting a
+        nonexistent ID still returns 204 because `RowsAffected` is not checked.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Track deleted.
+        "400":
+          description: Invalid track ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateTrack
+      tags:
+        - tracks
+      summary: Update a track
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Updates the track's MusicBrainz ID (`mbid` must be a UUID string).
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTrackRequest'
+      responses:
+        "204":
+          description: Track updated.
+        "400":
+          description: Invalid track ID, invalid JSON body, no updatable fields, or invalid MusicBrainz ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/track/{id}/artists:
     get:
       operationId: getTrackArtists
@@ -947,6 +1775,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    post:
+      operationId: addTrackArtists
+      tags:
+        - tracks
+        - artists
+      summary: Add artists to a track
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Adds the given artist IDs to the track. `artist_ids` must be a non-empty
+        array of positive integers.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddTrackArtistsRequest'
+      responses:
+        "204":
+          description: Artists added to the track.
+        "400":
+          description: Invalid track ID, invalid JSON body, or missing/empty `artist_ids`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/track/{id}/aliases:
     get:
       operationId: getTrackAliases
@@ -991,6 +1868,98 @@ paths:
                 $ref: '#/components/schemas/Error'
         "401":
           description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createTrackAlias
+      tags:
+        - tracks
+      summary: Create a track alias
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Creates a manual alias and returns 201 with an empty body.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "201":
+          description: Alias created (empty body).
+        "400":
+          description: Invalid track ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteTrackAlias
+      tags:
+        - tracks
+      summary: Delete a track alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Alias deleted.
+        "400":
+          description: Invalid track ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
           content:
             application/json:
               schema:
@@ -1057,6 +2026,216 @@ paths:
                 $ref: '#/components/schemas/Error'
         "500":
           description: 'Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/merge:
+    post:
+      operationId: mergeTracks
+      tags:
+        - tracks
+      summary: Merge tracks
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Merges track `merge_from_id` into the path track `id`; `create_redirect`
+        optionally creates a track redirect from the source signature.
+        When some listens cannot be moved because the target track already has a
+        listen at the same timestamp, they remain on the source track and the
+        response is 200 with `conflicting_listens` and `message` (an informational
+        response, not 409). Otherwise the response is 204 with an empty body.
+        Target (T19): generic 500 without raw store error text; currently the
+        response includes `err.Error()`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Target track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTrackRequest'
+      responses:
+        "200":
+          description: Merge completed with conflicting listens kept on the source track.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackMergeConflictResponse'
+        "204":
+          description: Tracks merged without conflicts.
+        "400":
+          description: Invalid track ID, invalid JSON body, or missing/invalid `merge_from_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Currently includes raw store error text until T19.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/aliases/primary:
+    patch:
+      operationId: setPrimaryTrackAlias
+      tags:
+        - tracks
+      summary: Set a track's primary alias
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        "204":
+          description: Primary alias updated.
+        "400":
+          description: Invalid track ID, invalid JSON body, or missing/empty alias.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error (for example alias not found in the store).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/track/{id}/artists/{artist_id}:
+    delete:
+      operationId: deleteTrackArtist
+      tags:
+        - tracks
+        - artists
+      summary: Remove an artist from a track
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: artist_id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Artist removed from the track.
+        "400":
+          description: Invalid track or artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: setPrimaryTrackArtist
+      tags:
+        - tracks
+        - artists
+      summary: Set whether an artist is primary for a track
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: artist_id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPrimaryArtistRequest'
+      responses:
+        "204":
+          description: Primary artist flag updated.
+        "400":
+          description: Invalid track/artist ID, invalid JSON body, or missing `is_primary`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
           content:
             application/json:
               schema:
@@ -1419,6 +2598,241 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    post:
+      operationId: submitListen
+      tags:
+        - listens
+      summary: Submit a listen for an existing track
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Saves a listen for `track_id` at `unix` (Unix seconds). `client` defaults to
+        `Koito Web UI`. A timestamp in the future returns 400. Duplicate listens are
+        ignored by the store (`INSERT OR IGNORE`) and still return 201 with an empty
+        body.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitListenRequest'
+      responses:
+        "201":
+          description: Listen saved (empty body).
+        "400":
+          description: Invalid JSON body, missing `track_id`/`unix`, or a timestamp in the future.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteListensDeprecated
+      deprecated: true
+      tags:
+        - listens
+      summary: Delete a listen by track ID and timestamp (deprecated)
+      description: |
+        Deprecated: kept for backwards compatibility with older clients and
+        providers; new clients must use `DELETE /apis/web/v1/listens/{id}`.
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Deletes the listen for the given `track_id` and `unix` timestamp (Unix
+        seconds) for the authenticated user.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: track_id
+          in: query
+          required: true
+          description: Track ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: unix
+          in: query
+          required: true
+          description: Listen timestamp as Unix seconds.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: Listen deleted.
+        "400":
+          description: Missing or invalid `track_id` or `unix`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/listens/{id}:
+    delete:
+      operationId: deleteListen
+      tags:
+        - listens
+      summary: Delete a listen by ID
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Deletes the listen with the given ID owned by the authenticated user
+        (ownership is checked by `user_id`) and invalidates the stats cache.
+        Target (T65/T73): a missing listen returns 404; currently deleting a
+        nonexistent ID still returns 204 because `RowsAffected` is not checked.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Listen ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Listen deleted.
+        "400":
+          description: Invalid listen ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/redirects/{id}:
+    patch:
+      operationId: updateTrackRedirect
+      tags:
+        - redirects
+      summary: Enable or disable a track redirect
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Redirect ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTrackRedirectRequest'
+      responses:
+        "204":
+          description: Redirect updated.
+        "400":
+          description: Invalid redirect ID, invalid JSON body, or missing `enabled`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Redirect not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteTrackRedirect
+      tags:
+        - redirects
+      summary: Delete a track redirect
+      description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Redirect ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        "204":
+          description: Redirect deleted.
+        "400":
+          description: Invalid redirect ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Redirect not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/redirects:
     get:
       operationId: getRedirects
@@ -1745,6 +3159,162 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apis/web/v1/export:
+    get:
+      operationId: exportData
+      tags:
+        - export
+      summary: Export all listens of the authenticated user
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Streams a Koito export (`version: "1"`) as `application/json` with
+        `Content-Disposition: attachment; filename="koito_export.json"`.
+        `listens` is always `[]` when empty; nested `aliases` and `artists` arrays
+        are target `[]` (currently they may be `null` until T73).
+        Target (T19): set export headers only after authentication and preparation,
+        so 401/500 responses are plain `Error` JSON without export headers;
+        currently headers are set before auth and a mid-stream failure can yield a
+        200 response with truncated JSON.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: Koito export document.
+          headers:
+            Content-Disposition:
+              description: '`attachment; filename="koito_export.json"` (target T19: set after auth/preparation; currently set even on 401/500).'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KoitoExport'
+        "401":
+          description: 'Unauthorized. Target (T19): `Error` JSON without export headers.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Internal server error. Target (T19): `Error` JSON without export headers; currently headers may already be set.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/data:
+    delete:
+      operationId: purgeAllData
+      tags:
+        - system
+      summary: Delete all data
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Purges all stored data and invalidates the stats cache.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      responses:
+        "204":
+          description: All data purged (empty body).
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/listenbrainz/1/submit-listens:
+    post:
+      operationId: submitListenBrainzListens
+      tags:
+        - listenbrainz
+      summary: Submit listens in ListenBrainz format
+      description: |
+        ListenBrainz-compatible endpoint. Requires an API key only:
+        `Authorization: Token <key>` (the session cookie is not accepted).
+
+        `listen_type` is `single`, `playing_now` or `import` (defaults to `single`
+        when omitted or unknown). `payload` must contain 1..1000 items; non-`import`
+        requests must contain exactly one item. Each item requires
+        `track_metadata.artist_name` and `track_metadata.track_name`.
+
+        Target (T16/T17): decode, validate and authenticate before relay, do not
+        relay error responses, and set `Content-Type: application/json` before
+        `WriteHeader`. Currently the `Content-Type` header is set after
+        `WriteHeader` (so it is not sent) and the relay may start before
+        decode/auth/validation.
+      security:
+        - apiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LbzSubmitListenRequest'
+      responses:
+        "200":
+          description: Listens accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LbzStatusResponse'
+        "400":
+          description: Invalid JSON body, empty/oversized payload, invalid listen type/payload count, or missing artist/track name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (missing or invalid API key).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: 'Listen submission failed (currently `{"status": "internal server error"}`; headers/status ordering fixed in T17).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LbzStatusResponse'
+  /apis/listenbrainz/1/validate-token:
+    get:
+      operationId: validateListenBrainzToken
+      tags:
+        - listenbrainz
+      summary: Validate a ListenBrainz-compatible API key
+      description: |
+        ListenBrainz-compatible endpoint. Requires an API key only:
+        `Authorization: Token <key>` (the session cookie is not accepted).
+
+        Returns `LbzValidateResponse` with `code: 200`, `valid: true`,
+        `user_name` and `message` for a valid key. Currently the handler's
+        `u == nil` branch writes 401 and then writes a 200 `LbzValidateResponse`
+        (double `WriteHeader`, T18); the auth middleware returns `Error` JSON for
+        an invalid key. Target (T16/T18): a single 401 JSON body (final body to be
+        agreed in T16/T18).
+      security:
+        - apiKeyAuth: []
+      responses:
+        "200":
+          description: API key is valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LbzValidateResponse'
+        "401":
+          description: Unauthorized (missing or invalid API key). Currently middleware returns `Error`; the handler's `u == nil` branch writes `LbzValidateResponse` after a 401 (T18).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/LbzValidateResponse'
 components:
   parameters:
     Limit:
@@ -2718,3 +4288,416 @@ components:
           type: integer
         new_artists:
           type: integer
+    AliasRequest:
+      type: object
+      required:
+        - alias
+      properties:
+        alias:
+          type: string
+          minLength: 1
+    MergeArtistRequest:
+      type: object
+      required:
+        - merge_from_id
+      properties:
+        merge_from_id:
+          type: integer
+          format: int32
+          minimum: 1
+          description: ID of the source artist to merge into the path artist ID.
+        replace_image:
+          type: boolean
+          default: false
+          description: Replace the target artist image with the source image.
+    MergeAlbumRequest:
+      type: object
+      required:
+        - merge_from_id
+      properties:
+        merge_from_id:
+          type: integer
+          format: int32
+          minimum: 1
+          description: ID of the source album to merge into the path album ID.
+        replace_image:
+          type: boolean
+          default: false
+          description: Replace the target album image with the source image.
+    MergeTrackRequest:
+      type: object
+      required:
+        - merge_from_id
+      properties:
+        merge_from_id:
+          type: integer
+          format: int32
+          minimum: 1
+          description: ID of the source track to merge into the path track ID.
+        create_redirect:
+          type: boolean
+          default: false
+          description: Create a track redirect from the source signature.
+    UpdateArtistRequest:
+      type: object
+      required:
+        - mbid
+      properties:
+        mbid:
+          type: string
+          format: uuid
+          description: MusicBrainz artist ID (UUID string).
+    UpdateAlbumRequest:
+      type: object
+      description: At least one of `mbid` or `is_various_artists` must be provided.
+      minProperties: 1
+      properties:
+        mbid:
+          type: string
+          format: uuid
+          description: MusicBrainz release-group/release ID (UUID string).
+        is_various_artists:
+          type: boolean
+    UpdateTrackRequest:
+      type: object
+      required:
+        - mbid
+      properties:
+        mbid:
+          type: string
+          format: uuid
+          description: MusicBrainz recording ID (UUID string).
+    SetPrimaryArtistRequest:
+      type: object
+      required:
+        - is_primary
+      properties:
+        is_primary:
+          type: boolean
+    AddTrackArtistsRequest:
+      type: object
+      required:
+        - artist_ids
+      properties:
+        artist_ids:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+    SubmitListenRequest:
+      type: object
+      required:
+        - track_id
+        - unix
+      properties:
+        track_id:
+          type: integer
+          format: int32
+          minimum: 1
+        unix:
+          type: integer
+          format: int64
+          description: Listen timestamp as Unix seconds; must not be in the future.
+        client:
+          type: string
+          default: Koito Web UI
+          description: Client name; defaults to `Koito Web UI` when empty.
+    UpdateTrackRedirectRequest:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+    ImageUploadRequest:
+      type: object
+      description: |
+        Multipart form with either `image_url` or an uploaded `image` file (at
+        least one must be present; `image_url` takes precedence). `image_url` is
+        validated with a HEAD request returning 200 with `Content-Type: image/*`;
+        the uploaded file content is sniffed with `http.DetectContentType` and
+        must be `image/*`. There is no request body size limit in current code.
+      properties:
+        image_url:
+          type: string
+          description: Remote image URL validated by HEAD (status 200 and `image/*`).
+        image:
+          type: string
+          format: binary
+          description: Uploaded image file; content must sniff as `image/*`.
+    ImageUploadResponse:
+      type: object
+      required:
+        - success
+        - image
+      properties:
+        success:
+          type: boolean
+        image:
+          type: string
+          format: uuid
+          description: UUID of the newly stored image.
+        message:
+          type: string
+          description: Optional message; omitted when empty (`omitempty`).
+    TrackMergeConflictResponse:
+      type: object
+      required:
+        - conflicting_listens
+        - message
+      properties:
+        conflicting_listens:
+          type: integer
+          format: int64
+        message:
+          type: string
+    KoitoExport:
+      type: object
+      required:
+        - version
+        - exported_at
+        - user
+        - listens
+      properties:
+        version:
+          type: string
+          const: "1"
+        exported_at:
+          type: string
+          format: date-time
+          description: Export timestamp in UTC (RFC3339).
+        user:
+          type: string
+          description: Username of the exported user.
+        listens:
+          type: array
+          description: Exported listens; always `[]` when empty.
+          items:
+            $ref: '#/components/schemas/KoitoExportListen'
+    KoitoExportListen:
+      type: object
+      required:
+        - listened_at
+        - client
+        - track
+        - album
+        - artists
+      properties:
+        listened_at:
+          type: string
+          format: date-time
+          description: Listen timestamp in UTC (RFC3339).
+        client:
+          type: string
+        track:
+          $ref: '#/components/schemas/KoitoExportTrack'
+        album:
+          $ref: '#/components/schemas/KoitoExportAlbum'
+        artists:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the listen has no artists (T73).'
+          items:
+            $ref: '#/components/schemas/KoitoExportArtist'
+    KoitoExportTrack:
+      type: object
+      required:
+        - mbid
+        - duration
+        - aliases
+      properties:
+        mbid:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz recording ID; null when unknown.
+        duration:
+          type: integer
+        aliases:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the track has no aliases (T73).'
+          items:
+            $ref: '#/components/schemas/Alias'
+    KoitoExportAlbum:
+      type: object
+      required:
+        - image_url
+        - mbid
+        - aliases
+        - various_artists
+      properties:
+        image_url:
+          type: string
+        mbid:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz release ID; null when unknown.
+        aliases:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the album has no aliases (T73).'
+          items:
+            $ref: '#/components/schemas/Alias'
+        various_artists:
+          type: boolean
+    KoitoExportArtist:
+      type: object
+      required:
+        - image_url
+        - mbid
+        - is_primary
+        - aliases
+      properties:
+        image_url:
+          type: string
+        mbid:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz artist ID; null when unknown.
+        is_primary:
+          type: boolean
+        aliases:
+          type: array
+          description: 'Target: always `[]`; currently `null` when the artist has no aliases (T73).'
+          items:
+            $ref: '#/components/schemas/Alias'
+    LbzSubmitListenRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        listen_type:
+          type: string
+          enum:
+            - single
+            - playing_now
+            - import
+          default: single
+          description: |
+            Listen type. Missing or unknown values default to `single` in current
+            code. Non-`import` requests must contain exactly one payload item.
+        payload:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/LbzSubmitListenPayload'
+    LbzSubmitListenPayload:
+      type: object
+      required:
+        - track_metadata
+      properties:
+        listened_at:
+          type: integer
+          format: int64
+          description: Listen timestamp as Unix seconds; defaults to now when 0.
+        track_metadata:
+          $ref: '#/components/schemas/LbzTrackMeta'
+    LbzTrackMeta:
+      type: object
+      required:
+        - artist_name
+        - track_name
+      properties:
+        artist_name:
+          type: string
+          minLength: 1
+        track_name:
+          type: string
+          minLength: 1
+        release_name:
+          type: string
+        mbid_mapping:
+          $ref: '#/components/schemas/LbzMBIDMapping'
+        additional_info:
+          $ref: '#/components/schemas/LbzAdditionalInfo'
+    LbzMBIDMapping:
+      type: object
+      properties:
+        release_mbid:
+          type: string
+        recording_mbid:
+          type: string
+        artist_mbids:
+          type: array
+          items:
+            type: string
+        artists:
+          type: array
+          items:
+            $ref: '#/components/schemas/LbzArtist'
+    LbzArtist:
+      type: object
+      properties:
+        artist_mbid:
+          type: string
+        artist_credit_name:
+          type: string
+    LbzAdditionalInfo:
+      type: object
+      properties:
+        media_player:
+          type: string
+        submission_client:
+          type: string
+        submission_client_version:
+          type: string
+        release_mbid:
+          type: string
+        release_group_mbid:
+          type: string
+        artist_mbids:
+          type: array
+          items:
+            type: string
+        artist_names:
+          type: array
+          items:
+            type: string
+        recording_mbid:
+          type: string
+        duration_ms:
+          type: integer
+          format: int32
+        duration:
+          type: integer
+          format: int32
+        tags:
+          type: array
+          items:
+            type: string
+        albumartist:
+          type: string
+    LbzStatusResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          examples:
+            - ok
+    LbzValidateResponse:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: integer
+        error:
+          type: string
+          description: Present only on error (`omitempty`).
+        message:
+          type: string
+          description: Present only when set (`omitempty`).
+        valid:
+          type: boolean
+          description: Present only when true (`omitempty`).
+        user_name:
+          type: string
+          description: Authenticated username; omitted when empty (`omitempty`).

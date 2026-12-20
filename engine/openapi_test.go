@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -14,9 +16,63 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// T11 bootstrap (11) + T12 LoginGate reads (24) = 35 operations.
-// T13 must raise this to 68 and assert exact equality with all routes.
-const openAPIOperationCount = 35
+// T11 bootstrap (11) + T12 LoginGate reads (24) + T13 SessionOrAPIKey mutations/user/export (31)
+// + T13 ListenBrainz (2) = 68 operations.
+const openAPIOperationCount = 68
+
+var publicOpenAPIOperations = []string{
+	"GET /image/{image_id}/{filename}",
+	"GET /apis/web/v1/config",
+	"GET /apis/web/v1/health",
+	"POST /apis/web/v1/login",
+	"POST /apis/web/v1/logout",
+}
+
+var listenBrainzOpenAPIOperations = []string{
+	"POST /apis/listenbrainz/1/submit-listens",
+	"GET /apis/listenbrainz/1/validate-token",
+}
+
+// sessionOrAPIKeyOpenAPIOperations is the AuthModeSessionOrAPIKey group in engine/routes.go.
+var sessionOrAPIKeyOpenAPIOperations = []string{
+	"DELETE /apis/web/v1/artist/{id}",
+	"DELETE /apis/web/v1/artist/{id}/aliases",
+	"POST /apis/web/v1/artist/{id}/merge",
+	"POST /apis/web/v1/artist/{id}/aliases",
+	"PATCH /apis/web/v1/artist/{id}",
+	"PATCH /apis/web/v1/artist/{id}/image",
+	"PATCH /apis/web/v1/artist/{id}/aliases/primary",
+	"DELETE /apis/web/v1/album/{id}",
+	"DELETE /apis/web/v1/album/{id}/aliases",
+	"POST /apis/web/v1/album/{id}/merge",
+	"POST /apis/web/v1/album/{id}/aliases",
+	"PATCH /apis/web/v1/album/{id}",
+	"PATCH /apis/web/v1/album/{id}/image",
+	"PATCH /apis/web/v1/album/{id}/aliases/primary",
+	"PATCH /apis/web/v1/album/{id}/artists/{artist_id}",
+	"DELETE /apis/web/v1/track/{id}",
+	"DELETE /apis/web/v1/track/{id}/aliases",
+	"DELETE /apis/web/v1/track/{id}/artists/{artist_id}",
+	"POST /apis/web/v1/track/{id}/merge",
+	"POST /apis/web/v1/track/{id}/aliases",
+	"POST /apis/web/v1/track/{id}/artists",
+	"PATCH /apis/web/v1/track/{id}",
+	"PATCH /apis/web/v1/track/{id}/aliases/primary",
+	"PATCH /apis/web/v1/track/{id}/artists/{artist_id}",
+	"POST /apis/web/v1/listens",
+	"PATCH /apis/web/v1/redirects/{id}",
+	"DELETE /apis/web/v1/redirects/{id}",
+	"DELETE /apis/web/v1/listens/{id}",
+	"DELETE /apis/web/v1/listens",
+	"GET /apis/web/v1/user/apikeys",
+	"POST /apis/web/v1/user/apikeys",
+	"PATCH /apis/web/v1/user/apikeys/{id}",
+	"DELETE /apis/web/v1/user/apikeys/{id}",
+	"GET /apis/web/v1/user",
+	"PATCH /apis/web/v1/user",
+	"GET /apis/web/v1/export",
+	"DELETE /apis/web/v1/data",
+}
 
 // loginGateOpenAPIOperations is the AuthModeLoginGate read group in engine/routes.go.
 var loginGateOpenAPIOperations = []string{
@@ -131,7 +187,7 @@ func assertInternalRefsResolve(t *testing.T, spec map[string]any) {
 	walk(spec, "#")
 }
 
-func resolveJSONPointer(t *testing.T, spec map[string]any, pointer string) {
+func resolveJSONPointer(t *testing.T, spec map[string]any, pointer string) any {
 	t.Helper()
 
 	var current any = spec
@@ -143,6 +199,20 @@ func resolveJSONPointer(t *testing.T, spec map[string]any, pointer string) {
 		require.True(t, ok, "cannot resolve $ref #/%s: missing %q", pointer, part)
 		current = next
 	}
+	return current
+}
+
+func resolveOpenAPIObject(t *testing.T, spec map[string]any, value any) map[string]any {
+	t.Helper()
+
+	obj, ok := value.(map[string]any)
+	require.True(t, ok, "expected an object")
+	if ref, ok := obj["$ref"].(string); ok {
+		resolved, ok := resolveJSONPointer(t, spec, strings.TrimPrefix(ref, "#/")).(map[string]any)
+		require.True(t, ok, "$ref %q must resolve to an object", ref)
+		return resolved
+	}
+	return obj
 }
 
 func TestOpenAPISpecMatchesRoutes(t *testing.T) {
@@ -219,8 +289,7 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 
 			params, _ := op["parameters"].([]any)
 			for _, rawParam := range params {
-				param, ok := rawParam.(map[string]any)
-				require.True(t, ok, "%s parameter must be an object", key)
+				param := resolveOpenAPIObject(t, spec, rawParam)
 				if param["in"] == "path" {
 					assert.Equal(t, true, param["required"], "%s path parameter %v must be required", key, param["name"])
 				}
@@ -267,15 +336,246 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 		}
 	})
 
+	t.Run("public operations", func(t *testing.T) {
+		require.Len(t, publicOpenAPIOperations, 5)
+		for _, key := range publicOpenAPIOperations {
+			op, ok := ops[key]
+			require.True(t, ok, "missing public operation %s", key)
+			security, ok := op["security"].([]any)
+			require.True(t, ok, "%s security must be a list", key)
+			assert.Empty(t, security, "%s must declare security: []", key)
+			_, hasMode := op["x-koito-auth-mode"]
+			assert.False(t, hasMode, "%s must not declare x-koito-auth-mode", key)
+		}
+	})
+
+	t.Run("session or api key operations", func(t *testing.T) {
+		require.Len(t, sessionOrAPIKeyOpenAPIOperations, 37)
+		for _, key := range sessionOrAPIKeyOpenAPIOperations {
+			op, ok := ops[key]
+			require.True(t, ok, "missing SessionOrAPIKey operation %s", key)
+			security, ok := op["security"].([]any)
+			require.True(t, ok, "%s security must be a list", key)
+			require.Len(t, security, 2, "%s must allow exactly cookieAuth and apiKeyAuth", key)
+			assert.True(t, hasSecurityRequirement(security, "cookieAuth"), "%s missing cookieAuth alternative", key)
+			assert.True(t, hasSecurityRequirement(security, "apiKeyAuth"), "%s missing apiKeyAuth alternative", key)
+			assert.False(t, hasEmptySecurityRequirement(security), "%s must not allow anonymous access", key)
+			mode, _ := op["x-koito-auth-mode"].(string)
+			assert.NotEqual(t, "login-gate", mode, "%s must not be marked as LoginGate", key)
+
+			responses, ok := op["responses"].(map[string]any)
+			require.True(t, ok, "%s responses must be an object", key)
+			assert.Contains(t, responses, "401", "%s must document 401", key)
+		}
+	})
+
+	t.Run("listenbrainz operations", func(t *testing.T) {
+		require.Len(t, listenBrainzOpenAPIOperations, 2)
+		for _, key := range listenBrainzOpenAPIOperations {
+			op, ok := ops[key]
+			require.True(t, ok, "missing ListenBrainz operation %s", key)
+			security, ok := op["security"].([]any)
+			require.True(t, ok, "%s security must be a list", key)
+			require.Len(t, security, 1, "%s must require only apiKeyAuth", key)
+			assert.True(t, hasSecurityRequirement(security, "apiKeyAuth"), "%s missing apiKeyAuth", key)
+			assert.False(t, hasSecurityRequirement(security, "cookieAuth"), "%s must not accept cookieAuth", key)
+			assert.False(t, hasEmptySecurityRequirement(security), "%s must not allow anonymous access", key)
+			mode, _ := op["x-koito-auth-mode"].(string)
+			assert.NotEqual(t, "login-gate", mode, "%s must not be marked as LoginGate", key)
+
+			responses, ok := op["responses"].(map[string]any)
+			require.True(t, ok, "%s responses must be an object", key)
+			assert.Contains(t, responses, "401", "%s must document 401", key)
+		}
+	})
+
+	t.Run("auth groups cover all operations", func(t *testing.T) {
+		groups := map[string][]string{
+			"public":            publicOpenAPIOperations,
+			"login-gate":        loginGateOpenAPIOperations,
+			"session-or-apikey": sessionOrAPIKeyOpenAPIOperations,
+			"listenbrainz":      listenBrainzOpenAPIOperations,
+		}
+		seen := map[string]string{}
+		for group, keys := range groups {
+			for _, key := range keys {
+				if prev, ok := seen[key]; ok {
+					t.Errorf("operation %s appears in both %s and %s groups", key, prev, group)
+				}
+				seen[key] = group
+				assert.Contains(t, ops, key, "group %s references missing operation %s", group, key)
+			}
+		}
+		assert.Len(t, seen, openAPIOperationCount)
+	})
+
+	t.Run("deprecated delete listens", func(t *testing.T) {
+		op, ok := ops["DELETE /apis/web/v1/listens"]
+		require.True(t, ok, "missing deprecated DELETE /apis/web/v1/listens")
+		assert.Equal(t, true, op["deprecated"], "DELETE /apis/web/v1/listens must be deprecated")
+
+		byName := map[string]map[string]any{}
+		params, _ := op["parameters"].([]any)
+		for _, rawParam := range params {
+			param := resolveOpenAPIObject(t, spec, rawParam)
+			name, _ := param["name"].(string)
+			byName[name] = param
+		}
+		for _, want := range []struct {
+			name   string
+			format string
+		}{
+			{name: "track_id", format: "int32"},
+			{name: "unix", format: "int64"},
+		} {
+			param, ok := byName[want.name]
+			require.True(t, ok, "DELETE /apis/web/v1/listens missing %s parameter", want.name)
+			assert.Equal(t, "query", param["in"], "%s must be a query parameter", want.name)
+			assert.Equal(t, true, param["required"], "%s must be required", want.name)
+			schema, ok := param["schema"].(map[string]any)
+			require.True(t, ok, "%s schema must be an object", want.name)
+			assert.Equal(t, "integer", schema["type"], "%s must be an integer", want.name)
+			assert.Equal(t, want.format, schema["format"], "%s has wrong format", want.name)
+		}
+	})
+
+	t.Run("multipart image uploads", func(t *testing.T) {
+		for _, key := range []string{
+			"PATCH /apis/web/v1/artist/{id}/image",
+			"PATCH /apis/web/v1/album/{id}/image",
+		} {
+			op, ok := ops[key]
+			require.True(t, ok, "missing operation %s", key)
+			requestBody, ok := op["requestBody"].(map[string]any)
+			require.True(t, ok, "%s requestBody must be an object", key)
+			content, ok := requestBody["content"].(map[string]any)
+			require.True(t, ok, "%s requestBody content must be an object", key)
+			media, ok := content["multipart/form-data"].(map[string]any)
+			require.True(t, ok, "%s must define multipart/form-data content", key)
+			schema := resolveOpenAPIObject(t, spec, media["schema"])
+			props, ok := schema["properties"].(map[string]any)
+			require.True(t, ok, "%s multipart schema must have properties", key)
+			assert.Contains(t, props, "image_url", "%s must document image_url", key)
+			assert.Contains(t, props, "image", "%s must document image", key)
+		}
+	})
+
+	t.Run("export headers", func(t *testing.T) {
+		op, ok := ops["GET /apis/web/v1/export"]
+		require.True(t, ok, "missing GET /apis/web/v1/export")
+		responses, ok := op["responses"].(map[string]any)
+		require.True(t, ok)
+		okResponse, ok := responses["200"].(map[string]any)
+		require.True(t, ok)
+		headers, ok := okResponse["headers"].(map[string]any)
+		require.True(t, ok, "export 200 response must define headers")
+		assert.Contains(t, headers, "Content-Disposition")
+		content, ok := okResponse["content"].(map[string]any)
+		require.True(t, ok)
+		assert.Contains(t, content, "application/json")
+	})
+
+	t.Run("empty 204 and 201 responses", func(t *testing.T) {
+		for key, op := range ops {
+			responses, ok := op["responses"].(map[string]any)
+			require.True(t, ok, "%s responses must be an object", key)
+			if resp, ok := responses["204"].(map[string]any); ok {
+				assert.NotContains(t, resp, "content", "%s 204 response must not define content", key)
+			}
+		}
+		for _, key := range []string{
+			"POST /apis/web/v1/artist/{id}/aliases",
+			"POST /apis/web/v1/album/{id}/aliases",
+			"POST /apis/web/v1/track/{id}/aliases",
+			"POST /apis/web/v1/listens",
+		} {
+			op, ok := ops[key]
+			require.True(t, ok, "missing operation %s", key)
+			responses := op["responses"].(map[string]any)
+			resp, ok := responses["201"].(map[string]any)
+			require.True(t, ok, "%s must document 201", key)
+			assert.NotContains(t, resp, "content", "%s 201 response must not define content", key)
+		}
+	})
+
+	t.Run("path parameters match path template", func(t *testing.T) {
+		paths, ok := spec["paths"].(map[string]any)
+		require.True(t, ok)
+		placeholderRe := regexp.MustCompile(`\{([^}]+)\}`)
+		for path, rawItem := range paths {
+			item, ok := rawItem.(map[string]any)
+			require.True(t, ok, "path %s must be an object", path)
+
+			pathLevel := map[string]map[string]any{}
+			if rawParams, ok := item["parameters"].([]any); ok {
+				for _, rawParam := range rawParams {
+					param := resolveOpenAPIObject(t, spec, rawParam)
+					if param["in"] == "path" {
+						name, _ := param["name"].(string)
+						assert.Equal(t, true, param["required"], "%s path-level path parameter %q must be required", path, name)
+						pathLevel[name] = param
+					}
+				}
+			}
+
+			placeholders := map[string]bool{}
+			for _, match := range placeholderRe.FindAllStringSubmatch(path, -1) {
+				placeholders[match[1]] = true
+			}
+
+			for method, rawOp := range item {
+				if !openAPIHTTPMethods[strings.ToLower(method)] {
+					continue
+				}
+				op, ok := rawOp.(map[string]any)
+				require.True(t, ok, "operation %s %s must be an object", method, path)
+
+				params := map[string]map[string]any{}
+				for name, param := range pathLevel {
+					params[name] = param
+				}
+				if rawParams, ok := op["parameters"].([]any); ok {
+					for _, rawParam := range rawParams {
+						param := resolveOpenAPIObject(t, spec, rawParam)
+						if param["in"] == "path" {
+							name, _ := param["name"].(string)
+							assert.Equal(t, true, param["required"], "%s %s path parameter %q must be required", strings.ToUpper(method), path, name)
+							params[name] = param
+						}
+					}
+				}
+				for name := range placeholders {
+					assert.Contains(t, params, name, "%s %s missing path parameter %q", strings.ToUpper(method), path, name)
+				}
+				for name := range params {
+					assert.True(t, placeholders[name], "%s %s declares path parameter %q not present in path template", strings.ToUpper(method), path, name)
+				}
+			}
+		}
+	})
+
 	t.Run("internal refs resolve", func(t *testing.T) {
 		assertInternalRefsResolve(t, spec)
 	})
 
-	t.Run("operations exist in router", func(t *testing.T) {
+	t.Run("operations match router exactly", func(t *testing.T) {
 		routes := chiAPIOperations(t)
-		for key := range ops {
-			assert.Contains(t, routes, key, "operation %s is not registered in engine/routes.go", key)
+		var missing, extra []string
+		for key := range routes {
+			if _, ok := ops[key]; !ok {
+				missing = append(missing, key)
+			}
 		}
+		for key := range ops {
+			if !routes[key] {
+				extra = append(extra, key)
+			}
+		}
+		sort.Strings(missing)
+		sort.Strings(extra)
+		assert.Empty(t, missing, "routes registered in engine/routes.go but missing from api/openapi.yaml: %v", missing)
+		assert.Empty(t, extra, "operations in api/openapi.yaml not registered in engine/routes.go: %v", extra)
+		assert.Equal(t, len(routes), len(ops))
 	})
 }
 

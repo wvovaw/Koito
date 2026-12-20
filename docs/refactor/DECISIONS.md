@@ -174,3 +174,24 @@
   всех трёх массивов в `id:`-ветке; `GET /track/{id}` при невалидном id возвращает текст
   `invalid album id`; `artist_id`/`album_id`/`track_id` парсятся в `OptsFromRequest`, но store
   применяет их не во всех top/country-эндпоинтах. Отражено в spec/`api-contract-decisions.md`.
+
+### T13 — полная OpenAPI-спецификация (68 операций)
+
+- В `api/openapi.yaml` добавлены 31 недостающая SessionOrAPIKey-операция и 2 LBZ-операции;
+  итого 48 paths, **68** операций, 63 схемы, 68 уникальных `operationId`, все `$ref` внутренние.
+  Auth-группы: 5 public, 24 LoginGate, 37 SessionOrAPIKey, 2 LBZ.
+- Описаны multipart `PATCH .../image` (`image_url`/`image`, без обещания лимита 5 MiB),
+  `GET /export` (`KoitoExport`, `Content-Disposition`, `user` — строка username),
+  `POST /track/{id}/merge` (200 `conflicting_listens`/`message` или 204), `DELETE /listens`
+  с `deprecated: true`, LBZ-схемы (`payload` 1..1000, не-`import` ровно 1), пустые 204/201 без
+  `content`, 201 `ApiKey` у создания ключа.
+- `engine/openapi_test.go`: счётчик 68; точное равенство множеств операций spec и `chi.Walk`
+  с diff; проверки всех auth-групп, `deprecated`, multipart, `Content-Disposition`, path-параметров
+  (включая `$ref`) и соответствия `{...}`.
+- Валидация: `npx --yes @redocly/cli@latest lint api/openapi.yaml` — valid, 4 warning
+  (`info.license` и отсутствие 4XX у config/health/logout); PyYAML sanity и `make check` зелёные.
+- Уточнения T09 по коду: `KoitoExport.user` — строка username; `PATCH .../image` возвращает
+  `image` как UUID-строку, не `ImageList`; LBZ `import` допускает 1..1000 (ровно 1 — только
+  не-`import`); `LbzValidateResponse` содержит `error` (`omitempty`); 401 `validate-token`
+  неоднозначен (middleware `Error` vs handler `LbzValidateResponse`) — согласовать в T16/T18.
+  Документ T09 поправлен в части экспорта/изображений/LBZ.

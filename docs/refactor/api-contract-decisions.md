@@ -159,7 +159,7 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
   (401) и 429. Сейчас `WriteError` — `text/plain`; T10 меняет `WriteError` и limiter.
 - `GET /export`: успех `200`, `Content-Type: application/json`,
   `Content-Disposition: attachment; filename="koito_export.json"`, потоковый `KoitoExport`
-  (`version: "1"`, `exported_at` RFC3339, `user`, `listens`). Сейчас заголовки выставляются до
+  (`version: "1"`, `exported_at` RFC3339, `user` — строка username, `listens`). Сейчас заголовки выставляются до
   проверки пользователя/подготовки (401/500 тоже получают attachment-заголовки), ошибка после
   начала потока может дать 200 с обрезанным JSON. Целевое T19: выставлять заголовки после
   auth/подготовки; 401/500 — `Error` без export-заголовков.
@@ -177,7 +177,7 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
   неизвестном размере — дефолтная SVG 200 `image/svg+xml`, `Cache-Control: no-store`;
   невалидный UUID/размер — 404. Сейчас 404/500 — не JSON (см. формат ошибок).
 - LBZ: `LbzSubmitListenRequest` (`listen_type`: `single|playing_now|import`, по умолчанию
-  `single`; `payload`: 1..1000 элементов, кроме `import` ровно 1; `track_metadata.artist_name`
+  `single`; `payload`: 1..1000 элементов, не-`import` ровно 1; `track_metadata.artist_name`
   и `track_name` обязательны), успех 200 `{"status":"ok"}`; `validate-token` — 200
   `LbzValidateResponse` (`code`, `message`, `valid`, `user_name`). Сейчас в submit-listens
   `Content-Type` ставится после `WriteHeader` (заголовок не попадает в ответ), relay может
@@ -241,14 +241,14 @@ artist-country artists (создаются `make(..., 0, ...)`), `countries` в 
 | `POST /artist/{id}/merge` | Session/Key | body `{merge_from_id != 0, replace_image?}`; 400; 204; 500 (`+err.Error()`) | T19: не отдавать `err.Error()` (generic 500) |
 | `POST /artist/{id}/aliases` | Session/Key | body `{alias}` required; 400; 201 без тела; 500 | 201 пустое тело |
 | `PATCH /artist/{id}` | Session/Key | body `{mbid?}`; 400 invalid JSON/нет полей/невалидный UUID; 204; 500 | MBID — UUID-строка |
-| `PATCH /artist/{id}/image` | Session/Key | multipart `image_url` или `image`; 400 invalid id/URL/не image/нет файла/artist not found; 200 `{success, image}`; 500 update/delete | artist not found сейчас 400; целевое 404/500 (T73); 5 MiB не применён (см. валидацию) |
+| `PATCH /artist/{id}/image` | Session/Key | multipart `image_url` или `image`; 400 invalid id/URL/не image/нет файла/artist not found; 200 `{success, image}` (`image` — UUID-строка); 500 update/delete | artist not found сейчас 400; целевое 404/500 (T73); 5 MiB не применён (см. валидацию) |
 | `PATCH /artist/{id}/aliases/primary` | Session/Key | body `{alias}`; 400; 204; 500 (нет aliases/primary ошибки store) | — |
 | `DELETE /album/{id}` | Session/Key | 400 invalid id; 204; 500 | отсутствующий id → 204 (T65/T73) |
 | `DELETE /album/{id}/aliases` | Session/Key | body `{alias}`; 400; 204; 500 | — |
 | `POST /album/{id}/merge` | Session/Key | body `{merge_from_id != 0, replace_image?}`; 400; 204; 500 (`+err.Error()`) | T19: generic 500 |
 | `POST /album/{id}/aliases` | Session/Key | body `{alias}`; 400; 201 без тела; 500 | 201 пустое тело |
 | `PATCH /album/{id}` | Session/Key | body `{mbid?, is_various_artists?}`, нужен хотя бы один; 400; 204; 500 | — |
-| `PATCH /album/{id}/image` | Session/Key | multipart как artist; 400 (включая album not found); 200 `{success, image}`; 500 | not found → 404/500 (T73) |
+| `PATCH /album/{id}/image` | Session/Key | multipart как artist; 400 (включая album not found); 200 `{success, image}` (`image` — UUID-строка); 500 | not found → 404/500 (T73) |
 | `PATCH /album/{id}/aliases/primary` | Session/Key | body `{alias}`; 400; 204; 500 | — |
 | `PATCH /album/{id}/artists/{artist_id}` | Session/Key | path `id`, `artist_id`; body `{is_primary: bool}` required; 400; 204; 500 | — |
 | `DELETE /track/{id}` | Session/Key | 400 invalid id; 204; 500 | отсутствующий id → 204 (T65/T73) |
