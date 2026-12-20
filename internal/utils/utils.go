@@ -305,9 +305,13 @@ func GenerateRandomString(length int) (string, error) {
 	return string(ret), nil
 }
 
-// Essentially the same as utils.WriteError(w, `{"error": "message"}`, code)
+// Writes a JSON error response with the given status code.
 func WriteError(w http.ResponseWriter, message string, code int) {
-	http.Error(w, fmt.Sprintf(`{"error":"%s"}`, message), code)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(struct {
+		Error string `json:"error"`
+	}{Error: message})
 }
 
 // Sets content type and status code, and encodes data to json

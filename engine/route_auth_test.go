@@ -83,6 +83,8 @@ func TestRouteAuth_LoginRateLimit(t *testing.T) {
 
 	rec := doRouteRequest(r, http.MethodPost, "/apis/web/v1/login", `{"username":""}`)
 	require.Equal(t, http.StatusTooManyRequests, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "{\"error\":\"too many requests\"}\n", rec.Body.String())
 }
 
 func TestRouteAuth_HealthReadiness(t *testing.T) {

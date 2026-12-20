@@ -19,6 +19,7 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	mbz "github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/utils"
 )
 
 // The React client is built by the pnpm workspace in apps/web and served
@@ -86,7 +87,7 @@ func bindRoutes(
 				10,
 				time.Minute,
 				httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
-					http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
+					utils.WriteError(w, "too many requests", http.StatusTooManyRequests)
 				}),
 			)).Post("/login", handlers.LoginHandler(db))
 		} else {

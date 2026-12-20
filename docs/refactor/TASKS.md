@@ -67,7 +67,7 @@
   `now-playing` zero-value, deprecated `DELETE /listens`, валидация query/body, LoginGate/публичные чтения,
   формат ошибок. Оформить короткий `docs/refactor/api-contract-decisions.md` для агентов.
   depends: —; ∥ backend-тестам M0/M1.
-- [ ] **T10** · `M1` · API — `utils.WriteError` → `application/json` `{"error": ...}` через
+- [x] **T10** · `M1` · API — `utils.WriteError` → `application/json` `{"error": ...}` через
   `json.NewEncoder`; то же для 429 limiter; тесты экранирования/Content-Type. depends: T09.
 - [ ] **T11** · `M1` · API — bootstrap `api/openapi.yaml` (OpenAPI 3.1.0): info, components
   (`Error`, `ImageList`, `User`, `ApiKey`, security schemes cookieAuth/apiKeyAuth `Token <key>`),

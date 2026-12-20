@@ -124,3 +124,14 @@
   cookie и политика сессий) остаётся на T15.
 - Выявлено вне scope: лимит тела 5 MiB навешен только на `GET /image/...`, но не на
   multipart-загрузки изображений; зафиксировано для backend-задач.
+
+### T10 — JSON-ошибки WriteError и 429 limiter
+
+- `utils.WriteError` теперь выставляет `Content-Type: application/json`, статус через
+  `WriteHeader`, затем пишет `{"error": ...}` через `json.NewEncoder` (корректное экранирование,
+  один завершающий `\n`). Сигнатура и `WriteJSON` не менялись.
+- Обработчик 429 в `engine/routes.go` переведён на `utils.WriteError(w, "too many requests", 429)`;
+  health 503 (`not ready`) оставлен plain text как согласованное исключение.
+- Добавлены табличные unit-тесты `TestWriteError` (Content-Type, статус, экранирование
+  спецсимволов/unicode, валидность JSON, один `\n`) и проверки заголовка/тела 429 в
+  `TestRouteAuth_LoginRateLimit`; существующие тесты от старого формата не зависели.
