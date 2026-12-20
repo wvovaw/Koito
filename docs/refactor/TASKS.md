@@ -30,7 +30,7 @@
 
 ## M0. Guardrails и страховка
 
-- [ ] **T01** · `M0` · BE · только тесты — `internal/db/sqlite/user_test.go`: валидация username/пароля,
+- [x] **T01** · `M0` · BE · только тесты — `internal/db/sqlite/user_test.go`: валидация username/пароля,
   SaveUser/GetUserByUsername/GetAdminUser/UpdateUser, сессии, базовые API-ключи (свои ключи).
   depends: —; acceptance: пакет зелёный, тесты детерминированы/изолированы.
 - [ ] **T02** · `M0` · BE · только тесты — `engine/handlers/apikeys_test.go`: свои ключи
