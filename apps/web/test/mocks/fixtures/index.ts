@@ -39,7 +39,7 @@ const image = (name: string): ImageList => ({
   xl: `/image/xl/${name}`,
 });
 
-const artistAlpha: Artist = {
+export const artistAlpha: Artist = {
   id: 1,
   name: "Fixture Artist Alpha",
   image: image("artist-1"),
@@ -65,7 +65,7 @@ const artistBeta: Artist = {
   all_time_rank: 2,
 };
 
-const albumAlpha: Album = {
+export const albumAlpha: Album = {
   id: 10,
   title: "Fixture Album Alpha",
   image: image("album-10"),
@@ -91,7 +91,7 @@ const albumBeta: Album = {
   all_time_rank: 2,
 };
 
-const trackAlpha: Track = {
+export const trackAlpha: Track = {
   id: 20,
   title: "Fixture Track Alpha",
   artists: [{ id: 201, name: "Fixture Track Artist" }],

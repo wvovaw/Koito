@@ -103,6 +103,18 @@ describe("apiRequest / apiFetch", () => {
     await expect(apiFetch("/apis/web/v1/listens/1")).resolves.toBeUndefined();
   });
 
+  it("returns undefined for an empty successful response", async () => {
+    mockFetch(new Response(null, { status: 200 }));
+
+    await expect(apiFetch("/apis/web/v1/empty")).resolves.toBeUndefined();
+  });
+
+  it("throws when a successful response body is not valid JSON", async () => {
+    mockFetch(new Response("<html>ok</html>", { status: 200 }));
+
+    await expect(apiFetch("/apis/web/v1/html")).rejects.toThrow("Invalid JSON response (HTTP 200)");
+  });
+
   it("throws HttpError with the backend error message and status", async () => {
     mockFetch(new Response(JSON.stringify({ error: "bad request" }), { status: 400 }));
 

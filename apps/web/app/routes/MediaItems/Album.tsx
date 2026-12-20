@@ -1,4 +1,4 @@
-import { mergeAlbums, type Album } from "api/api";
+import { apiFetch, mergeAlbums, type Album } from "api/api";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 
 import LastPlayed from "~/components/LastPlayed";
@@ -7,12 +7,11 @@ import TopTracks from "~/components/TopTracks";
 import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
-  const res = await fetch(`/apis/web/v1/album/${params.id}`);
-  if (!res.ok) {
+  try {
+    return await apiFetch<Album>(`/apis/web/v1/album/${params.id}`);
+  } catch {
     throw new Response("Failed to load album", { status: 500 });
   }
-  const album: Album = await res.json();
-  return album;
 }
 
 export default function Album() {

@@ -1,4 +1,5 @@
-import { mergeTracks, type Album, type Artist, type Track } from "api/api";
+import { apiFetch, mergeTracks, type Album, type Artist, type Track } from "api/api";
+import { HttpError } from "api/client";
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 
 import LastPlayed from "~/components/LastPlayed";
@@ -6,18 +7,20 @@ import LastPlayed from "~/components/LastPlayed";
 import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
-  let res = await fetch(`/apis/web/v1/track/${params.id}`);
-  if (!res.ok) {
-    throw new Response("Failed to load track", { status: res.status });
+  let track: Track;
+  try {
+    track = await apiFetch<Track>(`/apis/web/v1/track/${params.id}`);
+  } catch (error) {
+    throw new Response("Failed to load track", { status: error instanceof HttpError ? error.status : 500 });
   }
-  const track: Track = await res.json();
-  res = await fetch(`/apis/web/v1/album/${track.album_id}`);
-  if (!res.ok) {
+  let album: Album;
+  try {
+    album = await apiFetch<Album>(`/apis/web/v1/album/${track.album_id}`);
+  } catch (error) {
     throw new Response("Failed to load album for track", {
-      status: res.status,
+      status: error instanceof HttpError ? error.status : 500,
     });
   }
-  const album: Album = await res.json();
   return { track: track, album: album };
 }
 

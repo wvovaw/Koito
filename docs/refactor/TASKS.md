@@ -139,7 +139,7 @@
   `types/timeframe.ts`/`THEME_KEYS`; предварительный grep-аудит, отдельный PR. depends: T37.
 - [x] **T39** · `M1` · FE — удалить неиспользуемые `public/*` ассеты после проверки ссылок.
   depends: T38.
-- [ ] **T40** · `M1` · FE · тесты — дополнить тесты API-слоя/clientLoader/парсеров после миграции
+- [x] **T40** · `M1` · FE · тесты — дополнить тесты API-слоя/clientLoader/парсеров после миграции
   на обёртку T27; depends: T27.
 - [ ] **T41** · `M1` · FE · тесты — unit-тесты дат/URL/чистых утилит (включая `PeriodControls`,
   `parseParams`, `RewindPage`); depends: T31.

@@ -612,3 +612,18 @@
   `apps/web/public/{chart,home,search}.svg`; файлы удалены. Остальные public-ассеты
   используются (`root.tsx` favicon/manifest/apple-touch, manifest PNG, `yuu.jpg`) и оставлены.
   `pnpm --filter @koito/web test` (23/93), build и `make check` зелёные.
+
+### T40 — тесты API-слоя и media clientLoader
+
+- MediaItems `clientLoader` (`Artist`/`Album`/`Track`) переведены с прямого `fetch` на `apiFetch`
+  (T27); сообщения/статусы ошибок сохранены, Track берёт статус из `HttpError.status` с fallback
+  500 и грузит альбом по `track.album_id`.
+- Добавлен `api/api.test.ts`: покрыты все экспорты `api.ts` (URL/query/method/body/headers,
+  FormData, merge/login/etc., API keys/redirects/aliases, `setAlbumVariousArtists`, `imageUrl`,
+  `getRewindStats` без `undefined`), а в `client.test.ts` — пустой 200 и non-JSON success;
+  media loaders покрыты MSW-тестом `MediaItems/loaders.test.ts` (200/ошибки, Track track→album и
+  отсутствие запроса альбома при ошибке track).
+- Фикстуры `artistAlpha`/`albumAlpha`/`trackAlpha` экспортированы для loader-тестов. Vitest
+  25 файлов / 132 теста; oxlint 42 warnings; build и `make check` зелёные.
+- Замечание: некоторые мутации в `api.ts` по-прежнему без `Content-Type: application/json`
+  (зафиксировано тестами как фактическое поведение; менять в M2/T59).

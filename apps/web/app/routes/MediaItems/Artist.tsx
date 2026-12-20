@@ -1,4 +1,4 @@
-import { mergeArtists, type Artist } from "api/api";
+import { apiFetch, mergeArtists, type Artist } from "api/api";
 import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 
 import ArtistAlbums from "~/components/ArtistAlbums";
@@ -8,12 +8,11 @@ import TopTracks from "~/components/TopTracks";
 import MediaLayout from "./MediaLayout";
 
 export async function clientLoader({ params }: LoaderFunctionArgs) {
-  const res = await fetch(`/apis/web/v1/artist/${params.id}`);
-  if (!res.ok) {
+  try {
+    return await apiFetch<Artist>(`/apis/web/v1/artist/${params.id}`);
+  } catch {
     throw new Response("Failed to load artist", { status: 500 });
   }
-  const artist: Artist = await res.json();
-  return artist;
 }
 
 export default function Artist() {
