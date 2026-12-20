@@ -20,7 +20,6 @@
     "@radix-ui/react-tabs": "^1.1.13",
     "@react-router/node": "^7.15.0",
     "@react-router/serve": "^7.15.0",
-    "@recharts/devtools": "^0.0.13",
     "@tanstack/react-query": "^5.100.9",
     "@vanilla-extract/css": "^1.20.1",
     "color.js": "^1.2.0",
@@ -30,7 +29,6 @@
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
-    "react-is": "^19.2.6",
     "react-router": "^7.15.0",
     "recharts": "^3.8.1",
     "semver": "^7.8.0",
@@ -60,7 +58,6 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
-    "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
   }
 }

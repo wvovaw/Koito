@@ -133,7 +133,7 @@
   depends: T07.
 - [x] **T36** · `M1` · FE — заменить reload-вызовы на `reloadPage()`/инвалидацию, исправить
   инвалидацию `SetVariousArtist` (`["get-album", id]`); тесты. depends: T28.
-- [ ] **T37** · `M1` · FE — удалить неиспользуемые зависимости `react-is`, `@recharts/devtools`,
+- [x] **T37** · `M1` · FE — удалить неиспользуемые зависимости `react-is`, `@recharts/devtools`,
   `vite-tsconfig-paths`; обновить lockfile, проверить build.
 - [ ] **T38** · `M1` · FE — удалить подтверждённый мёртвый код: компоненты/иконки/утилиты/
   `types/timeframe.ts`/`THEME_KEYS`; предварительный grep-аудит, отдельный PR. depends: T37.

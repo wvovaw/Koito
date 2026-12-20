@@ -584,3 +584,12 @@
   Vitest 23 файла / 93 теста; oxlint 45 warnings; build и `make check` зелёные.
 - Замечание: `SetVariousArtist` инвалидирует `["get-album", id]`, но route-loader данные
   страницы альбома этим ключом не покрыты (обновятся при revalidate/перезагрузке).
+
+### T37 — удаление неиспользуемых web-зависимостей
+
+- Из `apps/web/package.json` удалены `@recharts/devtools` и `react-is` (dependencies) и
+  `vite-tsconfig-paths` (devDependencies); grep подтвердил отсутствие импортов/настройки
+  (используется нативный `resolve.tsconfigPaths`). Lockfile обновлён через pnpm remove
+  (`pnpm-lock.yaml` −46 строк; `react-is` остаётся транзитивно для recharts).
+  `pnpm install --frozen-lockfile`, `pnpm --filter @koito/web build`, test (23 файла/93 теста),
+  typecheck/lint/fmt и `make check` зелёные.
