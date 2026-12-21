@@ -407,7 +407,7 @@ coverage и документация закрыты; `make check` зелёный
 - [x] **D02** — шрифты: решено в T92 — Jost (body) + League Spartan (headings), Inter удалён; один источник Google Fonts в `root.tsx`.
 - [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
   проверить SPA-сборку и решить до T120.
-- [ ] **D04** — формы: вводить ли `react-hook-form`/`zod`; решить до T99.
+- [x] **D04** — формы: решено в T99 — не вводить `react-hook-form`/`zod`; небольшие формы на локальном состоянии + типизированных валидаторах (`features/auth/model/forms.ts`).
 - [x] **D05** — публичные чтения при выключенном `LoginGate`: подтверждено осознанно (T09): модель сохраняется, предупреждение о приватности — в контракте.
 - [x] **D06** — API-ключи в БД: решено (T15) — в M1 ключи остаются как есть (совместимость list/UI); хеширование SHA-256 и одноразовый показ ключа — в T51 (M2). `Secure` cookie — `KOITO_COOKIE_SECURE=auto|true|false`, SameSite=Lax.
 - [ ] **D07** — формат изображений после libvips: WebP pure-Go vs JPEG/PNG; решить до T124.

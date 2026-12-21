@@ -84,6 +84,30 @@ describe("LoginForm", () => {
     expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: false }]);
   });
 
+  it("submits the controlled form with Enter", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("*/apis/web/v1/login", async ({ request }) => {
+        bodies.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderWithProviders(<LoginForm />);
+
+    const username = screen.getByLabelText("Username");
+    const password = screen.getByLabelText("Password");
+    await user.type(username, "admin");
+    await user.type(password, "secret");
+    expect(username).toHaveValue("admin");
+    expect(password).toHaveValue("secret");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: false }]);
+  });
+
   it("associates labels with inputs and sends remember=true when checked", async () => {
     const bodies: unknown[] = [];
     server.use(

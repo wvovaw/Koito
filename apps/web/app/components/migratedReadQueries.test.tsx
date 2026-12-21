@@ -22,7 +22,7 @@ describe("migrated React Query reads", () => {
       }),
     );
 
-    renderWithRouter(() => <ArtistAlbums artistId={1} name="Fixture Artist" period="all_time" />);
+    renderWithRouter(() => <ArtistAlbums artistId={1} name="Fixture Artist" />);
 
     expect(await screen.findByText("Fixture Album Alpha")).toBeInTheDocument();
     expect(screen.getByText("Fixture Album Beta")).toBeInTheDocument();
@@ -36,7 +36,7 @@ describe("migrated React Query reads", () => {
   it("renders the API error message when a migrated read fails", async () => {
     server.use(http.get("*/apis/web/v1/top/albums", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
 
-    renderWithRouter(() => <ArtistAlbums artistId={1} name="Fixture Artist" period="all_time" />);
+    renderWithRouter(() => <ArtistAlbums artistId={1} name="Fixture Artist" />);
 
     expect(await screen.findByText(/Error:\s*boom/)).toBeInTheDocument();
   });

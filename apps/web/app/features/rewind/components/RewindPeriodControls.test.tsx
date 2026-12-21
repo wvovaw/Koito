@@ -17,7 +17,6 @@ function renderControls(overrides: Partial<React.ComponentProps<typeof RewindPer
   const props: React.ComponentProps<typeof RewindPeriodControls> = {
     year: 2026,
     month: 5,
-    paramsYear: 2026,
     showYearly: false,
     firstActivity: new Date(2024, 0, 1, 12),
     showTime: false,

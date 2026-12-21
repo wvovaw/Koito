@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AsyncButton, type AsyncButtonProps } from "./AsyncButton";
 
-interface ConfirmButtonProps extends Omit<AsyncButtonProps, "children"> {
+interface ConfirmButtonProps extends Omit<AsyncButtonProps, "children" | "onClick"> {
   children: ReactNode;
+  onClick: () => void;
   confirmLabel?: ReactNode;
   confirmTimeout?: number;
 }

@@ -9,7 +9,6 @@ import { artistAlbumsQueryOptions } from "../api/queries";
 interface Props {
   artistId: number;
   name: string;
-  period: string;
 }
 
 export default function ArtistAlbums({ artistId, name }: Props) {

@@ -1,3 +1,4 @@
+// D04: forms stay on local React state with these typed validators; react-hook-form/zod are intentionally not added.
 export interface LoginValidation {
   submit: boolean;
   error?: string;

@@ -99,10 +99,11 @@ describe("RewindPage", () => {
     expect(await screen.findByRole("heading", { name: "Your April 2026 Rewind" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Previous year" }));
+    expect(await screen.findByRole("heading", { name: "Your April 2025 Rewind" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Mar" }));
     expect(await screen.findByRole("heading", { name: "Your March 2025 Rewind" })).toBeInTheDocument();
 
-    expect(requests).toEqual(["?year=2026&month=5", "?year=2026&month=4", "?year=2025&month=3"]);
+    expect(requests).toEqual(["?year=2026&month=5", "?year=2026&month=4", "?year=2025&month=4", "?year=2025&month=3"]);
 
     await user.click(screen.getByRole("button", { name: "YEARLY" }));
     expect(screen.getByRole("button", { name: "YEARLY" })).toHaveAttribute("aria-pressed", "true");

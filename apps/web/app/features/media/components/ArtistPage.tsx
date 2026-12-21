@@ -50,7 +50,7 @@ export function ArtistPage() {
             </div>
           </div>
         </div>
-        <ArtistAlbums artistId={artist.id} name={artist.name} period="all_time" />
+        <ArtistAlbums artistId={artist.id} name={artist.name} />
       </div>
     </MediaLayout>
   );

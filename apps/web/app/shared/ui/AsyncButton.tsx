@@ -4,11 +4,12 @@ import { Button } from "./Button";
 
 export interface AsyncButtonProps {
   children: ReactNode;
-  onClick: () => void;
+  onClick?: () => void;
   loading?: boolean;
   disabled?: boolean;
   danger?: boolean;
   ariaLabel?: string;
+  type?: "button" | "submit";
 }
 
 export function AsyncButton(props: AsyncButtonProps) {
@@ -16,6 +17,7 @@ export function AsyncButton(props: AsyncButtonProps) {
     <Button
       variant={props.danger ? "danger" : "large"}
       onClick={props.onClick}
+      type={props.type}
       disabled={props.loading || props.disabled}
       aria-label={props.ariaLabel}
       className="relative flex disabled:opacity-50 items-center"

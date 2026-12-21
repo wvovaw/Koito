@@ -1,13 +1,15 @@
+import type { Period } from "~/shared/api/client";
+
 import PeriodSelector from "~/components/PeriodSelector";
 import CardHeader from "~/shared/ui/CardHeader";
 
 interface PeriodProps {
   period: string;
-  onPeriodChange?: (period: string) => void;
+  onPeriodChange?: (period: Period) => void;
 }
 
-export function topPeriodPicker(period: string, onPeriodChange?: (period: string) => void) {
-  return onPeriodChange ? <PeriodSelector compact current={period} setter={onPeriodChange} disableCache /> : undefined;
+export function topPeriodPicker(period: string, onPeriodChange?: (period: Period) => void) {
+  return onPeriodChange ? <PeriodSelector compact current={period} setter={onPeriodChange} /> : undefined;
 }
 
 export function TopHeader({

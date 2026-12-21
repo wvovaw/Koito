@@ -4,11 +4,9 @@ interface Props {
   inner: React.ReactNode;
   position: string;
   space: number;
-  extraClasses?: string;
-  hint?: string;
 }
 
-export default function Popup({ inner, position, space, extraClasses, children }: PropsWithChildren<Props>) {
+export default function Popup({ inner, position, space, children }: PropsWithChildren<Props>) {
   const [isVisible, setIsVisible] = useState(false);
   const [showPopup, setShowPopup] = useState(
     () => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches,
@@ -42,7 +40,6 @@ export default function Popup({ inner, position, space, extraClasses, children }
           className={`
                     absolute
                     ${positionClasses}
-                    ${extraClasses ?? ""}
                     bg-bg text-fg border-1 border-border
                     px-3 py-2 rounded-lg
                     transition-opacity duration-100

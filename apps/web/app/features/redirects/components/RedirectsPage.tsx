@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import type { TrackRedirect } from "~/shared/api/client";
 
@@ -9,14 +10,29 @@ import { Card } from "~/shared/ui/Card";
 
 import { useDeleteRedirect, useToggleRedirect } from "../api/mutations";
 import { redirectsQueryOptions } from "../api/queries";
-import { filterRedirects, type RedirectFilter } from "../model/filters";
+import { filterRedirects, parseRedirectFilter, type RedirectFilter } from "../model/filters";
 import RedirectCard from "./RedirectCard";
 
 export function RedirectsPage() {
   const { user } = useAppContext();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<RedirectFilter>("all");
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+
+  const currentParams = new URLSearchParams(location.search);
+  const filter = parseRedirectFilter(currentParams.get("filter"));
+
+  const setFilter = (nextFilter: RedirectFilter) => {
+    const nextParams = new URLSearchParams(location.search);
+    if (nextFilter === "all") {
+      nextParams.delete("filter");
+    } else {
+      nextParams.set("filter", nextFilter);
+    }
+    const search = nextParams.toString();
+    navigate(`${location.pathname}${search ? `?${search}` : ""}`, { replace: false });
+  };
 
   const redirectsQuery = useQuery(redirectsQueryOptions);
   const redirects = redirectsQuery.data ?? [];
@@ -90,6 +106,7 @@ export function RedirectsPage() {
                 <button
                   key={item.key}
                   onClick={() => setFilter(item.key)}
+                  aria-pressed={filter === item.key}
                   className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
                     filter === item.key ? "bg-bg-tertiary text-fg" : "text-fg-secondary hover:text-fg"
                   }`}

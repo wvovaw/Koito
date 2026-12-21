@@ -1815,3 +1815,21 @@
   DeleteModal/useDeleteListen/ApiFallbackCopy.
 - Проверки: `pnpm lint` — 0 errors / 0 warnings; `make check`, typecheck/test/fmt/
   build зелёные; Vitest 73 файла / 351 тест; production build без ThemeHelper.
+
+
+### T99 — формы, колбэки и URL-состояние
+
+- D04: `react-hook-form`/`zod` не вводятся; формы остаются на локальном состоянии
+  и типизированных валидаторах (`features/auth/model/forms.ts`).
+- `LoginForm`/`Account`: убран `action="#"`, submit через типизированный
+  `FormEvent<HTMLFormElement>` + `preventDefault`; поля LoginForm контролируемые;
+  `AsyncButton` получил `onClick`/`type`, формы используют `type="submit"` (Enter).
+  Колбэки периода типизированы `Period`; удалены неиспользуемые `Popup.extraClasses`/
+  `hint`, `ArtistAlbums.period`, `RewindPeriodControls.paramsYear`, мёртвый
+  localStorage-кэш/`disableCache` в `PeriodSelector`.
+- URL как источник истины: `RewindPage` читает `year/month` из URL через `parseParams`
+  (навигация обновляет URL, запросы/подсветка следуют URL); `RedirectsPage` хранит
+  `?filter=all|active|paused` (`all` удаляет параметр, добавлен `aria-pressed`).
+- Тесты: обновлены PeriodSelector/Rewind/Redirects/migratedReadQueries, добавлены
+  проверка URL-фильтра redirects и отправка формы по Enter. Проверки: `make check`,
+  typecheck/lint (0 warnings)/fmt/test/build зелёные; Vitest 73 файла / 352 теста.

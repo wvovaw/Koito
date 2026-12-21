@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
@@ -28,6 +28,11 @@ export default function LoginForm() {
     );
   };
 
+  const submitHandler = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    loginHandler();
+  };
+
   return (
     <>
       <SubHeader>Log In</SubHeader>
@@ -36,13 +41,14 @@ export default function LoginForm() {
           Logging in gives you access to <strong>admin tools</strong>, such as updating images, merging items, deleting
           items, and more.
         </p>
-        <form action="#" className="flex flex-col items-center gap-4 w-3/4" onSubmit={(e) => e.preventDefault()}>
+        <form className="flex flex-col items-center gap-4 w-3/4" onSubmit={submitHandler}>
           <input
             name="koito-username"
             type="text"
             placeholder="Username"
             aria-label="Username"
             className="w-full mx-auto text-fg bg-bg rounded p-2"
+            value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
           <input
@@ -51,13 +57,20 @@ export default function LoginForm() {
             placeholder="Password"
             aria-label="Password"
             className="w-full mx-auto text-fg bg-bg rounded p-2"
+            value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex gap-2 items-center">
-            <input type="checkbox" name="koito-remember" id="koito-remember" onChange={() => setRemember(!remember)} />
+            <input
+              type="checkbox"
+              name="koito-remember"
+              id="koito-remember"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
             <label htmlFor="koito-remember">Remember me</label>
           </div>
-          <AsyncButton loading={loginMutation.isPending} onClick={loginHandler}>
+          <AsyncButton type="submit" loading={loginMutation.isPending}>
             Login
           </AsyncButton>
         </form>

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
-import { isPeriod, type Album, type Artist } from "~/shared/api/client";
+import { isPeriod, type Album, type Artist, type Period } from "~/shared/api/client";
 import { easedFadeGradient } from "~/shared/lib/color";
 import { formatPlays } from "~/shared/lib/utils";
 import ArtistLinks from "~/shared/ui/ArtistLinks";
@@ -15,7 +15,7 @@ import { TopHeader, topPeriodPicker } from "./TopHeader";
 
 interface Props {
   period: string;
-  onPeriodChange?: (period: string) => void;
+  onPeriodChange?: (period: Period) => void;
 }
 
 type TopCardItem = Album | Artist;

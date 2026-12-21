@@ -14,13 +14,11 @@ export function RewindPage() {
   const navigate = useNavigate();
   const { firstActivity } = useAppContext();
 
-  const { year: loadedYear, month: loadedMonth } = parseParams(new URLSearchParams(location.search));
+  const { year, month } = parseParams(new URLSearchParams(location.search));
 
-  const { data: stats, isPending, isError, error } = useQuery(rewindSummaryQueryOptions(loadedYear, loadedMonth));
+  const { data: stats, isPending, isError, error } = useQuery(rewindSummaryQueryOptions(year, month));
 
-  const [year, setYear] = useState(loadedYear);
-  const [month, setMonth] = useState(loadedMonth);
-  const [showYearly, setShowYearly] = useState(!loadedMonth || loadedMonth === 0);
+  const [showYearly, setShowYearly] = useState(() => !month || month === 0);
   const [showTime, setShowTime] = useState(false);
 
   const updateParams = (updates: Record<string, string | null>) => {
@@ -36,17 +34,14 @@ export function RewindPage() {
   };
 
   const navigateMonth = (newMonth: number) => {
-    setMonth(newMonth);
     updateParams({ year: year.toString(), month: newMonth.toString() });
   };
 
   const navigateYear = (direction: "prev" | "next") => {
-    setYear(direction === "next" ? year + 1 : year - 1);
+    updateParams({ year: (direction === "next" ? year + 1 : year - 1).toString() });
   };
 
   const selectYear = (selectedYear: number) => {
-    setYear(selectedYear);
-    setMonth(undefined);
     updateParams({ year: selectedYear.toString(), month: null });
   };
 
@@ -61,7 +56,6 @@ export function RewindPage() {
         <RewindPeriodControls
           year={year}
           month={month}
-          paramsYear={loadedYear}
           showYearly={showYearly}
           firstActivity={firstActivity}
           showTime={showTime}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import { useAppContext } from "~/shared/providers/AppProvider";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
@@ -51,6 +51,11 @@ export default function Account() {
     );
   };
 
+  const submitHandler = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    updateHandler();
+  };
+
   return (
     <>
       <SubHeader>Account</SubHeader>
@@ -64,7 +69,7 @@ export default function Account() {
           </AsyncButton>
         </div>
         <SubHeader>Update User</SubHeader>
-        <form action="#" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
+        <form onSubmit={submitHandler} className="flex flex-col gap-4">
           <div className="flex gap-4">
             <input
               name="koito-update-username"
@@ -77,12 +82,12 @@ export default function Account() {
             />
           </div>
           <div className="w-fit">
-            <AsyncButton loading={loading} onClick={updateHandler}>
+            <AsyncButton type="submit" loading={loading}>
               Submit
             </AsyncButton>
           </div>
         </form>
-        <form action="#" onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-4">
+        <form onSubmit={submitHandler} className="flex flex-col gap-4">
           <div className="flex gap-4">
             <input
               name="koito-update-password"
@@ -104,7 +109,7 @@ export default function Account() {
             />
           </div>
           <div className="w-fit">
-            <AsyncButton loading={loading} onClick={updateHandler}>
+            <AsyncButton type="submit" loading={loading}>
               Submit
             </AsyncButton>
           </div>

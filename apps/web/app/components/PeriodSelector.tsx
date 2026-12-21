@@ -1,13 +1,14 @@
-import { useEffect, useRef } from "react";
+import type { Period } from "~/shared/api/client";
 
 import { Card } from "~/shared/ui/Card";
 
 interface Props {
-  setter: (value: string) => void;
+  setter: (value: Period) => void;
   current: string;
-  disableCache?: boolean;
   compact?: boolean;
 }
+
+const PERIODS = ["day", "week", "month", "year", "all_time"] as const satisfies readonly Period[];
 
 const periodDisplay = (str: string) => {
   return str.split("_").map((w) =>
@@ -18,37 +19,17 @@ const periodDisplay = (str: string) => {
   )[0];
 };
 
-export default function PeriodSelector({ setter, current, disableCache = false, compact = false }: Props) {
-  const periods = ["day", "week", "month", "year", "all_time"];
-
-  const setPeriod = (val: string) => {
-    setter(val);
-    if (!disableCache) {
-      localStorage.setItem("period_selection_" + window.location.pathname.split("/")[1], val);
-    }
-  };
-
-  const cacheLoaded = useRef(false);
-
-  useEffect(() => {
-    if (disableCache || cacheLoaded.current) return;
-    cacheLoaded.current = true;
-    const cached = localStorage.getItem("period_selection_" + window.location.pathname.split("/")[1]);
-    if (cached) {
-      setter(cached);
-    }
-  }, [disableCache, setter]);
-
+export default function PeriodSelector({ setter, current, compact = false }: Props) {
   if (compact) {
     return (
       <div className="flex shrink-0 gap-2 sm:gap-3 text-[10px] sm:text-[11px]">
-        {periods.map((p) => (
+        {PERIODS.map((p) => (
           <button
             key={`period_setter_${p}`}
             className={`uppercase period-selector compact inline-flex items-center min-h-6 ${
               p === current ? "underline" : ""
             }`}
-            onClick={() => setPeriod(p)}
+            onClick={() => setter(p)}
             aria-pressed={p === current}
           >
             {periodDisplay(p)}
@@ -60,13 +41,13 @@ export default function PeriodSelector({ setter, current, disableCache = false, 
 
   return (
     <Card className="flex gap-2 grow-0 text-sm sm:text-[16px] px-3 sm:px-6 py-2">
-      {periods.map((p, i) => (
+      {PERIODS.map((p, i) => (
         <div key={`period_setter_${p}`}>
           <button
             className={`uppercase period-selector inline-flex items-center min-h-6 ${
               p === current ? "text-fg underline font-semibold" : "text-fg-tertiary"
-            } ${i !== periods.length - 1 ? "pr-8" : ""}`}
-            onClick={() => setPeriod(p)}
+            } ${i !== PERIODS.length - 1 ? "pr-8" : ""}`}
+            onClick={() => setter(p)}
             aria-pressed={p === current}
           >
             {periodDisplay(p)}

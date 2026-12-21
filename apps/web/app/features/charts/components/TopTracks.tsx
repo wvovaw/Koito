@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { isPeriod } from "~/shared/api/client";
+import { isPeriod, type Period } from "~/shared/api/client";
 
 import { topTracksQueryOptions } from "../api/queries";
 import { topConfig } from "../model/top";
@@ -14,7 +14,7 @@ interface Props {
   showSeeMore?: boolean;
   artistId?: number;
   albumId?: number;
-  onPeriodChange?: (period: string) => void;
+  onPeriodChange?: (period: Period) => void;
 }
 
 export function TopTracks(props: Props) {

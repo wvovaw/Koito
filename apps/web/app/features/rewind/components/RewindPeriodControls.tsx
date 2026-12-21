@@ -6,7 +6,6 @@ import { MONTHS, isFutureMonth, isUnavailableMonth } from "../model/period";
 interface Props {
   year: number;
   month?: number;
-  paramsYear: number;
   showYearly: boolean;
   firstActivity?: Date;
   showTime: boolean;
@@ -20,7 +19,6 @@ interface Props {
 export function RewindPeriodControls({
   year,
   month,
-  paramsYear,
   showYearly,
   firstActivity,
   showTime,
@@ -62,7 +60,7 @@ export function RewindPeriodControls({
             </div>
             <div className="grid grid-cols-2 gap-2">
               {MONTHS.map((m, i) => {
-                const isSelected = month !== undefined && i === month - 1 && paramsYear === year;
+                const isSelected = month !== undefined && i === month - 1;
                 const unavailable = isUnavailableMonth(i, year, firstActivity, now);
                 return (
                   <button

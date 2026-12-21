@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import type { Period } from "~/shared/api/client";
+
 import { getDateRange, getMonthOptions, getWeekOptions, getYearOptions } from "~/shared/lib/periods";
 import { useAppContext } from "~/shared/providers/AppProvider";
 
@@ -48,7 +50,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
     navigate(url, { replace: false });
   };
 
-  const handleSetPeriod = (p: string) => {
+  const handleSetPeriod = (p: Period) => {
     updateParams({
       period: p,
       page: "1",
@@ -100,7 +102,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
   return (
     <>
       <div className="flex flex-col items-start lg:flex-row sm:items-start gap-2 sm:gap-4">
-        <PeriodSelector current={period} setter={handleSetPeriod} disableCache />
+        <PeriodSelector current={period} setter={handleSetPeriod} />
         <div className="flex gap-3">
           <select
             aria-label="Year"
