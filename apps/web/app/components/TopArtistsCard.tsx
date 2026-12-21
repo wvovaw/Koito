@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { apiClient, unwrap, type Period } from "~/shared/api/client";
-import { formatPlays } from "~/utils/utils";
+import { formatPlays } from "~/shared/lib/utils";
+import CardHeader from "~/shared/ui/CardHeader";
+import MediaItem from "~/shared/ui/MediaItem";
 
 import PeriodSelector from "./PeriodSelector";
-import CardHeader from "./primitives/CardHeader";
-import MediaItem from "./primitives/MediaItem";
 import { TopCardSkeleton } from "./skeletons/TopCardSkeleton";
 
 interface Props {

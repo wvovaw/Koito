@@ -2,9 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { apiClient, unwrap } from "~/shared/api/client";
-import { formatPlays } from "~/utils/utils";
-
-import CardHeader from "./primitives/CardHeader";
+import { formatPlays } from "~/shared/lib/utils";
+import CardHeader from "~/shared/ui/CardHeader";
 
 interface Props {
   step?: string;

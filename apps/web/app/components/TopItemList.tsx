@@ -9,10 +9,10 @@ import type {
   Track,
 } from "~/shared/api/client";
 
-import { formatPlays } from "~/utils/utils";
+import { formatPlays } from "~/shared/lib/utils";
+import MediaItem, { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 
 import ArtistLinks from "./ArtistLinks";
-import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
 
 type Item = Album | Track | Artist;
 type TopListData = PaginatedAlbumsResponse | PaginatedArtistsResponse | PaginatedTracksResponse;

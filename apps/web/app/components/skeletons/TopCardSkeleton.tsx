@@ -1,5 +1,5 @@
-import CardHeader from "../primitives/CardHeader";
-import { MediaItemSkeleton } from "../primitives/MediaItem";
+import CardHeader from "~/shared/ui/CardHeader";
+import { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 
 interface TopCardSkeletonProps {
   header: string;

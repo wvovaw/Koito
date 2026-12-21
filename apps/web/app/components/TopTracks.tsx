@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient, unwrap, type Period } from "~/shared/api/client";
+import CardHeader from "~/shared/ui/CardHeader";
 
 import PeriodSelector from "./PeriodSelector";
-import CardHeader from "./primitives/CardHeader";
 import TopItemList, { TopItemListSkeleton } from "./TopItemList";
 
 interface Props {

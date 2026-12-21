@@ -1,6 +1,6 @@
 import { isRouteErrorResponse, useRouteError } from "react-router";
 
-import { AppProviders } from "~/providers/AppProviders";
+import { AppProviders } from "~/shared/providers/AppProviders";
 
 import Footer from "./Footer";
 import Sidebar from "./sidebar/Sidebar";

@@ -6,8 +6,8 @@ import type { Route } from "./+types/root";
 
 import Footer from "./components/Footer";
 import Sidebar from "./components/sidebar/Sidebar";
-import { AppProviders } from "./providers/AppProviders";
-import { initTimezoneCookie } from "./tz";
+import { initTimezoneCookie } from "./shared/lib/tz";
+import { AppProviders } from "./shared/providers/AppProviders";
 
 initTimezoneCookie();
 

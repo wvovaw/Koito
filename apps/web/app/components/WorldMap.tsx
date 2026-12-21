@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { getMapCountries, MAP_VIEW_BOX } from "~/utils/worldMap";
+import { getMapCountries, MAP_VIEW_BOX } from "~/shared/lib/worldMap";
 
 interface Props {
   counts: Record<string, number>;

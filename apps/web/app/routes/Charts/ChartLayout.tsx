@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 
 import type { ImageList, PaginatedAlbumsResponse } from "~/shared/api/client";
 
-import { averageColor, toRgba } from "~/utils/color";
+import { averageColor, toRgba } from "~/shared/lib/color";
 
 import PeriodControls from "../../components/PeriodControls";
 import { normalizePage, parseChartQuery, type ChartQuery } from "./chartLoader";

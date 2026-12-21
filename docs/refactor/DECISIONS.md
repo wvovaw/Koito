@@ -1485,3 +1485,22 @@
   `api.check.ts`, `api.check` возвращали ненулевой код и ничего не изменяли), затем
   файлы восстановлены. `make api.check`, `make api.gen.go`, `make check` зелёные;
   Vitest 37 файлов / 205 тестов.
+
+
+### T79 — структура features/shared и пилот redirects
+
+- Создана структура `apps/web/app`:
+  - `shared/ui/` — перенесены `CardHeader`, `Image`, `MediaItem`, `SubHeader` из
+    `components/primitives`;
+  - `shared/hooks/` — `useTheme`, `useWindowWidth`;
+  - `shared/lib/` — все `utils/*` и `tz.ts`;
+  - `shared/providers/` — `AppProvider`, `AppProviders`, `ThemeProvider`,
+    `queryClient`, `updateCheck` + тесты;
+  - `shared/styles/` — `themes.css.ts`, `vars.css.ts`; `shared/api/` уже существовал.
+- Добавлен `features/redirects`: `api/{keys,queries,mutations}.ts`,
+  `model/filters.ts`, `components/{RedirectsPage,RedirectCard}.tsx`, `index.ts`;
+  `routes/RedirectsPage.tsx` стал только композицией. Импорты по `app/` и `test/`
+  обновлены на `~/shared/*`; `vitest.config.ts` исключает `app/shared/styles/**` из
+  coverage.
+- Проверки: `make check` зелёный; Vitest 37 файлов / 205 тестов; oxlint 0 errors /
+  28 warnings; typecheck/fmt/build зелёные.

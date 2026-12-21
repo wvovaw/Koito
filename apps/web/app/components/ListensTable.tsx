@@ -5,11 +5,11 @@ import { Link } from "react-router";
 
 import type { Listen, NowPlayingPlaying } from "~/shared/api/client";
 
-import { useAppContext } from "~/providers/AppProvider";
-import { timeSince } from "~/utils/utils";
+import { timeSince } from "~/shared/lib/utils";
+import { useAppContext } from "~/shared/providers/AppProvider";
+import Image from "~/shared/ui/Image";
 
 import ArtistLinks from "./ArtistLinks";
-import Image from "./primitives/Image";
 
 interface ListensTableProps {
   listens: Listen[];

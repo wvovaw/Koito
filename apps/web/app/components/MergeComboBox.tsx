@@ -6,8 +6,7 @@ import { createPortal } from "react-dom";
 import type { SearchResponse } from "~/shared/api/client";
 
 import { search } from "~/shared/api/operations";
-
-import Image from "./primitives/Image";
+import Image from "~/shared/ui/Image";
 
 export interface MergeTarget {
   id: number;

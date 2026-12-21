@@ -5,7 +5,7 @@ import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { replaceImage } from "~/shared/api/operations";
-import { reloadPage } from "~/utils/pageReload";
+import { reloadPage } from "~/shared/lib/pageReload";
 
 import { createTestQueryClient } from "../../../test/render";
 import ImageReplaceModal from "./ImageReplaceModal";
@@ -14,7 +14,7 @@ vi.mock("~/shared/api/operations", () => ({
   replaceImage: vi.fn(),
 }));
 
-vi.mock("~/utils/pageReload", () => ({
+vi.mock("~/shared/lib/pageReload", () => ({
   reloadPage: vi.fn(),
 }));
 

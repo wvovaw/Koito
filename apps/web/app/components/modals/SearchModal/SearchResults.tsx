@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { SearchResponse } from "~/shared/api/client";
 
-import CardHeader from "~/components/primitives/CardHeader";
+import CardHeader from "~/shared/ui/CardHeader";
 
 import { SearchResultItem, SearchResultArtistItem } from "../../SearchResultItem";
 import SearchResultSelectorItem from "../../SearchResultSelectorItem";

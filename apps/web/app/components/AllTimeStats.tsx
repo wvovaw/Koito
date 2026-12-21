@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient, unwrap, type Period } from "~/shared/api/client";
-
-import CardHeader from "./primitives/CardHeader";
+import CardHeader from "~/shared/ui/CardHeader";
 
 async function getStats(period: Period) {
   return unwrap(await apiClient.GET("/apis/web/v1/stats", { params: { query: { period } } }));

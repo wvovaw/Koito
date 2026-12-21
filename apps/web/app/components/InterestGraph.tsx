@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart } from "recharts";
 
-import { useTheme } from "~/hooks/useTheme";
 import { apiClient, unwrap, type InterestBucket } from "~/shared/api/client";
-
-import CardHeader from "./primitives/CardHeader";
+import { useTheme } from "~/shared/hooks/useTheme";
+import CardHeader from "~/shared/ui/CardHeader";
 
 interface Props {
   buckets?: number;

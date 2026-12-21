@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import Image from "./primitives/Image";
+import Image from "~/shared/ui/Image";
 
 interface Props {
   to: string;

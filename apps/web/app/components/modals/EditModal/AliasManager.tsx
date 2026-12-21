@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash } from "lucide-react";
 import { useState } from "react";
 
-import SubHeader from "~/components/primitives/SubHeader";
 import { createAlias, deleteAlias, getAliases, setPrimaryAlias } from "~/shared/api/operations";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../../AsyncButton";
 

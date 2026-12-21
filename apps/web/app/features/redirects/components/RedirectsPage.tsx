@@ -1,0 +1,163 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeftRight } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import type { TrackRedirect } from "~/shared/api/client";
+
+import { useAppContext } from "~/shared/providers/AppProvider";
+
+import { useDeleteRedirect, useToggleRedirect } from "../api/mutations";
+import { redirectsQueryOptions } from "../api/queries";
+import { filterRedirects, type RedirectFilter } from "../model/filters";
+import RedirectCard from "./RedirectCard";
+
+export function RedirectsPage() {
+  const { user } = useAppContext();
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<RedirectFilter>("all");
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+
+  const redirectsQuery = useQuery(redirectsQueryOptions);
+  const redirects = redirectsQuery.data ?? [];
+  const loading = redirectsQuery.isPending;
+  const queryError = redirectsQuery.isError ? redirectsQuery.error.message || "failed to load redirects" : "";
+  const displayError = error || queryError;
+
+  const toggleMutation = useToggleRedirect();
+  const deleteMutation = useDeleteRedirect();
+
+  useEffect(() => {
+    if (pendingDeleteId === null) return;
+    const timeout = setTimeout(() => setPendingDeleteId(null), 3000);
+    return () => clearTimeout(timeout);
+  }, [pendingDeleteId]);
+
+  const toggle = (redirect: TrackRedirect) => {
+    setError("");
+    toggleMutation.mutate(redirect, { onError: () => setError("failed to update redirect") });
+  };
+
+  const remove = (redirect: TrackRedirect) => {
+    if (pendingDeleteId !== redirect.id) {
+      setPendingDeleteId(redirect.id);
+      return;
+    }
+    setPendingDeleteId(null);
+    setError("");
+    deleteMutation.mutate(redirect, { onError: () => setError("failed to delete redirect") });
+  };
+
+  const activeCount = redirects.filter((item) => item.enabled).length;
+  const pausedCount = redirects.length - activeCount;
+  const filtered = filterRedirects(redirects, filter);
+
+  const filters: { key: RedirectFilter; label: string; count: number }[] = [
+    { key: "all", label: "All", count: redirects.length },
+    { key: "active", label: "Active", count: activeCount },
+    { key: "paused", label: "Paused", count: pausedCount },
+  ];
+
+  return (
+    <main className="w-full min-h-screen">
+      <title>Redirects - Koito</title>
+      <meta property="og:title" content="Redirects - Koito" />
+      <meta name="description" content="Scrobble redirect rules in Koito" />
+      <div className="mx-auto w-19/20 max-w-[1080px] pt-7 sm:pt-12 pb-16">
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="mb-2 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-(--color-bg-tertiary) text-(--color-primary)">
+                <ArrowLeftRight size={20} />
+              </div>
+              <h1>Redirects</h1>
+            </div>
+            <p className="max-w-2xl text-(--color-fg-secondary)">
+              Incoming scrobbles that match a source are saved to the target track instead. Disable a rule to pause it
+              without deleting it.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-(--color-fg-tertiary)">
+            <span className="h-2 w-2 rounded-full bg-(--color-success)" />
+            {activeCount} active {activeCount === 1 ? "rule" : "rules"}
+          </div>
+        </div>
+
+        {!loading && !displayError && redirects.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-(--color-bg-tertiary) bg-(--color-bg-secondary) p-1">
+              {filters.map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() => setFilter(item.key)}
+                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+                    filter === item.key
+                      ? "bg-(--color-bg-tertiary) text-(--color-fg)"
+                      : "text-(--color-fg-secondary) hover:text-(--color-fg)"
+                  }`}
+                >
+                  {item.label}
+                  <span className="ml-1.5 text-xs text-(--color-fg-tertiary)">{item.count}</span>
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-(--color-fg-tertiary)">
+              Showing {filtered.length} of {redirects.length}
+            </span>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex flex-col gap-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="card h-[132px] animate-pulse opacity-70" />
+            ))}
+          </div>
+        )}
+
+        {!loading && displayError && (
+          <div className="card p-5">
+            <p className="error">{displayError}</p>
+          </div>
+        )}
+
+        {!loading && !displayError && redirects.length === 0 && (
+          <div className="card flex flex-col items-center px-6 py-14 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-(--color-bg-tertiary) text-(--color-fg-tertiary)">
+              <ArrowLeftRight size={24} />
+            </div>
+            <h3 className="mb-2">No redirects yet</h3>
+            <p className="max-w-md text-sm text-(--color-fg-secondary)">
+              Merge a track with “Redirect future scrobbles” enabled and the old title will start routing to the kept
+              track.
+            </p>
+          </div>
+        )}
+
+        {!loading && !displayError && redirects.length > 0 && filtered.length === 0 && (
+          <div className="card p-6 text-center text-sm text-(--color-fg-secondary)">
+            No {filter === "active" ? "active" : "paused"} redirects.
+          </div>
+        )}
+
+        <div className="flex flex-col gap-3">
+          {filtered.map((redirect) => {
+            const isBusy =
+              (toggleMutation.isPending && toggleMutation.variables?.id === redirect.id) ||
+              (deleteMutation.isPending && deleteMutation.variables?.id === redirect.id);
+            return (
+              <RedirectCard
+                key={redirect.id}
+                redirect={redirect}
+                canEdit={Boolean(user)}
+                isBusy={isBusy}
+                confirmingDelete={pendingDeleteId === redirect.id}
+                onToggle={toggle}
+                onDelete={remove}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </main>
+  );
+}

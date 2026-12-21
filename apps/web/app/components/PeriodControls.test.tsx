@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { createRoutesStub, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AppProvider } from "~/providers/AppProvider";
+import { AppProvider } from "~/shared/providers/AppProvider";
 
 import { server } from "../../test/mocks/server";
 import { renderWithProviders } from "../../test/render";

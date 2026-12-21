@@ -2,8 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { AppProvider } from "~/providers/AppProvider";
-import { ThemeProvider } from "~/providers/ThemeProvider";
+import { AppProvider } from "~/shared/providers/AppProvider";
+import { ThemeProvider } from "~/shared/providers/ThemeProvider";
 
 import { topAlbumsFixture, topArtistsFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";

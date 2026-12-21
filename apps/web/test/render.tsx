@@ -6,9 +6,9 @@ import { createRoutesStub, Outlet } from "react-router";
 
 import Footer from "~/components/Footer";
 import Sidebar from "~/components/sidebar/Sidebar";
-import { AppProviders } from "~/providers/AppProviders";
-import { createQueryClient } from "~/providers/queryClient";
 import Home from "~/routes/Home";
+import { AppProviders } from "~/shared/providers/AppProviders";
+import { createQueryClient } from "~/shared/providers/queryClient";
 
 export function createTestQueryClient() {
   return createQueryClient({

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { useAppContext } from "~/providers/AppProvider";
-import { getDateRange, getMonthOptions, getWeekOptions, getYearOptions } from "~/utils/periods";
+import { getDateRange, getMonthOptions, getWeekOptions, getYearOptions } from "~/shared/lib/periods";
+import { useAppContext } from "~/shared/providers/AppProvider";
 
 import PeriodSelector from "./PeriodSelector";
 

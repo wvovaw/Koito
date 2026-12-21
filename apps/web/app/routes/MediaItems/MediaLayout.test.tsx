@@ -19,7 +19,7 @@ vi.mock("~/components/ImageDropHandler", () => ({
 }));
 vi.mock("~/components/ActivityGrid", () => ({ default: () => null }));
 vi.mock("~/components/InterestGraph", () => ({ default: () => null }));
-vi.mock("~/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
+vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
 
 const image = { xs: "xs.jpg", large: "large.jpg", xl: "xl.jpg" } as ImageList;
 

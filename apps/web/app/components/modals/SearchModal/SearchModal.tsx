@@ -3,8 +3,8 @@ import { useDeferredValue, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 
 import { search } from "~/shared/api/operations";
+import SubHeader from "~/shared/ui/SubHeader";
 
-import SubHeader from "../../primitives/SubHeader";
 import SearchResults from "./SearchResults";
 
 interface Props {

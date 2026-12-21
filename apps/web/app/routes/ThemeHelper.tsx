@@ -6,8 +6,8 @@ import LastPlayed from "~/components/LastPlayed";
 import TopAlbumsCard from "~/components/TopAlbumsCard";
 import TopArtistsCard from "~/components/TopArtistsCard";
 import TopTracks from "~/components/TopTracks";
-import { useTheme } from "~/hooks/useTheme";
-import { type Theme } from "~/styles/themes.css";
+import { useTheme } from "~/shared/hooks/useTheme";
+import { type Theme } from "~/shared/styles/themes.css";
 
 import { AsyncButton } from "../components/AsyncButton";
 

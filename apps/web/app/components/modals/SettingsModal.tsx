@@ -1,6 +1,6 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@radix-ui/react-tabs";
 
-import { useAppContext } from "~/providers/AppProvider";
+import { useAppContext } from "~/shared/providers/AppProvider";
 
 import { ThemeSwitcher } from "../themeSwitcher/ThemeSwitcher";
 import About from "./About";

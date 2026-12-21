@@ -15,10 +15,10 @@ import DeleteModal from "~/components/modals/DeleteModal";
 import EditModal from "~/components/modals/EditModal/EditModal";
 import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
 import MergeModal from "~/components/modals/MergeModal";
-import useWindowWidth from "~/hooks/useWindowWidth";
-import { useAppContext } from "~/providers/AppProvider";
-import { averageColor, toRgba } from "~/utils/color";
-import { timeListenedString } from "~/utils/utils";
+import useWindowWidth from "~/shared/hooks/useWindowWidth";
+import { averageColor, toRgba } from "~/shared/lib/color";
+import { timeListenedString } from "~/shared/lib/utils";
+import { useAppContext } from "~/shared/providers/AppProvider";
 
 export type { MergeFunc, MergeOptions };
 export type MergeSearchCleanerFunc = (r: SearchResponse, id: number) => SearchResponse;

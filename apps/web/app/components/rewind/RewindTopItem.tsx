@@ -1,8 +1,7 @@
 import type { RankedArtist } from "~/shared/api/client";
 
-import { formatPlays } from "~/utils/utils";
-
-import Image from "../primitives/Image";
+import { formatPlays } from "~/shared/lib/utils";
+import Image from "~/shared/ui/Image";
 
 type Ranked<T> = Pick<RankedArtist, "rank"> & {
   item: T;

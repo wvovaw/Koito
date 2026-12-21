@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { server } from "../../test/mocks/server";
+import { server } from "../../../test/mocks/server";
 import { checkForUpdate, getLatestRelease, isNewerVersion, LATEST_RELEASE_URL } from "./updateCheck";
 
 describe("updateCheck", () => {

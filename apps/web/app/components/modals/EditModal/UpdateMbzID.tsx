@@ -2,8 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AsyncButton } from "~/components/AsyncButton";
-import SubHeader from "~/components/primitives/SubHeader";
 import { updateMusicBrainzId } from "~/shared/api/operations";
+import SubHeader from "~/shared/ui/SubHeader";
 
 interface Props {
   type: string;

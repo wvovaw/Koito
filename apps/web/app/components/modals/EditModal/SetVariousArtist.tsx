@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import SubHeader from "~/components/primitives/SubHeader";
 import { apiClient, unwrap } from "~/shared/api/client";
+import SubHeader from "~/shared/ui/SubHeader";
 
 interface Props {
   id: number;

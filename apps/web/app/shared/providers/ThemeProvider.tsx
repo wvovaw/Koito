@@ -1,7 +1,7 @@
 import { createContext, useEffect, useState, useCallback, type ReactNode } from "react";
 
-import { type Theme, themes } from "~/styles/themes.css";
-import { themeVars } from "~/styles/vars.css";
+import { type Theme, themes } from "~/shared/styles/themes.css";
+import { themeVars } from "~/shared/styles/vars.css";
 
 import { useAppContext } from "./AppProvider";
 

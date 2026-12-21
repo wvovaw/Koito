@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AppProviders } from "~/providers/AppProviders";
+import { AppProviders } from "~/shared/providers/AppProviders";
 
 import { server } from "../../test/mocks/server";
 import RedirectsPage from "./RedirectsPage";

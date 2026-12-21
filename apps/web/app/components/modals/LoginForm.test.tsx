@@ -3,13 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { reloadPage } from "~/utils/pageReload";
+import { reloadPage } from "~/shared/lib/pageReload";
 
 import { server } from "../../../test/mocks/server";
 import { renderWithProviders } from "../../../test/render";
 import LoginForm from "./LoginForm";
 
-vi.mock("~/utils/pageReload", () => ({
+vi.mock("~/shared/lib/pageReload", () => ({
   reloadPage: vi.fn(),
 }));
 

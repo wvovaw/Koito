@@ -2,9 +2,9 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { apiClient, unwrap } from "~/shared/api/client";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../AsyncButton";
-import SubHeader from "../primitives/SubHeader";
 
 export default function ExportModal() {
   const [error, setError] = useState("");

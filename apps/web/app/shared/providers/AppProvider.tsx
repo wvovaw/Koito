@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo } from "react";
 
 import { apiClient, unwrap, type User } from "~/shared/api/client";
 
-import pkg from "../../package.json";
+import pkg from "../../../package.json";
 import { checkForUpdate } from "./updateCheck";
 
 const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;

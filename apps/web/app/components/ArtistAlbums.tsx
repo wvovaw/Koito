@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient, unwrap } from "~/shared/api/client";
-import { formatPlays } from "~/utils/utils";
-
-import CardHeader from "./primitives/CardHeader";
-import MediaItem from "./primitives/MediaItem";
+import { formatPlays } from "~/shared/lib/utils";
+import CardHeader from "~/shared/ui/CardHeader";
+import MediaItem from "~/shared/ui/MediaItem";
 
 async function getArtistAlbums(artistId: number) {
   return unwrap(

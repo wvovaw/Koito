@@ -12,8 +12,8 @@ import {
   type PaginatedArtistsResponse,
   type Period,
 } from "~/shared/api/client";
-import { countryName } from "~/utils/countryName";
-import { getMapCountries } from "~/utils/worldMap";
+import { countryName } from "~/shared/lib/countryName";
+import { getMapCountries } from "~/shared/lib/worldMap";
 
 type TimeframeQuery = {
   period?: Period;

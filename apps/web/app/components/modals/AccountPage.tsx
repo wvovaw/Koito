@@ -1,4 +1,4 @@
-import { useAppContext } from "~/providers/AppProvider";
+import { useAppContext } from "~/shared/providers/AppProvider";
 
 import Account from "./Account";
 import LoginForm from "./LoginForm";

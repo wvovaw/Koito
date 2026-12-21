@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { submitListen } from "~/shared/api/operations";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../AsyncButton";
-import SubHeader from "../primitives/SubHeader";
 import { Modal } from "./Modal";
 
 interface Props {

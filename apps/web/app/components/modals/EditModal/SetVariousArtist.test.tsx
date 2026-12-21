@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Album } from "~/shared/api/client";
 
-import { reloadPage } from "~/utils/pageReload";
+import { reloadPage } from "~/shared/lib/pageReload";
 
 import { server } from "../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../test/render";
 import SetVariousArtists from "./SetVariousArtist";
 
-vi.mock("~/utils/pageReload", () => ({
+vi.mock("~/shared/lib/pageReload", () => ({
   reloadPage: vi.fn(),
 }));
 

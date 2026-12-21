@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { reloadPage } from "~/utils/pageReload";
+import { reloadPage } from "~/shared/lib/pageReload";
 
 import { createTestQueryClient } from "../../../test/render";
 import MergeModal from "./MergeModal";
@@ -17,7 +17,7 @@ vi.mock("../MergeComboBox", () => ({
   ),
 }));
 
-vi.mock("~/utils/pageReload", () => ({
+vi.mock("~/shared/lib/pageReload", () => ({
   reloadPage: vi.fn(),
 }));
 

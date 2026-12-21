@@ -4,10 +4,10 @@ import { Link } from "react-router";
 
 import { apiClient, unwrap, type Listen, type Period } from "~/shared/api/client";
 import { deleteListen } from "~/shared/api/operations";
+import CardHeader from "~/shared/ui/CardHeader";
 
 import ListensTable from "./ListensTable";
 import TrackMergeModal from "./modals/TrackMergeModal";
-import CardHeader from "./primitives/CardHeader";
 
 interface Props {
   limit: number;

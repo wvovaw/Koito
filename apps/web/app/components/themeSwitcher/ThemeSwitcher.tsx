@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-import themes from "~/styles/themes.css";
+import { useTheme } from "~/shared/hooks/useTheme";
+import themes from "~/shared/styles/themes.css";
+import SubHeader from "~/shared/ui/SubHeader";
 
-import { useTheme } from "../../hooks/useTheme";
 import { AsyncButton } from "../AsyncButton";
-import SubHeader from "../primitives/SubHeader";
 import ThemeOption from "./ThemeOption";
 
 export function ThemeSwitcher() {

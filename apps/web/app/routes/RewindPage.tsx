@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import Rewind from "~/components/rewind/Rewind";
-import { useAppContext } from "~/providers/AppProvider";
 import { apiClient, unwrap, type RewindStats } from "~/shared/api/client";
-import { getRewindParams } from "~/utils/utils";
+import { getRewindParams } from "~/shared/lib/utils";
+import { useAppContext } from "~/shared/providers/AppProvider";
 
 const months = [
   "January",

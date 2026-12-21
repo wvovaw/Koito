@@ -3,9 +3,9 @@ import { Copy, Trash } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { apiClient, unwrap, type CreatedApiKey } from "~/shared/api/client";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../AsyncButton";
-import SubHeader from "../primitives/SubHeader";
 
 type CopiedState = {
   x: number;

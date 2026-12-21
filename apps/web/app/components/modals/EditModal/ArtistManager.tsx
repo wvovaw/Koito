@@ -3,8 +3,8 @@ import { Trash } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import ComboBox from "~/components/ComboBox";
-import SubHeader from "~/components/primitives/SubHeader";
 import { apiClient, unwrap, type Artist } from "~/shared/api/client";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../../AsyncButton";
 

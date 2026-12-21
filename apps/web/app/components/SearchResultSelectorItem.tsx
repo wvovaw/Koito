@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 
-import Image from "./primitives/Image";
+import Image from "~/shared/ui/Image";
 
 interface Props {
   id: number;

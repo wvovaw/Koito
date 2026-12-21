@@ -249,7 +249,7 @@
 
 ### Frontend: структура, примитивы, фичи
 
-- [ ] **T79** · `M3` · FE — scaffold `app/features/*` и `app/shared/{ui,hooks,lib,providers,api,styles}`;
+- [x] **T79** · `M3` · FE — scaffold `app/features/*` и `app/shared/{ui,hooks,lib,providers,api,styles}`;
   пилотная миграция `redirects` (route только композиция). depends: GATE M2.
 - [ ] **T80** · `M3` · FE — UI-примитивы batch 1: `Modal` (portal/focus/escape/outside), `Button`,
   `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton` + тесты. depends: T79.

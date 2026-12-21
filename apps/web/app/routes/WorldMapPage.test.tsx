@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AppProvider } from "~/providers/AppProvider";
+import { AppProvider } from "~/shared/providers/AppProvider";
 
 import { artistAlpha } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";

@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { useAppContext } from "~/providers/AppProvider";
 import { apiClient, unwrap } from "~/shared/api/client";
-import { reloadPage } from "~/utils/pageReload";
+import { reloadPage } from "~/shared/lib/pageReload";
+import { useAppContext } from "~/shared/providers/AppProvider";
+import SubHeader from "~/shared/ui/SubHeader";
 
 import { AsyncButton } from "../AsyncButton";
-import SubHeader from "../primitives/SubHeader";
 
 export default function Account() {
   const [username, setUsername] = useState("");

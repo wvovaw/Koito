@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { themes } from "~/styles/themes.css";
+import { themes } from "~/shared/styles/themes.css";
 
 import { configFixture } from "./mocks/fixtures";
 import { renderWithProviders } from "./render";

@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 
-import { useAppContext } from "~/providers/AppProvider";
-import { getLatestRelease } from "~/providers/updateCheck";
+import { useAppContext } from "~/shared/providers/AppProvider";
+import { getLatestRelease } from "~/shared/providers/updateCheck";
 
 export default function About() {
   const { updateAvailable, currentVersion } = useAppContext();
