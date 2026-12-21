@@ -5,6 +5,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -30,6 +31,6 @@ func GetListensHandler(svc *application.AnalyticsService) func(w http.ResponseWr
 		}
 
 		l.Debug().Msg("GetListensHandler: Successfully retrieved listens")
-		utils.WriteJSON(w, http.StatusOK, listens)
+		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedListens(listens))
 	}
 }

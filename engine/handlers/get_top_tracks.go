@@ -5,6 +5,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -30,6 +31,6 @@ func GetTopTracksHandler(svc *application.AnalyticsService) func(w http.Response
 		}
 
 		l.Debug().Msg("GetTopTracksHandler: Successfully retrieved top tracks")
-		utils.WriteJSON(w, http.StatusOK, tracks)
+		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedTracks(tracks))
 	}
 }

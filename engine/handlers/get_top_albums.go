@@ -5,6 +5,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -30,6 +31,6 @@ func GetTopAlbumsHandler(svc *application.AnalyticsService) func(w http.Response
 		}
 
 		l.Debug().Msg("GetTopAlbumsHandler: Successfully retrieved top albums")
-		utils.WriteJSON(w, http.StatusOK, albums)
+		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedAlbums(albums))
 	}
 }

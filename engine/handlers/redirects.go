@@ -6,6 +6,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -20,7 +21,7 @@ func GetTrackRedirectsHandler(svc *application.CatalogService) http.HandlerFunc 
 			utils.WriteError(w, "failed to get redirects", http.StatusInternalServerError)
 			return
 		}
-		utils.WriteJSON(w, http.StatusOK, redirects)
+		utils.WriteJSON(w, http.StatusOK, dto.MapTrackRedirects(redirects))
 	}
 }
 

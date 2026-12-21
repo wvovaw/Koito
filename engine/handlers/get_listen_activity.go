@@ -6,10 +6,11 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type ListenActivityResponse = application.ListenActivityResponse
+type ListenActivityResponse = dto.ListenActivityResponse
 
 func GetListenActivityHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +40,6 @@ func GetListenActivityHandler(svc *application.AnalyticsService) func(w http.Res
 		}
 
 		l.Debug().Msg("GetListenActivityHandler: Successfully retrieved listen activity")
-		utils.WriteJSON(w, http.StatusOK, resp)
+		utils.WriteJSON(w, http.StatusOK, dto.MapListenActivityResponse(resp))
 	}
 }

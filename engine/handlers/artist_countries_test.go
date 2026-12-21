@@ -22,6 +22,7 @@ import (
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 )
 
 func newArtistCountriesTestDB(t *testing.T) *sqlite.Sqlite {
@@ -85,7 +86,7 @@ func TestGetArtistCountryCountsHandler(t *testing.T) {
 	var resp handlers.ArtistCountriesResponse
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
 	require.Equal(t, int64(2), resp.UnknownArtistCount)
-	require.Equal(t, []db.ArtistCountryCount{
+	require.Equal(t, []dto.ArtistCountryCount{
 		{Country: "GB", ArtistCount: 2},
 		{Country: "FR", ArtistCount: 1},
 		{Country: "US", ArtistCount: 1},
@@ -132,7 +133,7 @@ func TestGetArtistCountryCountsHandlerPeriodFilter(t *testing.T) {
 
 	var resp handlers.ArtistCountriesResponse
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
-	require.Equal(t, []db.ArtistCountryCount{
+	require.Equal(t, []dto.ArtistCountryCount{
 		{Country: "GB", ArtistCount: 1},
 	}, resp.Countries)
 	require.Zero(t, resp.UnknownArtistCount)
@@ -142,7 +143,7 @@ func TestGetArtistCountryCountsHandlerPeriodFilter(t *testing.T) {
 	r.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.NoError(t, json.NewDecoder(rec.Body).Decode(&resp))
-	require.Equal(t, []db.ArtistCountryCount{
+	require.Equal(t, []dto.ArtistCountryCount{
 		{Country: "FR", ArtistCount: 1},
 		{Country: "GB", ArtistCount: 1},
 		{Country: "US", ArtistCount: 1},

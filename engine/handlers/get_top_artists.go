@@ -5,6 +5,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -30,6 +31,6 @@ func GetTopArtistsHandler(svc *application.AnalyticsService) func(w http.Respons
 		}
 
 		l.Debug().Msg("GetTopArtistsHandler: Successfully retrieved top artists")
-		utils.WriteJSON(w, http.StatusOK, artists)
+		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedArtists(artists))
 	}
 }

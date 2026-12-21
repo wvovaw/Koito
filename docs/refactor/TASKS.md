@@ -229,7 +229,7 @@
   тесты; зафиксировать решение. depends: T64.
 - [x] **T71** · `M3` · BE — DTO-пакет `transport/http/dto` + мапперы domain → DTO для catalog/media/
   listens/stats/errors.
-- [ ] **T72** · `M3` · BE — перевести handlers на DTO, прекратить отдавать `internal/models`/БД-структуры
+- [x] **T72** · `M3` · BE — перевести handlers на DTO, прекратить отдавать `internal/models`/БД-структуры
   в JSON; контрактные тесты. depends: T71.
 - [ ] **T73** · `M3` · BE — централизованный error middleware + валидация query/body с едиными 400;
   убрать ручную сборку JSON/заголовков; тесты. depends: T72.

@@ -2,10 +2,10 @@ package handlers
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -21,10 +21,6 @@ func FirstActivityHandler(svc *application.AnalyticsService) http.HandlerFunc {
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, struct {
-			Time time.Time `json:"time"`
-		}{
-			Time: first,
-		})
+		utils.WriteJSON(w, http.StatusOK, dto.MapFirstActivity(first))
 	}
 }

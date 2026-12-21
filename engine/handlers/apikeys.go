@@ -7,6 +7,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -39,7 +40,7 @@ func GenerateApiKeyHandler(auth *application.AuthService) http.HandlerFunc {
 		}
 
 		l.Debug().Msgf("GenerateApiKeyHandler: Successfully generated API key ID %d", key.ID)
-		utils.WriteJSON(w, http.StatusCreated, key)
+		utils.WriteJSON(w, http.StatusCreated, dto.MapCreatedApiKey(key))
 	}
 }
 
@@ -97,7 +98,7 @@ func GetApiKeysHandler(auth *application.AuthService) http.HandlerFunc {
 		}
 
 		l.Debug().Msgf("GetApiKeysHandler: Retrieved %d API keys", len(apiKeys))
-		utils.WriteJSON(w, http.StatusOK, apiKeys)
+		utils.WriteJSON(w, http.StatusOK, dto.MapApiKeys(apiKeys))
 	}
 }
 

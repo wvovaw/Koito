@@ -5,10 +5,11 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type SearchResults = application.SearchResults
+type SearchResults = dto.SearchResponse
 
 func SearchHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -25,6 +26,6 @@ func SearchHandler(svc *application.AnalyticsService) http.HandlerFunc {
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, results)
+		utils.WriteJSON(w, http.StatusOK, dto.MapSearchResponse(results))
 	}
 }

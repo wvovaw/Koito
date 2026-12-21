@@ -5,10 +5,11 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type StatsResponse = application.StatsResponse
+type StatsResponse = dto.StatsResponse
 
 func StatsHandler(svc *application.StatsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -29,6 +30,6 @@ func StatsHandler(svc *application.StatsService) http.HandlerFunc {
 		}
 
 		l.Debug().Msg("StatsHandler: Successfully fetched statistics")
-		utils.WriteJSON(w, http.StatusOK, resp)
+		utils.WriteJSON(w, http.StatusOK, dto.MapStatsResponse(resp))
 	}
 }

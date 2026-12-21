@@ -5,6 +5,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -32,7 +33,7 @@ func GetArtistHandler(svc *application.AnalyticsService) func(w http.ResponseWri
 		}
 
 		l.Debug().Msgf("GetArtistHandler: Successfully retrieved artist with ID %d", id)
-		utils.WriteJSON(w, http.StatusOK, artist)
+		utils.WriteJSON(w, http.StatusOK, dto.MapArtist(artist))
 	}
 }
 
@@ -56,7 +57,7 @@ func GetArtistAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, aliases)
+		utils.WriteJSON(w, http.StatusOK, dto.MapAliases(aliases))
 	}
 }
 
@@ -87,6 +88,6 @@ func GetArtistInterestHandler(svc *application.AnalyticsService) http.HandlerFun
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, interest)
+		utils.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
 	}
 }

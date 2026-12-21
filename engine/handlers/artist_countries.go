@@ -8,10 +8,11 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type ArtistCountriesResponse = application.ArtistCountriesResponse
+type ArtistCountriesResponse = dto.ArtistCountriesResponse
 
 func GetArtistCountryCountsHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +34,7 @@ func GetArtistCountryCountsHandler(svc *application.AnalyticsService) http.Handl
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, resp)
+		utils.WriteJSON(w, http.StatusOK, dto.MapArtistCountriesResponse(resp))
 	}
 }
 
@@ -62,6 +63,6 @@ func GetArtistsByCountryHandler(svc *application.AnalyticsService) http.HandlerF
 			return
 		}
 
-		utils.WriteJSON(w, http.StatusOK, result)
+		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedArtists(result))
 	}
 }

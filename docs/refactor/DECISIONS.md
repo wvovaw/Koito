@@ -1357,3 +1357,18 @@
   изменяемое состояние с моделями. Unit-тесты мапперов/JSON на все файлы; handlers пока
   не переключены (T72). Проверки: `make check`, `go test -race` по dto, arch-тесты
   зелёные.
+
+
+### T72 — handlers на DTO и контрактные тесты
+
+- Catalog/media (`get_artist/get_album/get_track`), списки/топы/сводка, статистика/
+  активность/поиск/countries/redirects/now-playing, auth/API-ключи переведены на
+  `internal/transport/http/dto`; добавлен `dto/auth.go` (`User`, `ApiKey`,
+  `CreatedApiKey`, list без `key`, create с одноразовым raw `key`).
+- Исключения до T73: `handlers.go` пока импортирует `internal/db` для query-opts;
+  `export.go` использует `models.User` для контекста auth/streaming (не JSON-домен);
+  middleware `GetUserFromContext` возвращает `*models.User`.
+- Добавлены `dto/auth_test.go` и `handlers/dto_contract_test.go` (JSON-контракт DTO,
+  `[]` вместо `null`, отсутствие пароля/лишних полей); обновлён
+  `artist_countries_test.go`. Проверки: `make check` и `go test -race` по dto/
+  application/handlers/engine зелёные; Vitest 37 файлов / 205 тестов.

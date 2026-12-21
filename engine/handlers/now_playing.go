@@ -6,14 +6,11 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type NowPlayingResponse struct {
-	CurrentlyPlaying bool          `json:"currently_playing"`
-	Track            *models.Track `json:"track,omitempty"`
-}
+type NowPlayingResponse = dto.NowPlaying
 
 func NowPlayingHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -33,10 +30,6 @@ func NowPlayingHandler(svc *application.AnalyticsService) http.HandlerFunc {
 			utils.WriteError(w, "failed to fetch currently playing track from database", http.StatusInternalServerError)
 			return
 		}
-		if track == nil {
-			utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: false})
-			return
-		}
-		utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: true, Track: track})
+		utils.WriteJSON(w, http.StatusOK, dto.MapNowPlaying(track))
 	}
 }

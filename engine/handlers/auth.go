@@ -12,6 +12,7 @@ import (
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -148,7 +149,7 @@ func MeHandler() http.HandlerFunc {
 		}
 
 		l.Debug().Msgf("MeHandler: Returning user data for ID %d", user.ID)
-		utils.WriteJSON(w, http.StatusOK, user)
+		utils.WriteJSON(w, http.StatusOK, dto.MapUser(user))
 	}
 }
 
