@@ -14,11 +14,11 @@ make check   # Go + web тесты с coverage-порогами + fmt + API drif
 
 ```bash
 make web.typecheck       # react-router typegen + tsc
-make web.lint            # oxlint
+make web.lint            # oxlint, включая запрет комментариев в TS/TSX/JS/JSX
 make web.fmt.check       # oxfmt --check
 make web.test            # vitest run, без coverage (быстро)
 make web.test.coverage   # vitest run --coverage + проверка порогов
-make web.check           # typecheck + lint + test:coverage
+make web.check           # CSS/SQL comments + typecheck + lint + test:coverage
 ```
 
 Прямые pnpm-эквиваленты — в `apps/web/package.json`: `dev`, `test`, `test:watch`,
@@ -43,23 +43,30 @@ Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можн
 и запускается отдельно:
 
 ```bash
-make comments.check       # Go + web/SQL/CSS
+make comments.check       # Go + CSS/SQL
 make comments.check.go    # только Go
-make comments.check.web   # только web/SQL/CSS
+make comments.check.web   # только CSS/SQL (TS/JS проверяет make web.lint)
 ```
 
 - **Go** (`internal/commentpolicy/commentpolicy_test.go`): `go/parser` разбирает все `*.go`,
   кроме `internal/api/openapi/openapi.gen.go`. Разрешены `//go:...`, `// +build`,
   `//nolint`, `//line `, `//export ` и `// Code generated ... DO NOT EDIT.`.
-- **Web/SQL/CSS** (`scripts/check-comments.mjs`): TS/TSX/JS/JSX в `apps/web/app` и
-  `apps/web/test` разбираются TypeScript compiler API (исключены
-  `apps/web/app/shared/api/generated` и `.react-router`), CSS в `apps/web/app`,
-  `apps/web/test` и `apps/docs/src`, SQL — в `db/migrations_sqlite`. Разрешены TS/JS
-  директивы `@ts-check`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`,
-  `/// <reference ...>`, `oxlint-disable*`, `eslint-disable*`, `@vitest-environment`,
-  `c8 ignore*` и shebang; в SQL — только `-- +goose ...`; в CSS — ничего.
+- **Web TS/TSX/JS/JSX** — локальный JS-плагин oxlint
+  `apps/web/oxlint-plugin-no-comments.mjs` (правило `koito/no-comments`, уровень `error`),
+  подключённый через `jsPlugins` в `apps/web/oxlint.config.ts` и входящий в `make web.lint`
+  (и `make check`/CI). Правило через `context.sourceCode.getAllComments()` сообщает о любом
+  комментарии (`//`, `/* */`, trailing и JSX `{/* */}`) в файлах, которые линтует oxlint;
+  `ignorePatterns` исключают `build`, `.react-router`, `node_modules`, `public` и
+  `app/shared/api/generated`. Разрешены директивы `@ts-check`, `@ts-ignore`,
+  `@ts-expect-error`, `@ts-nocheck`, `/// <reference ...>`, `oxlint-disable*`,
+  `eslint-disable*`, `@vitest-environment`, `c8 ignore*` и shebang. Строковые литералы,
+  шаблоны и JSX-текст комментариями не считаются.
+- **CSS/SQL** (`scripts/check-comments.mjs`): скрипт оставлен только для CSS
+  (`apps/web/app`, `apps/web/test`, `apps/docs/src`) и SQL (`db/migrations_sqlite`), потому
+  что oxlint их не парсит. В CSS комментариев быть не должно; в SQL разрешены только
+  `-- +goose ...`.
 - Генерируемые файлы, `docs`/markdown и инфраструктурные комментарии Makefile, Dockerfile,
-  CI/YAML не проверяются. Строковые литералы и JSX/template-текст не считаются комментариями.
+  CI/YAML не проверяются.
 
 ## Coverage web
 
@@ -108,7 +115,7 @@ Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
 - job **Go** запускает `make go.test` с `-coverprofile=coverage.out` и загружает артефакт
   `go-coverage`.
 - Оба job также запускают проверку комментариев: Go — `make comments.check.go`, Web —
-  `make comments.check.web`.
+  `make web.lint` (TS/TSX/JS/JSX через oxlint) и `make comments.check.web` (CSS/SQL).
 
 Локальный `make check` и CI проверяют те же пороги; `make web.test` нужен только для
 быстрых прогонов без coverage.

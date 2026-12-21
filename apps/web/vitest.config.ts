@@ -1,7 +1,6 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // Не мержим vite.config.ts: там reactRouter() и tailwindcss() (в тестах не нужны).
   resolve: {
     tsconfigPaths: true,
   },
@@ -29,7 +28,6 @@ export default defineConfig({
         "**/*.d.ts",
         "**/*.test.{ts,tsx}",
       ],
-      // Ratchet: baseline 21.12.2026, raise with coverage, never lower (docs/testing.md).
       thresholds: {
         statements: 95,
         branches: 88,

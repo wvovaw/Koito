@@ -2,6 +2,7 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   plugins: ["react", "typescript", "unicorn", "oxc"],
+  jsPlugins: ["./oxlint-plugin-no-comments.mjs"],
   env: {
     browser: true,
     es2024: true,
@@ -12,6 +13,7 @@ export default defineConfig({
     perf: "error",
   },
   rules: {
+    "koito/no-comments": "error",
     "react/react-in-jsx-scope": "off",
     "react/exhaustive-effect-dependencies": "error",
     "react-hooks/exhaustive-deps": "error",

@@ -225,13 +225,15 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `make tools` ставит `golangci-lint` v2.16.0, `lefthook` v2.3.3, `oapi-codegen` v2.8.2
   (с `GOTOOLCHAIN` из `go.mod`).
 
-### Запрет комментариев в исходниках (R08–R09)
+### Запрет комментариев в исходниках (R08–R12)
 
 - В исходниках запрещены поясняющие комментарии; допускаются только обязательные
   директивы инструментов/фреймворков и генерируемые маркеры. Проверка — `make comments.check`
   (входит в `make check`): Go-тест `internal/commentpolicy` парсит `*.go` через `go/parser`
-  (исключён `internal/api/openapi/openapi.gen.go`), а `scripts/check-comments.mjs` проверяет
-  TS/TSX/JS через TypeScript compiler API, CSS и SQL-миграции сканером.
+  (исключён `internal/api/openapi/openapi.gen.go`); web TS/TSX/JS/JSX проверяет локальный
+  JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (правило `koito/no-comments`,
+  `jsPlugins`, входит в `make web.lint`); `scripts/check-comments.mjs` оставлен только для
+  CSS и SQL-миграций, т.к. oxlint их не разбирает.
 - Allow-list: Go — `//go:...`, `// +build`, `//nolint`, `//line`, `//export`,
   `// Code generated ... DO NOT EDIT.`; TS/JS — `@ts-check`/`@ts-ignore`/`@ts-expect-error`/
   `@ts-nocheck`, `/// <reference`, `oxlint-disable*`/`eslint-disable*`,
@@ -385,6 +387,13 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   (сохранены только обязательные директивы и маркеры); политика и allow-list описаны в
   разделе 3 и [`docs/testing.md`](testing.md); `make comments.check` (`comments.check.go` +
   `comments.check.web`) входит в `make check`, CI и проверяет исходники автоматически.
+- **R12 (комментарии web в oxlint):** запрет комментариев для TS/TSX/JS/JSX перенесён на
+  локальный JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (`jsPlugins`,
+  правило `koito/no-comments` в `apps/web/oxlint.config.ts`, входит в `make web.lint`);
+  из `scripts/check-comments.mjs` удалён TypeScript-сканер и зависимость от TypeScript API,
+  скрипт оставлен только для CSS/SQL (oxlint их не парсит); `comments.check.web` и
+  `make check`/CI обновлены, поясняющие комментарии в `apps/web/vitest.config.ts` и
+  `apps/web/react-router.config.ts` удалены.
 - **R10 (ActivityGrid):** фильтры `month/year/artist_id/album_id/track_id` стали
   опциональными; `ActivityGrid` не отправляет `0`/незаданные значения, поэтому Home/Media
   без фильтров больше не получают `400 invalid month parameter`; покрыто тестами

@@ -159,9 +159,30 @@
   10 000 мс), после чего 12/12 полных прогонов web прошли. PR #18 на head `0e87cf1` (R10)
   имел зелёные Go/Web; итоги зафиксированы в [`docs/decisions.md`](decisions.md) (раздел 8),
   коммит R11 не пушился — push и финальный CI выполняет ведущий.
-- [ ] **R12** — перенести запрет комментариев для web с `scripts/check-comments.mjs` на
+- [x] **R12** — перенести запрет комментариев для web с `scripts/check-comments.mjs` на
   JS-плагин oxlint (`jsPlugins`, кастомное правило с allow-list директив), удалить
   дублирующую проверку/скрипт и обновить docs/CI.
+  Ответ: добавлен локальный JS-плагин `apps/web/oxlint-plugin-no-comments.mjs` (meta
+  `koito`, правило `no-comments`) и подключён через
+  `jsPlugins: ["./oxlint-plugin-no-comments.mjs"]` с правилом
+  `koito/no-comments: "error"` в `apps/web/oxlint.config.ts`. Правило через
+  `context.sourceCode.getAllComments()` сообщает о любом комментарии (`//`, `/* */`,
+  trailing, JSX `{/* */}`), кроме allow-list директив: `@ts-check`, `@ts-ignore`,
+  `@ts-expect-error`, `@ts-nocheck`, `/// <reference ...>`, `oxlint-disable*`,
+  `eslint-disable*`, `@vitest-environment`, `c8 ignore*`, shebang;
+  `app/shared/api/generated` и `.react-router` уже в `ignorePatterns`. Probe-файлами
+  проверено: 4 запрещённых комментария (line/block/trailing/JSX) дают 4 error, все
+  разрешённые директивы, shebang и комментарий в generated-файле проходят; probe удалены.
+  Из `scripts/check-comments.mjs` удалён TypeScript-сканер и зависимость от TS API; скрипт
+  оставлен только для CSS и SQL, т.к. oxlint не парсит эти языки (`comments.check.web` —
+  CSS/SQL; TS/TSX/JS/JSX проверяются в `make web.lint`/CI Lint). В CI шаг Web переименован
+  в `Check CSS/SQL comments`; `make web.check` и `docs/testing.md`/`docs/decisions.md`
+  обновлены. Удалены поясняющие комментарии из `apps/web/vitest.config.ts` и
+  `apps/web/react-router.config.ts`, раз oxlint линтует и конфиги. Проверка:
+  `pnpm --filter @koito/web lint` — 0 errors/0 warnings, `typecheck`, `test` (102 файла /
+  508 тестов), `fmt:check`, `build` и `CGO_ENABLED=0 make check` (golangci-lint 0 issues,
+  Go-тесты, комментарии Go/CSS/SQL, coverage 95.84/88.94/94.25/96.85, fmt, api.check) —
+  зелёные; `ci.yml` — валидный YAML.
 - [ ] **R13** — перенести запрет комментариев для Go с теста `internal/commentpolicy` на
   кастомный module-plugin golangci-lint (`golangci-lint custom` + `.custom-gcl.yml` +
   локальный модуль плагина), включить линтер в `.golangci.yml`, обновить `make tools`/CI/доки
