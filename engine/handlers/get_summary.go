@@ -13,7 +13,11 @@ func SummaryHandler(svc *application.AnalyticsService) http.HandlerFunc {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 		l.Debug().Msg("SummaryHandler: Received request to retrieve summary")
-		timeframe := TimeframeFromRequest(r)
+		timeframe, err := TimeframeFromRequest(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 
 		summary, err := svc.GenerateSummary(ctx, timeframe)
 		if err != nil {

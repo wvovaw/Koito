@@ -212,13 +212,52 @@ func TestGetListenActivityHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("invalid ranged and semantic parameters return 400", func(t *testing.T) {
+		tests := []struct {
+			name string
+			url  string
+			msg  string
+		}{
+			{name: "range zero", url: "/listen-activity?range=0", msg: "invalid range parameter"},
+			{name: "range negative", url: "/listen-activity?range=-1", msg: "invalid range parameter"},
+			{name: "month zero", url: "/listen-activity?month=0", msg: "invalid month parameter"},
+			{name: "month out of range", url: "/listen-activity?month=13", msg: "invalid month parameter"},
+			{name: "year zero", url: "/listen-activity?year=0", msg: "invalid year parameter"},
+			{name: "artist id zero", url: "/listen-activity?artist_id=0", msg: "invalid artist ID parameter"},
+			{name: "album id negative", url: "/listen-activity?album_id=-1", msg: "invalid album ID parameter"},
+			{name: "track id non numeric", url: "/listen-activity?track_id=x", msg: "invalid track ID parameter"},
+			{name: "month requires year", url: "/listen-activity?month=3", msg: "month parameter requires year parameter"},
+			{name: "unknown step", url: "/listen-activity?step=bogus", msg: "invalid step parameter"},
+			{name: "invalid tz", url: "/listen-activity?tz=Not/A_Zone", msg: "invalid tz parameter"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, tc.url, nil)
+				handlers.GetListenActivityHandler(newTestAnalyticsService(&readHandlersTestRepo{}, nil, nil))(rec, req)
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				assert.Equal(t, tc.msg, responseError(t, rec))
+			})
+		}
+	})
+
+	t.Run("range defaults to twelve", func(t *testing.T) {
+		repo := &readHandlersTestRepo{}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/listen-activity?year=2024&month=1&tz=UTC", nil)
+		handlers.GetListenActivityHandler(newTestAnalyticsService(repo, nil, nil))(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.NotNil(t, repo.lastActivityOpts)
+		assert.Equal(t, db.DefaultRange, repo.lastActivityOpts.Range)
+	})
+
 	t.Run("step and ids are passed to the service", func(t *testing.T) {
 		steps := []struct {
 			query string
 			want  db.StepInterval
 		}{
 			{query: "", want: db.StepDay},
-			{query: "&step=bogus", want: db.StepDay},
 			{query: "&step=WEEK", want: db.StepWeek},
 			{query: "&step=month", want: db.StepMonth},
 			{query: "&step=year", want: db.StepYear},
@@ -462,10 +501,25 @@ func TestReadHandlersInvalidIDsAndStoreErrors(t *testing.T) {
 			assert.NotEmpty(t, responseError(t, rec), target)
 		}
 
-		rec := httptest.NewRecorder()
-		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/"+prefix+"/1/interest", nil))
-		require.Equal(t, http.StatusBadRequest, rec.Code, prefix)
-		assert.Equal(t, "parameter 'buckets' must be an integer", responseError(t, rec))
+		bucketTests := []struct {
+			name   string
+			target string
+			msg    string
+		}{
+			{name: "missing", target: "/" + prefix + "/1/interest", msg: "parameter 'buckets' must be an integer"},
+			{name: "non numeric", target: "/" + prefix + "/1/interest?buckets=x", msg: "parameter 'buckets' must be an integer"},
+			{name: "zero", target: "/" + prefix + "/1/interest?buckets=0", msg: "parameter 'buckets' must be at least 1"},
+			{name: "negative", target: "/" + prefix + "/1/interest?buckets=-2", msg: "parameter 'buckets' must be at least 1"},
+		}
+		for _, bt := range bucketTests {
+			t.Run(prefix+"/"+bt.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, bt.target, nil))
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				assert.Equal(t, bt.msg, responseError(t, rec))
+			})
+		}
 	}
 
 	boom := errors.New("store down")
@@ -556,6 +610,56 @@ func TestSummaryHandlerSuccessEmptyDB(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
 	assert.Zero(t, resp.Plays)
 	assert.Zero(t, resp.MinutesListened)
+}
+
+func TestReadHandlersInvalidQueryParams(t *testing.T) {
+	svc := newTestAnalyticsService(&readHandlersTestRepo{}, nil, nil)
+	statsSvc := newTestStatsService(failingStatsRepo{err: errors.New("unused")}, nil)
+	r := chi.NewRouter()
+	r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(svc))
+	r.Get("/album/{id}/interest", handlers.GetAlbumInterestHandler(svc))
+	r.Get("/track/{id}/interest", handlers.GetTrackInterestHandler(svc))
+	r.Get("/top/artists", handlers.GetTopArtistsHandler(svc))
+	r.Get("/top/albums", handlers.GetTopAlbumsHandler(svc))
+	r.Get("/top/tracks", handlers.GetTopTracksHandler(svc))
+	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(svc))
+	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(svc))
+	r.Get("/listens", handlers.GetListensHandler(svc))
+	r.Get("/listen-activity", handlers.GetListenActivityHandler(svc))
+	r.Get("/stats", handlers.StatsHandler(statsSvc))
+	r.Get("/summary", handlers.SummaryHandler(svc))
+
+	tests := []struct {
+		name   string
+		target string
+		msg    string
+	}{
+		{name: "top artists limit", target: "/top/artists?limit=0", msg: "invalid limit parameter"},
+		{name: "top albums page", target: "/top/albums?page=abc", msg: "invalid page parameter"},
+		{name: "top tracks period", target: "/top/tracks?period=hour", msg: "invalid period parameter"},
+		{name: "listens tz", target: "/listens?tz=Not/A_Zone", msg: "invalid tz parameter"},
+		{name: "listens ids", target: "/listens?track_id=0", msg: "invalid track ID parameter"},
+		{name: "stats month", target: "/stats?month=13", msg: "invalid month parameter"},
+		{name: "summary year", target: "/summary?year=abc", msg: "invalid year parameter"},
+		{name: "artist countries period", target: "/artist-countries?period=bogus", msg: "invalid period parameter"},
+		{name: "artists by country limit", target: "/artist-countries/US/artists?limit=501", msg: "invalid limit parameter"},
+		{name: "artist interest buckets", target: "/artist/1/interest?buckets=0", msg: "parameter 'buckets' must be at least 1"},
+		{name: "album interest buckets", target: "/album/1/interest?buckets=-1", msg: "parameter 'buckets' must be at least 1"},
+		{name: "track interest buckets", target: "/track/1/interest?buckets=x", msg: "parameter 'buckets' must be an integer"},
+		{name: "listen activity step", target: "/listen-activity?step=bogus", msg: "invalid step parameter"},
+		{name: "listen activity month without year", target: "/listen-activity?month=1", msg: "month parameter requires year parameter"},
+		{name: "listen activity range", target: "/listen-activity?range=0", msg: "invalid range parameter"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.target, nil))
+			require.Equal(t, http.StatusBadRequest, rec.Code)
+			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			assert.Equal(t, tc.msg, responseError(t, rec))
+		})
+	}
 }
 
 func TestMigratedReadHandlerErrors(t *testing.T) {

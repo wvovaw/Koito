@@ -16,7 +16,11 @@ func StatsHandler(svc *application.StatsService) http.HandlerFunc {
 
 		l.Debug().Msg("StatsHandler: Received request to retrieve statistics")
 
-		tf := TimeframeFromRequest(r)
+		tf, err := TimeframeFromRequest(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		resp, err := svc.GetStats(r.Context(), r.URL.Query().Encode(), tf)
 		if err != nil {
 			l.Err(err).Msg("StatsHandler: Failed to fetch statistics")

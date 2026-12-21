@@ -1963,107 +1963,92 @@ export interface components {
     responses: never;
     parameters: {
         /**
-         * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-         *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-         *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-         *     the store default, negative values reach SQL LIMIT).
+         * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+         *     1..500, otherwise the request is rejected with 400.
          */
         Limit: number;
         /**
-         * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-         *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-         *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-         *     UI; after that the alias is removed.
+         * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+         *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+         *     the web UI still sends `page=0`, which is treated as `1`.
          */
         Page: number;
         /**
-         * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-         *     unknown non-empty value is treated as `day` in range calculations. When no
-         *     timeframe parameters are supplied the timeframe is empty (no period), except
-         *     on endpoints documented to default to `all_time`.
+         * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+         *     parameters are supplied the timeframe is empty (no period), except on
+         *     endpoints documented to default to `all_time`.
          */
         Period: "day" | "week" | "month" | "year" | "all_time";
         /**
          * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-         *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-         *     silently become 0.
+         *     `week`. Invalid values return 400.
          */
         Year: number;
         /**
-         * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-         *     in 1..12 else 400; currently invalid values silently become 0. In
-         *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-         *     error 500; target 400, T69/T73).
+         * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+         *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+         *     the request is rejected with 400.
          */
         Month: number;
         /**
-         * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-         *     integer in 1..53 else 400; currently invalid values silently become 0.
+         * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+         *     return 400.
          */
         Week: number;
         /**
          * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-         *     derived period/year/month/week ranges when non-zero. Target (T69): must
-         *     parse as int64 else 400; currently parse errors silently become 0.
+         *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+         *     otherwise the request is rejected with 400.
          */
         FromUnix: number;
         /**
          * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-         *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-         *     currently parse errors silently become 0.
+         *     defaults to now when omitted. Must parse as int64, otherwise the request is
+         *     rejected with 400.
          */
         ToUnix: number;
         /**
          * @description Timezone used for date boundaries and activity buckets. Resolution order:
          *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
          *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-         *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-         *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-         *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-         *     or local zone).
+         *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+         *     `tz` cookie is ignored and falls back to the local zone.
          */
         Tz: string;
         /**
-         * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-         *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+         * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
          *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
          *     applied by other endpoints using it (`GET /top/artists`,
          *     `GET /artist-countries/{country}/artists`).
          */
         ArtistID: number;
         /**
-         * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-         *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+         * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
          *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
          *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
          *     `GET /artist-countries/{country}/artists`).
          */
         AlbumID: number;
         /**
-         * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-         *     values silently become 0 and are ignored). Applied by `GET /listens`;
+         * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
          *     parsed by `OptsFromRequest` but not applied by other endpoints using it
          *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
          *     `GET /artist-countries/{country}/artists`).
          */
         TrackID: number;
         /**
-         * @description Number of interest buckets (required integer >= 1). Currently a missing or
-         *     non-integer value returns 400; `buckets=0` passes parsing and fails in the
-         *     store with 500, and negative values are not validated. Target (T69/T73):
-         *     values <= 0 return 400.
+         * @description Number of interest buckets (required integer >= 1). Missing, non-integer or
+         *     out-of-range values return 400.
          */
         Buckets: number;
         /**
-         * @description Activity bucket interval. Missing or unknown values currently default to
-         *     `day`; target (T69): unknown values return 400.
+         * @description Activity bucket interval. Defaults to `day` when omitted; unknown values
+         *     return 400.
          */
         Step: "day" | "week" | "month" | "year";
         /**
-         * @description Number of intervals to include. Target (T69/T73): default 12 when omitted;
-         *     if provided must be an integer >= 1, otherwise 400. Currently a missing or
-         *     zero range is defaulted to 12 in the store but `processActivity` still sees
-         *     range 0 and returns `activity: null`.
+         * @description Number of intervals to include. Defaults to 12 when omitted; if provided it
+         *     must be an integer >= 1, otherwise the request is rejected with 400.
          */
         Range: number;
         /**
@@ -2873,10 +2858,8 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description Number of interest buckets (required integer >= 1). Currently a missing or
-                 *     non-integer value returns 400; `buckets=0` passes parsing and fails in the
-                 *     store with 500, and negative values are not validated. Target (T69/T73):
-                 *     values <= 0 return 400.
+                 * @description Number of interest buckets (required integer >= 1). Missing, non-integer or
+                 *     out-of-range values return 400.
                  */
                 buckets: components["parameters"]["Buckets"];
             };
@@ -3465,10 +3448,8 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description Number of interest buckets (required integer >= 1). Currently a missing or
-                 *     non-integer value returns 400; `buckets=0` passes parsing and fails in the
-                 *     store with 500, and negative values are not validated. Target (T69/T73):
-                 *     values <= 0 return 400.
+                 * @description Number of interest buckets (required integer >= 1). Missing, non-integer or
+                 *     out-of-range values return 400.
                  */
                 buckets: components["parameters"]["Buckets"];
             };
@@ -4163,10 +4144,8 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description Number of interest buckets (required integer >= 1). Currently a missing or
-                 *     non-integer value returns 400; `buckets=0` passes parsing and fails in the
-                 *     store with 500, and negative values are not validated. Target (T69/T73):
-                 *     values <= 0 return 400.
+                 * @description Number of interest buckets (required integer >= 1). Missing, non-integer or
+                 *     out-of-range values return 400.
                  */
                 buckets: components["parameters"]["Buckets"];
             };
@@ -4442,85 +4421,74 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-                 *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-                 *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-                 *     the store default, negative values reach SQL LIMIT).
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
                  */
                 limit?: components["parameters"]["Limit"];
                 /**
-                 * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-                 *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-                 *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-                 *     UI; after that the alias is removed.
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
                  */
                 page?: components["parameters"]["Page"];
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -4575,85 +4543,74 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-                 *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-                 *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-                 *     the store default, negative values reach SQL LIMIT).
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
                  */
                 limit?: components["parameters"]["Limit"];
                 /**
-                 * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-                 *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-                 *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-                 *     UI; after that the alias is removed.
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
                  */
                 page?: components["parameters"]["Page"];
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -4708,85 +4665,74 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-                 *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-                 *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-                 *     the store default, negative values reach SQL LIMIT).
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
                  */
                 limit?: components["parameters"]["Limit"];
                 /**
-                 * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-                 *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-                 *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-                 *     UI; after that the alias is removed.
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
                  */
                 page?: components["parameters"]["Page"];
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -4841,50 +4787,45 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
             };
@@ -4943,85 +4884,74 @@ export interface operations {
                  */
                 q?: components["parameters"]["Q"];
                 /**
-                 * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-                 *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-                 *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-                 *     the store default, negative values reach SQL LIMIT).
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
                  */
                 limit?: components["parameters"]["Limit"];
                 /**
-                 * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-                 *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-                 *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-                 *     UI; after that the alias is removed.
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
                  */
                 page?: components["parameters"]["Page"];
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -5079,85 +5009,74 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Page size. Target (T69): default 100 when omitted; if provided it must be an
-                 *     integer in 1..500, otherwise 400. Currently non-integer values become 100,
-                 *     values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-                 *     the store default, negative values reach SQL LIMIT).
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
                  */
                 limit?: components["parameters"]["Limit"];
                 /**
-                 * @description Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-                 *     non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-                 *     currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-                 *     UI; after that the alias is removed.
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
                  */
                 page?: components["parameters"]["Page"];
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -5515,59 +5434,50 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Activity bucket interval. Missing or unknown values currently default to
-                 *     `day`; target (T69): unknown values return 400.
+                 * @description Activity bucket interval. Defaults to `day` when omitted; unknown values
+                 *     return 400.
                  */
                 step?: components["parameters"]["Step"];
                 /**
-                 * @description Number of intervals to include. Target (T69/T73): default 12 when omitted;
-                 *     if provided must be an integer >= 1, otherwise 400. Currently a missing or
-                 *     zero range is defaulted to 12 in the store but `processActivity` still sees
-                 *     range 0 and returns `activity: null`.
+                 * @description Number of intervals to include. Defaults to 12 when omitted; if provided it
+                 *     must be an integer >= 1, otherwise the request is rejected with 400.
                  */
                 range?: components["parameters"]["Range"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+                 * @description Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
                  *     `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
                  *     applied by other endpoints using it (`GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 artist_id?: components["parameters"]["ArtistID"];
                 /**
-                 * @description Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+                 * @description Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
                  *     `GET /listens`; parsed by `OptsFromRequest` but not applied by other
                  *     endpoints using it (`GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
                  */
                 album_id?: components["parameters"]["AlbumID"];
                 /**
-                 * @description Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-                 *     values silently become 0 and are ignored). Applied by `GET /listens`;
+                 * @description Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
                  *     parsed by `OptsFromRequest` but not applied by other endpoints using it
                  *     (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
                  *     `GET /artist-countries/{country}/artists`).
@@ -5698,50 +5608,45 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
             };
@@ -5839,50 +5744,45 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Timeframe period. Target (T69): unknown values return 400. Currently an
-                 *     unknown non-empty value is treated as `day` in range calculations. When no
-                 *     timeframe parameters are supplied the timeframe is empty (no period), except
-                 *     on endpoints documented to default to `all_time`.
+                 * @description Timeframe period. Unknown non-empty values return 400. When no timeframe
+                 *     parameters are supplied the timeframe is empty (no period), except on
+                 *     endpoints documented to default to `all_time`.
                  */
                 period?: components["parameters"]["Period"];
                 /**
                  * @description Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-                 *     `week`. Target (T69): integer >= 1 else 400; currently invalid values
-                 *     silently become 0.
+                 *     `week`. Invalid values return 400.
                  */
                 year?: components["parameters"]["Year"];
                 /**
-                 * @description Month filter (1..12), optionally combined with `year`. Target (T69): integer
-                 *     in 1..12 else 400; currently invalid values silently become 0. In
-                 *     `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-                 *     error 500; target 400, T69/T73).
+                 * @description Month filter (1..12), optionally combined with `year`. Invalid values return
+                 *     400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+                 *     the request is rejected with 400.
                  */
                 month?: components["parameters"]["Month"];
                 /**
-                 * @description ISO week filter (1..53), optionally combined with `year`. Target (T69):
-                 *     integer in 1..53 else 400; currently invalid values silently become 0.
+                 * @description ISO week filter (1..53), optionally combined with `year`. Invalid values
+                 *     return 400.
                  */
                 week?: components["parameters"]["Week"];
                 /**
                  * @description Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-                 *     derived period/year/month/week ranges when non-zero. Target (T69): must
-                 *     parse as int64 else 400; currently parse errors silently become 0.
+                 *     derived period/year/month/week ranges when non-zero. Must parse as int64,
+                 *     otherwise the request is rejected with 400.
                  */
                 from?: components["parameters"]["FromUnix"];
                 /**
                  * @description End of the timeframe as a Unix timestamp in seconds; used with `from` and
-                 *     defaults to now when omitted. Target (T69): must parse as int64 else 400;
-                 *     currently parse errors silently become 0.
+                 *     defaults to now when omitted. Must parse as int64, otherwise the request is
+                 *     rejected with 400.
                  */
                 to?: components["parameters"]["ToUnix"];
                 /**
                  * @description Timezone used for date boundaries and activity buckets. Resolution order:
                  *     `KOITO_FORCE_TZ` environment override, then this query parameter, then the
                  *     `tz` cookie, then the local system timezone. IANA names and legacy IANA
-                 *     aliases are supported. Target (T69): an invalid explicit query `tz` returns
-                 *     400; an invalid `tz` cookie is ignored and falls back to the local zone.
-                 *     Currently an invalid query `tz` is silently ignored (falls through to cookie
-                 *     or local zone).
+                 *     aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+                 *     `tz` cookie is ignored and falls back to the local zone.
                  */
                 tz?: components["parameters"]["Tz"];
             };

@@ -223,7 +223,7 @@
   фиксированного числа запросов. depends: T65.
 - [x] **T68** · `M3` · BE — `GetActiveDays` с учётом `tz`, проверка `rows.Err`; тесты на фиксированных
   датах/зонах. depends: T65.
-- [ ] **T69** · `M3` · BE — `OptsFromRequest` (лимиты/пагинация/period) и `parseTZ` (валидация/fallback),
+- [x] **T69** · `M3` · BE — `OptsFromRequest` (лимиты/пагинация/period) и `parseTZ` (валидация/fallback),
   единые 400; табличные тесты.
 - [ ] **T70** · `M3` · BE — оценка `MaxOpenConns(1)`/WAL под нагрузкой: бенчмарк/вывод, не ломать
   тесты; зафиксировать решение. depends: T64.

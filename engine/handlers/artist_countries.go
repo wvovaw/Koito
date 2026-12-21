@@ -20,7 +20,11 @@ func GetArtistCountryCountsHandler(svc *application.AnalyticsService) http.Handl
 
 		l.Debug().Msg("GetArtistCountryCountsHandler: Received request to retrieve artist country counts")
 
-		tf := timeframeDefaultAllTime(r)
+		tf, err := timeframeDefaultAllTime(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 
 		resp, err := svc.GetArtistCountryCounts(ctx, tf)
 		if err != nil {
@@ -41,7 +45,11 @@ func GetArtistsByCountryHandler(svc *application.AnalyticsService) http.HandlerF
 		country := chi.URLParam(r, "country")
 		l.Debug().Msgf("GetArtistsByCountryHandler: Received request for country %s", country)
 
-		opts := optsDefaultAllTime(r)
+		opts, err := optsDefaultAllTime(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 
 		result, err := svc.GetArtistsByCountry(ctx, country, opts, r.URL.Query().Get("q"))
 		if err != nil {

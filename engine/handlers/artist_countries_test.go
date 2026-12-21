@@ -201,9 +201,8 @@ func TestGetArtistsByCountryHandler(t *testing.T) {
 	require.Equal(t, int64(3), resp.Items[1].Rank)
 
 	rec = get("/artist-countries/GB/artists?limit=1000")
-	require.Equal(t, http.StatusOK, rec.Code)
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, int32(100), resp.ItemsPerPage)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, "invalid limit parameter", responseError(t, rec))
 
 	rec = get("/artist-countries/GB/artists?limit=500")
 	require.Equal(t, http.StatusOK, rec.Code)

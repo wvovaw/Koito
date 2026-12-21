@@ -3,6 +3,8 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,97 +19,166 @@ import (
 const defaultLimitSize = 100
 const maximumLimit = 500
 
+func invalidParam(label string) error {
+	return fmt.Errorf("invalid %s parameter", label)
+}
+
+// parseQueryInt parses an optional integer query parameter. An empty value is
+// treated as absent and returns 0. Non-empty values must be an integer in
+// [min, max]; max <= 0 means no upper bound.
+func parseQueryInt(r *http.Request, key, label string, min, max int) (int, error) {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return 0, nil
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < min || (max > 0 && v > max) {
+		return 0, invalidParam(label)
+	}
+	return v, nil
+}
+
+func parseQueryInt64(r *http.Request, key, label string) (int64, error) {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return 0, nil
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, invalidParam(label)
+	}
+	return v, nil
+}
+
+func parsePeriod(r *http.Request) (db.Period, error) {
+	raw := r.URL.Query().Get("period")
+	if raw == "" {
+		return "", nil
+	}
+	period := db.Period(strings.ToLower(raw))
+	switch period {
+	case db.PeriodDay, db.PeriodWeek, db.PeriodMonth, db.PeriodYear, db.PeriodAllTime:
+		return period, nil
+	default:
+		return "", invalidParam("period")
+	}
+}
+
 func noTimeframeParams(r *http.Request) bool {
 	q := r.URL.Query()
 	return q.Get("period") == "" && q.Get("year") == "" && q.Get("month") == "" &&
 		q.Get("week") == "" && q.Get("from") == "" && q.Get("to") == ""
 }
 
-func timeframeDefaultAllTime(r *http.Request) db.Timeframe {
-	tf := TimeframeFromRequest(r)
+func timeframeDefaultAllTime(r *http.Request) (db.Timeframe, error) {
+	tf, err := TimeframeFromRequest(r)
+	if err != nil {
+		return db.Timeframe{}, err
+	}
 	if noTimeframeParams(r) {
 		tf.Period = db.PeriodAllTime
 	}
-	return tf
+	return tf, nil
 }
 
-func optsDefaultAllTime(r *http.Request) db.GetItemsOpts {
-	opts := OptsFromRequest(r)
+func optsDefaultAllTime(r *http.Request) (db.GetItemsOpts, error) {
+	opts, err := OptsFromRequest(r)
+	if err != nil {
+		return db.GetItemsOpts{}, err
+	}
 	if noTimeframeParams(r) {
 		opts.Timeframe.Period = db.PeriodAllTime
 	}
-	return opts
+	return opts, nil
+}
+
+func parseBuckets(r *http.Request) (int, error) {
+	buckets, err := strconv.Atoi(r.URL.Query().Get("buckets"))
+	if err != nil {
+		return 0, errors.New("parameter 'buckets' must be an integer")
+	}
+	if buckets < 1 {
+		return 0, errors.New("parameter 'buckets' must be at least 1")
+	}
+	return buckets, nil
+}
+
+func parseStep(raw string) (db.StepInterval, bool) {
+	switch strings.ToLower(raw) {
+	case "", "day":
+		return db.StepDay, true
+	case "week":
+		return db.StepWeek, true
+	case "month":
+		return db.StepMonth, true
+	case "year":
+		return db.StepYear, true
+	default:
+		return db.StepDefault, false
+	}
 }
 
 func listenActivityOptsFromRequest(r *http.Request) (db.ListenActivityOpts, error) {
 	l := logger.FromContext(r.Context())
 
-	rangeStr := r.URL.Query().Get("range")
-	_range, err := strconv.Atoi(rangeStr)
-	if err != nil && rangeStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid range parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid range parameter")
+	activityRange := db.DefaultRange
+	if raw := r.URL.Query().Get("range"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid range parameter")
+			return db.ListenActivityOpts{}, invalidParam("range")
+		}
+		activityRange = v
 	}
 
-	monthStr := r.URL.Query().Get("month")
-	month, err := strconv.Atoi(monthStr)
-	if err != nil && monthStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid month parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid month parameter")
+	month, err := parseQueryInt(r, "month", "month", 1, 12)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
 	}
 
-	yearStr := r.URL.Query().Get("year")
-	year, err := strconv.Atoi(yearStr)
-	if err != nil && yearStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid year parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid year parameter")
+	year, err := parseQueryInt(r, "year", "year", 1, 0)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
 	}
 
-	artistIdStr := r.URL.Query().Get("artist_id")
-	artistId, err := strconv.Atoi(artistIdStr)
-	if err != nil && artistIdStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid artist ID parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid artist ID parameter")
+	if month != 0 && year == 0 {
+		return db.ListenActivityOpts{}, errors.New("month parameter requires year parameter")
 	}
 
-	albumIdStr := r.URL.Query().Get("album_id")
-	albumId, err := strconv.Atoi(albumIdStr)
-	if err != nil && albumIdStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid album ID parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid album ID parameter")
+	artistID, err := parseQueryInt(r, "artist_id", "artist ID", 1, math.MaxInt32)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
 	}
 
-	trackIdStr := r.URL.Query().Get("track_id")
-	trackId, err := strconv.Atoi(trackIdStr)
-	if err != nil && trackIdStr != "" {
-		l.Debug().AnErr("error", err).Msg("GetListenActivityHandler: Invalid track ID parameter")
-		return db.ListenActivityOpts{}, errors.New("invalid track ID parameter")
+	albumID, err := parseQueryInt(r, "album_id", "album ID", 1, math.MaxInt32)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
 	}
 
-	var step db.StepInterval
-	switch strings.ToLower(r.URL.Query().Get("step")) {
-	case "day":
-		step = db.StepDay
-	case "week":
-		step = db.StepWeek
-	case "month":
-		step = db.StepMonth
-	case "year":
-		step = db.StepYear
-	default:
-		l.Debug().Msgf("GetListenActivityHandler: Using default value '%s' for step", db.StepDefault)
-		step = db.StepDay
+	trackID, err := parseQueryInt(r, "track_id", "track ID", 1, math.MaxInt32)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
+	}
+
+	step, ok := parseStep(r.URL.Query().Get("step"))
+	if !ok {
+		return db.ListenActivityOpts{}, invalidParam("step")
+	}
+
+	tz, err := parseTZ(r)
+	if err != nil {
+		return db.ListenActivityOpts{}, err
 	}
 
 	opts := db.ListenActivityOpts{
 		Step:     step,
-		Range:    _range,
+		Range:    activityRange,
 		Month:    month,
 		Year:     year,
-		Timezone: parseTZ(r),
-		AlbumID:  int32(albumId),
-		ArtistID: int32(artistId),
-		TrackID:  int32(trackId),
+		Timezone: tz,
+		AlbumID:  int32(albumID),
+		ArtistID: int32(artistID),
+		TrackID:  int32(trackID),
 	}
 
 	if strings.ToLower(opts.Timezone.String()) == "local" {
@@ -118,98 +189,105 @@ func listenActivityOptsFromRequest(r *http.Request) (db.ListenActivityOpts, erro
 	return opts, nil
 }
 
-func OptsFromRequest(r *http.Request) db.GetItemsOpts {
+func OptsFromRequest(r *http.Request) (db.GetItemsOpts, error) {
 	l := logger.FromContext(r.Context())
 
 	l.Debug().Msg("OptsFromRequest: Parsing query parameters")
 
-	limitStr := r.URL.Query().Get("limit")
-	limit, err := strconv.Atoi(limitStr)
+	limit := defaultLimitSize
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 || v > maximumLimit {
+			return db.GetItemsOpts{}, invalidParam("limit")
+		}
+		limit = v
+	}
+
+	page := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 0 {
+			return db.GetItemsOpts{}, invalidParam("page")
+		}
+		// Transitional alias: the existing web UI sends page=0.
+		if v == 0 {
+			v = 1
+		}
+		page = v
+	}
+
+	artistID, err := parseQueryInt(r, "artist_id", "artist ID", 1, math.MaxInt32)
 	if err != nil {
-		l.Debug().Msgf("OptsFromRequest: Query parameter 'limit' not specified, using default %d", defaultLimitSize)
-		limit = defaultLimitSize
+		return db.GetItemsOpts{}, err
 	}
-	if limit > maximumLimit {
-		l.Debug().Msgf("OptsFromRequest: Limit exceeds maximum %d, using default %d", maximumLimit, defaultLimitSize)
-		limit = defaultLimitSize
+	albumID, err := parseQueryInt(r, "album_id", "album ID", 1, math.MaxInt32)
+	if err != nil {
+		return db.GetItemsOpts{}, err
 	}
-
-	pageStr := r.URL.Query().Get("page")
-	page, _ := strconv.Atoi(pageStr)
-	if page < 1 {
-		l.Debug().Msg("OptsFromRequest: Page parameter is less than 1, defaulting to 1")
-		page = 1
+	trackID, err := parseQueryInt(r, "track_id", "track ID", 1, math.MaxInt32)
+	if err != nil {
+		return db.GetItemsOpts{}, err
 	}
 
-	artistIdStr := r.URL.Query().Get("artist_id")
-	artistId, _ := strconv.Atoi(artistIdStr)
-	albumIdStr := r.URL.Query().Get("album_id")
-	albumId, _ := strconv.Atoi(albumIdStr)
-	trackIdStr := r.URL.Query().Get("track_id")
-	trackId, _ := strconv.Atoi(trackIdStr)
-
-	tf := TimeframeFromRequest(r)
-
-	var period db.Period
-	switch strings.ToLower(r.URL.Query().Get("period")) {
-	case "day":
-		period = db.PeriodDay
-	case "week":
-		period = db.PeriodWeek
-	case "month":
-		period = db.PeriodMonth
-	case "year":
-		period = db.PeriodYear
-	case "all_time":
-		period = db.PeriodAllTime
+	tf, err := TimeframeFromRequest(r)
+	if err != nil {
+		return db.GetItemsOpts{}, err
 	}
 
 	l.Debug().Msgf("OptsFromRequest: Parsed options: limit=%d, page=%d, week=%d, month=%d, year=%d, from=%d, to=%d, artist_id=%d, album_id=%d, track_id=%d, period=%s",
-		limit, page, tf.Week, tf.Month, tf.Year, tf.FromUnix, tf.ToUnix, artistId, albumId, trackId, period)
+		limit, page, tf.Week, tf.Month, tf.Year, tf.FromUnix, tf.ToUnix, artistID, albumID, trackID, tf.Period)
 
 	return db.GetItemsOpts{
 		Limit:     limit,
 		Page:      page,
 		Timeframe: tf,
-		ArtistID:  artistId,
-		AlbumID:   albumId,
-		TrackID:   trackId,
-	}
+		ArtistID:  artistID,
+		AlbumID:   albumID,
+		TrackID:   trackID,
+	}, nil
 }
 
-func TimeframeFromRequest(r *http.Request) db.Timeframe {
-	q := r.URL.Query()
-
-	parseInt := func(key string) int {
-		v := q.Get(key)
-		if v == "" {
-			return 0
-		}
-		i, _ := strconv.Atoi(v)
-		return i
+func TimeframeFromRequest(r *http.Request) (db.Timeframe, error) {
+	period, err := parsePeriod(r)
+	if err != nil {
+		return db.Timeframe{}, err
 	}
-
-	parseInt64 := func(key string) int64 {
-		v := q.Get(key)
-		if v == "" {
-			return 0
-		}
-		i, _ := strconv.ParseInt(v, 10, 64)
-		return i
+	year, err := parseQueryInt(r, "year", "year", 1, 0)
+	if err != nil {
+		return db.Timeframe{}, err
 	}
-
+	month, err := parseQueryInt(r, "month", "month", 1, 12)
+	if err != nil {
+		return db.Timeframe{}, err
+	}
+	week, err := parseQueryInt(r, "week", "week", 1, 53)
+	if err != nil {
+		return db.Timeframe{}, err
+	}
+	fromUnix, err := parseQueryInt64(r, "from", "from")
+	if err != nil {
+		return db.Timeframe{}, err
+	}
+	toUnix, err := parseQueryInt64(r, "to", "to")
+	if err != nil {
+		return db.Timeframe{}, err
+	}
+	tz, err := parseTZ(r)
+	if err != nil {
+		return db.Timeframe{}, err
+	}
 	return db.Timeframe{
-		Period:   db.Period(q.Get("period")),
-		Year:     parseInt("year"),
-		Month:    parseInt("month"),
-		Week:     parseInt("week"),
-		FromUnix: parseInt64("from"),
-		ToUnix:   parseInt64("to"),
-		Timezone: parseTZ(r),
-	}
+		Period:   period,
+		Year:     year,
+		Month:    month,
+		Week:     week,
+		FromUnix: fromUnix,
+		ToUnix:   toUnix,
+		Timezone: tz,
+	}, nil
 }
 
-func parseTZ(r *http.Request) *time.Location {
+func parseTZ(r *http.Request) (*time.Location, error) {
 	// this map is obviously AI.
 	// i manually referenced as many links as I could and couldn't find any
 	// incorrect entries here so hopefully it is all correct.
@@ -326,30 +404,30 @@ func parseTZ(r *http.Request) *time.Location {
 		"Universal": "UTC",
 	}
 
-	if cfg.ForceTZ() != nil {
-		return cfg.ForceTZ()
+	load := func(name string) (*time.Location, error) {
+		if fixedTz, exists := overrides[name]; exists {
+			name = fixedTz
+		}
+		return time.LoadLocation(name)
+	}
+
+	if forced := cfg.ForceTZ(); forced != nil {
+		return forced, nil
 	}
 
 	if tz := r.URL.Query().Get("tz"); tz != "" {
-		if fixedTz, exists := overrides[tz]; exists {
-			tz = fixedTz
+		loc, err := load(tz)
+		if err != nil {
+			return nil, invalidParam("tz")
 		}
-		if loc, err := time.LoadLocation(tz); err == nil {
-			return loc
+		return loc, nil
+	}
+
+	if c, err := r.Cookie("tz"); err == nil && c.Value != "" {
+		if loc, err := load(c.Value); err == nil {
+			return loc, nil
 		}
 	}
 
-	if c, err := r.Cookie("tz"); err == nil {
-		var tz string
-		if fixedTz, exists := overrides[c.Value]; exists {
-			tz = fixedTz
-		} else {
-			tz = c.Value
-		}
-		if loc, err := time.LoadLocation(tz); err == nil {
-			return loc
-		}
-	}
-
-	return time.Now().Location()
+	return time.Now().Location(), nil
 }

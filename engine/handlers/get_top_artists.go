@@ -15,7 +15,11 @@ func GetTopArtistsHandler(svc *application.AnalyticsService) func(w http.Respons
 
 		l.Debug().Msg("GetTopArtistsHandler: Received request to retrieve top artists")
 
-		opts := OptsFromRequest(r)
+		opts, err := OptsFromRequest(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		l.Debug().Msgf("GetTopArtistsHandler: Retrieving top artists with options: %+v", opts)
 
 		artists, err := svc.GetTopArtists(ctx, opts)

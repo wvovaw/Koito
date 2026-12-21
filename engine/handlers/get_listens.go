@@ -15,7 +15,11 @@ func GetListensHandler(svc *application.AnalyticsService) func(w http.ResponseWr
 
 		l.Debug().Msg("GetListensHandler: Received request to retrieve listens")
 
-		opts := OptsFromRequest(r)
+		opts, err := OptsFromRequest(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		l.Debug().Msgf("GetListensHandler: Retrieving listens with options: %+v", opts)
 
 		listens, err := svc.GetListens(ctx, opts)

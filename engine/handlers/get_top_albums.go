@@ -15,7 +15,11 @@ func GetTopAlbumsHandler(svc *application.AnalyticsService) func(w http.Response
 
 		l.Debug().Msg("GetTopAlbumsHandler: Received request to retrieve top albums")
 
-		opts := OptsFromRequest(r)
+		opts, err := OptsFromRequest(r)
+		if err != nil {
+			utils.WriteError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		l.Debug().Msgf("GetTopAlbumsHandler: Retrieving top albums with options: %+v", opts)
 
 		albums, err := svc.GetTopAlbums(ctx, opts)

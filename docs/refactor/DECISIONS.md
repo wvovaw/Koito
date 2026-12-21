@@ -1304,3 +1304,25 @@
   зелёные; Vitest 37 файлов / 205 тестов.
 - Замечание: при большой истории запрос читает все `listened_at` до конца текущих
   суток вместо агрегации в SQL — цена точного учёта DST и дробных смещений.
+
+
+### T69 — валидация query-опций, tz и единые 400
+
+- `OptsFromRequest`: `limit` по умолчанию 100, явный — целое `1..500`, иначе 400
+  (без молчаливого clamp); `page` по умолчанию 1, `0` оставлен переходным алиасом 1
+  (UI ещё шлёт `page=0`), отрицательные/нечисловые → 400; `period` —
+  `day|week|month|year|all_time` без учёта регистра, неизвестный → 400, отсутствие —
+  пустой period; `year >= 1`, `month 1..12`, `week 1..53`, `artist_id`/`album_id`/
+  `track_id > 0` (int32), `from`/`to` int64. Мёртвый разбор period удалён, используется
+  единый `TimeframeFromRequest`.
+- `parseTZ`: приоритет `KOITO_FORCE_TZ` → query `tz` → cookie `tz` → локальная зона;
+  невалидный явный query `tz` → 400, невалидный cookie игнорируется с fallback на
+  локальную зону; поддерживаются IANA-имена и legacy-overrides.
+- Валидация listen-activity (`step` default day, range default 12, month без year → 400),
+  interest `buckets >= 1`; все read-хендлеры возвращают единый JSON 400 через
+  `utils.WriteError`. Обновлены OpenAPI-описания параметров и generated `schema.d.ts`.
+- Табличные тесты `OptsFromRequest`, `TimeframeFromRequest`/`parseTZ`, listen-activity,
+  interest, сквозные 400 по read-хендлерам. Проверки: `make check` и `go test -race`
+  engine/handlers зелёные; Vitest 37 файлов / 205 тестов.
+- Замечание: ветка `KOITO_FORCE_TZ` отдельным тестом не покрыта (у `cfg` нет тестового
+  сеттера `forceTZ`).

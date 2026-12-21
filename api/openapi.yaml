@@ -3333,10 +3333,8 @@ components:
       in: query
       required: false
       description: |
-        Page size. Target (T69): default 100 when omitted; if provided it must be an
-        integer in 1..500, otherwise 400. Currently non-integer values become 100,
-        values > 500 fall back to 100, and values <= 0 are not rejected (0 reaches
-        the store default, negative values reach SQL LIMIT).
+        Page size. Defaults to 100 when omitted. If provided it must be an integer in
+        1..500, otherwise the request is rejected with 400.
       schema:
         type: integer
         minimum: 1
@@ -3347,10 +3345,9 @@ components:
       in: query
       required: false
       description: |
-        Page number (1-based). Target (T69): integer >= 1, otherwise 400. Currently
-        non-numeric or `< 1` values silently become 1. Transitional alias: the web UI
-        currently sends `page=0`, which is treated as `1` until T30/T58 migrates the
-        UI; after that the alias is removed.
+        Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+        integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+        the web UI still sends `page=0`, which is treated as `1`.
       schema:
         type: integer
         minimum: 1
@@ -3360,10 +3357,9 @@ components:
       in: query
       required: false
       description: |
-        Timeframe period. Target (T69): unknown values return 400. Currently an
-        unknown non-empty value is treated as `day` in range calculations. When no
-        timeframe parameters are supplied the timeframe is empty (no period), except
-        on endpoints documented to default to `all_time`.
+        Timeframe period. Unknown non-empty values return 400. When no timeframe
+        parameters are supplied the timeframe is empty (no period), except on
+        endpoints documented to default to `all_time`.
       schema:
         type: string
         enum:
@@ -3378,8 +3374,7 @@ components:
       required: false
       description: |
         Year filter (integer >= 1). Used alone for a whole year, or with `month` or
-        `week`. Target (T69): integer >= 1 else 400; currently invalid values
-        silently become 0.
+        `week`. Invalid values return 400.
       schema:
         type: integer
         minimum: 1
@@ -3388,10 +3383,9 @@ components:
       in: query
       required: false
       description: |
-        Month filter (1..12), optionally combined with `year`. Target (T69): integer
-        in 1..12 else 400; currently invalid values silently become 0. In
-        `GET /listen-activity`, a non-zero `month` requires `year` (currently store
-        error 500; target 400, T69/T73).
+        Month filter (1..12), optionally combined with `year`. Invalid values return
+        400. In `GET /listen-activity`, a non-zero `month` requires `year`, otherwise
+        the request is rejected with 400.
       schema:
         type: integer
         minimum: 1
@@ -3401,8 +3395,8 @@ components:
       in: query
       required: false
       description: |
-        ISO week filter (1..53), optionally combined with `year`. Target (T69):
-        integer in 1..53 else 400; currently invalid values silently become 0.
+        ISO week filter (1..53), optionally combined with `year`. Invalid values
+        return 400.
       schema:
         type: integer
         minimum: 1
@@ -3413,8 +3407,8 @@ components:
       required: false
       description: |
         Start of the timeframe as a Unix timestamp in seconds. Takes precedence over
-        derived period/year/month/week ranges when non-zero. Target (T69): must
-        parse as int64 else 400; currently parse errors silently become 0.
+        derived period/year/month/week ranges when non-zero. Must parse as int64,
+        otherwise the request is rejected with 400.
       schema:
         type: integer
         format: int64
@@ -3424,8 +3418,8 @@ components:
       required: false
       description: |
         End of the timeframe as a Unix timestamp in seconds; used with `from` and
-        defaults to now when omitted. Target (T69): must parse as int64 else 400;
-        currently parse errors silently become 0.
+        defaults to now when omitted. Must parse as int64, otherwise the request is
+        rejected with 400.
       schema:
         type: integer
         format: int64
@@ -3437,10 +3431,8 @@ components:
         Timezone used for date boundaries and activity buckets. Resolution order:
         `KOITO_FORCE_TZ` environment override, then this query parameter, then the
         `tz` cookie, then the local system timezone. IANA names and legacy IANA
-        aliases are supported. Target (T69): an invalid explicit query `tz` returns
-        400; an invalid `tz` cookie is ignored and falls back to the local zone.
-        Currently an invalid query `tz` is silently ignored (falls through to cookie
-        or local zone).
+        aliases are supported. An invalid explicit query `tz` returns 400; an invalid
+        `tz` cookie is ignored and falls back to the local zone.
       schema:
         type: string
     ArtistID:
@@ -3448,8 +3440,7 @@ components:
       in: query
       required: false
       description: |
-        Artist ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-        values silently become 0 and are ignored). Applied by `GET /top/tracks`,
+        Artist ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks`,
         `GET /top/albums`, and `GET /listens`; parsed by `OptsFromRequest` but not
         applied by other endpoints using it (`GET /top/artists`,
         `GET /artist-countries/{country}/artists`).
@@ -3462,8 +3453,7 @@ components:
       in: query
       required: false
       description: |
-        Album ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-        values silently become 0 and are ignored). Applied by `GET /top/tracks` and
+        Album ID filter (int32 > 0, otherwise 400). Applied by `GET /top/tracks` and
         `GET /listens`; parsed by `OptsFromRequest` but not applied by other
         endpoints using it (`GET /top/albums`, `GET /top/artists`,
         `GET /artist-countries/{country}/artists`).
@@ -3476,8 +3466,7 @@ components:
       in: query
       required: false
       description: |
-        Track ID filter (target: int32 > 0, otherwise 400, T69; currently invalid
-        values silently become 0 and are ignored). Applied by `GET /listens`;
+        Track ID filter (int32 > 0, otherwise 400). Applied by `GET /listens`;
         parsed by `OptsFromRequest` but not applied by other endpoints using it
         (`GET /top/tracks`, `GET /top/albums`, `GET /top/artists`,
         `GET /artist-countries/{country}/artists`).
@@ -3490,10 +3479,8 @@ components:
       in: query
       required: true
       description: |
-        Number of interest buckets (required integer >= 1). Currently a missing or
-        non-integer value returns 400; `buckets=0` passes parsing and fails in the
-        store with 500, and negative values are not validated. Target (T69/T73):
-        values <= 0 return 400.
+        Number of interest buckets (required integer >= 1). Missing, non-integer or
+        out-of-range values return 400.
       schema:
         type: integer
         minimum: 1
@@ -3502,8 +3489,8 @@ components:
       in: query
       required: false
       description: |
-        Activity bucket interval. Missing or unknown values currently default to
-        `day`; target (T69): unknown values return 400.
+        Activity bucket interval. Defaults to `day` when omitted; unknown values
+        return 400.
       schema:
         type: string
         enum:
@@ -3517,10 +3504,8 @@ components:
       in: query
       required: false
       description: |
-        Number of intervals to include. Target (T69/T73): default 12 when omitted;
-        if provided must be an integer >= 1, otherwise 400. Currently a missing or
-        zero range is defaulted to 12 in the store but `processActivity` still sees
-        range 0 and returns `activity: null`.
+        Number of intervals to include. Defaults to 12 when omitted; if provided it
+        must be an integer >= 1, otherwise the request is rejected with 400.
       schema:
         type: integer
         minimum: 1
