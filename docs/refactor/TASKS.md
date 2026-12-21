@@ -280,7 +280,7 @@
   (плагин/зависимость), унифицировать шрифты (`D02`). depends: T91.
 - [x] **T93** · `M3` · FE — lazy-load `InterestGraph`/recharts через `React.lazy`/`Suspense`
   (или route lazy) + fallback. depends: T90.
-- [ ] **T94** · `M3` · FE — lazy-load `WorldMap`/world-atlas + проверить бандл/страницу.
+- [x] **T94** · `M3` · FE — lazy-load `WorldMap`/world-atlas + проверить бандл/страницу.
   depends: T90.
 - [ ] **T95** · `M3` · FE — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen
   (`Route.ComponentProps`, `+types`). depends: T90.

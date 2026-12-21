@@ -48,6 +48,8 @@ describe("WorldMapPage", () => {
     );
 
     expect(await screen.findByText("Fixture Artist Alpha")).toBeInTheDocument();
+    expect(await screen.findByLabelText("World map")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unknown — 1 artist" })).toBeInTheDocument();
     await waitFor(() => expect(mapRequests).toHaveLength(1));
     await waitFor(() => expect(artistRequests).toHaveLength(1));
 

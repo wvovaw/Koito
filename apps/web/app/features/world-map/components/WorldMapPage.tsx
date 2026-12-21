@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import PeriodControls from "~/components/PeriodControls";
-import { countryName } from "~/shared/lib/countryName";
-import { getMapCountries } from "~/shared/lib/worldMap";
 
 import { artistCountriesQueryOptions, countryArtistsQueryOptions } from "../api/queries";
 import {
@@ -17,14 +15,12 @@ import {
 import {
   artistCountLabel,
   buildCountryCounts,
-  getExtraCountries,
   getSelectedCountryCount,
   getSelectedCountryName,
   hasNoArtists,
-  isUnknownCountry,
 } from "../model/selectors";
 import CountryArtistsSection from "./CountryArtistsSection";
-import WorldMap from "./WorldMap";
+import LazyWorldMap from "./LazyWorldMap";
 
 export function WorldMapPage() {
   const pgTitle = "World Map - Koito";
@@ -37,7 +33,6 @@ export function WorldMapPage() {
   const timeframeQuery = getTimeframeQueryString(currentParams);
 
   const selectedCountry = currentParams.get("country");
-  const selectedIsUnknown = isUnknownCountry(selectedCountry);
   const qParam = currentParams.get("q") ?? "";
   const currentPage = getCurrentPage(currentParams);
 
@@ -66,11 +61,6 @@ export function WorldMapPage() {
 
   const counts = useMemo(() => buildCountryCounts(mapData), [mapData]);
 
-  const shapeCodes = useMemo(() => new Set(getMapCountries().map((c) => c.code)), []);
-
-  const extraCountries = getExtraCountries(mapData, shapeCodes);
-
-  const unknownCount = mapData?.unknown_artist_count ?? 0;
   const selectedName = getSelectedCountryName(selectedCountry);
   const selectedCount = getSelectedCountryCount(mapData, selectedCountry);
 
@@ -105,26 +95,14 @@ export function WorldMapPage() {
         <h1>World Map</h1>
         <PeriodControls defaultPeriod="all_time" resetParams={["country", "q"]} />
         <div className="mt-10 sm:mt-16 w-full max-w-[1000px]">
-          <WorldMap counts={counts} selected={selectedCountry} onSelect={selectCountry} />
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm md:text-[16px]">
-            <button
-              type="button"
-              onClick={() => selectCountry("unknown")}
-              className={`underline ${selectedIsUnknown ? "text-primary" : ""}`}
-            >
-              Unknown — {artistCountLabel(unknownCount)}
-            </button>
-            {extraCountries.map((c) => (
-              <Link
-                key={c.country}
-                to={countryLink(c.country)}
-                onClick={() => setSearch("")}
-                className="underline text-fg-secondary hover:text-fg"
-              >
-                {countryName(c.country)} — {artistCountLabel(c.artist_count)}
-              </Link>
-            ))}
-          </div>
+          <LazyWorldMap
+            counts={counts}
+            mapData={mapData}
+            selected={selectedCountry}
+            onSelect={selectCountry}
+            countryLink={countryLink}
+            onClearSearch={() => setSearch("")}
+          />
           {mapQuery.isError && <p className="text-error">Error: {mapQuery.error.message}</p>}
           {mapData?.country_backfill_active && (
             <p className="mt-3 text-sm text-fg-secondary">

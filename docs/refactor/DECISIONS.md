@@ -1737,3 +1737,18 @@
   `LazyInterestGraph.error.test.tsx` (ошибка chunk: inline error для card, пусто для
   background). Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest
   70 файлов / 345 тестов; oxlint 0 errors / 21 warning.
+
+
+### T94 — lazy-load WorldMap/world-atlas
+
+- Добавлен `LazyWorldMap` (`React.lazy(() => import("./WorldMap"))` + `Suspense` +
+  error boundary): fallback — `WorldMapSkeleton` на `Skeleton` с `aspect-[960/500]`,
+  ошибка загрузки чанка — inline error без остановки остальной страницы. Блок
+  Unknown/extra-countries перенесён внутрь ленивого `WorldMap`, поэтому
+  world-atlas/d3-geo/topojson-client не попадают в route-чанк. URL/запросы/debounce/
+  пагинация/карта/backfill сохранены.
+- Бандл до: `WorldMapPage-*.js` ~135 kB; после: route 5.06 kB (2.15 kB gzip),
+  `WorldMap-*.js` 132.91 kB (50.88 kB gzip), чанк не preload-ится в `index.html`.
+- Тесты: `LazyWorldMap.test.tsx`, `LazyWorldMap.error.test.tsx`, дополнен
+  `routes/WorldMapPage.test.tsx`. Проверки: `make check`, typecheck/test/lint/fmt/build
+  зелёные; Vitest 72 файла / 347 тестов.
