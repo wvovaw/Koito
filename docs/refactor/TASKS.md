@@ -227,7 +227,7 @@
   единые 400; табличные тесты.
 - [x] **T70** · `M3` · BE — оценка `MaxOpenConns(1)`/WAL под нагрузкой: бенчмарк/вывод, не ломать
   тесты; зафиксировать решение. depends: T64.
-- [ ] **T71** · `M3` · BE — DTO-пакет `transport/http/dto` + мапперы domain → DTO для catalog/media/
+- [x] **T71** · `M3` · BE — DTO-пакет `transport/http/dto` + мапперы domain → DTO для catalog/media/
   listens/stats/errors.
 - [ ] **T72** · `M3` · BE — перевести handlers на DTO, прекратить отдавать `internal/models`/БД-структуры
   в JSON; контрактные тесты. depends: T71.

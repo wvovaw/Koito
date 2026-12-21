@@ -1343,3 +1343,17 @@
   `docs/refactor/sqlite-pool-decision.md`; ограничение — нет retry при ожидании
   write-lock дольше `busy_timeout`. Проверки: `make check`, `go test -race` по
   sqlite/application/engine, новые тесты `-race -count=5` зелёные.
+
+
+### T71 — HTTP DTO и мапперы domain → DTO
+
+- Создан `internal/transport/http/dto`: `catalog.go` (Artist/Album/Track/SimpleArtist/
+  SimpleTrack/Alias/ImageList/TrackRedirect, ranked/paginated мапперы), `pagination.go`
+  (generic Ranked/Paginated + мапперы), `listens.go` (Listen, activity, first-activity,
+  NowPlaying), `stats.go` (Stats/Summary/ArtistCountries/Interest/Search), `errors.go`
+  (`ErrorResponse`, `ErrorFromMessage`, `MapError`).
+- Поля/nullable/`omitempty` соответствуют `api/openapi.yaml`; `internal/models`/DB-типы не
+  встраиваются и не алиасятся; nil-коллекции нормализуются в `[]`; мапперы не разделяют
+  изменяемое состояние с моделями. Unit-тесты мапперов/JSON на все файлы; handlers пока
+  не переключены (T72). Проверки: `make check`, `go test -race` по dto, arch-тесты
+  зелёные.
