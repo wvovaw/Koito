@@ -33,6 +33,12 @@ describe("TopChart", () => {
 
     expect(await screen.findByText("Fixture Artist Alpha")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Top Artists" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Fixture Artist Alpha" })).toHaveAttribute("src", "/image/medium/artist-1");
+    expect(
+      screen.getAllByRole("link", { name: /Fixture Artist Alpha/ }).map((link) => link.getAttribute("href")),
+    ).toEqual(["/artist/1", "/artist/1"]);
+    expect(screen.getByText("01")).toBeInTheDocument();
+    expect(screen.getByText("42 plays")).toBeInTheDocument();
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].pathname).toBe("/apis/web/v1/top/artists");
     expect(requests[0].searchParams.get("period")).toBe("week");
@@ -52,6 +58,13 @@ describe("TopChart", () => {
 
     expect(await screen.findByText("Fixture Track Alpha")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Top Tracks" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Fixture Track Alpha" })).toHaveAttribute("src", "/image/medium/track-20");
+    expect(
+      screen.getAllByRole("link", { name: /Fixture Track Alpha/ }).map((link) => link.getAttribute("href")),
+    ).toEqual(["/track/20", "/track/20"]);
+    expect(screen.getByRole("link", { name: "Fixture Track Artist" })).toHaveAttribute("href", "/artist/201");
+    expect(screen.getByText("02")).toBeInTheDocument();
+    expect(screen.getByText("25 plays")).toBeInTheDocument();
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].pathname).toBe("/apis/web/v1/top/tracks");
     expect(requests[0].searchParams.get("page")).toBe("1");

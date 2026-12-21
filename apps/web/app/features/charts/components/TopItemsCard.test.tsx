@@ -56,6 +56,7 @@ describe("TopItemsCard", () => {
     renderWithRouter(() => <TopArtistsCard period="month" />);
 
     expect(await screen.findByText("Fixture Artist Alpha")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Fixture Artist Alpha" })).toHaveAttribute("src", "/image/xl/artist-1");
     expect(screen.getByRole("link", { name: /top artists/i })).toHaveAttribute(
       "href",
       "/chart/top/artists?period=month",

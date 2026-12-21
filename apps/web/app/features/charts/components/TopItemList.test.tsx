@@ -32,13 +32,20 @@ describe("TopItemList", () => {
     expect(data.items).toHaveLength(2);
   });
 
-  it("renders ranked album rows with artist links and play counts", () => {
+  it("renders ranked album rows with artist links, cover images and play counts", () => {
     renderWithRouter(() => (
       <TopItemList data={structuredClone(topAlbumsFixture)} slug="/chart/top/albums" ranked separators type="album" />
     ));
 
     expect(screen.getByText("Fixture Album Alpha")).toBeInTheDocument();
     expect(screen.getByText("Fixture Album Beta")).toBeInTheDocument();
+    const cover = screen.getByRole("img", { name: "Fixture Album Alpha" });
+    expect(cover).toHaveAttribute("src", "/image/medium/album-10");
+    expect(cover).toHaveAttribute(
+      "srcset",
+      "/image/xs/album-10 64w, /image/small/album-10 128w, /image/medium/album-10 300w",
+    );
+    expect(cover).toHaveAttribute("loading", "lazy");
     expect(screen.getByText("01")).toBeInTheDocument();
     expect(screen.getByText("02")).toBeInTheDocument();
     expect(
@@ -99,6 +106,17 @@ describe("TopItemList", () => {
     ));
 
     expect(screen.queryByRole("link", { name: /see more/i })).not.toBeInTheDocument();
+  });
+
+  it("omits rank numbers when ranked is not enabled", () => {
+    renderWithRouter(() => (
+      <TopItemList data={structuredClone(topAlbumsFixture)} slug="/chart/top/albums" type="album" />
+    ));
+
+    expect(screen.getByText("Fixture Album Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Fixture Album Beta")).toBeInTheDocument();
+    expect(screen.queryByText("01")).not.toBeInTheDocument();
+    expect(screen.queryByText("02")).not.toBeInTheDocument();
   });
 
   it("renders the requested number of skeleton rows", () => {

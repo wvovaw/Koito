@@ -46,6 +46,89 @@ describe("ChartLayout pagination", () => {
     expect(await screen.findByText(/Error:\s*boom/)).toBeInTheDocument();
   });
 
+  it("shows the loading state until the page request resolves", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/top/albums", async () => {
+        await gate;
+        return HttpResponse.json(topAlbumsFixture);
+      }),
+    );
+
+    renderChart();
+
+    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    expect(screen.queryByText("Fixture Album Alpha")).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText("Fixture Album Alpha")).toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+  });
+
+  it("renders an empty chart with both pagination directions disabled", async () => {
+    const requests: URL[] = [];
+    server.use(
+      http.get("*/apis/web/v1/top/albums", ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json({ ...topAlbumsFixture, items: [], total_record_count: 0, has_next_page: false });
+      }),
+    );
+
+    renderChart();
+
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(screen.getByRole("heading", { name: "Top Albums" })).toBeInTheDocument();
+    expect(screen.queryByText("Fixture Album Alpha")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Error:/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Prev" })[0]).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Next" })[0]).toBeDisabled();
+  });
+
+  it("navigates to the previous page and preserves active period filters", async () => {
+    const requests: URL[] = [];
+    server.use(
+      http.get("*/apis/web/v1/top/albums", ({ request }) => {
+        const url = new URL(request.url);
+        requests.push(url);
+        const page = Number(url.searchParams.get("page"));
+        const base = topAlbumsFixture.items[0];
+        return HttpResponse.json({
+          ...topAlbumsFixture,
+          items: [{ ...base, item: { ...base.item, id: page * 100, title: `Album page ${page}` } }],
+          current_page: page,
+          has_next_page: page < 3,
+          total_record_count: 3,
+        });
+      }),
+    );
+
+    renderChart("/chart/top/albums?period=month&year=2025&month=3&limit=50&page=2");
+
+    expect(await screen.findByText("Album page 2")).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].searchParams.get("page")).toBe("2");
+    expect(requests[0].searchParams.get("period")).toBe("month");
+    expect(requests[0].searchParams.get("year")).toBe("2025");
+    expect(requests[0].searchParams.get("month")).toBe("3");
+    expect(requests[0].searchParams.get("limit")).toBe("50");
+
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "Prev" })[0]);
+
+    expect(await screen.findByText("Album page 1")).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1].searchParams.get("page")).toBe("1");
+    expect(requests[1].searchParams.get("period")).toBe("month");
+    expect(requests[1].searchParams.get("year")).toBe("2025");
+    expect(requests[1].searchParams.get("month")).toBe("3");
+    expect(requests[1].searchParams.get("limit")).toBe("50");
+    expect(screen.getAllByRole("button", { name: "Prev" })[0]).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Next" })[0]).toBeEnabled();
+  });
+
   it("loads one page per navigation and renders the fetched page data", async () => {
     const requests: URL[] = [];
     server.use(

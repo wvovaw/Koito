@@ -34,4 +34,32 @@ describe("Pagination", () => {
     expect(onPrev).toHaveBeenCalledTimes(1);
     expect(onNext).toHaveBeenCalledTimes(1);
   });
+
+  it("enables only the available direction at each boundary and ignores disabled clicks", async () => {
+    const onPrev = vi.fn();
+    const onNext = vi.fn();
+    const user = userEvent.setup();
+
+    const { rerender } = render(<Pagination page={1} hasNextPage onPrev={onPrev} onNext={onNext} />);
+
+    const prev = screen.getByRole("button", { name: "Prev" });
+    const next = screen.getByRole("button", { name: "Next" });
+    expect(prev).toBeDisabled();
+    expect(next).toBeEnabled();
+
+    await user.click(prev);
+    await user.click(next);
+    expect(onPrev).not.toHaveBeenCalled();
+    expect(onNext).toHaveBeenCalledTimes(1);
+
+    rerender(<Pagination page={3} hasNextPage={false} onPrev={onPrev} onNext={onNext} />);
+
+    expect(prev).toBeEnabled();
+    expect(next).toBeDisabled();
+
+    await user.click(next);
+    await user.click(prev);
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onPrev).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1833,3 +1833,15 @@
 - Тесты: обновлены PeriodSelector/Rewind/Redirects/migratedReadQueries, добавлены
   проверка URL-фильтра redirects и отправка формы по Enter. Проверки: `make check`,
   typecheck/lint (0 warnings)/fmt/test/build зелёные; Vitest 73 файла / 352 теста.
+
+
+### T100 — Vitest: charts и пагинация
+
+- Расширены 6 тестовых файлов (+6 тестов): `Charts.test.tsx` (loading, пустой чарт с
+  заблокированными Prev/Next, переход Prev со страницы 2 на 1 с сохранением
+  period/year/month/limit), `TopChart.test.tsx` (ссылки/обложки/рейтинги/play counts),
+  `TopItemList.test.tsx` (src/srcset/lazy, скрытие рейтинга без `ranked`),
+  `TopItemsCard.test.tsx` (обложка artists), `TopTracks.test.tsx` (loading скелетоны),
+  `Pagination.test.tsx` (независимые границы, disabled без вызова колбэка).
+- Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 73 файла /
+  358 тестов; oxlint 0 errors / 0 warnings.

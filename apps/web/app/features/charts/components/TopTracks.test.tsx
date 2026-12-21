@@ -85,6 +85,28 @@ describe("TopTracks", () => {
     );
   });
 
+  it("renders the loading header and skeleton rows while the request is pending", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/top/tracks", async () => {
+        await gate;
+        return HttpResponse.json(topTracksFixture);
+      }),
+    );
+
+    const { container } = renderWithRouter(() => <TopTracks limit={3} period="week" className="w-full" />);
+
+    expect(screen.getByRole("heading", { name: /top tracks/i })).toBeInTheDocument();
+    expect(container.querySelectorAll("table")).toHaveLength(3);
+    expect(screen.queryByText("Nothing to show")).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText("Fixture Track Alpha")).toBeInTheDocument();
+  });
+
   it("renders the error state", async () => {
     server.use(http.get("*/apis/web/v1/top/tracks", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
 
