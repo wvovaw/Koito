@@ -78,10 +78,12 @@ func (s *ImportExportService) importPath(filename string) string {
 // out of the import directory so it is not processed again on restart.
 func (s *ImportExportService) finishImport(filename string) error {
 	completeDir := filepath.Join(s.Config.ConfigDir, "import_complete")
-	if _, err := os.Stat(completeDir); err != nil {
-		_ = os.Mkdir(completeDir, 0744)
+	if err := os.MkdirAll(completeDir, 0744); err != nil {
+		return fmt.Errorf("finishImport: create complete dir: %w", err)
 	}
-	_ = os.Rename(s.importPath(filename), filepath.Join(completeDir, filename))
+	if err := os.Rename(s.importPath(filename), filepath.Join(completeDir, filename)); err != nil {
+		return fmt.Errorf("finishImport: move %s: %w", filename, err)
+	}
 	return nil
 }
 
@@ -346,10 +348,10 @@ func (s *ImportExportService) ImportListenBrainzExport(ctx context.Context, file
 			}
 		}
 	}
-	if err := s.finishImport(filename); err != nil {
-		errs = append(errs, err)
+	if len(errs) > 0 {
+		return errors.Join(errs...)
 	}
-	return errors.Join(errs...)
+	return s.finishImport(filename)
 }
 
 func (s *ImportExportService) ImportListenBrainzFile(ctx context.Context, r io.Reader, filename string) error {
@@ -373,6 +375,9 @@ func (s *ImportExportService) ImportListenBrainzFile(ctx context.Context, r io.R
 			return fmt.Errorf("ImportListenBrainzFile: %w", err)
 		}
 		s.throttle()
+	}
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("ImportListenBrainzFile: %w", err)
 	}
 	return nil
 }
@@ -435,6 +440,9 @@ func (s *ImportExportService) ImportKoitoFile(ctx context.Context, filename stri
 				} else {
 					artistIds = append(artistIds, artist.ID)
 				}
+			}
+			if len(artistIds) == 0 {
+				return fmt.Errorf("ImportKoitoFile: listen %d: no artists", i)
 			}
 			// call associate album
 			albumId := int32(0)

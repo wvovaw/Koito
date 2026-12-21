@@ -305,7 +305,7 @@
   схемы 001–005 и откаты). depends: T64, T65.
 - [x] **T105** · `M3` · BE · тесты — catalog images/FetchMissing/Prune/миграция imagecache.
   depends: T52, T64.
-- [ ] **T106** · `M3` · BE · тесты — импортёры (все 5) + окно импорта/повторный запуск.
+- [x] **T106** · `M3` · BE · тесты — импортёры (все 5) + окно импорта/повторный запуск.
   depends: T53.
 - [ ] **T107** · `M3` · BE · тесты — summary (убрать `TestMain`-хак) + ошибки store/handler.
   depends: T50.

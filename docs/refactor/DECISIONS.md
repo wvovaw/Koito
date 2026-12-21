@@ -1930,3 +1930,20 @@
 - Покрытие: imagecache 76.2% → 95.2%, images 70.7% → 87.8%, application 93.7% → 93.9%,
   sqlite 84.2% → 84.6% (image-функции 100%). Проверки: `make check` и `go test -race`
   зелёные; Vitest 471 тест.
+
+
+### T106 — тесты импортёров (5) и повторного запуска
+
+- `importexport_import_test.go`: для Last.fm, Spotify, Maloja, ListenBrainz (zip/jsonl),
+  Koito — отсутствующий/пустой/битый файл, валидный пустой payload, сетевые
+  ошибки/таймауты/отмена контекста; частичный импорт ListenBrainz оставляет файл в
+  `import` для повтора; слишком длинная строка JSONL; Koito listen без артистов
+  откатывает транзакцию, повторный импорт идемпотентен; ошибки `finishImport`,
+  повторный `ImportDirectory` и panic-сценарий.
+- Исправлены баги `importexport_import.go`: `finishImport` теперь возвращает ошибки
+  `Mkdir`/`Rename`, не теряя файл; ListenBrainz zip не переносится в `import_complete`
+  при ошибках обработки; `ImportListenBrainzFile` проверяет `scanner.Err()`;
+  `ImportKoitoFile` больше не паникует на listen без артистов. Watch/ticker-логики
+  импорта нет — запуск один раз при старте через `ImportDirectory`.
+- Покрытие `internal/application`: 93.9% → 94.6%. Проверки: `make check`,
+  `go test -race` по application/lbz/engine/sqlite зелёные; Vitest 471 тест.

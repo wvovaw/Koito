@@ -405,6 +405,7 @@ func TestImportKoitoFileErrors(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "ImportKoitoFile")
 		assert.ErrorContains(t, err, "save failed")
+		assertImportFileStayed(t, configDir, "koito.json")
 	})
 }
 
@@ -450,6 +451,12 @@ func TestImportDirectoryDispatchesFiles(t *testing.T) {
 	}
 	_, err := os.Stat(filepath.Join(configDir, "import", "unknown.json"))
 	assert.NoError(t, err)
+
+	optsBefore := len(submitter.opts)
+	listensBefore := len(repo.savedListens)
+	require.NoError(t, svc.ImportDirectory(context.Background()))
+	assert.Len(t, submitter.opts, optsBefore, "repeated run must not re-import moved files")
+	assert.Len(t, repo.savedListens, listensBefore, "repeated run must not re-import moved files")
 }
 
 func TestImportDirectoryEmptyAndMissingDirectory(t *testing.T) {
@@ -490,6 +497,7 @@ func TestImportDirectoryAggregatesErrorsAndRecoversPanic(t *testing.T) {
 		err := svc.ImportDirectory(context.Background())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "panic")
+		assertImportFileStayed(t, configDir, "recenttracks_panic.json")
 	})
 }
 
@@ -552,4 +560,360 @@ func TestImportKoitoFileRollsBackOnMidImportFailure(t *testing.T) {
 
 	_, statErr := os.Stat(filepath.Join(configDir, "import", "koito_atomic.json"))
 	assert.NoError(t, statErr, "failed import must leave the source file in place")
+}
+
+func assertImportFileStayed(t *testing.T, configDir, name string) {
+	t.Helper()
+	_, err := os.Stat(filepath.Join(configDir, "import", name))
+	assert.NoError(t, err, "source file must stay in import")
+	_, err = os.Stat(filepath.Join(configDir, "import_complete", name))
+	assert.ErrorIs(t, err, os.ErrNotExist, "failed import must not move source to import_complete")
+}
+
+func assertImportFileMoved(t *testing.T, configDir, name string) {
+	t.Helper()
+	_, err := os.Stat(filepath.Join(configDir, "import", name))
+	assert.ErrorIs(t, err, os.ErrNotExist, "source file must be moved out of import")
+	_, err = os.Stat(filepath.Join(configDir, "import_complete", name))
+	assert.NoError(t, err, "source file must be moved to import_complete")
+}
+
+type failingListenSubmitter struct {
+	calls    []application.SubmitListenOpts
+	failAt   int
+	err      error
+	ctxAware bool
+}
+
+func (s *failingListenSubmitter) SubmitListen(ctx context.Context, opts application.SubmitListenOpts) error {
+	if s.ctxAware {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	if s.failAt > 0 && len(s.calls)+1 == s.failAt {
+		return s.err
+	}
+	if s.failAt == 0 && s.err != nil {
+		return s.err
+	}
+	s.calls = append(s.calls, opts)
+	return nil
+}
+
+func TestImportersMissingEmptyAndMalformedFiles(t *testing.T) {
+	ctx := context.Background()
+	type importerCase struct {
+		name           string
+		filename       string
+		run            func(*application.ImportExportService, context.Context, string) error
+		writeEmpty     func(t *testing.T, configDir, filename string)
+		writeMalformed func(t *testing.T, configDir, filename string)
+	}
+	writeJSON := func(content string) func(t *testing.T, configDir, filename string) {
+		return func(t *testing.T, configDir, filename string) {
+			writeImportFile(t, configDir, filename, content)
+		}
+	}
+	writeZip := func(files map[string]string) func(t *testing.T, configDir, filename string) {
+		return func(t *testing.T, configDir, filename string) {
+			writeImportZip(t, configDir, filename, files)
+		}
+	}
+	cases := []importerCase{
+		{
+			name:           "lastfm",
+			filename:       "recenttracks-empty.json",
+			run:            (*application.ImportExportService).ImportLastFMFile,
+			writeEmpty:     writeJSON(`[]`),
+			writeMalformed: writeJSON(`{broken`),
+		},
+		{
+			name:           "spotify",
+			filename:       "Streaming_History_Audio_empty.json",
+			run:            (*application.ImportExportService).ImportSpotifyFile,
+			writeEmpty:     writeJSON(`[]`),
+			writeMalformed: writeJSON(`{broken`),
+		},
+		{
+			name:           "maloja",
+			filename:       "maloja_empty.json",
+			run:            (*application.ImportExportService).ImportMalojaFile,
+			writeEmpty:     writeJSON(`{"scrobbles":[]}`),
+			writeMalformed: writeJSON(`{broken`),
+		},
+		{
+			name:           "listenbrainz",
+			filename:       "listenbrainz_empty.zip",
+			run:            (*application.ImportExportService).ImportListenBrainzExport,
+			writeEmpty:     writeZip(map[string]string{"listens/empty.jsonl": ""}),
+			writeMalformed: writeJSON(`not a zip`),
+		},
+		{
+			name:           "koito",
+			filename:       "koito_empty.json",
+			run:            (*application.ImportExportService).ImportKoitoFile,
+			writeEmpty:     writeJSON(`{"version":"1","user":"alice","listens":[]}`),
+			writeMalformed: writeJSON(`{broken`),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name+"/missing file", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &recordingListenSubmitter{}
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+			require.Error(t, tc.run(svc, ctx, tc.filename))
+			_, err := os.Stat(filepath.Join(configDir, "import_complete", tc.filename))
+			assert.ErrorIs(t, err, os.ErrNotExist)
+		})
+
+		t.Run(tc.name+"/zero-byte file", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &recordingListenSubmitter{}
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+			writeImportFile(t, configDir, tc.filename, "")
+			require.Error(t, tc.run(svc, ctx, tc.filename))
+			assertImportFileStayed(t, configDir, tc.filename)
+			assert.Empty(t, submitter.opts)
+		})
+
+		t.Run(tc.name+"/valid empty payload", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &recordingListenSubmitter{}
+			repo := newExportFakeRepository()
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, repo, nil)
+			tc.writeEmpty(t, configDir, tc.filename)
+			require.NoError(t, tc.run(svc, ctx, tc.filename))
+			assert.Empty(t, submitter.opts)
+			assert.Empty(t, repo.savedListens)
+			assertImportFileMoved(t, configDir, tc.filename)
+		})
+
+		t.Run(tc.name+"/malformed file", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &recordingListenSubmitter{}
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+			tc.writeMalformed(t, configDir, tc.filename)
+			require.Error(t, tc.run(svc, ctx, tc.filename))
+			assertImportFileStayed(t, configDir, tc.filename)
+			assert.Empty(t, submitter.opts)
+		})
+	}
+}
+
+func TestImportersPropagateSubmitErrors(t *testing.T) {
+	type importerCase struct {
+		name     string
+		filename string
+		run      func(*application.ImportExportService, context.Context, string) error
+		write    func(t *testing.T, configDir, filename string)
+	}
+	writeJSON := func(content string) func(t *testing.T, configDir, filename string) {
+		return func(t *testing.T, configDir, filename string) {
+			writeImportFile(t, configDir, filename, content)
+		}
+	}
+	cases := []importerCase{
+		{
+			name:     "lastfm",
+			filename: "recenttracks-submit.json",
+			run:      (*application.ImportExportService).ImportLastFMFile,
+			write:    writeJSON(`[{"track":[{"artist":{"#text":"A"},"name":"T","date":{"uts":"2000"}}]}]`),
+		},
+		{
+			name:     "spotify",
+			filename: "Streaming_History_Audio_submit.json",
+			run:      (*application.ImportExportService).ImportSpotifyFile,
+			write:    writeJSON(`[{"ts":"2026-12-20T10:00:00Z","master_metadata_track_name":"T","master_metadata_album_artist_name":"A","reason_end":"trackdone","ms_played":1000}]`),
+		},
+		{
+			name:     "maloja",
+			filename: "maloja_submit.json",
+			run:      (*application.ImportExportService).ImportMalojaFile,
+			write:    writeJSON(`{"scrobbles":[{"time":2000,"track":{"artists":["A"],"title":"T","album":{"albumtitle":"Al"}}}]}`),
+		},
+		{
+			name:     "listenbrainz",
+			filename: "listenbrainz_submit.zip",
+			run:      (*application.ImportExportService).ImportListenBrainzExport,
+			write: func(t *testing.T, configDir, filename string) {
+				writeImportZip(t, configDir, filename, map[string]string{
+					"listens/listens.jsonl": validListenBrainzLine + "\n",
+				})
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name+"/timeout", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &failingListenSubmitter{err: context.DeadlineExceeded}
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+			tc.write(t, configDir, tc.filename)
+			err := tc.run(svc, context.Background(), tc.filename)
+			require.Error(t, err)
+			assert.ErrorIs(t, err, context.DeadlineExceeded)
+			assertImportFileStayed(t, configDir, tc.filename)
+		})
+
+		t.Run(tc.name+"/canceled context", func(t *testing.T) {
+			configDir := t.TempDir()
+			submitter := &failingListenSubmitter{ctxAware: true}
+			svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+			tc.write(t, configDir, tc.filename)
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			err := tc.run(svc, ctx, tc.filename)
+			require.Error(t, err)
+			assert.ErrorIs(t, err, context.Canceled)
+			assertImportFileStayed(t, configDir, tc.filename)
+		})
+	}
+}
+
+func TestImportListenBrainzExportPartialFailureLeavesFileForRetry(t *testing.T) {
+	configDir := t.TempDir()
+	filename := "listenbrainz_partial.zip"
+	secondLine := `{"listened_at":1749780613,"track_metadata":{"track_name":"Second","artist_name":"Artist","release_name":"Album"}}`
+	submitter := &failingListenSubmitter{failAt: 2, err: errors.New("network timeout")}
+	svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, submitter, newExportFakeRepository(), nil)
+	writeImportZip(t, configDir, filename, map[string]string{
+		"listens/listens.jsonl": validListenBrainzLine + "\n" + secondLine + "\n",
+	})
+
+	err := svc.ImportListenBrainzExport(context.Background(), filename)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "network timeout")
+	assert.Len(t, submitter.calls, 1)
+	assertImportFileStayed(t, configDir, filename)
+
+	retrySubmitter := &recordingListenSubmitter{}
+	retrySvc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, retrySubmitter, newExportFakeRepository(), nil)
+	require.NoError(t, retrySvc.ImportListenBrainzExport(context.Background(), filename))
+	require.Len(t, retrySubmitter.opts, 2)
+	assertImportFileMoved(t, configDir, filename)
+}
+
+func TestImportListenBrainzFileScannerError(t *testing.T) {
+	submitter := &recordingListenSubmitter{}
+	svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: t.TempDir()}, submitter, newExportFakeRepository(), nil)
+	input := strings.Repeat("x", 70*1024) + "\n" + validListenBrainzLine + "\n"
+	err := svc.ImportListenBrainzFile(context.Background(), strings.NewReader(input), "test.jsonl")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "ImportListenBrainzFile")
+	assert.Empty(t, submitter.opts)
+}
+
+func TestImportKoitoFileMalformedListenRollsBack(t *testing.T) {
+	configDir := t.TempDir()
+	store := newTestDB()
+	t.Cleanup(func() { store.Close(context.Background()) })
+	svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, nil, store, nil)
+
+	data := `{"version":"1","user":"alice","listens":[` +
+		`{"listened_at":"1970-01-01T00:33:20Z","client":"web",` +
+		`"track":{"duration":1,"aliases":[{"alias":"T1","is_primary":true}]},` +
+		`"album":{"aliases":[{"alias":"A1","is_primary":true}]},` +
+		`"artists":[{"aliases":[{"alias":"Ar1","is_primary":true}]}]},` +
+		`{"listened_at":"1970-01-01T00:34:00Z","client":"web",` +
+		`"track":{"duration":1,"aliases":[{"alias":"T2","is_primary":true}]},` +
+		`"album":{"aliases":[{"alias":"A2","is_primary":true}]},` +
+		`"artists":[]}` +
+		`]}`
+	writeImportFile(t, configDir, "koito_malformed.json", data)
+
+	err := svc.ImportKoitoFile(context.Background(), "koito_malformed.json")
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "no artists")
+	assertImportFileStayed(t, configDir, "koito_malformed.json")
+	for _, query := range []string{
+		`SELECT COUNT(*) FROM artists`,
+		`SELECT COUNT(*) FROM releases`,
+		`SELECT COUNT(*) FROM tracks`,
+		`SELECT COUNT(*) FROM listens`,
+	} {
+		count, err := store.Count(query)
+		require.NoError(t, err)
+		assert.Zero(t, count, query)
+	}
+}
+
+func TestImportKoitoFileRepeatImportIsIdempotent(t *testing.T) {
+	configDir := t.TempDir()
+	store := newTestDB()
+	t.Cleanup(func() { store.Close(context.Background()) })
+	svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, nil, store, nil)
+
+	filename := "koito_repeat.json"
+	data := `{"version":"1","user":"alice","listens":[` +
+		`{"listened_at":"1970-01-01T00:33:20Z","client":"web",` +
+		`"track":{"duration":1,"aliases":[{"alias":"T1","is_primary":true}]},` +
+		`"album":{"aliases":[{"alias":"A1","is_primary":true}]},` +
+		`"artists":[{"aliases":[{"alias":"Ar1","is_primary":true}]}]}` +
+		`]}`
+	writeImportFile(t, configDir, filename, data)
+	require.NoError(t, svc.ImportKoitoFile(context.Background(), filename))
+	assertImportFileMoved(t, configDir, filename)
+
+	queries := []string{
+		`SELECT COUNT(*) FROM artists`,
+		`SELECT COUNT(*) FROM releases`,
+		`SELECT COUNT(*) FROM tracks`,
+		`SELECT COUNT(*) FROM listens`,
+		`SELECT COUNT(*) FROM artist_aliases`,
+		`SELECT COUNT(*) FROM release_aliases`,
+		`SELECT COUNT(*) FROM track_aliases`,
+	}
+	before := make(map[string]int)
+	for _, query := range queries {
+		count, err := store.Count(query)
+		require.NoError(t, err)
+		before[query] = count
+	}
+	assert.Equal(t, 1, before[`SELECT COUNT(*) FROM artists`])
+	assert.Equal(t, 1, before[`SELECT COUNT(*) FROM releases`])
+	assert.Equal(t, 1, before[`SELECT COUNT(*) FROM tracks`])
+	assert.Equal(t, 1, before[`SELECT COUNT(*) FROM listens`])
+
+	writeImportFile(t, configDir, filename, data)
+	require.NoError(t, svc.ImportKoitoFile(context.Background(), filename))
+	assertImportFileMoved(t, configDir, filename)
+	for _, query := range queries {
+		count, err := store.Count(query)
+		require.NoError(t, err)
+		assert.Equal(t, before[query], count, query)
+	}
+}
+
+func TestFinishImportFailureReturnsError(t *testing.T) {
+	const filename = "Streaming_History_Audio_finish.json"
+	const content = `[{"ts":"2026-12-20T10:00:00Z","master_metadata_track_name":"T","master_metadata_album_artist_name":"A","reason_end":"trackdone","ms_played":1000}]`
+
+	t.Run("destination is a directory", func(t *testing.T) {
+		configDir := t.TempDir()
+		svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, &recordingListenSubmitter{}, newExportFakeRepository(), nil)
+		require.NoError(t, os.MkdirAll(filepath.Join(configDir, "import_complete", filename), 0o755))
+		writeImportFile(t, configDir, filename, content)
+		err := svc.ImportSpotifyFile(context.Background(), filename)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "finishImport")
+		_, statErr := os.Stat(filepath.Join(configDir, "import", filename))
+		assert.NoError(t, statErr, "source file must stay in import")
+		info, statErr := os.Stat(filepath.Join(configDir, "import_complete", filename))
+		require.NoError(t, statErr)
+		assert.True(t, info.IsDir())
+	})
+
+	t.Run("complete path is a file", func(t *testing.T) {
+		configDir := t.TempDir()
+		svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, &recordingListenSubmitter{}, newExportFakeRepository(), nil)
+		require.NoError(t, os.WriteFile(filepath.Join(configDir, "import_complete"), []byte("not a dir"), 0o644))
+		writeImportFile(t, configDir, filename, content)
+		err := svc.ImportSpotifyFile(context.Background(), filename)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "finishImport")
+		_, statErr := os.Stat(filepath.Join(configDir, "import", filename))
+		assert.NoError(t, statErr, "source file must stay in import")
+	})
 }
