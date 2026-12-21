@@ -4,6 +4,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { formatPlays } from "~/shared/lib/utils";
 import CardHeader from "~/shared/ui/CardHeader";
 
+import type { ListenActivityQuery } from "../api/keys";
+
 import { listenActivityQueryOptions } from "../api/queries";
 import {
   ACTIVITY_COMPACT_WIDTH,
@@ -64,15 +66,15 @@ function useContainerWidth() {
   return [setNode, width] as const;
 }
 
-export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumId = 0, trackId = 0 }: Props) {
-  const args = {
-    step: "day" as const,
+export default function ActivityGrid({ month, year, artistId, albumId, trackId }: Props) {
+  const args: ListenActivityQuery = {
+    step: "day",
     range: ACTIVITY_WEEKS * 7,
-    month,
-    year,
-    artist_id: artistId,
-    album_id: albumId,
-    track_id: trackId,
+    ...(month ? { month } : {}),
+    ...(year ? { year } : {}),
+    ...(artistId ? { artist_id: artistId } : {}),
+    ...(albumId ? { album_id: albumId } : {}),
+    ...(trackId ? { track_id: trackId } : {}),
   };
   const { isPending, isError, data, error } = useQuery(listenActivityQueryOptions(args));
 

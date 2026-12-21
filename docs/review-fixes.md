@@ -131,10 +131,20 @@
   (go vet, golangci-lint 0 issues, Go-тесты, typecheck, oxlint, Vitest 102 файла / 506 тестов,
   coverage 95.84/88.91/94.25/96.85, fmt-check, api.check), `make comments.check`,
   `pnpm --filter @koito/web lint/typecheck/test`, `.github/workflows/ci.yml` — валидный YAML.
-- [ ] **R10** — баг `ACTIVITY` → `Error: invalid month parameter`: `ActivityGrid`
+- [x] **R10** — баг `ACTIVITY` → `Error: invalid month parameter`: `ActivityGrid`
   отправляет `month=0/year=0/artist_id=0/album_id=0/track_id=0` на Home/Media без
   фильтров, а backend с T69 отклоняет нулевые значения; не отправлять незаданные
   фильтры и покрыть тестом.
+  Ответ: `ActivityGrid` больше не подставляет `0` по умолчанию, а `ListenActivityQuery`
+  сделал фильтры опциональными; в query попадают только заданные ненулевые
+  `month/year/artist_id/album_id/track_id` (при `0`/`undefined` ключи не добавляются),
+  `step`/`range` отправляются как раньше. Причина бага: дефолты `= 0` в пропсах
+  `ActivityGrid` всегда сериализовались в URL, а backend с T69 требует `month` 1..12,
+  `year >= 1` и ID `> 0`, поэтому Home/Media/ThemeHelper без фильтров получали 400
+  `invalid month parameter`. Тесты `ActivityGrid.test.tsx` проверяют отсутствие нулевых
+  фильтров для `<ActivityGrid />` и явных нулей, а также сохраняют кейс с явными
+  фильтрами; в `query_test.go` добавлен Go-тест на разбор реального запроса фронтенда
+  `?step=day&range=252`.
 - [ ] **R11** — финальная проверка review-доработок, обновить `docs/decisions.md` и
   `docs/review-fixes.md`, проверить CI/PR.
 

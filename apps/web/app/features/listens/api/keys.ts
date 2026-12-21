@@ -12,11 +12,11 @@ export interface LastListensQuery {
 export interface ListenActivityQuery {
   step: "day";
   range: number;
-  month: number;
-  year: number;
-  artist_id: number;
-  album_id: number;
-  track_id: number;
+  month?: number;
+  year?: number;
+  artist_id?: number;
+  album_id?: number;
+  track_id?: number;
 }
 
 export const listensKeys = {

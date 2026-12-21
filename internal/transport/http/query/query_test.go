@@ -290,6 +290,18 @@ func TestListenActivityOptsFromRequest(t *testing.T) {
 		require.NotNil(t, opts.Timezone)
 	})
 
+	t.Run("frontend unfiltered query", func(t *testing.T) {
+		opts, err := query.ListenActivityOptsFromRequest(testRequest(t, "/activity?step=day&range=252"))
+		require.NoError(t, err)
+		require.Equal(t, db.StepDay, opts.Step)
+		require.Equal(t, 252, opts.Range)
+		require.Zero(t, opts.Year)
+		require.Zero(t, opts.Month)
+		require.Zero(t, opts.ArtistID)
+		require.Zero(t, opts.AlbumID)
+		require.Zero(t, opts.TrackID)
+	})
+
 	t.Run("explicit values", func(t *testing.T) {
 		opts, err := query.ListenActivityOptsFromRequest(testRequest(t, "/activity?range=4&step=WEEK&year=2024&month=6&artist_id=1&album_id=2&track_id=3&tz=UTC"))
 		require.NoError(t, err)

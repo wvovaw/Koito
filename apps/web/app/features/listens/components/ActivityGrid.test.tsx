@@ -17,6 +17,50 @@ afterEach(() => {
 });
 
 describe("ActivityGrid", () => {
+  it("requests daily activity without unset filters and renders the grid summary", async () => {
+    fixDate(new Date(2026, 11, 21, 12));
+    const requests: URL[] = [];
+    server.use(
+      http.get("*/apis/web/v1/listen-activity", ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json(listenActivityFixture);
+      }),
+    );
+
+    renderWithProviders(<ActivityGrid />);
+
+    expect(await screen.findByRole("group", { name: "Listening activity over the last 36 weeks" })).toBeInTheDocument();
+    expect(screen.getByText(/Streak ·/)).toHaveTextContent("Streak · 17");
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].pathname).toBe("/apis/web/v1/listen-activity");
+    expect(requests[0].searchParams.get("step")).toBe("day");
+    expect(requests[0].searchParams.get("range")).toBe("252");
+    for (const key of ["month", "year", "artist_id", "album_id", "track_id"]) {
+      expect(requests[0].searchParams.has(key)).toBe(false);
+    }
+  });
+
+  it("omits explicitly zero-valued filters", async () => {
+    fixDate(new Date(2026, 11, 21, 12));
+    const requests: URL[] = [];
+    server.use(
+      http.get("*/apis/web/v1/listen-activity", ({ request }) => {
+        requests.push(new URL(request.url));
+        return HttpResponse.json(listenActivityFixture);
+      }),
+    );
+
+    renderWithProviders(<ActivityGrid month={0} year={0} artistId={0} albumId={0} trackId={0} />);
+
+    expect(await screen.findByRole("group", { name: "Listening activity over the last 36 weeks" })).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].searchParams.get("step")).toBe("day");
+    expect(requests[0].searchParams.get("range")).toBe("252");
+    for (const key of ["month", "year", "artist_id", "album_id", "track_id"]) {
+      expect(requests[0].searchParams.has(key)).toBe(false);
+    }
+  });
+
   it("requests daily activity with filters and renders the grid summary", async () => {
     fixDate(new Date(2026, 11, 21, 12));
     const requests: URL[] = [];
