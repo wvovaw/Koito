@@ -273,13 +273,13 @@ func TestArtistCountryHandlersStoreErrors(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries", nil))
-	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	require.Equal(t, "failed to get artist countries", responseError(t, rec))
 
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries/GB/artists", nil))
-	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.Equal(t, "failed to get artists", responseError(t, rec))
 }
 

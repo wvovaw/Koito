@@ -4,16 +4,17 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/dto"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type NowPlayingResponse = dto.NowPlaying
 
 func NowPlayingHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
@@ -23,13 +24,12 @@ func NowPlayingHandler(svc *application.AnalyticsService) http.HandlerFunc {
 		if err != nil {
 			if errors.Is(err, application.ErrInvalidNowPlayingCache) {
 				l.Debug().Msg("NowPlayingHandler: Failed type assertion for trackIdI")
-				utils.WriteError(w, "internal server error", http.StatusInternalServerError)
-				return
+				return httperr.Internal("internal server error")
 			}
 			l.Error().Err(err).Msg("NowPlayingHandler: Failed to get track from database")
-			utils.WriteError(w, "failed to fetch currently playing track from database", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to fetch currently playing track from database")
 		}
-		utils.WriteJSON(w, http.StatusOK, dto.MapNowPlaying(track))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapNowPlaying(track))
+		return nil
+	})
 }

@@ -4,36 +4,34 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		l := logger.FromContext(r.Context())
 
 		l.Debug().Msg("MergeArtistsHandler: Received request to merge artists")
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			MergeFromID  int32 `json:"merge_from_id"`
 			ReplaceImage bool  `json:"replace_image"`
-		}](r)
+		}](r, "request body is invalid or missing")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeArtistsHandler: request body invalid or missing")
-			utils.WriteError(w, "request body is invalid or missing", http.StatusBadRequest)
-			return
+			return err
 		} else if body.MergeFromID == 0 {
-			l.Debug().AnErr("error", err).Msg("MergeArtistsHandler: required body key 'merge_from_id' invalid or missing")
-			utils.WriteError(w, "merge_from_id is invalid or missing", http.StatusBadRequest)
-			return
+			l.Debug().Msg("MergeArtistsHandler: required body key 'merge_from_id' invalid or missing")
+			return httperr.BadRequest("merge_from_id is invalid or missing")
 		}
 
-		toId, err := utils.ParseIDParam(r, "id")
+		toId, err := parseIDParam(r, "id", "invalid artist id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeArtistsHandler: Invalid artist id")
-			utils.WriteError(w, "invalid artist id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		l.Debug().Msgf("MergeArtistsHandler: Merging artists from ID %d to ID %d", body.MergeFromID, toId)
@@ -41,40 +39,37 @@ func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeArtistsHandler: Failed to merge artists")
-			writeMutationError(w, err, "artist not found", "artist conflict", "failed to merge artists")
-			return
+			return mutationError(err, "artist not found", "artist conflict", "failed to merge artists")
 		}
 
 		l.Debug().Msgf("MergeArtistsHandler: Successfully merged artists from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }
 
 func MergeAlbumsHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		l := logger.FromContext(r.Context())
 
 		l.Debug().Msg("MergeAlbumsHandler: Received request to merge release groups")
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			MergeFromID  int32 `json:"merge_from_id"`
 			ReplaceImage bool  `json:"replace_image"`
-		}](r)
+		}](r, "request body is invalid or missing")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeAlbumsHandler: request body invalid or missing")
-			utils.WriteError(w, "request body is invalid or missing", http.StatusBadRequest)
-			return
+			return err
 		} else if body.MergeFromID == 0 {
-			l.Debug().AnErr("error", err).Msg("MergeAlbumsHandler: required body key 'merge_from_id' invalid or missing")
-			utils.WriteError(w, "merge_from_id is invalid or missing", http.StatusBadRequest)
-			return
+			l.Debug().Msg("MergeAlbumsHandler: required body key 'merge_from_id' invalid or missing")
+			return httperr.BadRequest("merge_from_id is invalid or missing")
 		}
 
-		toId, err := utils.ParseIDParam(r, "id")
+		toId, err := parseIDParam(r, "id", "invalid album id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeAlbumsHandler: Invalid album id")
-			utils.WriteError(w, "invalid album id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		l.Debug().Msgf("MergeAlbumsHandler: Merging albums from ID %d to ID %d", body.MergeFromID, toId)
@@ -82,13 +77,13 @@ func MergeAlbumsHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.MergeAlbums(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeAlbumsHandler: Failed to merge albums")
-			writeMutationError(w, err, "album not found", "album conflict", "failed to merge albums")
-			return
+			return mutationError(err, "album not found", "album conflict", "failed to merge albums")
 		}
 
 		l.Debug().Msgf("MergeAlbumsHandler: Successfully merged albums from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }
 
 // MergeTracksResponse is returned by MergeTracksHandler when a merge could not
@@ -100,30 +95,27 @@ type MergeTracksResponse struct {
 }
 
 func MergeTracksHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		l := logger.FromContext(r.Context())
 
 		l.Debug().Msg("MergeTracksHandler: Received request to merge tracks")
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			MergeFromID    int32 `json:"merge_from_id"`
 			CreateRedirect bool  `json:"create_redirect"`
-		}](r)
+		}](r, "request body is invalid or missing")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeTracksHandler: request body invalid or missing")
-			utils.WriteError(w, "request body is invalid or missing", http.StatusBadRequest)
-			return
+			return err
 		} else if body.MergeFromID == 0 {
-			l.Debug().AnErr("error", err).Msg("MergeTracksHandler: required body key 'merge_from_id' invalid or missing")
-			utils.WriteError(w, "merge_from_id is invalid or missing", http.StatusBadRequest)
-			return
+			l.Debug().Msg("MergeTracksHandler: required body key 'merge_from_id' invalid or missing")
+			return httperr.BadRequest("merge_from_id is invalid or missing")
 		}
 
-		toId, err := utils.ParseIDParam(r, "id")
+		toId, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeTracksHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		l.Debug().Msgf("MergeTracksHandler: Merging tracks from ID %d to ID %d", body.MergeFromID, toId)
@@ -131,8 +123,7 @@ func MergeTracksHandler(svc *application.CatalogService) http.HandlerFunc {
 		conflicts, err := svc.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
-			writeMutationError(w, err, "track not found", "track conflict", "failed to merge tracks")
-			return
+			return mutationError(err, "track not found", "track conflict", "failed to merge tracks")
 		}
 
 		if conflicts > 0 {
@@ -140,17 +131,18 @@ func MergeTracksHandler(svc *application.CatalogService) http.HandlerFunc {
 				"MergeTracksHandler: %d listen(s) could not be moved from track %d to %d because of duplicate (track_id, listened_at); they remain on the source track",
 				conflicts, body.MergeFromID, toId,
 			)
-			utils.WriteJSON(w, http.StatusOK, MergeTracksResponse{
+			httperr.WriteJSON(w, http.StatusOK, MergeTracksResponse{
 				ConflictingListens: conflicts,
 				Message: fmt.Sprintf(
 					"%d listen(s) could not be moved because the target track already has a listen at the same timestamp. They were kept on the source track.",
 					conflicts,
 				),
 			})
-			return
+			return nil
 		}
 
 		l.Debug().Msgf("MergeTracksHandler: Successfully merged tracks from ID %d to ID %d", body.MergeFromID, toId)
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }

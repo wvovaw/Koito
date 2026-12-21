@@ -1,26 +1,27 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/dto"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 func GetArtistHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("GetArtistHandler: Received request to retrieve artist")
 
-		id, err := utils.ParseIDParam(r, "id")
+		id, err := parseIDParam(r, "id", "invalid artist id")
 		if err != nil {
-			l.Debug().AnErr("error", err).Msg("GetArtistHandler: Invalid album id")
-			utils.WriteError(w, "invalid album id", http.StatusBadRequest)
-			return
+			l.Debug().AnErr("error", err).Msg("GetArtistHandler: Invalid artist id")
+			return err
 		}
 
 		l.Debug().Msgf("GetArtistHandler: Retrieving artist with ID %d", id)
@@ -28,66 +29,66 @@ func GetArtistHandler(svc *application.AnalyticsService) func(w http.ResponseWri
 		artist, err := svc.GetArtist(ctx, id)
 		if err != nil {
 			l.Err(err).Msgf("GetArtistHandler: Failed to retrieve artist with ID %d", id)
-			utils.WriteError(w, "artist with specified id could not be found", http.StatusNotFound)
-			return
+			if errors.Is(err, application.ErrNotFound) {
+				return httperr.NotFound("artist with specified id could not be found")
+			}
+			return httperr.Internal("failed to retrieve artist")
 		}
 
 		l.Debug().Msgf("GetArtistHandler: Successfully retrieved artist with ID %d", id)
-		utils.WriteJSON(w, http.StatusOK, dto.MapArtist(artist))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapArtist(artist))
+		return nil
+	})
 }
 
 // GetArtistAliasesHandler retrieves all aliases for a given artist.
 func GetArtistAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		artistID, err := utils.ParseIDParam(r, "id")
+		artistID, err := parseIDParam(r, "id", "invalid artist id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("GetArtistAliasesHandler: Invalid artist id")
-			utils.WriteError(w, "invalid artist id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		aliases, err := svc.GetArtistAliases(ctx, artistID)
 		if err != nil {
 			l.Err(err).Msg("GetArtistAliasesHandler: Failed to get artist aliases")
-			utils.WriteError(w, "failed to retrieve aliases", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve aliases")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapAliases(aliases))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapAliases(aliases))
+		return nil
+	})
 }
 
 // GetArtistInterestHandler retrieves interest data for a given artist.
 func GetArtistInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		artistID, err := utils.ParseIDParam(r, "id")
+		artistID, err := parseIDParam(r, "id", "invalid artist id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("GetArtistInterestHandler: Invalid artist id")
-			utils.WriteError(w, "invalid artist id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		buckets, err := parseBuckets(r)
 		if err != nil {
 			l.Debug().Msg("GetArtistInterestHandler: Invalid buckets parameter")
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
+			return err
 		}
 
 		interest, err := svc.GetArtistInterest(ctx, artistID, buckets)
 		if err != nil {
 			l.Err(err).Msg("GetArtistInterestHandler: Failed to query interest")
-			utils.WriteError(w, "failed to retrieve interest: "+err.Error(), http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve interest")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
+		return nil
+	})
 }

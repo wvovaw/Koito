@@ -16,7 +16,7 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type (
@@ -44,6 +44,12 @@ var sfGroup singleflight.Group
 
 var lbzRelaySem = make(chan struct{}, maxConcurrentLbzRelays)
 
+// ListenBrainz submit responses keep their fixed legacy body shape.
+var (
+	lbzOKBody       = []byte(`{"status": "ok"}`)
+	lbzInternalBody = []byte(`{"status": "internal server error"}`)
+)
+
 func validateLbzRequest(req *LbzSubmitListenRequest) string {
 	switch req.ListenType {
 	case ListenTypeSingle, ListenTypePlayingNow, ListenTypeImport:
@@ -68,7 +74,7 @@ func validateLbzRequest(req *LbzSubmitListenRequest) string {
 }
 
 func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		l := logger.FromContext(r.Context())
 
 		l.Debug().Msg("LbzSubmitListenHandler: Received request to submit listens")
@@ -77,29 +83,25 @@ func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.Respons
 		requestBytes, err := io.ReadAll(r.Body)
 		if err != nil {
 			l.Err(err).Msg("LbzSubmitListenHandler: Failed to read request body")
-			utils.WriteError(w, "failed to read request body", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("failed to read request body")
 		}
 
 		if err := json.NewDecoder(bytes.NewBuffer(requestBytes)).Decode(&req); err != nil {
 			l.Err(err).Msg("LbzSubmitListenHandler: Failed to decode request")
-			utils.WriteError(w, "failed to decode request", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("failed to decode request")
 		}
 
 		u := middleware.GetUserFromContext(r.Context())
 		if u == nil {
 			l.Debug().Msg("LbzSubmitListenHandler: Unauthorized request (user context is nil)")
-			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
-			return
+			return httperr.Unauthorized()
 		}
 
 		l.Info().Any("request_body", req).Msg("LbzSubmitListenHandler: Parsed request body")
 
 		if msg := validateLbzRequest(&req); msg != "" {
 			l.Debug().Str("error", msg).Msg("LbzSubmitListenHandler: Invalid request")
-			utils.WriteError(w, msg, http.StatusBadRequest)
-			return
+			return httperr.BadRequest(msg)
 		}
 
 		for _, payload := range req.Payload {
@@ -116,19 +118,16 @@ func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.Respons
 			}
 			if err != nil {
 				l.Err(err).Msg("LbzSubmitListenHandler: Failed to submit listen")
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusInternalServerError)
-				_, _ = w.Write([]byte(`{"status": "internal server error"}`))
-				return
+				httperr.WriteJSONBytes(w, http.StatusInternalServerError, lbzInternalBody)
+				return nil
 			}
 		}
 
 		startLbzRelay(requestBytes, l)
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"status": "ok"}`))
-	}
+		httperr.WriteJSONBytes(w, http.StatusOK, lbzOKBody)
+		return nil
+	})
 }
 
 func startLbzRelay(requestBytes []byte, l *zerolog.Logger) {

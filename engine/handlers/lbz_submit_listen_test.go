@@ -121,6 +121,15 @@ func newLbzTestStore(t *testing.T) (*sqlite.Sqlite, *models.User) {
 	return store, user
 }
 
+func lbzResponseError(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	var resp struct {
+		Error string `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+	return resp.Error
+}
+
 func lbzPayload(artist, track string) LbzSubmitListenPayload {
 	return LbzSubmitListenPayload{
 		TrackMeta: LbzTrackMeta{ArtistName: artist, TrackName: track},
@@ -176,6 +185,8 @@ func TestLbzSubmitListenUnauthorized(t *testing.T) {
 
 	rec := doLbzSubmitRequest(h, body, nil)
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "unauthorized", lbzResponseError(t, rec))
 	requireNoLbzData(t, store)
 	require.Never(t, func() bool { return relay.count.Load() > 0 }, 50*time.Millisecond, 5*time.Millisecond)
 }
@@ -241,6 +252,8 @@ func TestLbzSubmitListenValidation(t *testing.T) {
 
 			rec := doLbzSubmitRequest(h, tc.body, user)
 			require.Equal(t, http.StatusBadRequest, rec.Code)
+			require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			require.NotEmpty(t, lbzResponseError(t, rec))
 			requireNoLbzData(t, store)
 		})
 	}

@@ -1372,3 +1372,24 @@
   `[]` вместо `null`, отсутствие пароля/лишних полей); обновлён
   `artist_countries_test.go`. Проверки: `make check` и `go test -race` по dto/
   application/handlers/engine зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T73 — централизованные HTTP-ошибки и валидация
+
+- Введён `internal/transport/http/httperr` — единый writer `{"error": ...}` +
+  `Content-Type: application/json` до `WriteHeader`, типизированные 400/401/403/404/
+  409/500, маппинг `application.ErrNotFound/ErrConflict/ErrInvalidInput`, неизвестные
+  ошибки не раскрывают детали. `engine/middleware/errors.go` (`ErrorHandler`) сделан
+  адаптером handler’ов, возвращающих `error`; authenticate/middleware/routes переведены
+  на `httperr` (401/panic 500/429).
+- Валидация: `decodeBody`/`parseIDParam` дают единые 400; парсинг query/tz/buckets/
+  listen-activity вынесен в `internal/transport/http/query` с типизированными 400.
+  Убраны ручная сборка JSON/заголовков ошибок и утечки `err.Error()`; LBZ сохраняет
+  контрактные тела, image/merge-conflict/validate-token/replace-image/auth используют
+  общий writer. `handlers.go` больше не импортирует `internal/db`; query-opts — в
+  транспортном пакете `query`.
+- Тесты: `httperr_test.go`, `middleware/errors_test.go`,
+  `handlers/error_contract_test.go`, обновлены контрактные ожидания 404/409/500.
+  Проверки: `make check` и `go test -race` по handlers/engine/middleware/application/
+  transport зелёные; Vitest 37 файлов / 205 тестов.
+- Исключения: health 503 plain text и статический `http.NotFound` оставлены осознанно.

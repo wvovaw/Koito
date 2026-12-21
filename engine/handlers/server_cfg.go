@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type ServerConfig struct {
@@ -13,6 +13,6 @@ type ServerConfig struct {
 
 func GetCfgHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		utils.WriteJSON(w, http.StatusOK, ServerConfig{DefaultTheme: cfg.DefaultTheme()})
+		httperr.WriteJSON(w, http.StatusOK, ServerConfig{DefaultTheme: cfg.DefaultTheme()})
 	}
 }

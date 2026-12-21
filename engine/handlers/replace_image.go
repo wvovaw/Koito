@@ -5,9 +5,10 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type ReplaceImageResponse struct {
@@ -18,15 +19,14 @@ type ReplaceImageResponse struct {
 
 // ReplaceArtistImageHandler replaces the image for a given artist.
 func ReplaceArtistImageHandler(images *application.ImageService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		artistID, err := utils.ParseIDParam(r, "id")
+		artistID, err := parseIDParam(r, "id", "invalid artist id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("ReplaceArtistImageHandler: Invalid artist id")
-			utils.WriteError(w, "invalid artist id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		input, closer := imageInputFromRequest(r)
@@ -37,25 +37,24 @@ func ReplaceArtistImageHandler(images *application.ImageService) http.HandlerFun
 		result, err := images.ReplaceArtistImage(ctx, artistID, input)
 		if err != nil {
 			l.Err(err).Msg("ReplaceArtistImageHandler: Artist image could not be replaced")
-			writeImageServiceError(w, err)
-			return
+			return imageServiceError(err)
 		}
 
-		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
-	}
+		httperr.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
+		return nil
+	})
 }
 
 // ReplaceAlbumImageHandler replaces the image for a given album.
 func ReplaceAlbumImageHandler(images *application.ImageService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		albumID, err := utils.ParseIDParam(r, "id")
+		albumID, err := parseIDParam(r, "id", "invalid album id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("ReplaceAlbumImageHandler: Invalid album id")
-			utils.WriteError(w, "invalid album id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		input, closer := imageInputFromRequest(r)
@@ -66,12 +65,12 @@ func ReplaceAlbumImageHandler(images *application.ImageService) http.HandlerFunc
 		result, err := images.ReplaceAlbumImage(ctx, albumID, input)
 		if err != nil {
 			l.Err(err).Msg("ReplaceAlbumImageHandler: Album image could not be replaced")
-			writeImageServiceError(w, err)
-			return
+			return imageServiceError(err)
 		}
 
-		utils.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
-	}
+		httperr.WriteJSON(w, http.StatusOK, ReplaceImageResponse{Success: true, Image: result.ID.String()})
+		return nil
+	})
 }
 
 func imageInputFromRequest(r *http.Request) (application.ImageInput, io.Closer) {
@@ -85,15 +84,13 @@ func imageInputFromRequest(r *http.Request) (application.ImageInput, io.Closer) 
 	return application.ImageInput{File: file}, file
 }
 
-func writeImageServiceError(w http.ResponseWriter, err error) {
+func imageServiceError(err error) error {
 	var imageErr *application.ImageError
 	if errors.As(err, &imageErr) {
-		status := http.StatusBadRequest
 		if imageErr.Internal {
-			status = http.StatusInternalServerError
+			return httperr.Internal(imageErr.Message)
 		}
-		utils.WriteError(w, imageErr.Message, status)
-		return
+		return httperr.BadRequest(imageErr.Message)
 	}
-	utils.WriteError(w, err.Error(), http.StatusInternalServerError)
+	return httperr.Internal("internal server error")
 }

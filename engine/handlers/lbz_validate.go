@@ -5,7 +5,7 @@ import (
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type LbzValidateResponse struct {
@@ -16,7 +16,7 @@ type LbzValidateResponse struct {
 }
 
 func LbzValidateTokenHandler() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
@@ -25,16 +25,16 @@ func LbzValidateTokenHandler() http.HandlerFunc {
 		u := middleware.GetUserFromContext(ctx)
 		if u == nil {
 			l.Debug().Msg("LbzValidateTokenHandler: Invalid token, user not found in context")
-			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
-			return
+			return httperr.Unauthorized()
 		}
 
 		l.Debug().Msgf("LbzValidateTokenHandler: Token valid for user '%s'", u.Username)
-		utils.WriteJSON(w, http.StatusOK, LbzValidateResponse{
+		httperr.WriteJSON(w, http.StatusOK, LbzValidateResponse{
 			Code:     http.StatusOK,
 			Message:  "Token valid.",
 			Valid:    true,
 			UserName: u.Username,
 		})
-	}
+		return nil
+	})
 }

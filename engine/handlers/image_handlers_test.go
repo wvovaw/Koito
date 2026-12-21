@@ -387,6 +387,8 @@ func TestImageHandlerErrors(t *testing.T) {
 		svc := newHandlerImageService(&handlerImageRepo{}, &handlerImageProvider{}, &handlerImageCache{})
 		rec := doImageRequest(newImageRouter(svc), httptest.NewRequest(http.MethodGet, "/image/not-a-uuid/128x128.webp", nil))
 		require.Equal(t, http.StatusNotFound, rec.Code)
+		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Equal(t, "invalid image id", responseError(t, rec))
 	})
 
 	t.Run("cache error", func(t *testing.T) {
@@ -398,6 +400,8 @@ func TestImageHandlerErrors(t *testing.T) {
 		svc := newHandlerImageService(&handlerImageRepo{}, &handlerImageProvider{}, cache)
 		rec := doImageRequest(newImageRouter(svc), httptest.NewRequest(http.MethodGet, "/image/"+id.String()+"/128x128.webp", nil))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Equal(t, "internal server error", responseError(t, rec))
 	})
 
 	t.Run("source not found", func(t *testing.T) {
@@ -406,6 +410,8 @@ func TestImageHandlerErrors(t *testing.T) {
 		svc := newHandlerImageService(repo, &handlerImageProvider{}, cache)
 		rec := doImageRequest(newImageRouter(svc), httptest.NewRequest(http.MethodGet, "/image/"+id.String()+"/128x128.webp", nil))
 		require.Equal(t, http.StatusNotFound, rec.Code)
+		require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.Equal(t, "image not found", responseError(t, rec))
 	})
 
 	t.Run("source store error", func(t *testing.T) {

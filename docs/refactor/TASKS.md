@@ -231,7 +231,7 @@
   listens/stats/errors.
 - [x] **T72** · `M3` · BE — перевести handlers на DTO, прекратить отдавать `internal/models`/БД-структуры
   в JSON; контрактные тесты. depends: T71.
-- [ ] **T73** · `M3` · BE — централизованный error middleware + валидация query/body с едиными 400;
+- [x] **T73** · `M3` · BE — централизованный error middleware + валидация query/body с едиными 400;
   убрать ручную сборку JSON/заголовков; тесты. depends: T72.
 
 ### OpenAPI Go и проверки drift

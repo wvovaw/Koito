@@ -538,10 +538,12 @@ func TestReadHandlersInvalidIDsAndStoreErrors(t *testing.T) {
 		{name: "artist interest error", target: "/artist/1/interest?buckets=4", repo: &readHandlersTestRepo{interestErr: boom}, status: http.StatusInternalServerError, msg: "failed to retrieve interest"},
 		{name: "album interest error", target: "/album/1/interest?buckets=4", repo: &readHandlersTestRepo{interestErr: boom}, status: http.StatusInternalServerError, msg: "failed to retrieve interest"},
 		{name: "track interest error", target: "/track/1/interest?buckets=4", repo: &readHandlersTestRepo{interestErr: boom}, status: http.StatusInternalServerError, msg: "failed to retrieve interest"},
-		{name: "album not found", target: "/album/1", repo: &readHandlersTestRepo{albumErr: boom}, status: http.StatusNotFound, msg: "album with specified id could not be found"},
-		{name: "track not found", target: "/track/1", repo: &readHandlersTestRepo{trackErr: boom}, status: http.StatusNotFound, msg: "track with specified id could not be found"},
-		{name: "top albums error", target: "/top/albums", repo: &readHandlersTestRepo{topAlbumsErr: boom}, status: http.StatusBadRequest, msg: "failed to get albums"},
-		{name: "top tracks error", target: "/top/tracks", repo: &readHandlersTestRepo{topTracksErr: boom}, status: http.StatusBadRequest, msg: "failed to get tracks"},
+		{name: "album not found", target: "/album/1", repo: &readHandlersTestRepo{albumErr: db.ErrNotFound}, status: http.StatusNotFound, msg: "album with specified id could not be found"},
+		{name: "track not found", target: "/track/1", repo: &readHandlersTestRepo{trackErr: db.ErrNotFound}, status: http.StatusNotFound, msg: "track with specified id could not be found"},
+		{name: "album store error", target: "/album/1", repo: &readHandlersTestRepo{albumErr: boom}, status: http.StatusInternalServerError, msg: "failed to retrieve album"},
+		{name: "track store error", target: "/track/1", repo: &readHandlersTestRepo{trackErr: boom}, status: http.StatusInternalServerError, msg: "failed to retrieve track"},
+		{name: "top albums error", target: "/top/albums", repo: &readHandlersTestRepo{topAlbumsErr: boom}, status: http.StatusInternalServerError, msg: "failed to get albums"},
+		{name: "top tracks error", target: "/top/tracks", repo: &readHandlersTestRepo{topTracksErr: boom}, status: http.StatusInternalServerError, msg: "failed to get tracks"},
 		{name: "search albums error", target: "/search?q=x", repo: &readHandlersTestRepo{searchAlbumsErr: boom}, status: http.StatusInternalServerError, msg: "failed to search in database"},
 		{name: "search tracks error", target: "/search?q=x", repo: &readHandlersTestRepo{searchTracksErr: boom}, status: http.StatusInternalServerError, msg: "failed to search in database"},
 	}
@@ -589,7 +591,8 @@ func TestStatsHandlerStoreError(t *testing.T) {
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
-	assert.Contains(t, responseError(t, rec), "failed to get listens")
+	assert.Equal(t, "failed to get statistics", responseError(t, rec))
+	assert.NotContains(t, rec.Body.String(), "store down")
 }
 
 func TestSummaryHandlerSuccessEmptyDB(t *testing.T) {
@@ -676,7 +679,7 @@ func TestMigratedReadHandlerErrors(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/top/artists", nil)
 		handlers.GetTopArtistsHandler(newTestAnalyticsService(&readHandlersTestRepo{topArtistsErr: boom}, nil, nil))(rec, req)
-		require.Equal(t, http.StatusBadRequest, rec.Code)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
 	})
 
 	t.Run("search", func(t *testing.T) {
@@ -690,7 +693,9 @@ func TestMigratedReadHandlerErrors(t *testing.T) {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/listens", nil)
 		handlers.GetListensHandler(newTestAnalyticsService(&readHandlersTestRepo{listensErr: boom}, nil, nil))(rec, req)
-		require.Equal(t, http.StatusBadRequest, rec.Code)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "failed to get listens", responseError(t, rec))
+		assert.NotContains(t, rec.Body.String(), "boom")
 	})
 
 	t.Run("artist and interest", func(t *testing.T) {
@@ -705,7 +710,7 @@ func TestMigratedReadHandlerErrors(t *testing.T) {
 
 		rec = httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist/1", nil))
-		require.Equal(t, http.StatusNotFound, rec.Code)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
 
 		rec = httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist/1/interest?buckets=x", nil))
@@ -714,5 +719,18 @@ func TestMigratedReadHandlerErrors(t *testing.T) {
 		rec = httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist/1/interest?buckets=5", nil))
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
+		assert.Equal(t, "failed to retrieve interest", responseError(t, rec))
+		assert.NotContains(t, rec.Body.String(), "boom")
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		svc := newTestAnalyticsService(&readHandlersTestRepo{artistErr: db.ErrNotFound}, nil, nil)
+		r := chi.NewRouter()
+		r.Get("/artist/{id}", handlers.GetArtistHandler(svc))
+
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist/1", nil))
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		assert.Equal(t, "artist with specified id could not be found", responseError(t, rec))
 	})
 }

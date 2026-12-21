@@ -5,123 +5,115 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 // SetPrimaryTrackAliasHandler sets the primary alias for a given track.
 func SetPrimaryTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("SetPrimaryTrackAliasHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			Alias string `json:"alias"`
-		}](r)
+		}](r, "alias must be provided")
 		if err != nil || body.Alias == "" {
 			l.Debug().Msg("SetPrimaryTrackAliasHandler: Invalid or missing alias in request body")
-			utils.WriteError(w, "alias must be provided", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("alias must be provided")
 		}
 
 		if err = svc.SetPrimaryTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackAliasHandler: Failed to set track primary alias")
-			writeMutationError(w, err, "alias not found", "alias conflict", "failed to set primary alias")
-			return
+			return mutationError(err, "alias not found", "alias conflict", "failed to set primary alias")
 		}
 
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }
 
 // SetPrimaryTrackArtistHandler sets whether a given artist is the primary artist for a track.
 func SetPrimaryTrackArtistHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("SetPrimaryTrackArtistHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
-		artistID, err := utils.ParseIDParam(r, "artist_id")
+		artistID, err := parseIDParam(r, "artist_id", "invalid artist id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("SetPrimaryTrackArtistHandler: Invalid artist id")
-			utils.WriteError(w, "invalid artist id", http.StatusBadRequest)
-			return
+			return err
 		}
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			IsPrimary *bool `json:"is_primary"`
-		}](r)
+		}](r, "is_primary must be provided")
 		if err != nil || body.IsPrimary == nil {
 			l.Debug().Msg("SetPrimaryTrackArtistHandler: Invalid or missing is_primary in request body")
-			utils.WriteError(w, "is_primary must be provided", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("is_primary must be provided")
 		}
 
 		if err = svc.SetPrimaryTrackArtist(ctx, trackID, artistID, *body.IsPrimary); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackArtistHandler: Failed to set primary track artist")
-			writeMutationError(w, err, "track artist not found", "track artist conflict", "failed to set primary track artist")
-			return
+			return mutationError(err, "track artist not found", "track artist conflict", "failed to set primary track artist")
 		}
 
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }
 
 // UpdateTrackHandler updates a given track.
 func UpdateTrackHandler(svc *application.CatalogService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("UpdateTrackHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
-		body, err := utils.DecodeBody[struct {
+		body, err := decodeBody[struct {
 			MBID *string `json:"mbid"`
-		}](r)
+		}](r, "invalid request body")
 		if err != nil {
 			l.Debug().Msg("UpdateTrackHandler: Invalid request body")
-			utils.WriteError(w, "invalid request body", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		if body.MBID == nil {
 			l.Debug().Msg("UpdateTrackHandler: Request body contains no updatable fields")
-			utils.WriteError(w, "no updatable fields provided", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("no updatable fields provided")
 		}
 
 		mbid, err := uuid.Parse(*body.MBID)
 		if err != nil {
 			l.Debug().Msg("UpdateTrackHandler: Provided MusicBrainz ID is invalid")
-			utils.WriteError(w, "provided musicbrainz id is invalid", http.StatusBadRequest)
-			return
+			return httperr.BadRequest("provided musicbrainz id is invalid")
 		}
 
 		if err = svc.UpdateTrack(ctx, trackID, mbid); err != nil {
 			l.Error().Err(err).Msg("UpdateTrackHandler: Failed to update track")
-			writeMutationError(w, err, "track not found", "musicbrainz id already in use", "failed to update track")
-			return
+			return mutationError(err, "track not found", "musicbrainz id already in use", "failed to update track")
 		}
 
 		w.WriteHeader(http.StatusNoContent)
-	}
+		return nil
+	})
 }

@@ -7,7 +7,7 @@ import (
 
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type MiddlwareContextKey string
@@ -70,12 +70,12 @@ func Authenticate(auth Authenticator, mode AuthMode, loginGate func() bool) func
 
 			if err != nil {
 				l.Err(err).Msg("authentication failed")
-				utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 
 			if user == nil {
-				utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
+				httperr.Write(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 

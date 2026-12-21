@@ -14,7 +14,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/gabehf/koito/internal/logger"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type RequestIDHook struct{}
@@ -92,7 +92,7 @@ func Logger(baseLogger *zerolog.Logger) func(next http.Handler) http.Handler {
 						Interface("recover_info", rec).
 						Bytes("debug_stack", debug.Stack()).
 						Msg("log system error")
-					utils.WriteError(ww, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+					httperr.Write(ww, http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError))
 					return
 				}
 

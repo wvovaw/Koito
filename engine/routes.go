@@ -19,7 +19,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 // The React client is built by the pnpm workspace in apps/web and served
@@ -84,7 +84,7 @@ func bindRoutes(
 				10,
 				time.Minute,
 				httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
-					utils.WriteError(w, "too many requests", http.StatusTooManyRequests)
+					httperr.Write(w, http.StatusTooManyRequests, "too many requests")
 				}),
 			)).Post("/login", handlers.LoginHandler(app.Auth))
 		} else {

@@ -6,16 +6,17 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/dto"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type ArtistCountriesResponse = dto.ArtistCountriesResponse
 
 func GetArtistCountryCountsHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
@@ -23,23 +24,22 @@ func GetArtistCountryCountsHandler(svc *application.AnalyticsService) http.Handl
 
 		tf, err := timeframeDefaultAllTime(r)
 		if err != nil {
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
+			return err
 		}
 
 		resp, err := svc.GetArtistCountryCounts(ctx, tf)
 		if err != nil {
 			l.Err(err).Msg("GetArtistCountryCountsHandler: Failed to retrieve artist country counts")
-			utils.WriteError(w, "failed to get artist countries", http.StatusBadRequest)
-			return
+			return httperr.Internal("failed to get artist countries")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapArtistCountriesResponse(resp))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapArtistCountriesResponse(resp))
+		return nil
+	})
 }
 
 func GetArtistsByCountryHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
@@ -48,21 +48,19 @@ func GetArtistsByCountryHandler(svc *application.AnalyticsService) http.HandlerF
 
 		opts, err := optsDefaultAllTime(r)
 		if err != nil {
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
+			return err
 		}
 
 		result, err := svc.GetArtistsByCountry(ctx, country, opts, r.URL.Query().Get("q"))
 		if err != nil {
 			if errors.Is(err, application.ErrInvalidCountry) {
-				utils.WriteError(w, "invalid country", http.StatusBadRequest)
-				return
+				return httperr.BadRequest("invalid country")
 			}
 			l.Err(err).Msg("GetArtistsByCountryHandler: Failed to retrieve artists by country")
-			utils.WriteError(w, "failed to get artists", http.StatusBadRequest)
-			return
+			return httperr.Internal("failed to get artists")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapPaginatedArtists(result))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapPaginatedArtists(result))
+		return nil
+	})
 }

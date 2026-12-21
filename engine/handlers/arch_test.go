@@ -52,6 +52,9 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"replace_image.go",
 		"image_handler.go",
 		"export.go",
+		"handlers.go",
+		"errors.go",
+		"lbz_validate.go",
 	}
 
 	forbidden := []string{

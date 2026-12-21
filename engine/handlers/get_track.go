@@ -1,26 +1,27 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/dto"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 func GetTrackHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
 		l.Debug().Msg("GetTrackHandler: Received request to retrieve track")
 
-		id, err := utils.ParseIDParam(r, "id")
+		id, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
-			l.Debug().AnErr("error", err).Msg("GetTrackHandler: Invalid album id")
-			utils.WriteError(w, "invalid album id", http.StatusBadRequest)
-			return
+			l.Debug().AnErr("error", err).Msg("GetTrackHandler: Invalid track id")
+			return err
 		}
 
 		l.Debug().Msgf("GetTrackHandler: Retrieving track with ID %d", id)
@@ -28,90 +29,89 @@ func GetTrackHandler(svc *application.AnalyticsService) func(w http.ResponseWrit
 		track, err := svc.GetTrack(ctx, id)
 		if err != nil {
 			l.Err(err).Msgf("GetTrackHandler: Failed to retrieve track with ID %d", id)
-			utils.WriteError(w, "track with specified id could not be found", http.StatusNotFound)
-			return
+			if errors.Is(err, application.ErrNotFound) {
+				return httperr.NotFound("track with specified id could not be found")
+			}
+			return httperr.Internal("failed to retrieve track")
 		}
 
 		l.Debug().Msgf("GetTrackHandler: Successfully retrieved track with ID %d", id)
-		utils.WriteJSON(w, http.StatusOK, dto.MapTrack(track))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapTrack(track))
+		return nil
+	})
 }
 
 // GetTrackAliasesHandler retrieves all aliases for a given track.
 func GetTrackAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("GetTrackAliasesHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		aliases, err := svc.GetTrackAliases(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("GetTrackAliasesHandler: Failed to get track aliases")
-			utils.WriteError(w, "failed to retrieve aliases", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve aliases")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapAliases(aliases))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapAliases(aliases))
+		return nil
+	})
 }
 
 // GetArtistsForTrackHandler retrieves all artists for a given track.
 func GetArtistsForTrackHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("GetArtistsForTrackHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		artists, err := svc.GetArtistsForTrack(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("GetArtistsForTrackHandler: Failed to retrieve artists")
-			utils.WriteError(w, "failed to retrieve artists", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve artists")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapArtists(artists))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapArtists(artists))
+		return nil
+	})
 }
 
 // GetTrackInterestHandler retrieves interest data for a given track.
 func GetTrackInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
-		trackID, err := utils.ParseIDParam(r, "id")
+		trackID, err := parseIDParam(r, "id", "invalid track id")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("GetTrackInterestHandler: Invalid track id")
-			utils.WriteError(w, "invalid track id", http.StatusBadRequest)
-			return
+			return err
 		}
 
 		buckets, err := parseBuckets(r)
 		if err != nil {
 			l.Debug().Msg("GetTrackInterestHandler: Invalid buckets parameter")
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
+			return err
 		}
 
 		interest, err := svc.GetTrackInterest(ctx, trackID, buckets)
 		if err != nil {
 			l.Err(err).Msg("GetTrackInterestHandler: Failed to query interest")
-			utils.WriteError(w, "failed to retrieve interest: "+err.Error(), http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve interest")
 		}
 
-		utils.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
+		return nil
+	})
 }

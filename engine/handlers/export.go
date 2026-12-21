@@ -8,7 +8,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/models"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 // ExportService is the narrow application dependency used by ExportHandler.
@@ -34,15 +34,14 @@ func (l *lazyExportWriter) Write(p []byte) (int, error) {
 }
 
 func ExportHandler(svc ExportService) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 		l.Debug().Msg("ExportHandler: Received request for export file")
 		u := middleware.GetUserFromContext(ctx)
 		if u == nil {
 			l.Debug().Msg("ExportHandler: Unauthorized access")
-			utils.WriteError(w, "unauthorized", http.StatusUnauthorized)
-			return
+			return httperr.Unauthorized()
 		}
 		out := &lazyExportWriter{w: w}
 		err := svc.ExportData(ctx, u, out)
@@ -50,10 +49,10 @@ func ExportHandler(svc ExportService) http.HandlerFunc {
 			l.Err(err).Msg("ExportHandler: Failed to create export file")
 			if out.started {
 				l.Warn().Msg("ExportHandler: Aborting export after response already started")
-				return
+				return nil
 			}
-			utils.WriteError(w, "failed to create export file", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to create export file")
 		}
-	}
+		return nil
+	})
 }

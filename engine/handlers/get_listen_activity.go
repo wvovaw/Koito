@@ -4,16 +4,17 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/dto"
-	"github.com/gabehf/koito/internal/utils"
+	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
 type ListenActivityResponse = dto.ListenActivityResponse
 
 func GetListenActivityHandler(svc *application.AnalyticsService) func(w http.ResponseWriter, r *http.Request) {
-	return func(w http.ResponseWriter, r *http.Request) {
+	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
 		l := logger.FromContext(ctx)
 
@@ -21,8 +22,7 @@ func GetListenActivityHandler(svc *application.AnalyticsService) func(w http.Res
 
 		opts, err := listenActivityOptsFromRequest(r)
 		if err != nil {
-			utils.WriteError(w, err.Error(), http.StatusBadRequest)
-			return
+			return err
 		}
 
 		l.Debug().Msgf("GetListenActivityHandler: Retrieving listen activity with options: %+v", opts)
@@ -31,15 +31,14 @@ func GetListenActivityHandler(svc *application.AnalyticsService) func(w http.Res
 		if err != nil {
 			if errors.Is(err, application.ErrListenStreak) {
 				l.Err(err).Msg("GetListenActivityHandler: Failed to retrieve listen streak")
-				utils.WriteError(w, "failed to retrieve listen streak", http.StatusInternalServerError)
-				return
+				return httperr.Internal("failed to retrieve listen streak")
 			}
 			l.Err(err).Msg("GetListenActivityHandler: Failed to retrieve listen activity")
-			utils.WriteError(w, "failed to retrieve listen activity", http.StatusInternalServerError)
-			return
+			return httperr.Internal("failed to retrieve listen activity")
 		}
 
 		l.Debug().Msg("GetListenActivityHandler: Successfully retrieved listen activity")
-		utils.WriteJSON(w, http.StatusOK, dto.MapListenActivityResponse(resp))
-	}
+		httperr.WriteJSON(w, http.StatusOK, dto.MapListenActivityResponse(resp))
+		return nil
+	})
 }
