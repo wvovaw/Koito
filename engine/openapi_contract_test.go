@@ -36,7 +36,9 @@ type openAPIContractEnv struct {
 	t             *testing.T
 	httpRouter    http.Handler
 	openAPIRouter routers.Router
+	ready         *atomic.Bool
 	store         *sqlite.Sqlite
+	user          *models.User
 	apiKey        *models.ApiKey
 	apiKeyToken   string
 	artist        *models.Artist
@@ -133,7 +135,9 @@ func newOpenAPIContractEnv(
 		t:             t,
 		httpRouter:    mux,
 		openAPIRouter: specRouter,
+		ready:         ready,
 		store:         store,
+		user:          user,
 		apiKey:        apiKey,
 		apiKeyToken:   apiKeyToken,
 		artist:        artist,
@@ -164,7 +168,10 @@ func (e *openAPIContractEnv) doWithToken(method, target, body, token string) *ht
 	if token != "" {
 		req.Header.Set("Authorization", "Token "+token)
 	}
+	return e.doRequest(req)
+}
 
+func (e *openAPIContractEnv) doRequest(req *http.Request) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	e.httpRouter.ServeHTTP(rec, req)
 	e.validateResponse(req, rec)

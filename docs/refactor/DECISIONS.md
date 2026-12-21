@@ -1427,3 +1427,25 @@
 - Расхождений spec ↔ ответ в покрытых операциях нет; production-код и
   `api/openapi.yaml` не менялись. Проверки: `make check` и `go test -race ./engine`
   зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T76 — special-контрактные тесты OpenAPI
+
+- Добавлен `engine/openapi_contract_special_test.go` (проверка через `kin-openapi`
+  `ValidateResponse`):
+  - multipart `PATCH artist/{id}/image` файлом и `album/{id}/image` по `image_url`
+    → 200 `ImageUploadResponse`, выдача `/image/{uuid}/128x128.webp` (`image/webp`),
+    401/400/500-ошибки;
+  - `GET /export`: потоковый `KoitoExport` с `Content-Type: application/json` и
+    `Content-Disposition: attachment; filename="koito_export.json"`, 401 без
+    export-заголовков, 500 до старта потока с JSON-ошибкой без утечки текста;
+  - LBZ submit: 200 `{"status":"ok"}` + сохранение listen, 400 на невалидный/пустой
+    payload, 401 без API key, 500 с legacy-телом; релей на relay с `Authorization:
+    Token ...`/исходным телом и без релея при ошибках валидации; validate-token: 200,
+    401 без/с неверным ключом и с одной session-cookie;
+  - LoginGate off/on: публичные маршруты работают всегда, все 24 LoginGate-чтения
+    анонимно при off и 401 при on (API key/session дают 200), защищённые маршруты
+    и LBZ требуют auth независимо от gate.
+- Расхождений spec ↔ код не найдено; production-код и `api/openapi.yaml` не менялись.
+  Проверки: `make check` и `go test -race ./engine/...` зелёные; Vitest 37 файлов /
+  205 тестов.

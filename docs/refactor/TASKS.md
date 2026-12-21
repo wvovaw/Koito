@@ -240,7 +240,7 @@
   embedded-spec в `internal/api/openapi`; `go vet`/build. depends: T13, T54.
 - [x] **T75** · `M3` · API · тесты — контрактные тесты `kin-openapi`: успешные JSON-чтения/пагинация/
   nullable, 201/204, ошибки 400/401/404/500. depends: T74, T10.
-- [ ] **T76** · `M3` · API · тесты — контрактные тесты special: multipart-загрузка, `/export`,
+- [x] **T76** · `M3` · API · тесты — контрактные тесты special: multipart-загрузка, `/export`,
   LBZ, LoginGate off/on. depends: T74, T75.
 - [ ] **T77** · `M3` · API — PoC `chi-server`/`strict-server` на одной группе (например API keys или
   чтение артиста/альбома/трека), оценить объём/риски и зафиксировать решение. depends: T75, T76.
