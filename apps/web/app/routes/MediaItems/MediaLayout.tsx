@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Link, useRevalidator } from "react-router";
 
 import type { ImageList, SearchResponse } from "~/shared/api/client";
@@ -15,8 +15,8 @@ import DeleteModal from "~/components/modals/DeleteModal";
 import EditModal from "~/components/modals/EditModal/EditModal";
 import ImageReplaceModal from "~/components/modals/ImageReplaceModal";
 import MergeModal from "~/components/modals/MergeModal";
+import useAverageGradient from "~/shared/hooks/useAverageGradient";
 import useWindowWidth from "~/shared/hooks/useWindowWidth";
-import { averageColor, toRgba } from "~/shared/lib/color";
 import { timeListenedString } from "~/shared/lib/utils";
 import { useAppContext } from "~/shared/providers/AppProvider";
 
@@ -41,7 +41,7 @@ interface Props {
 }
 
 export default function MediaLayout(props: Props) {
-  const [bgColor, setBgColor] = useState<string>("(--color-bg)");
+  const bgColor = useAverageGradient(props.img.xs);
   const [mergeModalOpen, setMergeModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
@@ -55,14 +55,6 @@ export default function MediaLayout(props: Props) {
     void queryClient.invalidateQueries();
     void revalidate();
   }, [queryClient, revalidate]);
-
-  useEffect(() => {
-    averageColor(props.img.xs)
-      .then((color) => {
-        setBgColor(toRgba(color));
-      })
-      .catch(() => {});
-  }, [props.img]);
 
   const title = `${props.title} - Koito`;
 

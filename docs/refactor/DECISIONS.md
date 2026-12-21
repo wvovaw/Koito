@@ -1520,3 +1520,19 @@
 - Добавлены тесты `Modal`, `Button`, `AsyncButton`, `ConfirmButton`, `Pagination`,
   `Card`, `Skeleton`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
   Vitest 42 файла / 215 тестов; oxlint 0 errors / 28 warnings.
+
+
+### T81 — Combobox, useAverageGradient и дедупликация обёрток
+
+- Добавлен `app/shared/ui/Combobox.tsx` — типизированная обёртка над `downshift`
+  (`useCombobox`): default-меню и render-prop для кастомного меню, управляемый /
+  неуправляемый `inputValue`, ARIA-геттеры. Добавлен
+  `app/shared/hooks/useAverageGradient.ts` (средний цвет изображения → `rgba`,
+  `amount`/`alpha`/`fallback`, отмена устаревших результатов, `themeVars.bg` fallback).
+- `ComboBox` и `MergeComboBox` переведены на общий `Combobox` (исправлен выбор
+  старого `selectedItem` и типизация `any`), `MediaLayout`/`ChartLayout` — на
+  `useAverageGradient`; eased-градиент вынесен в `easedFadeGradient`
+  (`shared/lib/color.ts`) и подключён в Top-карточки/SearchResultItem.
+- Тесты: `Combobox`, `useAverageGradient`, `ComboBox`, `MergeComboBox`, дополнен
+  `color.test.ts`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
+  Vitest 46 файлов / 226 тестов.

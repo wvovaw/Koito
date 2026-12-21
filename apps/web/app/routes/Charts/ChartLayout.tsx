@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import type { ImageList, PaginatedAlbumsResponse } from "~/shared/api/client";
 
-import { averageColor, toRgba } from "~/shared/lib/color";
+import useAverageGradient from "~/shared/hooks/useAverageGradient";
 
 import PeriodControls from "../../components/PeriodControls";
 import { normalizePage, parseChartQuery, type ChartQuery } from "./chartLoader";
@@ -60,20 +59,8 @@ export default function ChartLayout<T>({ title, endpoint, fetchPage, render }: C
     queryFn: () => fetchPage(query),
   });
 
-  const [bgColor, setBgColor] = useState<string>("(--color-bg)");
-
-  useEffect(() => {
-    if (!data || (data.items?.length ?? 0) === 0) return;
-
-    const img = getFirstItemImage(data);
-    if (!img) return;
-
-    averageColor(img.small)
-      .then((color) => {
-        setBgColor(toRgba(color));
-      })
-      .catch(() => {});
-  }, [data]);
+  const firstImage = data && (data.items?.length ?? 0) > 0 ? getFirstItemImage(data) : undefined;
+  const bgColor = useAverageGradient(firstImage?.small);
 
   const setPage = (nextPage: number) => {
     const nextParams = new URLSearchParams(location.search);

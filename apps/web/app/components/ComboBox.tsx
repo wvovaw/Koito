@@ -1,14 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCombobox } from "downshift";
 import { useDeferredValue, useMemo, useState } from "react";
 
 import type { SearchResponse } from "~/shared/api/client";
 
 import { search } from "~/shared/api/operations";
+import { Combobox } from "~/shared/ui/Combobox";
+
+export type ComboBoxItem =
+  | NonNullable<SearchResponse["artists"]>[number]
+  | NonNullable<SearchResponse["albums"]>[number]
+  | NonNullable<SearchResponse["tracks"]>[number];
 
 interface Props {
-  onSelection: (selection: any) => void;
+  onSelection: (selection: ComboBoxItem) => void;
   filterFunction: (r: SearchResponse) => SearchResponse;
+}
+
+function itemLabel(item: ComboBoxItem): string {
+  return "title" in item ? item.title : item.name;
+}
+
+function itemKey(item: ComboBoxItem): string {
+  const prefix = "name" in item ? "artist" : "album_id" in item ? "track" : "album";
+  return `${prefix}-${item.id}`;
+}
+
+function itemToString(item: ComboBoxItem | null): string {
+  return item ? itemLabel(item) : "";
 }
 
 export default function ComboBox({ onSelection, filterFunction }: Props) {
@@ -21,7 +39,7 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
     enabled: deferredQuery.length > 0,
   });
 
-  const data = useMemo<any[]>(() => {
+  const data = useMemo<ComboBoxItem[]>(() => {
     if (!deferredQuery || !searchData) return [];
     const filtered = filterFunction({
       ...searchData,
@@ -32,44 +50,24 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
     return [...(filtered.artists ?? []), ...(filtered.albums ?? []), ...(filtered.tracks ?? [])];
   }, [deferredQuery, searchData, filterFunction]);
 
-  const { isOpen, getMenuProps, getInputProps, getItemProps, selectedItem } = useCombobox({
-    items: data,
-    itemToString(item) {
-      return item ? item.title || item.name : "";
-    },
-    onInputValueChange: ({ inputValue }) => {
-      setQuery(inputValue);
-    },
-    onSelectedItemChange: ({ selectedItem: newSelectedItem }) => {
-      if (newSelectedItem) {
-        setQuery(newSelectedItem.name);
-        onSelection(selectedItem);
-      }
-    },
-  });
-
   return (
-    <div className="flex-grow">
-      <input
-        {...getInputProps()}
-        value={query}
-        aria-label="Add an artist"
-        placeholder="Add an artist"
-        className="mx-auto fg bg rounded-md p-3 w-full"
-      />
-      <ul {...getMenuProps()} className={`bg rounded-b-md p-3 absolute ${!(isOpen && data.length) && "hidden"}`}>
-        {isOpen &&
-          data &&
-          data.map((item, index) => (
-            <li
-              className="fg py-2 px-3 rounded-md shadow-sm cursor-pointer hover:bg-(--color-bg-tertiary)"
-              key={item.id}
-              {...getItemProps({ item, index })}
-            >
-              {item.title || item.name}
-            </li>
-          ))}
-      </ul>
-    </div>
+    <Combobox
+      items={data}
+      itemToString={itemToString}
+      itemKey={itemKey}
+      inputValue={query}
+      onInputValueChange={setQuery}
+      onSelectedItemChange={(selectedItem) => {
+        if (!selectedItem) return;
+        setQuery(itemLabel(selectedItem));
+        onSelection(selectedItem);
+      }}
+      ariaLabel="Add an artist"
+      placeholder="Add an artist"
+      className="flex-grow"
+      inputClassName="mx-auto fg bg rounded-md p-3 w-full"
+      menuClassName="bg rounded-b-md p-3 absolute"
+      itemClassName="fg py-2 px-3 rounded-md shadow-sm cursor-pointer hover:bg-(--color-bg-tertiary)"
+    />
   );
 }

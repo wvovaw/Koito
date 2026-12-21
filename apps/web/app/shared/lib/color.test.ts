@@ -1,7 +1,7 @@
 import { average } from "color.js";
 import { describe, expect, it, vi } from "vitest";
 
-import { averageColor, toRgba } from "./color";
+import { averageColor, easedFadeGradient, toRgba } from "./color";
 
 describe("averageColor", () => {
   it("returns the averaged rgb color with amount 1 by default", async () => {
@@ -21,5 +21,13 @@ describe("averageColor", () => {
 describe("toRgba", () => {
   it("formats the gradient color used by media and chart layouts", () => {
     expect(toRgba([10, 20, 30])).toBe("rgba(10,20,30,0.2)");
+  });
+});
+
+describe("easedFadeGradient", () => {
+  it("fades into the secondary background", () => {
+    expect(easedFadeGradient).toContain("linear-gradient(to top");
+    expect(easedFadeGradient).toContain("var(--color-bg-secondary)");
+    expect(easedFadeGradient).toContain("transparent 65%");
   });
 });

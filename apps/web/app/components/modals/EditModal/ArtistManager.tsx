@@ -159,7 +159,9 @@ export default function ArtistManager({ type, id }: Props) {
         {type == "track" && (
           <div className="flex gap-2 w-3/5">
             <ComboBox
-              onSelection={handleSelectArtist}
+              onSelection={(selection) => {
+                if ("name" in selection) handleSelectArtist(selection);
+              }}
               filterFunction={(r) => {
                 r.albums = [];
                 r.tracks = [];

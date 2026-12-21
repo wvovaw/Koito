@@ -253,7 +253,7 @@
   пилотная миграция `redirects` (route только композиция). depends: GATE M2.
 - [x] **T80** · `M3` · FE — UI-примитивы batch 1: `Modal` (portal/focus/escape/outside), `Button`,
   `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton` + тесты. depends: T79.
-- [ ] **T81** · `M3` · FE — UI-примитивы batch 2: `Combobox` (обёртка downshift), `useAverageGradient`
+- [x] **T81** · `M3` · FE — UI-примитивы batch 2: `Combobox` (обёртка downshift), `useAverageGradient`
   + тесты; заменить дублирующие обёртки. depends: T79.
 - [ ] **T82** · `M3` · FE — мигрировать `rewind` в `features/rewind` (+ декомпозиция/тесты). depends: T79, T80.
 - [ ] **T83** · `M3` · FE — мигрировать `world-map` в `features/world-map`. depends: T79, T80.

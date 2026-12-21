@@ -1,11 +1,13 @@
+import type { RefObject } from "react";
+
 import { useQuery } from "@tanstack/react-query";
-import { useCombobox } from "downshift";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import type { SearchResponse } from "~/shared/api/client";
 
 import { search } from "~/shared/api/operations";
+import { Combobox, type ComboboxRenderState } from "~/shared/ui/Combobox";
 import Image from "~/shared/ui/Image";
 
 export interface MergeTarget {
@@ -63,56 +65,15 @@ function toOptions(data: SearchResponse): Option[] {
   return options;
 }
 
-export default function MergeComboBox(props: Props) {
-  const [query, setQuery] = useState("");
+function MergeMenu({
+  anchorRef,
+  state,
+}: {
+  anchorRef: RefObject<HTMLSpanElement | null>;
+  state: ComboboxRenderState<Option>;
+}) {
+  const { isOpen, items: options, highlightedIndex, getMenuProps, getItemProps } = state;
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
-  const deferredQuery = useDeferredValue(query);
-  const selectedTitleRef = useRef("");
-  const anchorRef = useRef<HTMLSpanElement>(null);
-
-  const { currentId, onSelect, filterFunction } = props;
-
-  const q = deferredQuery.trim();
-  const { data: searchData } = useQuery({
-    queryKey: ["search", q, currentId],
-    queryFn: () => search(q),
-    enabled: q.length > 0,
-  });
-
-  const options = useMemo(() => {
-    if (!q || !searchData) return [];
-    const cloned = {
-      ...searchData,
-      artists: [...(searchData.artists ?? [])],
-      albums: [...(searchData.albums ?? [])],
-      tracks: [...(searchData.tracks ?? [])],
-    };
-    return toOptions(filterFunction(cloned));
-  }, [q, searchData, filterFunction]);
-
-  const { isOpen, getMenuProps, getInputProps, getItemProps, highlightedIndex } = useCombobox({
-    items: options,
-    itemToString: (item) => (item ? item.title : ""),
-    onInputValueChange: ({ inputValue }) => {
-      const value = inputValue ?? "";
-      setQuery(value);
-      if (selectedTitleRef.current && value !== selectedTitleRef.current) {
-        selectedTitleRef.current = "";
-        onSelect(null);
-      }
-    },
-    onSelectedItemChange: ({ selectedItem }) => {
-      if (selectedItem) {
-        selectedTitleRef.current = selectedItem.title;
-        onSelect({ id: selectedItem.id, title: selectedItem.title });
-      } else {
-        selectedTitleRef.current = "";
-        onSelect(null);
-      }
-    },
-  });
-
-  const article = props.type.toLowerCase()[0] === "a" ? "an" : "a";
   const menuVisible = isOpen && options.length > 0;
 
   const updatePosition = useCallback(() => {
@@ -140,11 +101,11 @@ export default function MergeComboBox(props: Props) {
         maxHeight: Math.max(80, Math.min(maxHeightLimit, spaceBelow)),
       });
     }
-  }, []);
+  }, [anchorRef]);
 
   useLayoutEffect(() => {
     if (menuVisible) updatePosition();
-  }, [menuVisible, options, updatePosition]);
+  }, [menuVisible, updatePosition]);
 
   useEffect(() => {
     if (!menuVisible) return;
@@ -196,17 +157,76 @@ export default function MergeComboBox(props: Props) {
     </ul>
   );
 
+  return typeof document !== "undefined" ? createPortal(menu, document.body) : menu;
+}
+
+function itemToString(item: Option | null): string {
+  return item ? item.title : "";
+}
+
+function itemKey(item: Option): string {
+  return `${item.id}-${item.title}`;
+}
+
+export default function MergeComboBox(props: Props) {
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const selectedTitleRef = useRef("");
+  const anchorRef = useRef<HTMLSpanElement>(null);
+
+  const { currentId, onSelect, filterFunction } = props;
+
+  const q = deferredQuery.trim();
+  const { data: searchData } = useQuery({
+    queryKey: ["search", q, currentId],
+    queryFn: () => search(q),
+    enabled: q.length > 0,
+  });
+
+  const options = useMemo(() => {
+    if (!q || !searchData) return [];
+    const cloned = {
+      ...searchData,
+      artists: [...(searchData.artists ?? [])],
+      albums: [...(searchData.albums ?? [])],
+      tracks: [...(searchData.tracks ?? [])],
+    };
+    return toOptions(filterFunction(cloned));
+  }, [q, searchData, filterFunction]);
+
+  const article = props.type.toLowerCase()[0] === "a" ? "an" : "a";
+  const inputLabel = `Search for ${article} ${props.type.toLowerCase()}`;
+
   return (
     <span ref={anchorRef} className="relative inline-block min-w-56 align-middle">
-      <input
-        {...getInputProps({
-          placeholder: `Search for ${article} ${props.type.toLowerCase()}...`,
-        })}
-        aria-label={`Search for ${article} ${props.type.toLowerCase()}`}
+      <Combobox
+        items={options}
+        itemToString={itemToString}
+        itemKey={itemKey}
+        onInputValueChange={(value) => {
+          setQuery(value);
+          if (selectedTitleRef.current && value !== selectedTitleRef.current) {
+            selectedTitleRef.current = "";
+            onSelect(null);
+          }
+        }}
+        onSelectedItemChange={(selectedItem) => {
+          if (selectedItem) {
+            selectedTitleRef.current = selectedItem.title;
+            onSelect({ id: selectedItem.id, title: selectedItem.title });
+          } else {
+            selectedTitleRef.current = "";
+            onSelect(null);
+          }
+        }}
+        ariaLabel={inputLabel}
+        placeholder={`${inputLabel}...`}
         autoFocus
-        className="w-full fg bg border rounded-(--border-radius) px-3 py-1.5"
-      />
-      {typeof document !== "undefined" && createPortal(menu, document.body)}
+        className="w-full"
+        inputClassName="w-full fg bg border rounded-(--border-radius) px-3 py-1.5"
+      >
+        {(state) => <MergeMenu anchorRef={anchorRef} state={state} />}
+      </Combobox>
     </span>
   );
 }
