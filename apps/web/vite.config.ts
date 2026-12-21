@@ -1,12 +1,11 @@
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import { defineConfig } from "vite";
 
 const isDocker = process.env.BUILD_TARGET === "docker";
 
 export default defineConfig({
-  plugins: [tailwindcss(), reactRouter(), vanillaExtractPlugin()],
+  plugins: [tailwindcss(), reactRouter()],
   server: {
     proxy: {
       "/apis": {

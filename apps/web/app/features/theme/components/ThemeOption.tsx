@@ -1,4 +1,4 @@
-import type { Theme } from "~/shared/styles/themes.css";
+import type { Theme } from "~/shared/styles/themes";
 
 interface Props {
   theme: Theme;

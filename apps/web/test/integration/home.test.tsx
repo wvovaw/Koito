@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { themes } from "~/shared/styles/themes.css";
+import { themes } from "~/shared/styles/themes";
 
 import { statsFixture } from "../mocks/fixtures";
 import { renderApp } from "../render";

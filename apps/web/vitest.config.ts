@@ -1,9 +1,7 @@
-import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // Не мержим vite.config.ts: там reactRouter() (не для Vitest) и tailwindcss() (в тестах не нужен).
-  plugins: [vanillaExtractPlugin()],
+  // Не мержим vite.config.ts: там reactRouter() и tailwindcss() (в тестах не нужны).
   resolve: {
     tsconfigPaths: true,
   },

@@ -1,7 +1,3 @@
-import { globalStyle } from "@vanilla-extract/css";
-
-import { themeVars } from "./vars.css";
-
 export type Theme = {
   bg: string;
   bgSecondary: string;
@@ -215,26 +211,3 @@ export const themes: Record<string, Theme> = {
 };
 
 export default themes;
-
-Object.entries(themes).forEach(([name, theme]) => {
-  const selector = `[data-theme="${name}"]`;
-
-  globalStyle(selector, {
-    vars: {
-      [themeVars.bg]: theme.bg,
-      [themeVars.bgSecondary]: theme.bgSecondary,
-      [themeVars.bgTertiary]: theme.bgTertiary,
-      [themeVars.fg]: theme.fg,
-      [themeVars.fgSecondary]: theme.fgSecondary,
-      [themeVars.fgTertiary]: theme.fgTertiary,
-      [themeVars.primary]: theme.primary,
-      [themeVars.primaryDim]: theme.primaryDim,
-      [themeVars.accent]: theme.accent,
-      [themeVars.accentDim]: theme.accentDim,
-      [themeVars.error]: theme.error,
-      [themeVars.warning]: theme.warning,
-      [themeVars.success]: theme.success,
-      [themeVars.info]: theme.info,
-    },
-  });
-});

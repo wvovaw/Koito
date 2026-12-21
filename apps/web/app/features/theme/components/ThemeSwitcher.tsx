@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import themes from "~/shared/styles/themes.css";
+import themes from "~/shared/styles/themes";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
 

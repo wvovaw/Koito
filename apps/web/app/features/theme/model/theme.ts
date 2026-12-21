@@ -1,5 +1,5 @@
-import { type Theme, themes } from "~/shared/styles/themes.css";
-import { themeVars } from "~/shared/styles/vars.css";
+import { type Theme, themes } from "~/shared/styles/themes";
+import { themeVars } from "~/shared/styles/vars";
 
 export const defaultCustomTheme: Theme = {
   bg: "#1e1816",

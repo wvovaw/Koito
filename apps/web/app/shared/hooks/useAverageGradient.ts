@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { averageColor, toRgba } from "~/shared/lib/color";
-import { themeVars } from "~/shared/styles/vars.css";
+import { themeVars } from "~/shared/styles/vars";
 
 export interface AverageGradientOptions {
   amount?: number;

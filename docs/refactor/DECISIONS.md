@@ -1705,3 +1705,20 @@
   342 теста; oxlint 0 errors / 21 warning. Визуально через headless Chromium на mock API
   проверены Home, artist/album/track, top albums, listens, redirects, world-map, rewind,
   Settings/Appearance, Search и мобильная ширина 390px — явных регрессий не найдено.
+
+
+### T92 — темы без vanilla-extract и унификация шрифтов
+
+- Удалён legacy `app/themes.css` и импорт из `root.tsx`; `shared/styles/themes.css.ts`
+  и `vars.css.ts` заменены обычными `themes.ts`/`vars.ts` и статическим `themes.css`
+  с `[data-theme="..."]` для 12 тем. Цвета/кастомные темы/ThemeProvider сохранены;
+  добавлен тест синхронности CSS и TS-тем. Удалены `@vanilla-extract/css` и
+  `@vanilla-extract/vite-plugin` из `package.json`/`pnpm-lock.yaml`, `vite.config.ts`,
+  `vitest.config.ts`; обновлены импорты/тесты.
+- D02: канонический стек — Jost (body) + League Spartan (headings); Inter удалён из
+  Google Fonts, единственный источник подключения — `root.tsx` links, `@import` из
+  `app.css` удалён; `--font-sans` → Jost, добавлен `--font-display` → League Spartan.
+- Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 68 файлов /
+  343 теста; `pnpm install --frozen-lockfile --offline` подтвердил lockfile; в
+  собранном `index.html` только Jost/League Spartan, CSS содержит все 12 тем.
+  Визуальная проверка в браузере не выполнялась.

@@ -1,4 +1,4 @@
-import type { Theme } from "./themes.css";
+import type { Theme } from "./themes";
 
 export const themeVars = {
   bg: "--color-bg",

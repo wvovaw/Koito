@@ -276,7 +276,7 @@
 
 - [x] **T91** · `M3` · FE — единый источник токенов: CSS-переменные/Tailwind-темы, удалить
   неопределённые классы/конфликт `.border`, проверить визуально ключевые страницы. depends: T90.
-- [ ] **T92** · `M3` · FE — удалить legacy `app/themes.css`, перенести темы, убрать vanilla-extract
+- [x] **T92** · `M3` · FE — удалить legacy `app/themes.css`, перенести темы, убрать vanilla-extract
   (плагин/зависимость), унифицировать шрифты (`D02`). depends: T91.
 - [ ] **T93** · `M3` · FE — lazy-load `InterestGraph`/recharts через `React.lazy`/`Suspense`
   (или route lazy) + fallback. depends: T90.
@@ -404,7 +404,7 @@ coverage и документация закрыты; `make check` зелёный
 ## Открытые решения ведущего/пользователя
 
 - [x] **D01** — мультиюзерность: решено single-user; детали чистки `user_id` подтверждены в T66 (`docs/refactor/single-user-alignment.md`).
-- [ ] **D02** — шрифты: Inter vs Jost/League Spartan; подтвердить до T92.
+- [x] **D02** — шрифты: решено в T92 — Jost (body) + League Spartan (headings), Inter удалён; один источник Google Fonts в `root.tsx`.
 - [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
   проверить SPA-сборку и решить до T120.
 - [ ] **D04** — формы: вводить ли `react-hook-form`/`zod`; решить до T99.

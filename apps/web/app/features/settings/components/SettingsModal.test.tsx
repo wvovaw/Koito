@@ -6,7 +6,7 @@ import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { AppProviders } from "~/shared/providers/AppProviders";
-import { themes } from "~/shared/styles/themes.css";
+import { themes } from "~/shared/styles/themes";
 
 import { server } from "../../../../test/mocks/server";
 import { createTestQueryClient } from "../../../../test/render";

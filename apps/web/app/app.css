@@ -1,5 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,100..900;1,100..900&family=League+Spartan:wght@100..900&display=swap");
 @import "tailwindcss";
+@import "./shared/styles/themes.css";
 
 @theme inline reference {
   --color-bg: var(--color-bg);
@@ -22,8 +22,9 @@
 
 @theme {
   --font-sans:
-    "Jost", "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Jost", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
+  --font-display: "League Spartan", "Jost", ui-sans-serif, system-ui, sans-serif;
   --animate-fade-in-scale: fade-in-scale 0.1s ease forwards;
   --animate-fade-out-scale: fade-out-scale 0.1s ease forwards;
 
@@ -161,32 +162,32 @@ a:hover {
 } */
 
 h1 {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
   font-weight: var(--header-weight);
   font-size: var(--header-xl);
   line-height: var(--header-line-height);
 }
 h2 {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
   font-weight: var(--header-weight);
   font-size: var(--header-lg);
 }
 h3 {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
   font-weight: 400;
   font-size: var(--header-md);
   text-transform: uppercase;
 }
 h4 {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
   font-size: var(--header-sm);
   font-weight: var(--header-weight);
 }
 h5 {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
 }
 .header-font {
-  font-family: "League Spartan";
+  font-family: var(--font-display);
 }
 
 .icon-hover-fill:hover > svg > path {

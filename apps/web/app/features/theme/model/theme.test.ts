@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { themes } from "~/shared/styles/themes.css";
-import { themeVars } from "~/shared/styles/vars.css";
+import { themes } from "~/shared/styles/themes";
+import { themeVars } from "~/shared/styles/vars";
 
 import {
   applyCustomThemeVars,
@@ -36,6 +37,17 @@ describe("theme model", () => {
 
     for (const cssVar of Object.values(themeVars)) {
       expect(document.documentElement.style.getPropertyValue(cssVar)).toBe("");
+    }
+  });
+
+  it("keeps theme CSS in sync with theme data", () => {
+    const themesCss = readFileSync("app/shared/styles/themes.css", "utf8");
+    for (const [name, theme] of Object.entries(themes)) {
+      const block = new RegExp(`\\[data-theme="${name}"\\]\\s*\\{([^}]*)\\}`).exec(themesCss)?.[1];
+      expect(block, name).toBeDefined();
+      for (const [key, cssVar] of Object.entries(themeVars)) {
+        expect(block).toContain(`${cssVar}: ${theme[key as keyof typeof theme].toLowerCase()};`);
+      }
     }
   });
 

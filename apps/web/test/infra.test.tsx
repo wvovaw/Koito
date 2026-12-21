@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { themes } from "~/shared/styles/themes.css";
+import { themes } from "~/shared/styles/themes";
 
 import { configFixture } from "./mocks/fixtures";
 import { renderWithProviders } from "./render";
@@ -19,7 +19,7 @@ describe("test infrastructure", () => {
     await userEvent.setup().click(button);
   });
 
-  it("resolves vanilla-extract styles", () => {
+  it("resolves theme data", () => {
     expect(themes.yuu).toBeDefined();
   });
 
