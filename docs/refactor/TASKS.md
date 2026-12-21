@@ -288,7 +288,7 @@
   depends: T95.
 - [x] **T97** · `M3` · FE — исправить oxlint-предупреждения по эффектам/зависимостям/`set-state-in-effect`/
   purity/refs/context/memo. depends: T95.
-- [ ] **T98** · `M3` · FE — исправить `no-array-index-key`, перевести Tech debt правила в `error`,
+- [x] **T98** · `M3` · FE — исправить `no-array-index-key`, перевести Tech debt правила в `error`,
   добавить правила границ импортов/`no-explicit-any`/`no-console` (по доступности oxlint/TS).
   depends: T97.
 - [ ] **T99** · `M3` · FE — формы/состояние: типизировать колбэки, убрать `action="#"`/неиспользуемые

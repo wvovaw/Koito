@@ -1,4 +1,4 @@
-import ThemeHelper from "~/features/theme/dev/ThemeHelper";
+import { ThemeHelper } from "~/features/theme";
 
 export default function ThemeHelperRoute() {
   return <ThemeHelper />;

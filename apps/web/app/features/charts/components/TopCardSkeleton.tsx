@@ -11,6 +11,7 @@ interface TopCardSkeletonProps {
 }
 
 export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeletonProps) {
+  const skeletonRows = Array.from({ length: numItems - 1 }, (_, index) => `top-card-skeleton-row-${index + 1}`);
   return (
     <div className="w-full">
       <CardHeader isOffset right={right}>
@@ -32,8 +33,8 @@ export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeleton
           </div>
         </div>
         <div className="flex flex-col items-start">
-          {Array.from({ length: numItems - 1 }).map((_, i) => (
-            <div className="px-6 pb-6" key={i}>
+          {skeletonRows.map((rowKey) => (
+            <div className="px-6 pb-6" key={rowKey}>
               <MediaItemSkeleton tone="base" size="md" subtitle meta />
             </div>
           ))}

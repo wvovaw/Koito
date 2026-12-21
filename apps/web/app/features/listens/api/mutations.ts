@@ -20,9 +20,6 @@ export function useDeleteListen() {
       void queryClient.invalidateQueries({ queryKey: listensKeys.all });
       void queryClient.invalidateQueries({ queryKey: listensKeys.lastAll });
     },
-    onError: (err) => {
-      console.error("Error deleting listen:", err);
-    },
   });
 
   return { deletedIds, deleteListen: mutation.mutate };

@@ -24,9 +24,6 @@ export default function DeleteModal({ open, setOpen, title, id, type }: Props) {
       void queryClient.invalidateQueries();
       navigate(-1);
     },
-    onError: (err) => {
-      console.error("Failed to delete item:", err);
-    },
   });
 
   const doDelete = () => {

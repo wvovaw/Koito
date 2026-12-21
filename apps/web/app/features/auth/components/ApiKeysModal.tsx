@@ -28,8 +28,8 @@ const fallbackCopy = (text: string) => {
   textarea.select();
   try {
     document.execCommand("copy");
-  } catch (e) {
-    console.error("Fallback: Copy failed", e);
+  } catch {
+    // Clipboard fallback is best-effort.
   }
   document.body.removeChild(textarea);
 };

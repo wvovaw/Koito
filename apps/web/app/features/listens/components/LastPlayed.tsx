@@ -141,28 +141,37 @@ interface LastPlaysSkeleton {
 
 export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
   const firstCount = Math.ceil(limit / 2);
-  const counts = [firstCount, limit - firstCount];
+  const columns = [
+    { key: "first", count: firstCount },
+    { key: "second", count: limit - firstCount },
+  ];
 
   return (
     <div className={`@container text-[13px] sm:text-[15px] ${sizeClasses}`}>
       <CardHeader>Last played</CardHeader>
       <div className={columnsClasses}>
-        {counts.map((count, columnIndex) => (
-          <div key={columnIndex} className={`flex flex-col ${columnIndex === 0 ? "mt-6" : "@min-[1000px]:mt-6"}`}>
-            {Array.from({ length: count }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3.5 py-3 last:border-none">
-                {/* Thumbnail */}
-                <Skeleton className="w-10 h-10 shrink-0" />
-                {/* Track + artist */}
-                <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                  <Skeleton className="h-3.5 w-40" />
+        {columns.map((column) => {
+          const rowKeys = Array.from(
+            { length: column.count },
+            (_, index) => `last-played-skeleton-${column.key}-row-${index + 1}`,
+          );
+          return (
+            <div key={column.key} className={`flex flex-col ${column.key === "first" ? "mt-6" : "@min-[1000px]:mt-6"}`}>
+              {rowKeys.map((rowKey) => (
+                <div key={rowKey} className="flex items-center gap-3.5 py-3 last:border-none">
+                  {/* Thumbnail */}
+                  <Skeleton className="w-10 h-10 shrink-0" />
+                  {/* Track + artist */}
+                  <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                    <Skeleton className="h-3.5 w-40" />
+                  </div>
+                  {/* Timestamp */}
+                  <Skeleton className="h-3 w-16 shrink-0" />
                 </div>
-                {/* Timestamp */}
-                <Skeleton className="h-3 w-16 shrink-0" />
-              </div>
-            ))}
-          </div>
-        ))}
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

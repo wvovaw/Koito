@@ -26,6 +26,28 @@ interface Props {
 
 const header = "Activity";
 
+const MON_FIRST_DAYS = [
+  { key: "mon", label: "Mon" },
+  { key: "tue", label: "" },
+  { key: "wed", label: "Wed" },
+  { key: "thu", label: "" },
+  { key: "fri", label: "Fri" },
+  { key: "sat", label: "" },
+  { key: "sun", label: "Sun" },
+];
+
+const SUN_FIRST_DAYS = [
+  { key: "sun", label: "Sun" },
+  { key: "mon", label: "" },
+  { key: "tue", label: "Tue" },
+  { key: "wed", label: "" },
+  { key: "thu", label: "Thu" },
+  { key: "fri", label: "" },
+  { key: "sat", label: "Sat" },
+];
+
+const LEGEND_LEVELS = [1, 2, 3, 4, 5];
+
 function useContainerWidth() {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -110,8 +132,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
   const CELL_GAP = "gap-[2px] md:gap-[3px]";
   const CELL_RADIUS = "rounded-[2px]";
   const weeksCount = cells.length / 7;
-  const DAY_LABELS =
-    firstDay == 1 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"] : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
+  const dayLabels = firstDay == 1 ? MON_FIRST_DAYS : SUN_FIRST_DAYS;
 
   const summary = getActivitySummary(cells);
   const monthLabels = getMonthLabels(cells, containerWidth);
@@ -141,7 +162,10 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
     setActiveIdx(next);
   };
 
-  const legendSteps = [1, 2, 3, 4, 5].map((i) => getBlendAmount((maxListens * i) / 5, maxListens));
+  const legendSteps = LEGEND_LEVELS.map((level) => ({
+    level,
+    opacity: getBlendAmount((maxListens * level) / 5, maxListens),
+  }));
 
   return (
     <div ref={containerRef} className="flex flex-col items-start w-full max-w-[550px]">
@@ -190,10 +214,15 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
               gridTemplateColumns: `auto repeat(${weeksCount}, minmax(0, 1fr))`,
             }}
           >
-            {DAY_LABELS.map((label, i) => (
-              <div key={i} aria-hidden="true" style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
+            {dayLabels.map((day, index) => (
+              <div
+                key={day.key}
+                aria-hidden="true"
+                style={{ gridColumn: 1, gridRow: index + 1 }}
+                className="relative w-5 sm:w-6"
+              >
                 <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-fg-secondary">
-                  {label}
+                  {day.label}
                 </span>
               </div>
             ))}
@@ -250,14 +279,14 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
           <div className="flex items-center gap-2 text-[11px] text-fg-secondary">
             <div>Less</div>
             <div className="grid grid-cols-5 gap-1">
-              {legendSteps.map((opacity, i) => (
+              {legendSteps.map(({ level, opacity }) => (
                 <div
                   style={{
                     display: "inline-block",
                     background: "var(--color-primary)",
                     opacity,
                   }}
-                  key={`activity_grid_legend_${i + 1}`}
+                  key={`activity-legend-${level}`}
                   className="w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] rounded-[2px]"
                 />
               ))}
@@ -273,10 +302,10 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
 function ActivityGridSkeleton() {
   const CELL_GAP = "gap-[2px] md:gap-[3px]";
   const CELL_RADIUS = "rounded-[2px]";
-  const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
 
   const [containerRef, containerWidth] = useContainerWidth();
   const weeks = ACTIVITY_WEEKS - (containerWidth > 0 && containerWidth < ACTIVITY_COMPACT_WIDTH ? 10 : 0);
+  const cellKeys = Array.from({ length: weeks * 7 }, (_, index) => `activity-skeleton-cell-${index + 1}`);
 
   return (
     <div ref={containerRef} className="flex flex-col items-start w-full max-w-[550px]">
@@ -298,19 +327,19 @@ function ActivityGridSkeleton() {
               gridTemplateColumns: `auto repeat(${weeks}, minmax(0, 1fr))`,
             }}
           >
-            {DAY_LABELS.map((label, i) => (
-              <div key={i} style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
+            {MON_FIRST_DAYS.map((day, index) => (
+              <div key={day.key} style={{ gridColumn: 1, gridRow: index + 1 }} className="relative w-5 sm:w-6">
                 <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-fg-secondary">
-                  {label}
+                  {day.label}
                 </span>
               </div>
             ))}
-            {Array.from({ length: weeks * 7 }).map((_, i) => (
+            {cellKeys.map((cellKey, index) => (
               <div
-                key={i}
+                key={cellKey}
                 style={{
-                  gridColumn: Math.floor(i / 7) + 2,
-                  gridRow: (i % 7) + 1,
+                  gridColumn: Math.floor(index / 7) + 2,
+                  gridRow: (index % 7) + 1,
                 }}
                 className={`w-full aspect-square ${CELL_RADIUS} bg-bg animate-pulse`}
               />
@@ -322,8 +351,11 @@ function ActivityGridSkeleton() {
           <div className="flex items-center gap-2">
             <div className="w-8 h-3 bg-bg animate-pulse rounded-base" />
             <div className="grid grid-cols-5 gap-1">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg-bg animate-pulse`} />
+              {LEGEND_LEVELS.map((level) => (
+                <div
+                  key={`activity-legend-${level}`}
+                  className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg-bg animate-pulse`}
+                />
               ))}
             </div>
             <div className="w-8 h-3 bg-bg animate-pulse rounded-base" />

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { ThemeProvider } from "~/features/theme";
 import { AppProviders } from "~/shared/providers/AppProviders";
 import { themes } from "~/shared/styles/themes";
 
@@ -22,7 +23,9 @@ function renderSettings() {
   const Stub = createRoutesStub([{ path: "/", Component: SettingsHarness }]);
   return render(
     <AppProviders queryClient={queryClient}>
-      <Stub initialEntries={["/"]} />
+      <ThemeProvider>
+        <Stub initialEntries={["/"]} />
+      </ThemeProvider>
     </AppProviders>,
   );
 }

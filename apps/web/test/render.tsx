@@ -6,6 +6,7 @@ import { createRoutesStub, Outlet } from "react-router";
 
 import Footer from "~/components/Footer";
 import Sidebar from "~/components/sidebar/Sidebar";
+import { ThemeProvider } from "~/features/theme";
 import Home from "~/routes/Home";
 import { AppProviders } from "~/shared/providers/AppProviders";
 import { createQueryClient } from "~/shared/providers/queryClient";
@@ -47,13 +48,15 @@ export function renderWithRouter(
 function AppShell({ queryClient }: { queryClient: QueryClient }) {
   return (
     <AppProviders queryClient={queryClient}>
-      <div className="flex-col flex sm:flex-row">
-        <Sidebar />
-        <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
-          <Outlet />
-          <Footer />
+      <ThemeProvider>
+        <div className="flex-col flex sm:flex-row">
+          <Sidebar />
+          <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
+            <Outlet />
+            <Footer />
+          </div>
         </div>
-      </div>
+      </ThemeProvider>
     </AppProviders>
   );
 }

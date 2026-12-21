@@ -1,5 +1,4 @@
-import MergeModal from "~/features/media/components/modals/MergeModal";
-import { cleanTrackMergeResults } from "~/features/media/model/selectors";
+import { cleanTrackMergeResults, MergeModal } from "~/features/media";
 import { mergeTracks } from "~/shared/api/operations";
 
 interface Props {

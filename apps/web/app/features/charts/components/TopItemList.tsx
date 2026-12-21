@@ -128,10 +128,11 @@ interface SkeletonProps {
 }
 
 export function TopItemListSkeleton({ count = 5, ranked, type, className }: SkeletonProps) {
+  const rows = Array.from({ length: count }, (_, index) => `top-item-list-skeleton-${type}-${index + 1}`);
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[350px]`}>
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} style={{ fontSize: 12 }} className="mb-3">
+      {rows.map((rowKey) => (
+        <div key={rowKey} style={{ fontSize: 12 }} className="mb-3">
           <table className="sm:text-[15px] text-[13px] border-collapse">
             <tbody>
               <tr>

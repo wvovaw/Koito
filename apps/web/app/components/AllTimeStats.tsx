@@ -78,24 +78,30 @@ export default function AllTimeStats() {
 }
 
 export function AllTimeStatsSkeleton() {
-  const barWidths = [80, 60, 70, 50, 60];
+  const bars = [
+    { key: "minutes", width: 80 },
+    { key: "plays", width: 60 },
+    { key: "tracks", width: 70 },
+    { key: "albums", width: 50 },
+    { key: "artists", width: 60 },
+  ];
   return (
     <div>
       <CardHeader>All time stats</CardHeader>
       <div className="flex gap-6">
         <div className="mt-6 flex flex-col gap-2">
-          {barWidths.map((w, i) => (
-            <div key={i} className="flex items-center gap-2">
+          {bars.map((bar) => (
+            <div key={bar.key} className="flex items-center gap-2">
               <Skeleton className="h-5" style={{ width: 40 }} />
-              <Skeleton className="h-3" style={{ width: w }} />
+              <Skeleton className="h-3" style={{ width: bar.width }} />
             </div>
           ))}
         </div>
         <div className="mt-6 flex flex-col gap-2">
-          {barWidths.map((w, i) => (
-            <div key={i} className="flex items-center gap-2">
+          {bars.map((bar) => (
+            <div key={bar.key} className="flex items-center gap-2">
               <Skeleton className="h-5" style={{ width: 40 }} />
-              <Skeleton className="h-3" style={{ width: w }} />
+              <Skeleton className="h-3" style={{ width: bar.width }} />
             </div>
           ))}
         </div>

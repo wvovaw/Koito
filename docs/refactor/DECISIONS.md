@@ -1794,3 +1794,24 @@
 - Добавлен/обновлён `PeriodSelector.test.tsx`, тесты `period`. Проверки:
   `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 73 файла / 351 тест;
   oxlint 0 errors / 10 warnings.
+
+
+### T98 — array keys, tech debt rules и границы импортов
+
+- Исправлены все 10 `no-array-index-key`: семантические/стабильные ключи строк
+  скелетонов, колонок, дней недели, ячеек/легенды ActivityGrid, именованные бары
+  AllTimeStats.
+- `apps/web/oxlint.config.ts`: все 8 правил секции Tech debt переведены в `error`,
+  добавлены `typescript/no-explicit-any: error`, `no-console: error` (override только
+  `console.error` в `app/entry.server.tsx`), границы импортов через
+  `no-restricted-imports` + overrides: `shared/**` не импортирует `features/**`/
+  `routes/**`; `features/**` — `routes/**` и глубокие пути других фич (только
+  `index.ts`); `routes/**` — внутренности фич, другие маршруты и `~/shared/api/**`;
+  тесты исключены. Запреты проверены probe-файлами (удалены).
+- Исправлены нарушения: `ThemeProvider` вынесен в композицию `root.tsx`/
+  `ErrorBoundary`/`test/render`/тест SettingsModal; `routes/ThemeHelper` использует
+  публичный экспорт theme; `TrackMergeModal` — публичный экспорт media
+  (`MergeModal`, `cleanTrackMergeResults`). Удалены лишние `console.error` в
+  DeleteModal/useDeleteListen/ApiFallbackCopy.
+- Проверки: `pnpm lint` — 0 errors / 0 warnings; `make check`, typecheck/test/fmt/
+  build зелёные; Vitest 73 файла / 351 тест; production build без ThemeHelper.
