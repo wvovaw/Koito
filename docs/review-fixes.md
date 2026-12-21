@@ -175,7 +175,8 @@
   разрешённые директивы, shebang и комментарий в generated-файле проходят; probe удалены.
   Из `scripts/check-comments.mjs` удалён TypeScript-сканер и зависимость от TS API; скрипт
   оставлен только для CSS и SQL, т.к. oxlint не парсит эти языки (`comments.check.web` —
-  CSS/SQL; TS/TSX/JS/JSX проверяются в `make web.lint`/CI Lint). В CI шаг Web переименован
+  CSS/SQL; TS/TSX/JS/JSX проверяются в `make web.lint`/CI Lint; скрипт и цель позже удалены
+  в R15). В CI шаг Web переименован
   в `Check CSS/SQL comments`; `make web.check` и `docs/testing.md`/`docs/decisions.md`
   обновлены. Удалены поясняющие комментарии из `apps/web/vitest.config.ts` и
   `apps/web/react-router.config.ts`, раз oxlint линтует и конфиги. Проверка:
@@ -201,8 +202,8 @@
   исходников плагина в `bin/.golangci-lint.hash`; `tools.check` проверяет, что бинарник
   собран как `custom-gcl`; `scripts/doctor.sh` — что у `bin/golangci-lint` есть плагин.
   Удалены `internal/commentpolicy/commentpolicy_test.go` и цель `comments.check.go`;
-  `comments.check` оставлен алиасом `comments.check.web` (CSS/SQL), Go-комментарии теперь
-  проверяются в `make go.lint` (`go.check`/`make check`/CI), добавлена цель
+  `comments.check` оставлен алиасом `comments.check.web` (CSS/SQL; удалён в R15),
+  Go-комментарии теперь проверяются в `make go.lint` (`go.check`/`make check`/CI), добавлена цель
   `make go.commentlint.test` (`cd tools/commentlint && go test ./...`) в `go.check` и CI;
   CI кэширует `bin/golangci-lint` + `.golangci-lint.hash` через `actions/cache` по ключу из
   `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile`, шаг `Check comments` удалён,
@@ -223,6 +224,19 @@
   probe-файлы подтвердили ошибки на обычных комментариях и прохождение директив/
   сгенерированных файлов. `make tools` собирает custom-бинарник (хэш-кэш), CI PR #18
   зелёный (Go/Web pass). `docs/decisions.md` обновлён; `docs/architecture.md` не трогался.
+- [x] **R15** — удалить `scripts/check-comments.mjs` и убрать его из сборки/CI/доков;
+  CSS и SQL пока не линтятся (единичные случаи).
+  Ответ: удалён `scripts/check-comments.mjs`; из `Makefile` убраны цели
+  `comments.check`/`comments.check.web` (`.PHONY`, `web.check`, help), из
+  `.github/workflows/ci.yml` — шаг `Check CSS/SQL comments`. Обновлены
+  `docs/testing.md` и `docs/decisions.md`; `docs/architecture.md` не трогался.
+  Go-комментарии проверяются линтером golangci-lint (module-plugin `nocomments` в
+  `make go.lint`), TS/TSX/JS/JSX — oxlint (плагин `koito/no-comments` в `make web.lint`);
+  CSS/SQL пока не линтятся. Проверка: `pnpm --filter @koito/web lint` — exit 0,
+  `CGO_ENABLED=0 make check` — exit 0 (golangci-lint 0 issues, Go-тесты, typecheck, oxlint,
+  Vitest 102 файла / 508 тестов, coverage 95.84/88.94/94.25/96.85, fmt-check, api.check),
+  `.github/workflows/ci.yml` — валидный YAML; grep по `check-comments`/`comments.check`
+  вне исторических записей в `docs/review-fixes.md`/`docs/decisions.md` пуст.
 
 ## Ответы на вопросы ревью (будут заполнены в R03/R07)
 

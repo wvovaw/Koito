@@ -18,7 +18,7 @@ make web.lint            # oxlint, включая запрет коммента�
 make web.fmt.check       # oxfmt --check
 make web.test            # vitest run, без coverage (быстро)
 make web.test.coverage   # vitest run --coverage + проверка порогов
-make web.check           # CSS/SQL comments + typecheck + lint + test:coverage
+make web.check           # typecheck + lint (incl. TS/JS comments) + test:coverage
 ```
 
 Прямые pnpm-эквиваленты — в `apps/web/package.json`: `dev`, `test`, `test:watch`,
@@ -40,12 +40,12 @@ Go-проверки: `make go.check` (vet, lint, plugin tests, test), `make go.t
 
 Поясняющие комментарии в исходниках запрещены (R08); допускаются только обязательные
 директивы инструментов/фреймворков и генерируемые маркеры. Для Go проверка встроена в
-`make go.lint` (и `make check`), для web — в `make web.lint`; CSS/SQL проверяются отдельно:
+`make go.lint` (и `make check`), для web — в `make web.lint`. CSS и SQL пока не линтятся
+(R15):
 
 ```bash
 make go.lint             # golangci-lint, включая module-plugin nocomments (Go)
-make comments.check      # только CSS/SQL (алиас comments.check.web)
-make comments.check.web  # только CSS/SQL (TS/JS проверяет make web.lint)
+make web.lint            # oxlint, включая koito/no-comments (TS/TSX/JS/JSX)
 ```
 
 - **Go** — локальный module-plugin golangci-lint `tools/commentlint` (линтер `nocomments`,
@@ -67,9 +67,8 @@ make comments.check.web  # только CSS/SQL (TS/JS проверяет make w
   `@ts-expect-error`, `@ts-nocheck`, `/// <reference ...>`, `oxlint-disable*`,
   `eslint-disable*`, `@vitest-environment`, `c8 ignore*` и shebang. Строковые литералы,
   шаблоны и JSX-текст комментариями не считаются.
-- **CSS/SQL** (`scripts/check-comments.mjs`): скрипт оставлен только для CSS
-  (`apps/web/app`, `apps/web/test`, `apps/docs/src`) и SQL (`db/migrations_sqlite`), потому
-  что oxlint их не парсит. В CSS комментариев быть не должно; в SQL разрешены только
+- **CSS/SQL**: пока не линтятся — отдельный скрипт и цели проверки CSS/SQL удалены в R15.
+  Правило политики остаётся: в CSS комментариев быть не должно, в SQL разрешены только
   `-- +goose ...`.
 - Генерируемые файлы, `docs`/markdown и инфраструктурные комментарии Makefile, Dockerfile,
   CI/YAML не проверяются.
@@ -124,7 +123,7 @@ Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
   `make tools` пересобирает его).
 - Оба job также запускают проверку комментариев: Go — `make go.lint` (module-plugin
   `nocomments`) и `make go.commentlint.test`, Web — `make web.lint` (TS/TSX/JS/JSX через
-  oxlint) и `make comments.check.web` (CSS/SQL).
+  oxlint). CSS/SQL пока не линтятся (R15).
 
 Локальный `make check` и CI проверяют те же пороги; `make web.test` нужен только для
 быстрых прогонов без coverage.

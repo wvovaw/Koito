@@ -226,7 +226,7 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   (`.custom-gcl.yml`, `tools/commentlint`), `lefthook` v2.3.3, `oapi-codegen` v2.8.2
   (с `GOTOOLCHAIN` из `go.mod`).
 
-### Запрет комментариев в исходниках (R08–R13)
+### Запрет комментариев в исходниках (R08–R15)
 
 - В исходниках запрещены поясняющие комментарии; допускаются только обязательные
   директивы инструментов/фреймворков и генерируемые маркеры. Проверка — `make check`:
@@ -234,12 +234,14 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `nocomments`, `type: module` в `.golangci.yml`, входит в `make go.lint`; анализатор
   пропускает `*.gen.go`, включая `internal/api/openapi/openapi.gen.go`); web TS/TSX/JS/JSX
   проверяет локальный JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (правило
-  `koito/no-comments`, `jsPlugins`, входит в `make web.lint`); `scripts/check-comments.mjs`
-  оставлен только для CSS и SQL-миграций, т.к. oxlint их не разбирает.
+  `koito/no-comments`, `jsPlugins`, входит в `make web.lint`); CSS и SQL-миграции пока не
+  линтятся (R15: удалены `scripts/check-comments.mjs` и цели `comments.check*`).
 - Allow-list: Go — `//go:...`, `// +build`, `//nolint`, `//line`, `//export`,
   `// Code generated ... DO NOT EDIT.`; TS/JS — `@ts-check`/`@ts-ignore`/`@ts-expect-error`/
   `@ts-nocheck`, `/// <reference`, `oxlint-disable*`/`eslint-disable*`,
-  `@vitest-environment`, `c8 ignore*`, shebang; SQL — только `-- +goose ...`; CSS — ничего.
+  `@vitest-environment`, `c8 ignore*`, shebang. Для CSS/SQL правило прежнее (в CSS
+  комментариев не должно быть, в SQL разрешены только `-- +goose ...`), но автопроверки
+  сейчас нет.
 - Генерируемые файлы (`*.gen.go`, `apps/web/app/shared/api/generated/**`,
   `.react-router`) и инфраструктурные/доковые файлы (Makefile, Dockerfile, CI/YAML,
   markdown) вне области проверки. Детали и CI — в [`docs/testing.md`](testing.md).
@@ -358,10 +360,10 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   удалены после переноса нужного в [`docs/architecture.md`](architecture.md) и этот документ.
   `docs/testing.md` сохранён.
 
-## 8. Итоги review fixes (R01–R13, ветка `refactor/review-fixes`)
+## 8. Итоги review fixes (R01–R15, ветка `refactor/review-fixes`)
 
 Дата фиксации: 2026-12-22. Ветка `refactor/review-fixes` от `refactor/m6`; трекер —
-[`docs/review-fixes.md`](review-fixes.md). Все пункты R01–R13 закрыты:
+[`docs/review-fixes.md`](review-fixes.md). Все пункты R01–R15 закрыты:
 
 - **R01 (миграции):** исходная `002_unique_mbid.sql` восстановлена из `main`; миграции
   выполняются на отдельном соединении с `foreign_keys=OFF` (`migrateDBWithForeignKeysOff`),
@@ -388,13 +390,13 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
 - **R08–R09 (комментарии):** необязательные комментарии удалены из Go/frontend/CSS/SQL
   (сохранены только обязательные директивы и маркеры); политика и allow-list описаны в
   разделе 3 и [`docs/testing.md`](testing.md); проверка входит в `make check` и CI
-  (`make go.lint`/`make web.lint` для Go/web и `comments.check.web` для CSS/SQL).
+  (`make go.lint`/`make web.lint` для Go/web; CSS/SQL с R15 не линтятся).
 - **R12 (комментарии web в oxlint):** запрет комментариев для TS/TSX/JS/JSX перенесён на
   локальный JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (`jsPlugins`,
   правило `koito/no-comments` в `apps/web/oxlint.config.ts`, входит в `make web.lint`);
   из `scripts/check-comments.mjs` удалён TypeScript-сканер и зависимость от TypeScript API,
-  скрипт оставлен только для CSS/SQL (oxlint их не парсит); `comments.check.web` и
-  `make check`/CI обновлены, поясняющие комментарии в `apps/web/vitest.config.ts` и
+  скрипт тогда был оставлен только для CSS/SQL (позже удалён в R15); `make check`/CI
+  обновлены, поясняющие комментарии в `apps/web/vitest.config.ts` и
   `apps/web/react-router.config.ts` удалены.
 - **R10 (ActivityGrid):** фильтры `month/year/artist_id/album_id/track_id` стали
   опциональными; `ActivityGrid` не отправляет `0`/незаданные значения, поэтому Home/Media
@@ -419,15 +421,20 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `.custom-gcl.yml` и `golangci-lint custom` (клонирует golangci-lint с GitHub; нужны Go,
   git и сеть; Makefile кэширует сборку по hash плагина, CI — через `actions/cache`).
   Тест `internal/commentpolicy` и `comments.check.go` удалены, `make go.lint`/`make check`/
-  CI запускают плагин, `make go.commentlint.test` — unit-тесты плагина; `comments.check`
-  оставлен алиасом CSS/SQL. Проверено probe-файлом (обычный комментарий — ошибка,
-  директивы/generated — проходят), `make check` и `CGO_ENABLED=0 make check` — exit 0.
+  CI запускают плагин, `make go.commentlint.test` — unit-тесты плагина (цель
+  `comments.check` позже удалена в R15). Проверено probe-файлом (обычный комментарий —
+  ошибка, директивы/generated — проходят), `make check` и `CGO_ENABLED=0 make check` — exit 0.
+- **R15 (удаление CSS/SQL comment check):** удалён `scripts/check-comments.mjs`, из
+  `Makefile` убраны цели `comments.check`/`comments.check.web` (`.PHONY`, `web.check`), из
+  CI — шаг `Check CSS/SQL comments`. Go-комментарии проверяет `make go.lint` (module-plugin
+  `nocomments`), web TS/TSX/JS/JSX — `make web.lint` (oxlint-плагин `koito/no-comments`);
+  CSS/SQL пока не линтятся.
 
 ## 9. Документы
 
 - [`docs/architecture.md`](architecture.md) — архитектурная карта «после» и таблица «было / стало».
 - [`docs/testing.md`](testing.md) — команды тестов/coverage, baseline, ratchet и CI-артефакты.
-- [`docs/review-fixes.md`](review-fixes.md) — трекер review fixes R01–R13.
+- [`docs/review-fixes.md`](review-fixes.md) — трекер review fixes R01–R15.
 - [`api/openapi.yaml`](../api/openapi.yaml) — source of truth HTTP-контракта.
 - [`README.md`](../README.md), [`AGENTS.md`](../AGENTS.md), [`.github/pull_request_template.md`](../.github/pull_request_template.md)
   — входные инструкции и quality gates.

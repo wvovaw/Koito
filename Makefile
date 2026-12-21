@@ -6,7 +6,7 @@ endif
 .DEFAULT_GOAL := check
 
 .PHONY: help all clean build \
-	check go.check web.check fmt.check comments.check comments.check.web \
+	check go.check web.check fmt.check \
 	go.vet go.lint go.commentlint.test go.test go.fmt.check \
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
@@ -105,11 +105,8 @@ hooks.install: ## install lefthook git hooks
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
 check: go.check web.check fmt.check api.check ## run every check
-comments.check: comments.check.web ## CSS/SQL: reject non-directive comments (Go: go.lint)
-comments.check.web: ## CSS/SQL: reject non-directive comments
-	node scripts/check-comments.mjs
 go.check: go.vet go.lint go.commentlint.test go.test ## go: vet, lint (incl. comments), plugin tests, tests
-web.check: comments.check.web web.typecheck web.lint web.test.coverage ## web: CSS/SQL comments, typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
+web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
 
 go.vet: ## go vet
