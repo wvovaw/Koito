@@ -13,6 +13,8 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/internal/httpclient"
 )
 
 type relayTestRoundTripper func(*http.Request) (*http.Response, error)
@@ -76,7 +78,12 @@ func TestLbzRelaySuccess(t *testing.T) {
 	useLbzRelay(t, true, srv.URL, "relay-token")
 
 	body := []byte(`{"listen_type":"single","payload":[{"track_metadata":{"artist_name":"A","track_name":"T"}}]}`)
-	doLbzRelayWithClient(body, relayTestLogger(), srv.Client(), time.Millisecond, 2*time.Millisecond, time.Second)
+	client := httpclient.New(httpclient.Options{
+		Timeout:   time.Second,
+		UserAgent: "koito-relay-test",
+		Transport: srv.Client().Transport,
+	})
+	doLbzRelayWithClient(t.Context(), body, relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -101,32 +108,35 @@ func TestLbzRelayRetriesWithFreshRequestAndClosesBodies(t *testing.T) {
 		responseBodies  []*trackingRelayBody
 		attempts        int
 	)
-	client := &http.Client{Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
-		reqBody, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			reqBody, err := io.ReadAll(r.Body)
+			require.NoError(t, err)
 
-		mu.Lock()
-		attempts++
-		current := attempts
-		gotBodies = append(gotBodies, reqBody)
-		gotAuth = append(gotAuth, r.Header.Get("Authorization"))
-		gotContentTypes = append(gotContentTypes, r.Header.Get("Content-Type"))
-		gotPaths = append(gotPaths, r.URL.Path)
-		gotMethods = append(gotMethods, r.Method)
-		mu.Unlock()
+			mu.Lock()
+			attempts++
+			current := attempts
+			gotBodies = append(gotBodies, reqBody)
+			gotAuth = append(gotAuth, r.Header.Get("Authorization"))
+			gotContentTypes = append(gotContentTypes, r.Header.Get("Content-Type"))
+			gotPaths = append(gotPaths, r.URL.Path)
+			gotMethods = append(gotMethods, r.Method)
+			mu.Unlock()
 
-		status := http.StatusInternalServerError
-		if current > 1 {
-			status = http.StatusOK
-		}
-		resp, rb := relayTestResponse(r, status, "relay response")
-		mu.Lock()
-		responseBodies = append(responseBodies, rb)
-		mu.Unlock()
-		return resp, nil
-	})}
+			status := http.StatusInternalServerError
+			if current > 1 {
+				status = http.StatusOK
+			}
+			resp, rb := relayTestResponse(r, status, "relay response")
+			mu.Lock()
+			responseBodies = append(responseBodies, rb)
+			mu.Unlock()
+			return resp, nil
+		}),
+	})
 
-	doLbzRelayWithClient(body, relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
+	doLbzRelayWithClient(t.Context(), body, relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -150,14 +160,17 @@ func TestLbzRelayDoesNotRetryNon5xx(t *testing.T) {
 		attempts int
 		closed   []*trackingRelayBody
 	)
-	client := &http.Client{Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
-		attempts++
-		resp, rb := relayTestResponse(r, http.StatusBadRequest, "bad request")
-		closed = append(closed, rb)
-		return resp, nil
-	})}
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			attempts++
+			resp, rb := relayTestResponse(r, http.StatusBadRequest, "bad request")
+			closed = append(closed, rb)
+			return resp, nil
+		}),
+	})
 
-	doLbzRelayWithClient([]byte(`{"payload":[]}`), relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
+	doLbzRelayWithClient(t.Context(), []byte(`{"payload":[]}`), relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
 
 	require.Equal(t, 1, attempts)
 	require.Len(t, closed, 1)
@@ -171,16 +184,19 @@ func TestLbzRelayStopsAfterMaxRetryDuration(t *testing.T) {
 		mu     sync.Mutex
 		bodies []*trackingRelayBody
 	)
-	client := &http.Client{Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
-		resp, rb := relayTestResponse(r, http.StatusServiceUnavailable, "still broken")
-		mu.Lock()
-		bodies = append(bodies, rb)
-		mu.Unlock()
-		return resp, nil
-	})}
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			resp, rb := relayTestResponse(r, http.StatusServiceUnavailable, "still broken")
+			mu.Lock()
+			bodies = append(bodies, rb)
+			mu.Unlock()
+			return resp, nil
+		}),
+	})
 
 	start := time.Now()
-	doLbzRelayWithClient([]byte(`{"payload":[]}`), relayTestLogger(), client, 5*time.Millisecond, 20*time.Millisecond, 150*time.Millisecond)
+	doLbzRelayWithClient(t.Context(), []byte(`{"payload":[]}`), relayTestLogger(), client, 5*time.Millisecond, 20*time.Millisecond, 150*time.Millisecond)
 	elapsed := time.Since(start)
 
 	mu.Lock()
@@ -197,12 +213,15 @@ func TestLbzRelayStopsOnClientError(t *testing.T) {
 	useLbzRelay(t, true, "http://lbz.invalid", "relay-token")
 
 	var attempts atomic.Int32
-	client := &http.Client{Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
-		attempts.Add(1)
-		return nil, errors.New("network down")
-	})}
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			attempts.Add(1)
+			return nil, errors.New("network down")
+		}),
+	})
 
-	doLbzRelayWithClient([]byte(`{"payload":[]}`), relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
+	doLbzRelayWithClient(t.Context(), []byte(`{"payload":[]}`), relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
 
 	require.EqualValues(t, 1, attempts.Load())
 }

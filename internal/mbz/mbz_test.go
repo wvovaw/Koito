@@ -436,3 +436,22 @@ func TestMusicBrainzClientConcurrentRequests(t *testing.T) {
 	}
 	require.Equal(t, int32(workers), requests.Load())
 }
+
+func TestMusicBrainzClientResponseBodyLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(queenFixture))
+	}))
+	defer srv.Close()
+
+	c := NewMusicBrainzClient(Config{
+		URL:          srv.URL,
+		UserAgent:    "test",
+		RateLimit:    10,
+		MaxBodyBytes: 16,
+	})
+	defer c.Shutdown()
+
+	id := uuid.MustParse("0383dadf-2a4e-4d10-a46a-e9e041da8eb3")
+	_, err := c.GetArtist(context.Background(), id)
+	require.ErrorContains(t, err, "exceeds")
+}

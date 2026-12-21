@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/gabehf/koito/internal/httpclient"
 )
 
 // ErrQueueClosed is returned by Enqueue after Shutdown has been called.
@@ -42,6 +44,14 @@ type RequestQueue struct {
 // NewRequestQueue creates a new rate-limited request queue.
 // `rps` = requests per second, `burst` = burst capacity
 func NewRequestQueue(rps int, burst int) *RequestQueue {
+	return NewRequestQueueWithClient(rps, burst, httpclient.New(httpclient.Options{
+		Timeout: 10 * time.Second,
+	}).HTTPClient())
+}
+
+// NewRequestQueueWithClient creates a new rate-limited request queue using the
+// provided HTTP client. A nil client falls back to the shared defaults.
+func NewRequestQueueWithClient(rps int, burst int, client *http.Client) *RequestQueue {
 	// Avoid division by zero and a limiter that can never grant a token.
 	if rps < 1 {
 		rps = 1
@@ -49,8 +59,11 @@ func NewRequestQueue(rps int, burst int) *RequestQueue {
 	if burst < 1 {
 		burst = 1
 	}
+	if client == nil {
+		client = httpclient.New(httpclient.Options{Timeout: 10 * time.Second}).HTTPClient()
+	}
 	q := &RequestQueue{
-		client:  &http.Client{Timeout: 10 * time.Second},
+		client:  client,
 		limiter: rate.NewLimiter(rate.Every(time.Second/time.Duration(rps)), burst),
 		queue:   make(chan queuedRequest, 100),
 	}

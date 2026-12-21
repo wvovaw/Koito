@@ -55,7 +55,7 @@ func NewSubsonicClient(url, authParams, userAgent string) *SubsonicClient {
 		url:          url,
 		userAgent:    userAgent,
 		authParams:   authParams,
-		requestQueue: queue.NewRequestQueue(5, 5),
+		requestQueue: newProviderQueue(userAgent),
 	}
 }
 
@@ -178,7 +178,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 			return "", fmt.Errorf("GetArtistImage: failed to get artist art")
 		}
 		// Subsonic seems to have a tendency to return an artist image even though the url is a 404
-		if err = ValidateImageURL(resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
+		if err = validateImageURL(ctx, resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
 			return "", fmt.Errorf("GetArtistImage: failed to get validate image url")
 		}
 		return resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl, nil

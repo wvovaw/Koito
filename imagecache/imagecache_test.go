@@ -20,7 +20,7 @@ import (
 )
 
 func TestHTTPClientHasTimeout(t *testing.T) {
-	require.Equal(t, downloadHTTPTimeout, httpClient.Timeout)
+	require.Equal(t, downloadHTTPTimeout, New(t.TempDir()).client.Timeout())
 }
 
 func TestReadAllLimited(t *testing.T) {

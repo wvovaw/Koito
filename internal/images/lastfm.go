@@ -57,7 +57,7 @@ func NewLastFMClient(apiKey, userAgent string) *LastFMClient {
 		apiKey:       apiKey,
 		baseUrl:      lastFMApiBaseUrl,
 		userAgent:    userAgent,
-		requestQueue: queue.NewRequestQueue(5, 5),
+		requestQueue: newProviderQueue(userAgent),
 	}
 }
 
@@ -151,7 +151,7 @@ func (c *LastFMClient) getEntity(ctx context.Context, params url.Values, result 
 const lastFMPlaceholderHash = "2a96cbd8b46e442fc41c2b86b821562f"
 
 // selectBestImage picks the largest available image from the LastFM slice
-func (c *LastFMClient) selectBestImage(images []lastFMImage) string {
+func (c *LastFMClient) selectBestImage(ctx context.Context, images []lastFMImage) string {
 	// Rank preference: mega > extralarge > large > medium > small
 	// Since LastFM usually returns them in order of size, we could take the last one,
 	// but a map lookup is safer against API changes.
@@ -164,21 +164,21 @@ func (c *LastFMClient) selectBestImage(images []lastFMImage) string {
 	}
 
 	if url, ok := imgMap["mega"]; ok {
-		if err := ValidateImageURL(overrideImgSize(url)); err == nil {
+		if err := validateImageURL(ctx, overrideImgSize(url)); err == nil {
 			return overrideImgSize(url)
 		} else {
 			return url
 		}
 	}
 	if url, ok := imgMap["extralarge"]; ok {
-		if err := ValidateImageURL(overrideImgSize(url)); err == nil {
+		if err := validateImageURL(ctx, overrideImgSize(url)); err == nil {
 			return overrideImgSize(url)
 		} else {
 			return url
 		}
 	}
 	if url, ok := imgMap["large"]; ok {
-		if err := ValidateImageURL(overrideImgSize(url)); err == nil {
+		if err := validateImageURL(ctx, overrideImgSize(url)); err == nil {
 			return overrideImgSize(url)
 		} else {
 			return url
@@ -221,7 +221,7 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 
 		// If success and no API error code
 		if err == nil && resp.Error == 0 && len(resp.Album.Image) > 0 {
-			best := c.selectBestImage(resp.Album.Image)
+			best := c.selectBestImage(ctx, resp.Album.Image)
 			if best != "" {
 				return best, nil
 			}
@@ -251,7 +251,7 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 		return "", fmt.Errorf("GetAlbumImage: LastFM API error %d: %s", resp.Error, resp.Message)
 	}
 
-	best := c.selectBestImage(resp.Album.Image)
+	best := c.selectBestImage(ctx, resp.Album.Image)
 	if best == "" {
 		return "", fmt.Errorf("GetAlbumImage: no suitable image found")
 	}
@@ -279,10 +279,10 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 		})
 
 		if err == nil && resp.Error == 0 && len(resp.Artist.Image) > 0 {
-			best := c.selectBestImage(resp.Artist.Image)
+			best := c.selectBestImage(ctx, resp.Artist.Image)
 			if best != "" {
 				// Validate to match Subsonic implementation behavior
-				if err := ValidateImageURL(best); err == nil {
+				if err := validateImageURL(ctx, best); err == nil {
 					return best, nil
 				}
 			}
@@ -306,12 +306,12 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 		return "", fmt.Errorf("GetArtistImage: LastFM API error %d: %s", resp.Error, resp.Message)
 	}
 
-	best := c.selectBestImage(resp.Artist.Image)
+	best := c.selectBestImage(ctx, resp.Artist.Image)
 	if best == "" {
 		return "", fmt.Errorf("GetArtistImage: no suitable image found")
 	}
 
-	if err := ValidateImageURL(best); err != nil {
+	if err := validateImageURL(ctx, best); err != nil {
 		return "", fmt.Errorf("GetArtistImage: failed to validate image url")
 	}
 

@@ -325,7 +325,7 @@
 
 ### Backend
 
-- [ ] **T111** · `M4` · BE — единый HTTP-клиент/транспорт: таймауты, `User-Agent`, лимиты тела,
+- [x] **T111** · `M4` · BE — единый HTTP-клиент/транспорт: таймауты, `User-Agent`, лимиты тела,
   `NewRequestWithContext` везде; unit-тесты. depends: GATE M3.
 - [ ] **T112** · `M4` · BE — retry с пересозданием запроса/закрытием тела + context-aware очередь:
   ограничение конкурентности, отмена, graceful shutdown; тесты. depends: T111, T23.

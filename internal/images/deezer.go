@@ -51,7 +51,7 @@ func NewDeezerClient(userAgent string) *DeezerClient {
 	return &DeezerClient{
 		url:          deezerBaseUrl,
 		userAgent:    userAgent,
-		requestQueue: queue.NewRequestQueue(5, 5),
+		requestQueue: newProviderQueue(userAgent),
 	}
 }
 

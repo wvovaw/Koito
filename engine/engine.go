@@ -23,6 +23,7 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
@@ -139,12 +140,24 @@ func Run(
 	if cfg.SubsonicEnabled() {
 		l.Debug().Msg("Engine: Checking Subsonic configuration")
 		pingURL := cfg.SubsonicUrl() + "/rest/ping.view?" + cfg.SubsonicParams() + "&f=json&v=1&c=koito"
+		pingClient := httpclient.New(httpclient.Options{
+			Timeout:      10 * time.Second,
+			UserAgent:    cfg.UserAgent(),
+			MaxBodyBytes: 1 << 20,
+		})
 
-		resp, err := http.Get(pingURL)
+		resp, err := pingClient.Get(ctx, pingURL)
 		if err != nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			l.Fatal().Err(err).Msg("Engine: Failed to contact Subsonic server! Ensure the provided URL is correct")
 		} else {
 			defer func() { _ = resp.Body.Close() }()
+			body, err := httpclient.ReadLimited(resp.Body, 1<<20)
+			if err != nil {
+				l.Fatal().Err(err).Msg("Engine: Failed to read Subsonic response")
+			}
 
 			var result struct {
 				Response struct {
@@ -152,7 +165,7 @@ func Run(
 				} `json:"subsonic-response"`
 			}
 
-			if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			if err := json.Unmarshal(body, &result); err != nil {
 				l.Fatal().Err(err).Msg("Engine: Failed to parse Subsonic response")
 			} else if result.Response.Status != "ok" {
 				l.Fatal().Msg("Engine: Provided Subsonic credentials are invalid")
@@ -191,7 +204,7 @@ func Run(
 		l.Info().Msg("Engine: The environment variable " + cfg.ALLOWED_HOSTS_ENV + " is no longer used and can be removed.")
 	}
 
-	imageCache := imagecache.New(cfg.ConfigDir())
+	imageCache := imagecache.NewWithUserAgent(cfg.ConfigDir(), cfg.UserAgent())
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
 	app := buildApplication(store, mbzC, imageProvider, imageCache, cache)

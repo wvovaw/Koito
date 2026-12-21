@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/queue"
 )
 
@@ -53,7 +54,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestHTTPClientHasTimeout(t *testing.T) {
-	require.Positive(t, httpClient.Timeout)
+	require.Equal(t, providerHTTPTimeout, httpClient.Timeout())
 }
 
 func TestReadLimited(t *testing.T) {
@@ -108,7 +109,7 @@ func TestValidateImageURLClosesBody(t *testing.T) {
 
 	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
 		body := &closeTracker{Reader: strings.NewReader("")}
-		httpClient = &http.Client{
+		httpClient = httpclient.New(httpclient.Options{
 			Timeout: time.Second,
 			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				return &http.Response{
@@ -119,7 +120,7 @@ func TestValidateImageURLClosesBody(t *testing.T) {
 					Request:    r,
 				}, nil
 			}),
-		}
+		})
 		err := ValidateImageURL("http://example.invalid/image")
 		if status == http.StatusOK {
 			require.NoError(t, err)
@@ -143,18 +144,18 @@ func TestCAAHead(t *testing.T) {
 	}))
 	defer server.Close()
 
-	status, err := caaHead(server.URL + "/ok")
+	status, err := caaHead(context.Background(), server.URL+"/ok")
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status)
 
-	status, err = caaHead(server.URL + "/fail")
+	status, err = caaHead(context.Background(), server.URL+"/fail")
 	require.NoError(t, err)
 	require.Equal(t, http.StatusInternalServerError, status)
 
 	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	closedURL := closed.URL
 	closed.Close()
-	_, err = caaHead(closedURL)
+	_, err = caaHead(context.Background(), closedURL)
 	require.Error(t, err)
 }
 
@@ -737,7 +738,7 @@ func TestLastFMSelectBestImage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &LastFMClient{}
-			require.Equal(t, tt.want, client.selectBestImage(tt.images))
+			require.Equal(t, tt.want, client.selectBestImage(context.Background(), tt.images))
 		})
 	}
 }
@@ -1077,7 +1078,7 @@ func FuzzValidateImageURL(f *testing.F) {
 	f.Cleanup(func() { httpClient = orig })
 
 	var lastBody *closeTracker
-	httpClient = &http.Client{
+	httpClient = httpclient.New(httpclient.Options{
 		Timeout: time.Second,
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			lastBody = &closeTracker{Reader: strings.NewReader("")}
@@ -1089,7 +1090,7 @@ func FuzzValidateImageURL(f *testing.F) {
 				Request:    r,
 			}, nil
 		}),
-	}
+	})
 
 	f.Fuzz(func(t *testing.T, rawURL string) {
 		lastBody = nil

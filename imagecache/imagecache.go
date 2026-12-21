@@ -3,6 +3,7 @@ package imagecache
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 	"github.com/h2non/bimg"
 	"golang.org/x/sync/singleflight"
 
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -38,14 +40,24 @@ const (
 	downloadHTTPTimeout       = 30 * time.Second
 )
 
-var httpClient = &http.Client{Timeout: downloadHTTPTimeout}
-
 type Cache struct {
 	configDir string
+	client    *httpclient.Client
 }
 
 func New(configDir string) *Cache {
-	return &Cache{configDir: configDir}
+	return NewWithUserAgent(configDir, "")
+}
+
+func NewWithUserAgent(configDir, userAgent string) *Cache {
+	return &Cache{
+		configDir: configDir,
+		client: httpclient.New(httpclient.Options{
+			Timeout:      downloadHTTPTimeout,
+			UserAgent:    userAgent,
+			MaxBodyBytes: maxImageBytes,
+		}),
+	}
 }
 
 func (c *Cache) Dir() string {
@@ -81,12 +93,12 @@ func (c *Cache) DownloadImage(imgid uuid.UUID, url string) error {
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
-	resp, err := httpClient.Get(url)
+	resp, err := c.client.Get(context.Background(), url)
 	if err != nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		return fmt.Errorf("DownloadImage: http.Get: %w", err)
+		return fmt.Errorf("DownloadImage: %w", err)
 	}
 	if resp == nil {
 		return fmt.Errorf("DownloadImage: nil response")

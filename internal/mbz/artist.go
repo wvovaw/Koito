@@ -28,7 +28,7 @@ func (c *MusicBrainzClient) SearchArtists(ctx context.Context, name string) ([]*
 	q.Set("query", `artist:"`+strings.ReplaceAll(name, `"`, "")+`"`)
 	q.Set("fmt", "json")
 	q.Set("limit", "10")
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s/ws/2/artist?%s", c.url, q.Encode()), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/ws/2/artist?%s", c.url, q.Encode()), nil)
 	if err != nil {
 		return nil, fmt.Errorf("SearchArtists: %w", err)
 	}

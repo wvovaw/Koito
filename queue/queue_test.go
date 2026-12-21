@@ -464,3 +464,19 @@ func TestRequestQueueHTTPClientHasTimeout(t *testing.T) {
 	res := recvResult(t, ch, time.Second)
 	require.NoError(t, res.Err)
 }
+
+func TestRequestQueueWithClientUsesProvidedClient(t *testing.T) {
+	custom := &http.Client{Timeout: 3 * time.Second}
+	q := NewRequestQueueWithClient(10, 10, custom)
+	defer q.Shutdown()
+
+	ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		if client != custom {
+			done <- RequestResult{Err: errors.New("unexpected client")}
+			return
+		}
+		done <- RequestResult{}
+	})
+	res := recvResult(t, ch, time.Second)
+	require.NoError(t, res.Err)
+}

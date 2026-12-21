@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/cfg"
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/transport/http/httperr"
@@ -38,6 +40,8 @@ const (
 const (
 	maxListensPerRequest   = 1000
 	maxConcurrentLbzRelays = 4
+
+	lbzRelayMaxResponseSize = int64(64 << 10)
 )
 
 var sfGroup singleflight.Group
@@ -156,13 +160,15 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 		initialBackoff   = 5 * time.Second
 		maxBackoff       = 40 * time.Second
 	)
-	client := &http.Client{
-		Timeout: 30 * time.Second,
-	}
-	doLbzRelayWithClient(requestBytes, l, client, initialBackoff, maxBackoff, maxRetryDuration)
+	client := httpclient.New(httpclient.Options{
+		Timeout:      30 * time.Second,
+		UserAgent:    cfg.UserAgent(),
+		MaxBodyBytes: lbzRelayMaxResponseSize,
+	})
+	doLbzRelayWithClient(context.Background(), requestBytes, l, client, initialBackoff, maxBackoff, maxRetryDuration)
 }
 
-func doLbzRelayWithClient(requestBytes []byte, l *zerolog.Logger, client *http.Client, initialBackoff, maxBackoff, maxRetryDuration time.Duration) {
+func doLbzRelayWithClient(ctx context.Context, requestBytes []byte, l *zerolog.Logger, client *httpclient.Client, initialBackoff, maxBackoff, maxRetryDuration time.Duration) {
 	url := cfg.LbzRelayUrl() + "/submit-listens"
 	token := cfg.LbzRelayToken()
 
@@ -171,7 +177,7 @@ func doLbzRelayWithClient(requestBytes []byte, l *zerolog.Logger, client *http.C
 
 	for {
 		l.Debug().Msg("doLbzRelay: Building ListenBrainz relay request")
-		req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(requestBytes))
+		req, err := client.NewRequest(ctx, http.MethodPost, url, bytes.NewReader(requestBytes))
 		if err != nil {
 			l.Err(err).Msg("doLbzRelay: Failed to build ListenBrainz relay request")
 			return
@@ -188,6 +194,10 @@ func doLbzRelayWithClient(requestBytes []byte, l *zerolog.Logger, client *http.C
 			l.Err(err).Msg("doLbzRelay: Failed to send ListenBrainz relay request")
 			return
 		}
+		if resp == nil {
+			l.Error().Msg("doLbzRelay: Received nil response from ListenBrainz relay")
+			return
+		}
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			_ = resp.Body.Close()
@@ -195,7 +205,7 @@ func doLbzRelayWithClient(requestBytes []byte, l *zerolog.Logger, client *http.C
 			return
 		}
 
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, lbzRelayMaxResponseSize))
 		_ = resp.Body.Close()
 
 		if resp.StatusCode >= 500 && time.Since(start)+backoff <= maxRetryDuration {

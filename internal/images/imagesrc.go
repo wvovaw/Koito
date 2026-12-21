@@ -11,7 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/queue"
 )
 
 // Provider resolves artist and album image URLs from upstream image sources.
@@ -43,7 +45,12 @@ type ImageSourceOpts struct {
 	LastFMApiKey   string
 }
 
-var httpClient = &http.Client{Timeout: 10 * time.Second}
+const providerHTTPTimeout = 10 * time.Second
+
+var httpClient = httpclient.New(httpclient.Options{
+	Timeout:      providerHTTPTimeout,
+	MaxBodyBytes: maxProviderResponseBytes,
+})
 
 type ArtistImageOpts struct {
 	Aliases []string
@@ -63,14 +70,16 @@ const maxProviderResponseBytes = 1 << 20
 
 // readLimited reads at most limit bytes and reports an error if the response is larger.
 func readLimited(r io.Reader, limit int64) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("response body exceeds %d bytes", limit)
-	}
-	return data, nil
+	return httpclient.ReadLimited(r, limit)
+}
+
+func newProviderQueue(userAgent string) *queue.RequestQueue {
+	client := httpclient.New(httpclient.Options{
+		Timeout:      providerHTTPTimeout,
+		UserAgent:    userAgent,
+		MaxBodyBytes: maxProviderResponseBytes,
+	})
+	return queue.NewRequestQueueWithClient(5, 5, client.HTTPClient())
 }
 
 // New builds an image source with its own provider clients. All functions are no-op if no providers are enabled.
@@ -180,7 +189,7 @@ func (s *ImageSource) GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (s
 		l.Debug().Msg("Attempting to find album image from CoverArtArchive")
 		if opts.ReleaseMbzID != nil && *opts.ReleaseMbzID != uuid.Nil {
 			url := fmt.Sprintf(baseURL+"/release/%s/front", opts.ReleaseMbzID.String())
-			status, err := caaHead(url)
+			status, err := caaHead(ctx, url)
 			if err != nil {
 				l.Debug().Err(err).Msg("GetAlbumImage: Could not find artist image from CoverArtArchive with Release MBID")
 			} else if status == http.StatusOK {
@@ -191,7 +200,7 @@ func (s *ImageSource) GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (s
 		}
 		if opts.ReleaseGroupMbzID != nil && *opts.ReleaseGroupMbzID != uuid.Nil {
 			url := fmt.Sprintf(baseURL+"/release-group/%s/front", opts.ReleaseGroupMbzID.String())
-			status, err := caaHead(url)
+			status, err := caaHead(ctx, url)
 			if err != nil {
 				l.Debug().Err(err).Msg("GetAlbumImage: Could not find artist image from CoverArtArchive with Release Group MBID")
 			} else if status == http.StatusOK {
@@ -229,8 +238,8 @@ func (s *ImageSource) GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (s
 }
 
 // caaHead performs a HEAD request for CoverArtArchive and returns the status code.
-func caaHead(url string) (int, error) {
-	resp, err := httpClient.Head(url)
+func caaHead(ctx context.Context, url string) (int, error) {
+	resp, err := httpClient.Head(ctx, url)
 	if err != nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
@@ -246,12 +255,16 @@ func caaHead(url string) (int, error) {
 
 // ValidateImageURL checks if the URL points to a valid image by performing a HEAD request.
 func ValidateImageURL(url string) error {
-	resp, err := httpClient.Head(url)
+	return validateImageURL(context.Background(), url)
+}
+
+func validateImageURL(ctx context.Context, url string) error {
+	resp, err := httpClient.Head(ctx, url)
 	if err != nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		return fmt.Errorf("ValidateImageURL: http.Head: %w", err)
+		return fmt.Errorf("ValidateImageURL: %w", err)
 	}
 	if resp == nil {
 		return fmt.Errorf("ValidateImageURL: nil response")

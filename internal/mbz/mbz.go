@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/httpclient"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/queue"
 )
@@ -36,16 +37,36 @@ type MusicBrainzClient struct {
 }
 
 type Config struct {
-	URL       string
-	UserAgent string
-	RateLimit int
+	URL          string
+	UserAgent    string
+	RateLimit    int
+	Timeout      time.Duration
+	MaxBodyBytes int64
 }
 
+const (
+	defaultTimeout      = 10 * time.Second
+	maxResponseBodySize = int64(4 << 20)
+)
+
 func NewMusicBrainzClient(config Config) *MusicBrainzClient {
+	timeout := config.Timeout
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	maxBodyBytes := config.MaxBodyBytes
+	if maxBodyBytes <= 0 {
+		maxBodyBytes = maxResponseBodySize
+	}
+	client := httpclient.New(httpclient.Options{
+		Timeout:      timeout,
+		UserAgent:    config.UserAgent,
+		MaxBodyBytes: maxBodyBytes,
+	})
 	return &MusicBrainzClient{
 		url:          config.URL,
 		userAgent:    config.UserAgent,
-		requestQueue: queue.NewRequestQueue(config.RateLimit, config.RateLimit),
+		requestQueue: queue.NewRequestQueueWithClient(config.RateLimit, config.RateLimit, client.HTTPClient()),
 	}
 }
 
@@ -100,7 +121,7 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 			return
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := httpclient.ReadLimited(resp.Body, maxResponseBodySize)
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 

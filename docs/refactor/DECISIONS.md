@@ -2040,3 +2040,24 @@
 - Тесты: T100–T103 Vitest 97 файлов / 471 тест, coverage statements 95.57% / branches
   88.46%; T104–T110 backend sqlite/images/importers/summary/MBZ/utils/fuzz/router
   integration тесты; `make check` зелёный.
+
+
+## M4
+
+### T111 — единый исходящий HTTP-клиент
+
+- Добавлен `internal/httpclient`: `Options{Timeout, UserAgent, MaxBodyBytes,
+  Transport}` (дефолты 10s, `"Koito"`, 1 MiB), `NewRequest` всегда через
+  `http.NewRequestWithContext`, транспорт выставляет `User-Agent` (если не задан) и
+  ограничивает чтение `resp.Body` (`ErrResponseTooLarge`), `ReadLimited`/`ReadBody` с
+  гарантированным закрытием.
+- На транспорт переведены `internal/mbz` (включая `SearchArtists`, конфигурируемые
+  timeout/limit), `internal/images` (Deezer/Subsonic/LastFM, CAA HEAD,
+  `ValidateImageURL`), `imagecache` (клиент на `Cache`, `NewWithUserAgent`), LBZ
+  relay (лимит ответа 64 KiB), Subsonic ping в `engine/engine.go` (без `http.Get`) и
+  `queue` (`NewRequestQueueWithClient` + дефолтный клиент).
+- Тесты: `internal/httpclient/httpclient_test.go` (дефолты/опции, контекст/таймаут/UA,
+  лимиты тела, закрытие, `ReadLimited`, ошибки), обновлены тесты MBZ/LBZ/images/
+  imagecache/queue, добавлены проверки лимита MBZ и переданного клиента queue.
+- Проверки: `make check`, `go test -race` по httpclient/queue/mbz/images/imagecache/
+  handlers/engine зелёные; Vitest 471 тест.
