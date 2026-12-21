@@ -100,6 +100,7 @@ func TestExportHandler(t *testing.T) {
 		require.NoError(t, err)
 		svc := exportTestService{export: func(_ context.Context, user *models.User, out io.Writer) error {
 			assert.Equal(t, "alice", user.Username)
+			assert.Equal(t, int32(1), user.ID)
 			_, err := out.Write(data)
 			return err
 		}}

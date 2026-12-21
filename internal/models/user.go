@@ -13,6 +13,13 @@ const (
 	UserRoleAdmin UserRole = "admin"
 )
 
+// SingleUserID is the fixed owner ID of the single-user Koito installation.
+// The backend intentionally has no multi-user isolation: user_id columns remain
+// for credentials, listen deletion and export ownership, while catalog/feed/
+// stats reads are installation-wide. Background writes (imports) must use this
+// ID instead of hardcoding 1.
+const SingleUserID int32 = 1
+
 type User struct {
 	ID       int32    `json:"id"`
 	Username string   `json:"username"`

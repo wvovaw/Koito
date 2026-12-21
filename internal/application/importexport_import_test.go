@@ -80,7 +80,7 @@ func TestImportLastFMFile(t *testing.T) {
 	assert.Equal(t, []application.ArtistMbidMap{{Artist: "Artist A", Mbid: artistMBID}}, first.ArtistMbidMappings)
 	assert.Equal(t, "lastfm", first.Client)
 	assert.True(t, first.Time.Equal(time.Unix(2000, 0)))
-	assert.EqualValues(t, 1, first.UserID)
+	assert.EqualValues(t, models.SingleUserID, first.UserID)
 	assert.True(t, first.SkipCacheImage)
 	assert.Equal(t, separators, first.ArtistSeparators)
 
@@ -150,7 +150,7 @@ func TestImportSpotifyFile(t *testing.T) {
 	assert.EqualValues(t, 181, opts.Duration)
 	assert.True(t, opts.Time.Equal(time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)))
 	assert.Equal(t, "spotify", opts.Client)
-	assert.EqualValues(t, 1, opts.UserID)
+	assert.EqualValues(t, models.SingleUserID, opts.UserID)
 	assert.False(t, opts.SkipCacheImage)
 	assert.Equal(t, separators, opts.ArtistSeparators)
 
@@ -184,7 +184,7 @@ func TestImportMalojaFile(t *testing.T) {
 	assert.Equal(t, "Maloja Album", opts.ReleaseTitle)
 	assert.EqualValues(t, time.Unix(2000, 0).Unix(), opts.Time.Unix())
 	assert.Equal(t, "maloja", opts.Client)
-	assert.EqualValues(t, 1, opts.UserID)
+	assert.EqualValues(t, models.SingleUserID, opts.UserID)
 	assert.True(t, opts.SkipCacheImage)
 
 	_, err := os.Stat(filepath.Join(configDir, "import_complete", "maloja_export.json"))
@@ -223,7 +223,7 @@ func TestImportListenBrainzFile(t *testing.T) {
 	assert.Equal(t, releaseGroupID, first.ReleaseGroupMbzID)
 	assert.Equal(t, "listenbrainz web", first.Client)
 	assert.True(t, first.Time.Equal(time.Unix(1749780612, 0)))
-	assert.EqualValues(t, 1, first.UserID)
+	assert.EqualValues(t, models.SingleUserID, first.UserID)
 	assert.False(t, first.SkipCacheImage)
 	assert.Equal(t, separators, first.ArtistSeparators)
 
@@ -364,7 +364,7 @@ func TestImportKoitoFile(t *testing.T) {
 	assert.Equal(t, int32(3), savedListen.TrackID)
 	assert.True(t, savedListen.Time.Equal(time.Unix(2000, 0)))
 	assert.Equal(t, "web", savedListen.Client)
-	assert.EqualValues(t, 1, savedListen.UserID)
+	assert.EqualValues(t, models.SingleUserID, savedListen.UserID)
 
 	_, err = os.Stat(filepath.Join(configDir, "import", "koito_export.json"))
 	assert.ErrorIs(t, err, os.ErrNotExist)

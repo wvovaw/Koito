@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +38,8 @@ type SubmitListenOpts struct {
 	ReleaseGroupMbzID  uuid.UUID
 	Time               time.Time
 
+	// UserID is the listen owner. Authenticated requests pass the current user
+	// and background imports use models.SingleUserID (Koito is single-user).
 	UserID           int32
 	Client           string
 	IsNowPlaying     bool
@@ -49,7 +50,7 @@ func (s *CatalogService) setNowPlaying(opts SubmitListenOpts, trackID int32, dur
 	if s.Cache == nil {
 		return
 	}
-	key := strconv.Itoa(int(opts.UserID))
+	key := nowPlayingCacheKey()
 	if duration == 0 {
 		s.Cache.Set(key, trackID)
 	} else {

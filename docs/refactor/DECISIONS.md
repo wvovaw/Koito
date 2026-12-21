@@ -1254,3 +1254,20 @@
   тесты `GetImageSource`, handler-контракты 404/409, регрессия `MaxOpenConns(1)`.
 - Проверки: `make check` и `go test -race` по sqlite/application/engine зелёные;
   Vitest 37 файлов / 205 тестов.
+
+
+### T66 — single-user alignment по D01
+
+- Явно зафиксирована single-user модель без multi-user изоляции и без миграций:
+  добавлена константа `models.SingleUserID = 1` с документацией; импортёры
+  используют её вместо магической `1`; now-playing переведён на единый глобальный
+  cache-ключ из `SingleUserID` (раньше запись шла по `opts.UserID`, чтение — по `"1"`).
+- Добавлены `docs/refactor/single-user-alignment.md` и комментарии в sqlite/application:
+  чтения каталога/ленты/статистики installation-wide, ownership сохранён для API-ключей,
+  сессий, удаления listens и экспорта.
+- Тесты ownership/export: `TestGetExportPageFiltersByOwner`,
+  `TestExportData_OnlyAuthenticatedUsersListens`, `TestSessionOwnership`,
+  `TestListenReadsAreInstallationWide`, `TestSubmitListen_NowPlayingUsesSingleUserKey`;
+  обновлены проверки импорта и handler-тест экспорта. Миграции и API-контракт не менялись.
+- Проверки: `make check` и `go test -race` по application/sqlite/handlers зелёные;
+  Vitest 37 файлов / 205 тестов.

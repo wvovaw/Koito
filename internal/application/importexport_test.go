@@ -124,6 +124,34 @@ func TestExportData_Empty(t *testing.T) {
 	assert.Equal(t, int64(0), repo.exportCalls[0].ListenedAt.Unix())
 }
 
+func TestExportData_OnlyAuthenticatedUsersListens(t *testing.T) {
+	repo := newExportFakeRepository()
+	repo.exportItems = []*db.ExportItem{
+		{UserID: 1, ListenedAt: time.Unix(1700000000, 0).UTC(), TrackID: 1},
+		{UserID: 2, ListenedAt: time.Unix(1700000001, 0).UTC(), TrackID: 2},
+		{UserID: 1, ListenedAt: time.Unix(1700000002, 0).UTC(), TrackID: 3},
+	}
+	user := &models.User{ID: 1, Username: "alice"}
+	var out bytes.Buffer
+
+	svc := application.NewImportExportService(application.ImportExportDeps{
+		Repository: repo,
+		Clock:      fakeClock{now: time.Unix(1700000003, 0).UTC()},
+	})
+	require.NoError(t, svc.ExportData(context.Background(), user, &out))
+
+	var got application.KoitoExport
+	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+	require.Len(t, got.Listens, 2)
+	for _, item := range got.Listens {
+		assert.NotEqual(t, time.Unix(1700000001, 0).UTC(), item.ListenedAt.UTC())
+	}
+	require.NotEmpty(t, repo.exportCalls)
+	for _, call := range repo.exportCalls {
+		assert.Equal(t, user.ID, call.UserID)
+	}
+}
+
 func TestExportData_MultiPage(t *testing.T) {
 	const total = 2005
 	base := time.Unix(1700000000, 0).UTC()
@@ -352,10 +380,10 @@ func TestExportImportRoundTrip(t *testing.T) {
 	target, err := sqlite.NewInMemory()
 	require.NoError(t, err)
 	t.Cleanup(func() { target.Close(ctx) })
-	// ImportKoitoFile stores imported listens under user ID 1.
+	// ImportKoitoFile stores imported listens under the single-user owner ID.
 	targetUser, err := target.SaveUser(ctx, db.SaveUserOpts{Username: "alice", Password: "password123"})
 	require.NoError(t, err)
-	require.EqualValues(t, 1, targetUser.ID)
+	require.EqualValues(t, models.SingleUserID, targetUser.ID)
 
 	importSvc := newImportExportTestService(
 		t,
@@ -410,14 +438,14 @@ func TestExportImportRoundTrip(t *testing.T) {
 	assert.True(t, listens.Items[1].Time.Equal(time.Unix(1700000000, 0)))
 	assert.Equal(t, "Track One", listens.Items[0].Track.Title)
 
-	count, err := target.Count(`SELECT COUNT(*) FROM listens WHERE user_id = 1`)
+	count, err := target.Count(`SELECT COUNT(*) FROM listens WHERE user_id = ?`, models.SingleUserID)
 	require.NoError(t, err)
 	assert.Equal(t, 2, count)
 	for _, want := range parsed.Listens {
 		var client string
 		err := target.QueryRow(
-			`SELECT client FROM listens WHERE user_id = 1 AND track_id = ? AND listened_at = ?`,
-			gotTrack.ID, want.ListenedAt.Unix(),
+			`SELECT client FROM listens WHERE user_id = ? AND track_id = ? AND listened_at = ?`,
+			models.SingleUserID, gotTrack.ID, want.ListenedAt.Unix(),
 		).Scan(&client)
 		require.NoError(t, err)
 		assert.Equal(t, want.Client, client)

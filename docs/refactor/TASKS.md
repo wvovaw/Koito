@@ -217,7 +217,7 @@
   без вызовов пула внутри tx; тесты отката. depends: T63.
 - [x] **T65** · `M3` · BE — консистентные ошибки `ErrNotFound`/`ErrConflict`, `RowsAffected`,
   `QueryRowContext`, аудит `rows.Err`/закрытия `rows` по sqlite; тесты. depends: T63.
-- [ ] **T66** · `M3` · BE — single-user alignment (`D01`): убрать/задокументировать противоречия
+- [x] **T66** · `M3` · BE — single-user alignment (`D01`): убрать/задокументировать противоречия
   `user_id`, без multi-user изоляции; тесты ownership/export. depends: T65.
 - [ ] **T67** · `M3` · BE — устранить N+1 в summary/списках/топах батчевыми запросами; тесты
   фиксированного числа запросов. depends: T65.
@@ -403,7 +403,7 @@ coverage и документация закрыты; `make check` зелёный
 
 ## Открытые решения ведущего/пользователя
 
-- [ ] **D01** — мультиюзерность: решено single-user; детали чистки `user_id` подтвердить до T66.
+- [x] **D01** — мультиюзерность: решено single-user; детали чистки `user_id` подтверждены в T66 (`docs/refactor/single-user-alignment.md`).
 - [ ] **D02** — шрифты: Inter vs Jost/League Spartan; подтвердить до T92.
 - [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
   проверить SPA-сборку и решить до T120.

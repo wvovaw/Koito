@@ -18,7 +18,11 @@ var (
 	ErrInvalidNowPlayingCache = errors.New("invalid now-playing cache value")
 )
 
-const nowPlayingCacheKey = "1"
+// nowPlayingCacheKey returns the single global now-playing cache slot. Koito is
+// single-user, so the slot is not keyed by the authenticated user.
+func nowPlayingCacheKey() string {
+	return strconv.Itoa(int(models.SingleUserID))
+}
 
 type AnalyticsDeps struct {
 	Repository    ports.StatsRepository
@@ -175,7 +179,7 @@ func (s *AnalyticsService) NowPlaying(ctx context.Context) (*models.Track, error
 	if s.Cache == nil {
 		return nil, nil
 	}
-	value, ok := s.Cache.Get(nowPlayingCacheKey)
+	value, ok := s.Cache.Get(nowPlayingCacheKey())
 	if !ok {
 		return nil, nil
 	}

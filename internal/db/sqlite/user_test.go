@@ -720,6 +720,39 @@ func TestRefreshSession(t *testing.T) {
 	})
 }
 
+func TestSessionOwnership(t *testing.T) {
+	ctx := context.Background()
+	s := newUserTestDB(t)
+	alice := saveTestUser(t, s, "alice", "secret123", "")
+	bob := saveTestUser(t, s, "bob", "secret123", "")
+
+	aliceSession, err := s.SaveSession(ctx, alice.ID, time.Now().Add(time.Hour), false)
+	require.NoError(t, err)
+	bobSession, err := s.SaveSession(ctx, bob.ID, time.Now().Add(time.Hour), false)
+	require.NoError(t, err)
+
+	gotAlice, err := s.GetUserBySession(ctx, aliceSession.ID)
+	require.NoError(t, err)
+	require.NotNil(t, gotAlice)
+	assert.Equal(t, alice.ID, gotAlice.ID)
+
+	gotBob, err := s.GetUserBySession(ctx, bobSession.ID)
+	require.NoError(t, err)
+	require.NotNil(t, gotBob)
+	assert.Equal(t, bob.ID, gotBob.ID)
+
+	// Deleting one user's session must not invalidate another user's session.
+	require.NoError(t, s.DeleteSession(ctx, aliceSession.ID))
+	gotAlice, err = s.GetUserBySession(ctx, aliceSession.ID)
+	require.NoError(t, err)
+	assert.Nil(t, gotAlice)
+
+	gotBob, err = s.GetUserBySession(ctx, bobSession.ID)
+	require.NoError(t, err)
+	require.NotNil(t, gotBob)
+	assert.Equal(t, bob.ID, gotBob.ID)
+}
+
 func TestDeleteSession(t *testing.T) {
 	ctx := context.Background()
 	s := newUserTestDB(t)

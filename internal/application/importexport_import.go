@@ -214,7 +214,7 @@ func (s *ImportExportService) ImportLastFMFile(ctx context.Context, filename str
 				ArtistMbidMappings: artistMbidMap,
 				Client:             "lastfm",
 				Time:               ts,
-				UserID:             1,
+				UserID:             models.SingleUserID,
 				SkipCacheImage:     !s.Config.FetchImagesDuringImport,
 				ArtistSeparators:   s.Config.ArtistSeparators,
 			}
@@ -259,7 +259,7 @@ func (s *ImportExportService) ImportSpotifyFile(ctx context.Context, filename st
 			Duration:         dur / 1000,
 			Time:             item.Timestamp,
 			Client:           "spotify",
-			UserID:           1,
+			UserID:           models.SingleUserID,
 			SkipCacheImage:   !s.Config.FetchImagesDuringImport,
 			ArtistSeparators: s.Config.ArtistSeparators,
 		}
@@ -308,7 +308,7 @@ func (s *ImportExportService) ImportMalojaFile(ctx context.Context, filename str
 			ReleaseTitle:     item.Track.Album.Title,
 			Time:             ts.Local(),
 			Client:           "maloja",
-			UserID:           1,
+			UserID:           models.SingleUserID,
 			SkipCacheImage:   !s.Config.FetchImagesDuringImport,
 			ArtistSeparators: s.Config.ArtistSeparators,
 		}
@@ -366,7 +366,7 @@ func (s *ImportExportService) ImportListenBrainzFile(ctx context.Context, r io.R
 			continue
 		}
 		opts := ToSubmitListenOpts(*payload, ts, s.Config.ArtistSeparators)
-		opts.UserID = 1
+		opts.UserID = models.SingleUserID
 		opts.SkipCacheImage = !s.Config.FetchImagesDuringImport
 		err = s.Catalog.SubmitListen(ctx, opts)
 		if err != nil {
@@ -508,7 +508,7 @@ func (s *ImportExportService) ImportKoitoFile(ctx context.Context, filename stri
 				TrackID: track.ID,
 				Time:    data.Listens[i].ListenedAt,
 				Client:  data.Listens[i].Client,
-				UserID:  1,
+				UserID:  models.SingleUserID,
 			})
 			if err != nil {
 				return fmt.Errorf("ImportKoitoFile: %w", err)

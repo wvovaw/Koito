@@ -723,10 +723,10 @@ func TestCatalogServiceSubmitListenAppliesRedirect(t *testing.T) {
 	assert.Zero(t, repo.calls["SaveTrack"])
 	require.Len(t, repo.savedListens, 1)
 	assert.Equal(t, int32(7), repo.savedListens[0].TrackID)
-	value, ok := cache.Get("5")
+	value, ok := cache.Get("1")
 	require.True(t, ok)
 	assert.Equal(t, int32(7), value)
-	assert.Equal(t, 100*time.Second, cache.expirations["5"])
+	assert.Equal(t, 100*time.Second, cache.expirations["1"])
 	assert.Equal(t, 1, cache.deletedCount)
 
 	// SkipSaveListen (playing_now) updates now-playing without persisting a listen.

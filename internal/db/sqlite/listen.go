@@ -13,6 +13,11 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
+// Single-user model (D01): Koito has no multi-user isolation. Reads in this
+// file (listen feed, first activity) are installation-wide and intentionally
+// do not filter by user_id; user_id is retained for delete ownership, API keys,
+// sessions and export scoping. The listen uniqueness key stays global.
+
 func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
 	if opts.TrackID == 0 {
 		return errors.New("SaveListen: required parameter TrackID missing")
