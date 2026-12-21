@@ -244,7 +244,7 @@
   LBZ, LoginGate off/on. depends: T74, T75.
 - [x] **T77** · `M3` · API — PoC `chi-server`/`strict-server` на одной группе (например API keys или
   чтение артиста/альбома/трека), оценить объём/риски и зафиксировать решение. depends: T75, T76.
-- [ ] **T78** · `M3` · API/INFRA — `make api.gen.go`, read-only `make api.check` (Go+TS drift),
+- [x] **T78** · `M3` · API/INFRA — `make api.gen.go`, read-only `make api.check` (Go+TS drift),
   включить в `make check`/CI и документацию PR. depends: T54, T74.
 
 ### Frontend: структура, примитивы, фичи

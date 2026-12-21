@@ -1468,3 +1468,20 @@
   chi-роуты + контрактные тесты T75/T76. Обоснование и команды воспроизведения —
   `docs/refactor/openapi-strict-poc.md`. Проверки: `make check` зелёный;
   Vitest 37 файлов / 205 тестов.
+
+
+### T78 — API drift check в make check и CI
+
+- `Makefile`: `make api.gen.go` оставлена явной; добавлены read-only
+  `make api.check.go` (генерация во временный каталог через копию
+  `api/oapi-codegen.yaml` + `diff -u`), `make api.check.ts`
+  (`openapi-typescript --check`) и `make api.check` (обе проверки); `api.check`
+  включена в `make check`.
+- `.github/workflows/ci.yml`: Go job запускает `make api.check.go`, web job —
+  `make api.check.ts`; обновлены `.github/pull_request_template.md` (Quality Gates +
+  напоминание `make api.gen.go api.gen.ts`) и `AGENTS.md` (OpenAPI-процесс,
+  `oapi-codegen` в tools/version/doctor).
+- Drift проверен намеренной порчей обоих сгенерированных файлов (`api.check.go`,
+  `api.check.ts`, `api.check` возвращали ненулевой код и ничего не изменяли), затем
+  файлы восстановлены. `make api.check`, `make api.gen.go`, `make check` зелёные;
+  Vitest 37 файлов / 205 тестов.

@@ -11,7 +11,8 @@ endif
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
-	api.gen.ts api.gen.go go.dev go.build web.dev web.build docs.dev
+	api.gen.ts api.gen.go api.check api.check.go api.check.ts \
+	go.dev go.build web.dev web.build docs.dev
 
 export CGO_CFLAGS := -I$(CURDIR)/build/cgo
 
@@ -86,7 +87,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
-check: go.check web.check fmt.check ## run every check
+check: go.check web.check fmt.check api.check ## run every check
 go.check: go.vet go.lint go.test ## go: vet, lint, tests
 web.check: web.typecheck web.lint web.test ## web: typecheck, lint, tests
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
@@ -145,6 +146,20 @@ api.gen.ts: ## generate OpenAPI TypeScript types (writes schema.d.ts)
 api.gen.go: ## generate Go OpenAPI models and embedded spec (writes openapi.gen.go)
 	@test -x $(OAPI_CODEGEN) || { echo "oapi-codegen not found: run 'make tools'"; exit 1; }
 	$(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/openapi.yaml
+
+api.check: api.check.go api.check.ts ## check generated API files match spec (read-only)
+api.check.go: ## check Go OpenAPI generated files for drift (read-only)
+	@test -x $(OAPI_CODEGEN) || { echo "oapi-codegen not found: run 'make tools'"; exit 1; }
+	@set -eu; \
+		tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/koito-api-check.XXXXXX"); \
+		trap 'rm -rf "$$tmp"' EXIT; \
+		sed 's|^output: .*|output: '"$$tmp"'/openapi.gen.go|' api/oapi-codegen.yaml > "$$tmp/oapi-codegen.yaml"; \
+		grep -q "^output: $$tmp/openapi.gen.go$$" "$$tmp/oapi-codegen.yaml"; \
+		$(OAPI_CODEGEN) -config "$$tmp/oapi-codegen.yaml" api/openapi.yaml; \
+		diff -u internal/api/openapi/openapi.gen.go "$$tmp/openapi.gen.go"
+
+api.check.ts: ## check TypeScript OpenAPI generated types for drift (read-only)
+	$(PNPM) --filter $(WEB) exec openapi-typescript ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts --check
 
 # ---------------------------------------------------------------------------
 ### dev

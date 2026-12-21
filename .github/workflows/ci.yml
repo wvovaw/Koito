@@ -33,6 +33,9 @@ jobs:
       - name: Install tools
         run: make tools
 
+      - name: Check Go API drift
+        run: make api.check.go
+
       - name: Build
         run: go build -v ./...
 
@@ -76,11 +79,8 @@ jobs:
       - name: Install dependencies
         run: make web.deps
 
-      - name: Generate API types
-        run: make api.gen.ts
-
       - name: Check API types drift
-        run: git diff --exit-code -- apps/web/app/shared/api/generated/schema.d.ts
+        run: make api.check.ts
 
       - name: Typecheck
         run: make web.typecheck

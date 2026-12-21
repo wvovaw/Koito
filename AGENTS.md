@@ -23,8 +23,9 @@
 
 - Все проверки read-only, фиксы применяются только явными командами.
 - Инструменты лежат в `./bin` (gitignored) и ставятся `make tools`:
-- версии пиннятся в Makefile — `golangci_lint_version`, `lefthook_version`, те же версии использует CI;
+- версии пиннятся в Makefile — `golangci_lint_version`, `lefthook_version`, `oapi_codegen_version`, те же версии использует CI;
 - `go install pkg@version` не смотрит в наш `go.mod`, поэтому тулы не конфликтуют по общим зависимостям (`gobwas/glob` у lefthook против golangci-lint) и `go`-директива проекта не меняется.
+- OpenAPI: изменил `api/openapi.yaml` — запусти `make api.gen.go api.gen.ts` и закоммить сгенерированные файлы; read-only `make api.check` (входит в `make check` и CI) ловит drift.
 
 
 ## Релиз
@@ -54,7 +55,7 @@ make doctor
 | npm-пакеты (весь workspace) | `apps/*/package.json` + корневой `pnpm-lock.yaml` | `make web.deps` |
 | Node.js | `.nvmrc` (CI: тот же файл, Docker: build-arg) | nvm |
 | pnpm | `packageManager` в корневом `package.json` | corepack |
-| `golangci-lint`, `lefthook` | `golangci_lint_version` / `lefthook_version` в `Makefile` | `make tools` |
+| `golangci-lint`, `lefthook`, `oapi-codegen` | `golangci_lint_version` / `lefthook_version` / `oapi_codegen_version` в `Makefile` | `make tools` |
 | `libvips` (CGO) | не пинится, системный пакет: Arch `pacman -S libvips`, Debian `apt install libvips-dev` | пакетный менеджер |
 | docs (`apps/docs`) | пакет `@koito/docs` в том же workspace, Pages собирает `.github/workflows/astro.yml` | `make docs.dev` |
 | служебные скрипты (`scripts/`) | shell: `make doctor` должен работать до установки go/node | — |
@@ -68,7 +69,7 @@ make check   # должно быть зелёным — можно работа�
 
 `make setup` идемпотентен, его же запускай в новом worktree.
 
-`make setup` кладёт `golangci-lint` и `lefthook` в `./bin` текущего чекаута — глобальный `GOPATH/bin` и `PATH` не трогаются, шелл править не нужно.
+`make setup` кладёт `golangci-lint`, `lefthook` и `oapi-codegen` в `./bin` текущего чекаута — глобальный `GOPATH/bin` и `PATH` не трогаются, шелл править не нужно.
 
 Структура (pnpm workspace, два пакета):
 
