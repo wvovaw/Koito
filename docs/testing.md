@@ -21,8 +21,9 @@ make web.test.coverage   # vitest run --coverage + проверка порого
 make web.check           # typecheck + lint + test:coverage
 ```
 
-Прямые pnpm-эквиваленты — в `apps/web/package.json`: `test`, `test:watch`, `test:coverage`,
-`typecheck`, `lint`, `fmt:check`, `build`.
+Прямые pnpm-эквиваленты — в `apps/web/package.json`: `dev`, `test`, `test:watch`,
+`test:coverage`, `typecheck`, `lint`, `fmt:check`, `build`. Отдельного Node-сервера (`start`)
+нет: Go-сервер раздаёт собранный `apps/web/build/client`.
 
 Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можно сузить через
 `GO_PKG=./pkg` / `GO_RUN=TestName`).
@@ -43,9 +44,9 @@ Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
 | functions  | 94                   | 94.12%     |
 | lines      | 96                   | 96.12%     |
 
-Покрытие считается по `app/**/*.{ts,tsx}` без `entry.client.tsx`, `entry.server.tsx`,
-`routes.ts`, `app/data/**`, `app/shared/styles/**`, `app/components/icons/**`, `*.d.ts` и
-тестовых файлов. `perFile` намеренно не включён: метрика общая, чтобы не требовать тестов
+Покрытие считается по `app/**/*.{ts,tsx}` без `entry.client.tsx`, `routes.ts`,
+`app/data/**`, `app/shared/styles/**`, `app/components/icons/**`, `*.d.ts` и тестовых
+файлов. `perFile` намеренно не включён: метрика общая, чтобы не требовать тестов
 на чисто презентационные файлы.
 
 ### Ratchet: как обновлять baseline

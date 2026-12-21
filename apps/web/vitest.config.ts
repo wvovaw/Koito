@@ -22,7 +22,6 @@ export default defineConfig({
       include: ["app/**/*.{ts,tsx}"],
       exclude: [
         "app/entry.client.tsx",
-        "app/entry.server.tsx",
         "app/routes.ts",
         "app/data/**",
         "app/shared/styles/**",

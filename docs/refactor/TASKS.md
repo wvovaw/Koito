@@ -346,7 +346,7 @@
   prefetch данных по hover/навигации при пользе; проверить ключевые страницы. depends: T93, T94.
 - [x] **T119** · `M4` · FE · тесты/CI — coverage-пороги/ratchet, артефакты coverage в CI,
   документация тестов/команд. depends: T100–T103.
-- [ ] **T120** · `M4` · FE — ревизия `entry.server.tsx`, `@react-router/node`/`isbot`,
+- [x] **T120** · `M4` · FE — ревизия `entry.server.tsx`, `@react-router/node`/`isbot`,
   `@react-router/serve`/`start`, `D03`; удалить/оставить осознанно, проверить SPA build.
 - [ ] **T121** · `M4` · FE — ревизия `apps/web/Dockerfile`, остатков шрифтов/ассетов и документации;
   удалить устаревшее/обновить инструкции. depends: T120, T92.
@@ -405,7 +405,7 @@ coverage и документация закрыты; `make check` зелёный
 
 - [x] **D01** — мультиюзерность: решено single-user; детали чистки `user_id` подтверждены в T66 (`docs/refactor/single-user-alignment.md`).
 - [x] **D02** — шрифты: решено в T92 — Jost (body) + League Spartan (headings), Inter удалён; один источник Google Fonts в `root.tsx`.
-- [ ] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
+- [x] **D03** — `entry.server.tsx`/`@react-router/node`/`isbot`/`@react-router/serve`/`start`:
   проверить SPA-сборку и решить до T120.
 - [x] **D04** — формы: решено в T99 — не вводить `react-hook-form`/`zod`; небольшие формы на локальном состоянии + типизированных валидаторах (`features/auth/model/forms.ts`).
 - [x] **D05** — публичные чтения при выключенном `LoginGate`: подтверждено осознанно (T09): модель сохраняется, предупреждение о приватности — в контракте.

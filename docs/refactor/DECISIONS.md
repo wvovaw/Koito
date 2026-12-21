@@ -2207,3 +2207,19 @@
   обновление ratchet, CI-артефакты), обновлены AGENTS.md/README/PR template/
   `06-frontend-test-strategy.md`. Негативная проверка порогов (`--coverage.thresholds.*=100`)
   дала exit 1; `make check` зелёный, Vitest 101 файл / 499 тестов.
+
+
+### T120 — ревизия entry.server и SSR-зависимостей (D03)
+
+- Проект использует React Router 7 framework mode в SPA-режиме (`ssr: false`),
+  прод раздаётся Go-сервером из `apps/web/build/client`. `react-router build` в SPA
+  всё равно пререндерит root в index.html через штатный server entry, поэтому
+  `@react-router/node` и `isbot` оставлены (дефолтный `entry.server.node.tsx`), а
+  кастомный `app/entry.server.tsx` удалён. Удалены неиспользуемые `@react-router/serve`
+  и script `start` (ссылался на несуществующий `build/server/index.js`).
+- Обновлены `package.json`/`pnpm-lock.yaml`, `vitest.config.ts` (exclude entry) и
+  `docs/testing.md` (нет отдельного Node-сервера). Проверки: `make web.build` (SPA,
+  `build/client/index.html`, каталога `build/server` нет), `pnpm install
+  --frozen-lockfile`, typecheck/test (101 файл / 499 тестов)/test:coverage/lint 0-0/
+  fmt/build/`make check` зелёные. Риск: штатный server entry при build-time ошибках
+  пишет через `console.error`, не через logger.

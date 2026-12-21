@@ -10,7 +10,6 @@
     "api:gen": "openapi-typescript ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts",
     "build": "react-router build",
     "dev": "react-router dev",
-    "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
@@ -23,7 +22,6 @@
   "dependencies": {
     "@radix-ui/react-tabs": "^1.1.13",
     "@react-router/node": "^7.15.0",
-    "@react-router/serve": "^7.15.0",
     "@tanstack/react-query": "^5.100.9",
     "color.js": "^1.2.0",
     "d3-geo": "^3.1.2",
