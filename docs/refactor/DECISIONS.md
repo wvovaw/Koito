@@ -1326,3 +1326,20 @@
   engine/handlers зелёные; Vitest 37 файлов / 205 тестов.
 - Замечание: ветка `KOITO_FORCE_TZ` отдельным тестом не покрыта (у `cfg` нет тестового
   сеттера `forceTZ`).
+
+
+### T70 — пул SQLite и WAL под нагрузкой
+
+- Замеры: исходный `sqlite.New` (WAL + `busy_timeout=5000`, без лимита пула,
+  deferred tx) под смешанной нагрузкой давал `SQLITE_BUSY`/`SQLITE_BUSY_SNAPSHOT`
+  (~2757 ошибок); `MaxOpenConns(1)` ошибок не давал, но сериализовал чтения/записи
+  (~2510 ops/s); `_txlock=immediate` убрал ошибки блокировок. Итоговый бенчмарк:
+  production-пул 8 быстрее `MaxOpenConns1` примерно в 1.8× без ошибок.
+- Решение: в production `sqlite.New` добавлены `_txlock=immediate`,
+  `SetMaxOpenConns(8)`, `SetMaxIdleConns(8)`; WAL/`foreign_keys`/`busy_timeout`
+  сохранены. `NewInMemory` оставлен с `MaxOpenConns(1)` для in-memory shared-cache и
+  изоляции тестов.
+- Добавлены `sqlite_load_test.go` (конкурентный тест + бенчмарк) и
+  `docs/refactor/sqlite-pool-decision.md`; ограничение — нет retry при ожидании
+  write-lock дольше `busy_timeout`. Проверки: `make check`, `go test -race` по
+  sqlite/application/engine, новые тесты `-race -count=5` зелёные.

@@ -73,8 +73,8 @@ func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) e
 }
 
 // listenRow is an intermediate scan target used to decouple the main rows
-// query from the batched artist lookup. With MaxOpenConns(1), the artist query
-// cannot run while the outer *sql.Rows is still holding the only connection.
+// query from the batched artist lookup: the outer *sql.Rows is closed before
+// the next query, so it also works on single-connection pools.
 type listenRow struct {
 	id         int32
 	listenedAt int64
@@ -90,8 +90,8 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	offset := (opts.Page - 1) * opts.Limit
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
-	// Count queries run first, before any main rows query is opened, so
-	// they never compete with an open *sql.Rows for the single connection.
+	// Count queries run first, before any main rows query is opened, so they
+	// never hold a connection while the main query needs one.
 	var count int64
 	var countErr error
 	switch {
@@ -119,7 +119,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	}
 
 	// Open and fully drain the main rows query, then close before the batched
-	// artist query so the connection is free on single-connection pools.
+	// artist query so the connection is free even on single-connection pools.
 	var rows *sql.Rows
 	switch {
 	case opts.TrackID > 0:

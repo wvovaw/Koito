@@ -19,7 +19,12 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
-const defaultItemsPerPage = 20
+const (
+	defaultItemsPerPage = 20
+	// maxOpenConns bounds SQLite connections while still allowing WAL readers
+	// to run concurrently with the single writer (see docs/refactor/sqlite-pool-decision.md).
+	maxOpenConns = 8
+)
 
 type Sqlite struct {
 	db           *sql.DB
@@ -27,11 +32,16 @@ type Sqlite struct {
 }
 
 func New(configDir string) (*Sqlite, error) {
-	dsn := path.Join(configDir, "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)"
+	// WAL allows concurrent readers with one writer. _txlock=immediate makes
+	// write transactions take the write lock at BEGIN so busy_timeout waits
+	// instead of failing a deferred read->write upgrade with SQLITE_BUSY_SNAPSHOT.
+	dsn := path.Join(configDir, "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite.New: open: %w", err)
 	}
+	db.SetMaxOpenConns(maxOpenConns)
+	db.SetMaxIdleConns(maxOpenConns)
 
 	if err := db.Ping(); err != nil {
 		_ = db.Close()

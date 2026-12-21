@@ -225,7 +225,7 @@
   датах/зонах. depends: T65.
 - [x] **T69** · `M3` · BE — `OptsFromRequest` (лимиты/пагинация/period) и `parseTZ` (валидация/fallback),
   единые 400; табличные тесты.
-- [ ] **T70** · `M3` · BE — оценка `MaxOpenConns(1)`/WAL под нагрузкой: бенчмарк/вывод, не ломать
+- [x] **T70** · `M3` · BE — оценка `MaxOpenConns(1)`/WAL под нагрузкой: бенчмарк/вывод, не ломать
   тесты; зафиксировать решение. depends: T64.
 - [ ] **T71** · `M3` · BE — DTO-пакет `transport/http/dto` + мапперы domain → DTO для catalog/media/
   listens/stats/errors.
