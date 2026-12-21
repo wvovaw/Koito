@@ -1550,3 +1550,16 @@
   `RewindPeriodControls.test.tsx`, сохранён `routes/RewindPage.test.tsx`.
   Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 48 файлов /
   232 теста; oxlint 0 errors / 27 warnings.
+
+
+### T83 — миграция world-map в features/world-map
+
+- Создан `app/features/world-map`: `api/{keys,queries}.ts` (сохранены ключи
+  `["artist-countries", ...]`, placeholderData, refetch 15s при backfill, country
+  artists с enabled/q/page/limit 20), `model/{query,selectors}.ts` (timeframe/URL/
+  селекторы), `components/{WorldMap,CountryArtistsSection,WorldMapPage}.tsx`, `index.ts`.
+  `routes/WorldMapPage.tsx` — тонкая композиция. Сохранены URL/фильтры/порядок
+  параметров, debounce 300ms, пагинация, карта, backfill-таймер и тексты.
+- Тесты: `model/query.test.ts` (6), `model/selectors.test.ts` (6), существующий
+  `routes/WorldMapPage.test.tsx` без изменений. Проверки: `make check`, typecheck/
+  test/lint/fmt/build зелёные; Vitest 50 файлов / 244 теста; oxlint 0 errors / 27 warnings.

@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 
 import { getMapCountries, MAP_VIEW_BOX } from "~/shared/lib/worldMap";
 
+import { artistCountLabel } from "../model/selectors";
+
 interface Props {
   counts: Record<string, number>;
   selected?: string | null;
@@ -12,10 +14,6 @@ interface Tooltip {
   x: number;
   y: number;
   text: string;
-}
-
-export function artistCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "artist" : "artists"}`;
 }
 
 // Шкала логарифмическая: при линейной шкале одна страна с сотнями артистов
