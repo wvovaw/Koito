@@ -11,7 +11,7 @@ endif
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
-	api.gen.ts go.dev go.build web.dev web.build docs.dev
+	api.gen.ts api.gen.go go.dev go.build web.dev web.build docs.dev
 
 export CGO_CFLAGS := -I$(CURDIR)/build/cgo
 
@@ -21,9 +21,11 @@ BIN_DIR := $(CURDIR)/bin
 
 golangci_lint_version ?= v2.16.0
 lefthook_version ?= v2.3.3
+oapi_codegen_version ?= v2.8.2
 
 GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
 LEFTHOOK ?= $(BIN_DIR)/lefthook
+OAPI_CODEGEN ?= $(BIN_DIR)/oapi-codegen
 
 GO_PKG ?= ./...
 GO_RUN ?=
@@ -57,7 +59,7 @@ doctor: ## check the local environment before working
 
 setup: deps tools hooks.install ## go modules, web packages, tools and git hooks
 deps: go.deps web.deps ## install go modules and web packages
-tools: ## install golangci-lint and lefthook into ./bin
+tools: ## install golangci-lint, lefthook and oapi-codegen into ./bin
 
 go.deps: ## download go modules
 	@go mod download
@@ -71,6 +73,7 @@ tools:
 	@mkdir -p $(BIN_DIR)
 	@GOBIN=$(BIN_DIR) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(golangci_lint_version)
 	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
+	@GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
 
 tools.check:
 	@command -v $(GOLANGCI_LINT) >/dev/null || { \
@@ -138,6 +141,10 @@ web.fmt.fix: ## oxfmt
 # ---------------------------------------------------------------------------
 api.gen.ts: ## generate OpenAPI TypeScript types (writes schema.d.ts)
 	$(PNPM) --filter $(WEB) api:gen
+
+api.gen.go: ## generate Go OpenAPI models and embedded spec (writes openapi.gen.go)
+	@test -x $(OAPI_CODEGEN) || { echo "oapi-codegen not found: run 'make tools'"; exit 1; }
+	$(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/openapi.yaml
 
 # ---------------------------------------------------------------------------
 ### dev

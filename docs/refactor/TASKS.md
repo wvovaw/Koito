@@ -236,7 +236,7 @@
 
 ### OpenAPI Go и проверки drift
 
-- [ ] **T74** · `M3` · API — `oapi-codegen` **v2.8.2** в `./bin` + конфиг: генерация models/
+- [x] **T74** · `M3` · API — `oapi-codegen` **v2.8.2** в `./bin` + конфиг: генерация models/
   embedded-spec в `internal/api/openapi`; `go vet`/build. depends: T13, T54.
 - [ ] **T75** · `M3` · API · тесты — контрактные тесты `kin-openapi`: успешные JSON-чтения/пагинация/
   nullable, 201/204, ошибки 400/401/404/500. depends: T74, T10.

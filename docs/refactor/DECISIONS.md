@@ -1393,3 +1393,20 @@
   Проверки: `make check` и `go test -race` по handlers/engine/middleware/application/
   transport зелёные; Vitest 37 файлов / 205 тестов.
 - Исключения: health 503 plain text и статический `http.NotFound` оставлены осознанно.
+
+
+### T74 — oapi-codegen v2.8.2 и генерация Go-моделей/спеки
+
+- В `Makefile` закреплён `oapi_codegen_version ?= v2.8.2`, `OAPI_CODEGEN ?=
+  $(BIN_DIR)/oapi-codegen`; установка в `make tools` через
+  `GOBIN=$(BIN_DIR) go install ...@v2.8.2`; `scripts/doctor.sh` проверяет
+  `bin/oapi-codegen`.
+- Добавлен `api/oapi-codegen.yaml` (`package: openapi`, `models: true`,
+  `embedded-spec: true`, вывод `internal/api/openapi/openapi.gen.go`); сгенерирован
+  `openapi.gen.go` с моделями и `GetSpec()`/`GetSwagger()`, повторный запуск
+  идемпотентен. Добавлена Make-цель `make api.gen.go`; `make api.gen.ts` не менялся.
+- `go.mod`/`go.sum`: runtime-зависимости `kin-openapi v0.142.0` и
+  `oapi-codegen/runtime v1.8.0`; `go mod tidy` удалил устаревшие неиспользуемые
+  зависимости и обновил требуемые модулями `x/crypto`, `x/text`, `x/time`, `testify`.
+- Проверки: `make api.gen.go` без диффа, `go build ./...`, `go vet ./...`,
+  `make check` и `make doctor` зелёные; Vitest 37 файлов / 205 тестов.
