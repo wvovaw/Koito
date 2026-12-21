@@ -286,3 +286,23 @@ func TestGetInvalidURL(t *testing.T) {
 	_, err := client.Get(context.Background(), "://bad-url")
 	require.Error(t, err)
 }
+
+func TestClientCheckRedirectOption(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/final", http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte("final"))
+	}))
+	defer srv.Close()
+
+	calls := 0
+	client := New(Options{CheckRedirect: func(*http.Request, []*http.Request) error {
+		calls++
+		return errors.New("redirect blocked")
+	}})
+	_, err := client.Get(context.Background(), srv.URL+"/start")
+	require.ErrorContains(t, err, "redirect blocked")
+	require.Equal(t, 1, calls)
+}

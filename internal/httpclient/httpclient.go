@@ -24,10 +24,11 @@ const (
 var ErrResponseTooLarge = errors.New("response body exceeds limit")
 
 type Options struct {
-	Timeout      time.Duration
-	UserAgent    string
-	MaxBodyBytes int64
-	Transport    http.RoundTripper
+	Timeout       time.Duration
+	UserAgent     string
+	MaxBodyBytes  int64
+	Transport     http.RoundTripper
+	CheckRedirect func(req *http.Request, via []*http.Request) error
 }
 
 type Client struct {
@@ -58,6 +59,7 @@ func New(opts Options) *Client {
 				userAgent:    opts.UserAgent,
 				maxBodyBytes: opts.MaxBodyBytes,
 			},
+			CheckRedirect: opts.CheckRedirect,
 		},
 		userAgent:    opts.UserAgent,
 		maxBodyBytes: opts.MaxBodyBytes,

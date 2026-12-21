@@ -38,7 +38,7 @@ func (f *fakePortImageProvider) GetAlbumImage(ctx context.Context, opts ports.Al
 	return f.albumURL, f.albumErr
 }
 
-func (f *fakePortImageProvider) ValidateImageURL(string) error { return nil }
+func (f *fakePortImageProvider) ValidateImageURL(context.Context, string) error { return nil }
 
 func (f *fakePortImageProvider) Shutdown() {}
 

@@ -82,8 +82,8 @@ func (a lbzTestImageProviderAdapter) GetAlbumImage(ctx context.Context, opts por
 	})
 }
 
-func (a lbzTestImageProviderAdapter) ValidateImageURL(url string) error {
-	return images.ValidateImageURL(url)
+func (a lbzTestImageProviderAdapter) ValidateImageURL(ctx context.Context, url string) error {
+	return images.ValidateImageURL(ctx, url)
 }
 
 func (a lbzTestImageProviderAdapter) Shutdown() {
@@ -521,6 +521,8 @@ func (p *countingImageProvider) GetAlbumImage(ctx context.Context, opts images.A
 	p.albumCalls++
 	return "", nil
 }
+
+func (p *countingImageProvider) ValidateImageURL(context.Context, string) error { return nil }
 
 func (p *countingImageProvider) Shutdown() {}
 

@@ -81,13 +81,18 @@ func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 			done <- queue.RequestResult{Err: errors.New("deezer: nil response")}
 			return
 		}
-		defer func() { _ = resp.Body.Close() }()
+		if resp.Body == nil {
+			done <- queue.RequestResult{Err: errors.New("deezer: nil response body")}
+			return
+		}
 		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			_ = resp.Body.Close()
 			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from Deezer: %s", resp.Status)}
 			return
 		}
 
 		body, err := readLimited(resp.Body, maxProviderResponseBytes)
+		_ = resp.Body.Close()
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
@@ -140,7 +145,7 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 			return "", fmt.Errorf("GetArtistImages: %w", err)
 		}
 		if len(resp.Data) < 1 {
-			return "", errors.New("GetArtistImages: artist image not found")
+			continue
 		}
 		for _, v := range resp.Data {
 			if strings.EqualFold(v.Name, a) {
@@ -159,7 +164,7 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 			return "", fmt.Errorf("GetArtistImages: %w", err)
 		}
 		if len(resp.Data) < 1 {
-			return "", errors.New("GetArtistImages: artist image not found")
+			continue
 		}
 		for _, v := range resp.Data {
 			if strings.EqualFold(v.Name, a) {

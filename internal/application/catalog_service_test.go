@@ -123,7 +123,7 @@ type fakeImageCache struct {
 	err error
 }
 
-func (c *fakeImageCache) DownloadImage(imgid uuid.UUID, url string) error {
+func (c *fakeImageCache) DownloadImage(_ context.Context, imgid uuid.UUID, url string) error {
 	c.downloads = append(c.downloads, struct {
 		id  uuid.UUID
 		url string

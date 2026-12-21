@@ -172,7 +172,7 @@ type fakeImageServiceProvider struct {
 	ports.ImageProvider
 
 	validateErr error
-	validateFn  func(string) error
+	validateFn  func(context.Context, string) error
 
 	artistURL   string
 	albumURL    string
@@ -208,9 +208,9 @@ func (p *fakeImageServiceProvider) GetAlbumImage(ctx context.Context, opts ports
 	return p.albumURL, p.albumErr
 }
 
-func (p *fakeImageServiceProvider) ValidateImageURL(url string) error {
+func (p *fakeImageServiceProvider) ValidateImageURL(ctx context.Context, url string) error {
 	if p.validateFn != nil {
-		return p.validateFn(url)
+		return p.validateFn(ctx, url)
 	}
 	return p.validateErr
 }
@@ -226,7 +226,7 @@ type fakeImageServiceCache struct {
 		id  uuid.UUID
 		url string
 	}
-	downloadFn  func(uuid.UUID, string) error
+	downloadFn  func(context.Context, uuid.UUID, string) error
 	downloadErr error
 
 	saveCalls int
@@ -248,7 +248,7 @@ type fakeImageServiceCache struct {
 	parseSizeErr    error
 }
 
-func (c *fakeImageServiceCache) DownloadImage(imgid uuid.UUID, url string) error {
+func (c *fakeImageServiceCache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error {
 	c.mu.Lock()
 	c.downloadCalls = append(c.downloadCalls, struct {
 		id  uuid.UUID
@@ -258,7 +258,7 @@ func (c *fakeImageServiceCache) DownloadImage(imgid uuid.UUID, url string) error
 	err := c.downloadErr
 	c.mu.Unlock()
 	if fn != nil {
-		return fn(imgid, url)
+		return fn(ctx, imgid, url)
 	}
 	return err
 }
@@ -445,6 +445,55 @@ func (*seekFailReadSeeker) Seek(int64, int) (int64, error) {
 	return 0, errors.New("seek failed")
 }
 
+func TestImageServicePropagatesContextToProviderAndCache(t *testing.T) {
+	ctx := context.WithValue(context.Background(), imageTestCtxKey{}, "marker")
+
+	t.Run("replace url", func(t *testing.T) {
+		repo := &fakeImageServiceRepo{artist: &models.Artist{ID: 7}}
+		var validatedURL string
+		provider := &fakeImageServiceProvider{validateFn: func(gotCtx context.Context, url string) error {
+			assert.Equal(t, "marker", gotCtx.Value(imageTestCtxKey{}))
+			validatedURL = url
+			return nil
+		}}
+		cache := &fakeImageServiceCache{downloadFn: func(gotCtx context.Context, _ uuid.UUID, url string) error {
+			assert.Equal(t, "marker", gotCtx.Value(imageTestCtxKey{}))
+			assert.Equal(t, "https://images.example/artist.jpg", url)
+			return nil
+		}}
+		_, err := newImageService(repo, provider, cache).
+			ReplaceArtistImage(ctx, 7, application.ImageInput{URL: "https://images.example/artist.jpg"})
+		require.NoError(t, err)
+		assert.Equal(t, "https://images.example/artist.jpg", validatedURL)
+	})
+
+	t.Run("get image redownload", func(t *testing.T) {
+		id := uuid.New()
+		info := &ports.ImageInfo{Path: "/tmp/img.webp", Mime: "image/webp"}
+		downloaded := false
+		repo := &fakeImageServiceRepo{imageSources: map[uuid.UUID]string{id: "https://images.example/source.jpg"}}
+		cache := &fakeImageServiceCache{
+			getImageFn: func(uuid.UUID, string) (*ports.ImageInfo, error) {
+				if !downloaded {
+					return nil, fs.ErrNotExist
+				}
+				return info, nil
+			},
+			downloadFn: func(gotCtx context.Context, gotID uuid.UUID, url string) error {
+				assert.Equal(t, "marker", gotCtx.Value(imageTestCtxKey{}))
+				assert.Equal(t, id, gotID)
+				assert.Equal(t, "https://images.example/source.jpg", url)
+				downloaded = true
+				return nil
+			},
+		}
+		_, err := newImageService(repo, &fakeImageServiceProvider{}, cache).
+			GetImage(ctx, id, "128x128.webp")
+		require.NoError(t, err)
+		assert.Equal(t, 1, cache.downloadCallCount())
+	})
+}
+
 func TestReplaceImageUploadValidation(t *testing.T) {
 	t.Run("non image rejected", func(t *testing.T) {
 		repo := &fakeImageServiceRepo{artist: &models.Artist{ID: 1}}
@@ -556,7 +605,7 @@ func TestGetImageCacheMissRedownloadsAndRetries(t *testing.T) {
 			}
 			return info, nil
 		},
-		downloadFn: func(gotID uuid.UUID, gotURL string) error {
+		downloadFn: func(_ context.Context, gotID uuid.UUID, gotURL string) error {
 			assert.Equal(t, id, gotID)
 			assert.Equal(t, src, gotURL)
 			downloaded = true
@@ -674,7 +723,7 @@ func TestGetImageCoalescesConcurrentRedownloads(t *testing.T) {
 			}
 			return info, nil
 		},
-		downloadFn: func(uuid.UUID, string) error {
+		downloadFn: func(context.Context, uuid.UUID, string) error {
 			once.Do(func() { entered <- struct{}{} })
 			<-release
 			mu.Lock()

@@ -2083,3 +2083,28 @@
   `lbz_relay_test.go` (отмена в backoff, `Retry-After`). Проверки: `make check`,
   `go test -race` по httpclient/queue/handlers/engine зелёные; Vitest 471 тест.
   Риск: ручной SIGTERM сценарий `engine.Run` не тестировался.
+
+
+### T113 — аудит провайдеров изображений
+
+- Контекст: `ValidateImageURL(ctx, url)` больше не использует `context.Background()`;
+  `DownloadImage`/`resolveImage`/`replaceImage` пробрасывают ctx до HEAD/GET; Subsonic
+  валидирует URL с контекстом. `images.Provider` получил `ValidateImageURL`,
+  адаптер делегирует провайдеру; MockFinder/ErrorFinder/фейки обновлены; ошибки
+  альбомов унифицированы с артистами (логируются, не прерывают fallback).
+- Закрытие тел во всех ветках Deezer/Subsonic/LastFM и HEAD/GET в images/imagecache.
+  Валидация URL: только http(s), непустой host, без credentials; политика редиректов
+  `SafeRedirect` (лимит 5, проверка URL, запрет HTTPS→HTTP downgrade) подключена через
+  `httpclient.Options.CheckRedirect`.
+- Лимиты: HEAD проверяет `Content-Length` (20 MiB), GET — статус/Content-Type/размер;
+  imagecache — размеры 8192px и 25M пикселей через `image.DecodeConfig` + fallback
+  `bimg.Size`; исправлен `%w` с nil; `readAllLimited` использует
+  `httpclient.ReadLimited`. Опции нормализуются; Subsonic без валидного URL и LastFM
+  без ключа не включаются; Deezer пробует следующие алиасы; LastFM non-2xx — ошибка;
+  Content-Type нормализуется `mime.ParseMediaType`.
+- Тесты: httptest/fake RoundTripper на ctx, unsafe URL/redirects, Content-Length/
+  пиксели/размеры, закрытие тел, лимиты, опции, fallback/ошибки, проброс ctx.
+  Проверки: `make check` и `go test -race` по images/imagecache/httpclient/application/
+  handlers/engine зелёные; Vitest 471 тест. Замечание: private/loopback IP dialer не
+  блокируется (нужны локальный Subsonic/httptest), защита — схема/host/credentials/
+  redirects.

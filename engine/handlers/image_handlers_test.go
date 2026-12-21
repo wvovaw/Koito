@@ -73,7 +73,7 @@ type handlerImageProvider struct {
 	validateCalls int
 }
 
-func (p *handlerImageProvider) ValidateImageURL(string) error {
+func (p *handlerImageProvider) ValidateImageURL(context.Context, string) error {
 	p.validateCalls++
 	return p.validateErr
 }
@@ -93,7 +93,7 @@ type handlerImageCache struct {
 	parseErr      error
 }
 
-func (c *handlerImageCache) DownloadImage(uuid.UUID, string) error {
+func (c *handlerImageCache) DownloadImage(context.Context, uuid.UUID, string) error {
 	c.downloadCalls++
 	return c.downloadErr
 }

@@ -39,12 +39,16 @@ func TestClientConstructorsUseInjectedConfig(t *testing.T) {
 
 type closeTracker struct {
 	io.Reader
-	closed bool
+	closed atomic.Bool
 }
 
 func (c *closeTracker) Close() error {
-	c.closed = true
+	c.closed.Store(true)
 	return nil
+}
+
+func (c *closeTracker) isClosed() bool {
+	return c.closed.Load()
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -93,14 +97,238 @@ func TestValidateImageURL(t *testing.T) {
 	}))
 	defer server.Close()
 
-	require.NoError(t, ValidateImageURL(server.URL+"/image"))
-	require.ErrorContains(t, ValidateImageURL(server.URL+"/text"), "does not point to an image")
-	require.ErrorContains(t, ValidateImageURL(server.URL+"/missing"), "status code")
+	require.NoError(t, ValidateImageURL(context.Background(), server.URL+"/image"))
+	require.ErrorContains(t, ValidateImageURL(context.Background(), server.URL+"/text"), "does not point to an image")
+	require.ErrorContains(t, ValidateImageURL(context.Background(), server.URL+"/missing"), "status code")
 
 	closed := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	closedURL := closed.URL
 	closed.Close()
-	require.Error(t, ValidateImageURL(closedURL))
+	require.Error(t, ValidateImageURL(context.Background(), closedURL))
+}
+
+func TestValidateImageURLContentTypeWithParameters(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png; charset=binary")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	require.NoError(t, ValidateImageURL(context.Background(), server.URL+"/image"))
+}
+
+func TestValidateURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		rawURL  string
+		wantErr string
+	}{
+		{name: "http", rawURL: "http://example.invalid/image.jpg"},
+		{name: "https with query", rawURL: "https://example.invalid/image.png?size=large"},
+		{name: "empty", rawURL: "", wantErr: "unsupported url scheme"},
+		{name: "relative", rawURL: "/image.jpg", wantErr: "unsupported url scheme"},
+		{name: "file scheme", rawURL: "file:///etc/passwd", wantErr: "unsupported url scheme"},
+		{name: "ftp scheme", rawURL: "ftp://example.invalid/image.jpg", wantErr: "unsupported url scheme"},
+		{name: "missing host", rawURL: "http://", wantErr: "missing host"},
+		{name: "credentials", rawURL: "http://user:pass@example.invalid/image", wantErr: "credentials"},
+		{name: "malformed", rawURL: "://bad-url", wantErr: "invalid url"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateURL(tt.rawURL)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestIsImageContentType(t *testing.T) {
+	tests := []struct {
+		contentType string
+		want        bool
+	}{
+		{contentType: "image/png", want: true},
+		{contentType: "image/jpeg", want: true},
+		{contentType: "IMAGE/PNG", want: true},
+		{contentType: "image/webp; charset=binary", want: true},
+		{contentType: "text/plain", want: false},
+		{contentType: "", want: false},
+		{contentType: "image/", want: false},
+		{contentType: "not a media type", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.contentType, func(t *testing.T) {
+			require.Equal(t, tt.want, IsImageContentType(tt.contentType))
+		})
+	}
+}
+
+func TestSafeRedirect(t *testing.T) {
+	mustRequest := func(rawURL string) *http.Request {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, rawURL, nil)
+		require.NoError(t, err)
+		return req
+	}
+	viaN := func(n int, rawURL string) []*http.Request {
+		via := make([]*http.Request, n)
+		for i := range via {
+			via[i] = mustRequest(rawURL)
+		}
+		return via
+	}
+
+	require.NoError(t, SafeRedirect(mustRequest("https://example.invalid/next"), viaN(1, "http://example.invalid/start")))
+	require.NoError(t, SafeRedirect(mustRequest("http://example.invalid/next"), viaN(0, "http://example.invalid/start")))
+	require.ErrorContains(t, SafeRedirect(mustRequest("ftp://example.invalid/next"), viaN(1, "http://example.invalid/start")), "unsafe redirect")
+	require.ErrorContains(t, SafeRedirect(mustRequest("http://user:pass@example.invalid/next"), viaN(1, "http://example.invalid/start")), "unsafe redirect")
+	require.ErrorContains(t, SafeRedirect(mustRequest("http://example.invalid/next"), viaN(1, "https://example.invalid/start")), "downgrade")
+	require.ErrorContains(t, SafeRedirect(mustRequest("https://example.invalid/next"), viaN(maxImageRedirects, "https://example.invalid/start")), "too many redirects")
+}
+
+func TestValidateImageURLRejectsUnsafeURLsWithoutRequest(t *testing.T) {
+	orig := httpClient
+	t.Cleanup(func() { httpClient = orig })
+
+	requested := false
+	httpClient = httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			requested = true
+			return nil, errors.New("must not be called")
+		}),
+	})
+
+	for _, rawURL := range []string{
+		"",
+		"://bad-url",
+		"ftp://example.invalid/image.jpg",
+		"file:///etc/passwd",
+		"http://",
+		"http://user:pass@example.invalid/image.jpg",
+		"not a url",
+	} {
+		require.Error(t, ValidateImageURL(context.Background(), rawURL), "url %q", rawURL)
+	}
+	require.False(t, requested, "unsafe URLs must be rejected before any request")
+}
+
+func TestValidateImageURLRejectsOversizedContentLengthAndClosesBody(t *testing.T) {
+	orig := httpClient
+	t.Cleanup(func() { httpClient = orig })
+
+	body := &closeTracker{Reader: strings.NewReader("")}
+	httpClient = httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode:    http.StatusOK,
+				Status:        "200 OK",
+				ContentLength: MaxImageBytes + 1,
+				Header:        http.Header{"Content-Type": []string{"image/png"}},
+				Body:          body,
+				Request:       r,
+			}, nil
+		}),
+	})
+
+	err := ValidateImageURL(context.Background(), "http://example.invalid/image.png")
+	require.ErrorContains(t, err, "exceeds")
+	require.True(t, body.isClosed())
+}
+
+func TestValidateImageURLPropagatesContextCancellation(t *testing.T) {
+	started := make(chan struct{})
+	handlerDone := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(handlerDone)
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-started
+		cancel()
+	}()
+
+	err := ValidateImageURL(ctx, server.URL+"/image")
+	require.ErrorIs(t, err, context.Canceled)
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server handler did not observe cancellation")
+	}
+}
+
+func TestValidateImageURLRejectsUnsafeRedirects(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ftp":
+			http.Redirect(w, r, "ftp://example.invalid/image.png", http.StatusFound)
+		case "/loop":
+			http.Redirect(w, r, "/loop", http.StatusFound)
+		default:
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer server.Close()
+
+	require.ErrorContains(t, ValidateImageURL(context.Background(), server.URL+"/ftp"), "unsafe redirect")
+	require.ErrorContains(t, ValidateImageURL(context.Background(), server.URL+"/loop"), "too many redirects")
+}
+
+func TestImageSourceValidateImageURLUsesInjectedClient(t *testing.T) {
+	called := false
+	body := &closeTracker{Reader: strings.NewReader("")}
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			called = true
+			require.Equal(t, http.MethodHead, r.Method)
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"image/png"}},
+				Body:       body,
+				Request:    r,
+			}, nil
+		}),
+	})
+	src := &ImageSource{httpClient: client}
+	require.NoError(t, src.ValidateImageURL(context.Background(), "http://example.invalid/image.png"))
+	require.True(t, called)
+	require.True(t, body.isClosed())
+}
+
+func TestCAAHeadClosesBody(t *testing.T) {
+	orig := httpClient
+	t.Cleanup(func() { httpClient = orig })
+
+	body := &closeTracker{Reader: strings.NewReader("")}
+	httpClient = httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     make(http.Header),
+				Body:       body,
+				Request:    r,
+			}, nil
+		}),
+	})
+
+	status, err := caaHead(context.Background(), "http://example.invalid/front")
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, status)
+	require.True(t, body.isClosed())
 }
 
 func TestValidateImageURLClosesBody(t *testing.T) {
@@ -121,13 +349,13 @@ func TestValidateImageURLClosesBody(t *testing.T) {
 				}, nil
 			}),
 		})
-		err := ValidateImageURL("http://example.invalid/image")
+		err := ValidateImageURL(context.Background(), "http://example.invalid/image")
 		if status == http.StatusOK {
 			require.NoError(t, err)
 		} else {
 			require.Error(t, err)
 		}
-		require.True(t, body.closed, "response body must be closed for status %d", status)
+		require.True(t, body.isClosed(), "response body must be closed for status %d", status)
 	}
 }
 
@@ -362,7 +590,7 @@ func TestImageSourceDeezerAlbumError(t *testing.T) {
 	}
 
 	img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
-	require.Error(t, err)
+	require.NoError(t, err, "provider errors are swallowed consistently for albums and artists")
 	require.Empty(t, img)
 }
 
@@ -1058,6 +1286,282 @@ func TestLastFMClient(t *testing.T) {
 	})
 }
 
+func TestImageSourceOptionValidation(t *testing.T) {
+	t.Run("invalid subsonic url and empty lastfm key are disabled", func(t *testing.T) {
+		src := New(ImageSourceOpts{
+			EnableSubsonic: true,
+			SubsonicURL:    "://bad",
+			EnableLastFM:   true,
+			LastFMApiKey:   "   ",
+		})
+		require.False(t, src.subsonicEnabled)
+		require.Nil(t, src.subsonicC)
+		require.False(t, src.lastfmEnabled)
+		require.Nil(t, src.lastfmC)
+	})
+
+	t.Run("valid subsonic url and lastfm key are enabled", func(t *testing.T) {
+		src := New(ImageSourceOpts{
+			EnableSubsonic: true,
+			SubsonicURL:    "http://subsonic.invalid",
+			EnableLastFM:   true,
+			LastFMApiKey:   " key ",
+		})
+		t.Cleanup(src.Shutdown)
+		require.True(t, src.subsonicEnabled)
+		require.NotNil(t, src.subsonicC)
+		require.True(t, src.lastfmEnabled)
+		require.NotNil(t, src.lastfmC)
+		require.Equal(t, "key", src.lastfmC.apiKey)
+	})
+
+	t.Run("whitespace aliases are ignored and names are trimmed", func(t *testing.T) {
+		var queries []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			queries = append(queries, r.URL.Query().Get("q"))
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"name":"Artist","picture_xl":"https://cdn.example/artist.jpg"}]}`))
+		}))
+		defer server.Close()
+		src := &ImageSource{
+			deezerEnabled: true,
+			deezerC:       &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+
+		img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"  ", ""}})
+		require.NoError(t, err)
+		require.Empty(t, img)
+		require.Empty(t, queries)
+
+		img, err = src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"  Artist  "}})
+		require.NoError(t, err)
+		require.Equal(t, "https://cdn.example/artist.jpg", img)
+		require.Equal(t, []string{"Artist"}, queries)
+	})
+
+	t.Run("whitespace album is skipped by providers requiring a title", func(t *testing.T) {
+		var requests atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		}))
+		defer server.Close()
+		src := &ImageSource{
+			deezerEnabled: true,
+			deezerC:       &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "   "})
+		require.NoError(t, err)
+		require.Empty(t, img)
+		require.Zero(t, requests.Load())
+	})
+}
+
+func TestDeezerContinuesToNextAlias(t *testing.T) {
+	var queries []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		queries = append(queries, q)
+		w.Header().Set("Content-Type", "application/json")
+		if q == "Beta" {
+			_, _ = w.Write([]byte(`{"data":[{"name":"Beta","picture_xl":"https://cdn.example/beta.jpg"}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[]}`))
+	}))
+	defer server.Close()
+	client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+
+	img, err := client.GetArtistImages(context.Background(), []string{"Alpha", "Beta"})
+	require.NoError(t, err)
+	require.Equal(t, "https://cdn.example/beta.jpg", img)
+	require.Equal(t, []string{"Alpha", "Beta"}, queries)
+}
+
+func TestLastFMNon2xxStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
+	client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+
+	err := runWithTimeout(t, func() error {
+		_, err := client.GetAlbumImage(context.Background(), nil, "Artist", "Album")
+		return err
+	})
+	require.ErrorContains(t, err, "non-ok status")
+}
+
+func TestSubsonicNameValidationUsesContext(t *testing.T) {
+	type ctxKey struct{}
+	orig := httpClient
+	t.Cleanup(func() { httpClient = orig })
+
+	var gotMarker any
+	body := &closeTracker{Reader: strings.NewReader("")}
+	httpClient = httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			gotMarker = r.Context().Value(ctxKey{})
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"image/png"}},
+				Body:       body,
+				Request:    r,
+			}, nil
+		}),
+	})
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"artistImageUrl":"http://example.invalid/img.png"}]}}}`))
+	}))
+	defer server.Close()
+	client := &SubsonicClient{url: server.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)}
+
+	ctx := context.WithValue(context.Background(), ctxKey{}, "marker")
+	img, err := client.GetArtistImage(ctx, nil, "Artist")
+	require.NoError(t, err)
+	require.Equal(t, "http://example.invalid/img.png", img)
+	require.Equal(t, "marker", gotMarker)
+	require.True(t, body.isClosed())
+}
+
+func TestProviderQueueClosesBodiesAndEnforcesLimit(t *testing.T) {
+	newQueueWithTransport := func(t *testing.T, rt http.RoundTripper) *queue.RequestQueue {
+		t.Helper()
+		client := httpclient.New(httpclient.Options{
+			Timeout:      time.Second,
+			MaxBodyBytes: maxProviderResponseBytes,
+			Transport:    rt,
+		})
+		q := queue.NewRequestQueueWithClient(10, 10, client.HTTPClient())
+		t.Cleanup(q.Shutdown)
+		return q
+	}
+
+	t.Run("deezer", func(t *testing.T) {
+		okBody := `{"data":[{"name":"Artist","picture_xl":"https://cdn.example/a.jpg"}]}`
+		for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+			body := &closeTracker{Reader: strings.NewReader(okBody)}
+			q := newQueueWithTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: status,
+					Status:     http.StatusText(status),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       body,
+					Request:    r,
+				}, nil
+			}))
+			c := &DeezerClient{url: "http://example.invalid", userAgent: "test", requestQueue: q}
+			img, err := c.GetArtistImages(context.Background(), []string{"Artist"})
+			if status == http.StatusOK {
+				require.NoError(t, err)
+				require.Equal(t, "https://cdn.example/a.jpg", img)
+			} else {
+				require.ErrorContains(t, err, "non-ok status")
+			}
+			require.True(t, body.isClosed(), "body must be closed for status %d", status)
+		}
+	})
+
+	t.Run("subsonic", func(t *testing.T) {
+		okBody := `{"subsonic-response":{"status":"ok","searchResult3":{"album":[{"artist":"Artist","coverArt":"cover"}]}}}`
+		for _, status := range []int{http.StatusOK, http.StatusBadGateway} {
+			body := &closeTracker{Reader: strings.NewReader(okBody)}
+			q := newQueueWithTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: status,
+					Status:     http.StatusText(status),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       body,
+					Request:    r,
+				}, nil
+			}))
+			c := &SubsonicClient{url: "http://example.invalid", userAgent: "test", authParams: "u=x", requestQueue: q}
+			img, err := c.GetAlbumImage(context.Background(), nil, "Artist", "Album")
+			if status == http.StatusOK {
+				require.NoError(t, err)
+				require.Contains(t, img, "id=cover")
+			} else {
+				require.ErrorContains(t, err, "non-ok status")
+			}
+			require.True(t, body.isClosed(), "body must be closed for status %d", status)
+		}
+	})
+
+	t.Run("lastfm", func(t *testing.T) {
+		okBody := `{"album":{"name":"Album","image":[{"#text":"https://cdn.example/a.jpg","size":"small"}]},"error":0}`
+		for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+			body := &closeTracker{Reader: strings.NewReader(okBody)}
+			q := newQueueWithTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: status,
+					Status:     http.StatusText(status),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       body,
+					Request:    r,
+				}, nil
+			}))
+			c := &LastFMClient{apiKey: "key", baseUrl: "http://example.invalid/", userAgent: "test", requestQueue: q}
+			img, err := c.GetAlbumImage(context.Background(), nil, "Artist", "Album")
+			if status == http.StatusOK {
+				require.NoError(t, err)
+				require.Equal(t, "https://cdn.example/a.jpg", img)
+			} else {
+				require.ErrorContains(t, err, "server error")
+			}
+			require.True(t, body.isClosed(), "body must be closed for status %d", status)
+		}
+	})
+
+	t.Run("provider response over limit returns error", func(t *testing.T) {
+		body := &closeTracker{Reader: strings.NewReader(strings.Repeat("a", int(maxProviderResponseBytes)+1))}
+		q := newQueueWithTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       body,
+				Request:    r,
+			}, nil
+		}))
+		c := &DeezerClient{url: "http://example.invalid", userAgent: "test", requestQueue: q}
+		_, err := c.GetArtistImages(context.Background(), []string{"Artist"})
+		require.ErrorContains(t, err, "exceeds")
+		require.True(t, body.isClosed())
+	})
+
+	t.Run("provider request propagates context and cancellation", func(t *testing.T) {
+		type ctxKey struct{}
+		var gotMarker any
+		q := newQueueWithTransport(t, roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			gotMarker = r.Context().Value(ctxKey{})
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       &closeTracker{Reader: strings.NewReader(`{"data":[{"name":"Artist","picture_xl":"https://cdn.example/a.jpg"}]}`)},
+				Request:    r,
+			}, nil
+		}))
+		c := &DeezerClient{url: "http://example.invalid", userAgent: "test", requestQueue: q}
+		ctx := context.WithValue(context.Background(), ctxKey{}, "marker")
+		img, err := c.GetArtistImages(ctx, []string{"Artist"})
+		require.NoError(t, err)
+		require.Equal(t, "https://cdn.example/a.jpg", img)
+		require.Equal(t, "marker", gotMarker)
+
+		canceled, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, err = c.GetArtistImages(canceled, []string{"Artist"})
+		require.ErrorIs(t, err, context.Canceled)
+	})
+}
+
 func FuzzValidateImageURL(f *testing.F) {
 	for _, seed := range []string{
 		"",
@@ -1094,14 +1598,14 @@ func FuzzValidateImageURL(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, rawURL string) {
 		lastBody = nil
-		err := ValidateImageURL(rawURL)
+		err := ValidateImageURL(context.Background(), rawURL)
 		if err != nil {
 			require.Nil(t, lastBody, "response body must not exist when validation fails before the request")
-			require.Error(t, ValidateImageURL(rawURL))
+			require.Error(t, ValidateImageURL(context.Background(), rawURL))
 			return
 		}
 		require.NotNil(t, lastBody)
-		require.True(t, lastBody.closed, "response body must be closed on success")
-		require.NoError(t, ValidateImageURL(rawURL))
+		require.True(t, lastBody.isClosed(), "response body must be closed on success")
+		require.NoError(t, ValidateImageURL(context.Background(), rawURL))
 	})
 }

@@ -113,7 +113,7 @@ func (s *CatalogService) matchArtistsByMBIDMappings(ctx context.Context, opts As
 			if imgErr == nil && imgUrl != "" {
 				imgid = uuid.New()
 				if !opts.SkipCacheImage && s.ImageCache != nil {
-					_ = s.ImageCache.DownloadImage(imgid, imgUrl)
+					_ = s.ImageCache.DownloadImage(ctx, imgid, imgUrl)
 				}
 			}
 
@@ -219,7 +219,7 @@ func (s *CatalogService) resolveAliasOrCreateArtist(ctx context.Context, mbzID u
 	if err == nil && imgUrl != "" {
 		imgid = uuid.New()
 		if !opts.SkipCacheImage && s.ImageCache != nil {
-			_ = s.ImageCache.DownloadImage(imgid, imgUrl)
+			_ = s.ImageCache.DownloadImage(ctx, imgid, imgUrl)
 		}
 	}
 
@@ -260,7 +260,7 @@ func (s *CatalogService) matchArtistsByNames(ctx context.Context, names []string
 			if err == nil && imgUrl != "" {
 				imgid = uuid.New()
 				if !opts.SkipCacheImage && s.ImageCache != nil {
-					_ = s.ImageCache.DownloadImage(imgid, imgUrl)
+					_ = s.ImageCache.DownloadImage(ctx, imgid, imgUrl)
 				}
 			}
 			a, err = s.Repository.SaveArtist(ctx, db.SaveArtistOpts{Name: name, Image: imgid, ImageSrc: imgUrl})

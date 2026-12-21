@@ -134,8 +134,11 @@ func (a imageProviderAdapter) GetAlbumImage(ctx context.Context, opts ports.Albu
 	})
 }
 
-func (a imageProviderAdapter) ValidateImageURL(url string) error {
-	return images.ValidateImageURL(url)
+func (a imageProviderAdapter) ValidateImageURL(ctx context.Context, url string) error {
+	if a.provider == nil {
+		return nil
+	}
+	return a.provider.ValidateImageURL(ctx, url)
 }
 
 func (a imageProviderAdapter) Shutdown() {
@@ -148,8 +151,8 @@ type imageCacheAdapter struct {
 	cache *imagecache.Cache
 }
 
-func (a imageCacheAdapter) DownloadImage(imgid uuid.UUID, url string) error {
-	return a.cache.DownloadImage(imgid, url)
+func (a imageCacheAdapter) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error {
+	return a.cache.DownloadImage(ctx, imgid, url)
 }
 
 func (a imageCacheAdapter) SaveImage(imgid uuid.UUID, image io.Reader) error {

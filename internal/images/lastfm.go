@@ -87,17 +87,27 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 			done <- queue.RequestResult{Err: fmt.Errorf("lastfm: nil response")}
 			return
 		}
-		defer func() { _ = resp.Body.Close() }()
+		if resp.Body == nil {
+			done <- queue.RequestResult{Err: fmt.Errorf("lastfm: nil response body")}
+			return
+		}
 
 		// LastFM might return 200 OK even for API errors (like "Artist not found"),
 		// so we rely on parsing the JSON body for logic errors later,
 		// but we still check for HTTP protocol failures here.
 		if resp.StatusCode >= 500 {
+			_ = resp.Body.Close()
 			done <- queue.RequestResult{Err: fmt.Errorf("received server error from LastFM: %s", resp.Status)}
+			return
+		}
+		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			_ = resp.Body.Close()
+			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from LastFM: %s", resp.Status)}
 			return
 		}
 
 		body, err := readLimited(resp.Body, maxProviderResponseBytes)
+		_ = resp.Body.Close()
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 

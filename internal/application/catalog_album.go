@@ -102,7 +102,7 @@ func (s *CatalogService) createOrUpdateAlbumWithMbzReleaseID(ctx context.Context
 		if err == nil && imgUrl != "" {
 			imgid = uuid.New()
 			if !opts.SkipCacheImage && s.ImageCache != nil {
-				_ = s.ImageCache.DownloadImage(imgid, imgUrl)
+				_ = s.ImageCache.DownloadImage(ctx, imgid, imgUrl)
 			}
 		}
 
@@ -165,7 +165,7 @@ func (s *CatalogService) matchAlbumByTitle(ctx context.Context, opts AssociateAl
 		if err == nil && imgUrl != "" {
 			imgid = uuid.New()
 			if !opts.SkipCacheImage && s.ImageCache != nil {
-				_ = s.ImageCache.DownloadImage(imgid, imgUrl)
+				_ = s.ImageCache.DownloadImage(ctx, imgid, imgUrl)
 			}
 		}
 

@@ -354,7 +354,7 @@ func (p *emptyImageProvider) GetAlbumImage(context.Context, ports.AlbumImageOpts
 	return "", nil
 }
 
-func (p *emptyImageProvider) ValidateImageURL(string) error { return nil }
+func (p *emptyImageProvider) ValidateImageURL(context.Context, string) error { return nil }
 
 func (p *emptyImageProvider) Shutdown() {}
 

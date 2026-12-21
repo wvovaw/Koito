@@ -85,13 +85,18 @@ func (c *SubsonicClient) queue(ctx context.Context, req *http.Request) ([]byte, 
 			done <- queue.RequestResult{Err: fmt.Errorf("subsonic: nil response")}
 			return
 		}
-		defer func() { _ = resp.Body.Close() }()
+		if resp.Body == nil {
+			done <- queue.RequestResult{Err: fmt.Errorf("subsonic: nil response body")}
+			return
+		}
 		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
+			_ = resp.Body.Close()
 			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from Subsonic: %s", resp.Status)}
 			return
 		}
 
 		body, err := readLimited(resp.Body, maxProviderResponseBytes)
+		_ = resp.Body.Close()
 		done <- queue.RequestResult{Body: body, Err: err}
 	})
 
@@ -194,7 +199,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 		return "", fmt.Errorf("GetArtistImage: failed to get artist art")
 	}
 	// Subsonic seems to have a tendency to return an artist image even though the url is a 404
-	if err = ValidateImageURL(resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
+	if err = validateImageURL(ctx, resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
 		return "", fmt.Errorf("GetArtistImage: failed to get validate image url")
 	}
 	return resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl, nil

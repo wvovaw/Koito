@@ -89,6 +89,7 @@ func (s *ImageService) ReplaceArtistImage(ctx context.Context, artistID int32, i
 		return nil, imageInputError("artist with specified id could not be found")
 	}
 	return s.replaceImage(
+		ctx,
 		input,
 		func(id uuid.UUID, src string) error {
 			return s.Repository.UpdateArtist(ctx, db.UpdateArtistOpts{
@@ -109,6 +110,7 @@ func (s *ImageService) ReplaceAlbumImage(ctx context.Context, albumID int32, inp
 		return nil, imageInputError("album with specified id could not be found")
 	}
 	return s.replaceImage(
+		ctx,
 		input,
 		func(id uuid.UUID, src string) error {
 			return s.Repository.UpdateAlbum(ctx, db.UpdateAlbumOpts{
@@ -123,12 +125,13 @@ func (s *ImageService) ReplaceAlbumImage(ctx context.Context, albumID int32, inp
 }
 
 func (s *ImageService) replaceImage(
+	ctx context.Context,
 	input ImageInput,
 	update func(id uuid.UUID, src string) error,
 	oldImageLink string,
 	updateErrorMessage string,
 ) (*ImageReplaceResult, error) {
-	id, src, err := s.resolveImage(input)
+	id, src, err := s.resolveImage(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -145,13 +148,13 @@ func (s *ImageService) replaceImage(
 	return &ImageReplaceResult{ID: id, Source: src}, nil
 }
 
-func (s *ImageService) resolveImage(input ImageInput) (uuid.UUID, string, error) {
+func (s *ImageService) resolveImage(ctx context.Context, input ImageInput) (uuid.UUID, string, error) {
 	id := uuid.New()
 	if input.URL != "" {
-		if s.ImageProvider == nil || s.ImageProvider.ValidateImageURL(input.URL) != nil {
+		if s.ImageProvider == nil || s.ImageProvider.ValidateImageURL(ctx, input.URL) != nil {
 			return uuid.UUID{}, "", imageInputError("url is invalid or not an image file")
 		}
-		if err := s.ImageCache.DownloadImage(id, input.URL); err != nil {
+		if err := s.ImageCache.DownloadImage(ctx, id, input.URL); err != nil {
 			return uuid.UUID{}, "", imageInputError("failed to cache image")
 		}
 		return id, input.URL, nil
@@ -210,7 +213,7 @@ func (s *ImageService) redownloadImage(ctx context.Context, imgid uuid.UUID, fil
 		return nil, err
 	}
 	_, err, _ = s.downloadGroup.Do(imgid.String(), func() (any, error) {
-		if err := s.ImageCache.DownloadImage(imgid, src); err != nil {
+		if err := s.ImageCache.DownloadImage(ctx, imgid, src); err != nil {
 			return nil, err
 		}
 		return nil, nil

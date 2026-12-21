@@ -25,7 +25,7 @@ type AlbumImageOpts struct {
 type ImageProvider interface {
 	GetArtistImage(ctx context.Context, opts ArtistImageOpts) (string, error)
 	GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (string, error)
-	ValidateImageURL(url string) error
+	ValidateImageURL(ctx context.Context, url string) error
 	Shutdown()
 }
 
@@ -66,7 +66,7 @@ type ImageInfo struct {
 
 // ImageCache stores and serves resized cover images.
 type ImageCache interface {
-	DownloadImage(imgid uuid.UUID, url string) error
+	DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error
 	SaveImage(imgid uuid.UUID, image io.Reader) error
 	GetImage(imgid uuid.UUID, image string) (*ImageInfo, error)
 	DeleteImage(imgid uuid.UUID) error

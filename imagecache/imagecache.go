@@ -6,6 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"io/fs"
 	"net/http"
@@ -36,7 +40,9 @@ const (
 
 	ImageCacheDir = "image_cache"
 
-	maxImageBytes       int64 = 20 << 20
+	maxImageBytes       int64 = images.MaxImageBytes
+	maxImageDimension         = 8192
+	maxImagePixels      int64 = 25_000_000
 	downloadHTTPTimeout       = 30 * time.Second
 )
 
@@ -53,9 +59,10 @@ func NewWithUserAgent(configDir, userAgent string) *Cache {
 	return &Cache{
 		configDir: configDir,
 		client: httpclient.New(httpclient.Options{
-			Timeout:      downloadHTTPTimeout,
-			UserAgent:    userAgent,
-			MaxBodyBytes: maxImageBytes,
+			Timeout:       downloadHTTPTimeout,
+			UserAgent:     userAgent,
+			MaxBodyBytes:  maxImageBytes,
+			CheckRedirect: images.SafeRedirect,
 		}),
 	}
 }
@@ -88,12 +95,12 @@ func (s ImageSize) String() string {
 }
 
 // DownloadImage downloads an image from the given URL, then saves it to the cache at source quality.
-func (c *Cache) DownloadImage(imgid uuid.UUID, url string) error {
-	err := images.ValidateImageURL(url)
+func (c *Cache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error {
+	err := images.ValidateImageURL(ctx, url)
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
-	resp, err := c.client.Get(context.Background(), url)
+	resp, err := c.client.Get(ctx, url)
 	if err != nil {
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
@@ -107,6 +114,12 @@ func (c *Cache) DownloadImage(imgid uuid.UUID, url string) error {
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("DownloadImage: failed to download image, status: %s", resp.Status)
+	}
+	if resp.ContentLength > maxImageBytes {
+		return fmt.Errorf("DownloadImage: image exceeds %d bytes", maxImageBytes)
+	}
+	if contentType := resp.Header.Get("Content-Type"); !images.IsImageContentType(contentType) {
+		return fmt.Errorf("DownloadImage: URL does not point to an image, content type: %s", contentType)
 	}
 
 	err = c.compressAndSaveImage(imgid, ImageSizeSource, resp.Body)
@@ -219,14 +232,32 @@ func (c *Cache) saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error
 
 // readAllLimited reads at most limit bytes and reports an error if the stream is larger.
 func readAllLimited(r io.Reader, limit int64) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return nil, err
+	return httpclient.ReadLimited(r, limit)
+}
+
+func imageDimensions(data []byte) (int, int, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err == nil {
+		return cfg.Width, cfg.Height, nil
 	}
-	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("image exceeds %d bytes", limit)
+	size, bimgErr := bimg.Size(data)
+	if bimgErr != nil {
+		return 0, 0, fmt.Errorf("decode config: %w", err)
 	}
-	return data, nil
+	return size.Width, size.Height, nil
+}
+
+func checkImageDimensions(width, height int) error {
+	if width <= 0 || height <= 0 {
+		return fmt.Errorf("invalid image dimensions %dx%d", width, height)
+	}
+	if width > maxImageDimension || height > maxImageDimension {
+		return fmt.Errorf("image dimensions %dx%d exceed limit %d", width, height, maxImageDimension)
+	}
+	if pixels := int64(width) * int64(height); pixels > maxImagePixels {
+		return fmt.Errorf("image pixels %d exceed limit %d", pixels, maxImagePixels)
+	}
+	return nil
 }
 
 func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
@@ -235,13 +266,18 @@ func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
 		return nil, fmt.Errorf("compressImage: %w", err)
 	}
 	px := size.Width()
-
+	if px == 0 {
+		return nil, fmt.Errorf("compressImage: invalid image size %q", size)
+	}
+	width, height, err := imageDimensions(imgBytes)
+	if err != nil {
+		return nil, fmt.Errorf("compressImage: %w", err)
+	}
+	if err := checkImageDimensions(width, height); err != nil {
+		return nil, fmt.Errorf("compressImage: %w", err)
+	}
 	if size == ImageSizeSource {
-		ogsize, err := bimg.Size(imgBytes)
-		if err != nil {
-			return nil, fmt.Errorf("compressImage: bimg.Size: %w", err)
-		}
-		tmpx := min(ogsize.Width, ogsize.Height)
+		tmpx := min(width, height)
 		px = min(tmpx, ImageSizeSource.Width())
 	}
 
@@ -263,7 +299,7 @@ func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
 		return nil, fmt.Errorf("compressImage: bimg.NewImage: %w", err)
 	}
 	if len(imgBytes) == 0 {
-		return nil, fmt.Errorf("compressImage: failed to compress image: %w", err)
+		return nil, errors.New("compressImage: failed to compress image")
 	}
 	return bytes.NewReader(imgBytes), nil
 }

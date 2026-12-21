@@ -2,7 +2,10 @@ package imagecache
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -11,8 +14,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -125,7 +130,7 @@ func TestDownloadImageSuccess(t *testing.T) {
 
 	cache := New(t.TempDir())
 	id := uuid.New()
-	require.NoError(t, cache.DownloadImage(id, server.URL+"/img"))
+	require.NoError(t, cache.DownloadImage(context.Background(), id, server.URL+"/img"))
 	t.Cleanup(func() { _ = cache.DeleteImage(id) })
 
 	_, err := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
@@ -139,7 +144,7 @@ func TestDownloadImageErrors(t *testing.T) {
 	t.Cleanup(func() { _ = cache.DeleteImage(id) })
 
 	t.Run("invalid url", func(t *testing.T) {
-		err := cache.DownloadImage(id, "://bad-url")
+		err := cache.DownloadImage(context.Background(), id, "://bad-url")
 		require.ErrorContains(t, err, "DownloadImage:")
 		_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
 		require.ErrorIs(t, statErr, fs.ErrNotExist)
@@ -150,7 +155,7 @@ func TestDownloadImageErrors(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}))
 		defer server.Close()
-		require.Error(t, cache.DownloadImage(id, server.URL+"/img"))
+		require.Error(t, cache.DownloadImage(context.Background(), id, server.URL+"/img"))
 	})
 
 	t.Run("get non-ok", func(t *testing.T) {
@@ -163,7 +168,7 @@ func TestDownloadImageErrors(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer server.Close()
-		err := cache.DownloadImage(id, server.URL+"/img")
+		err := cache.DownloadImage(context.Background(), id, server.URL+"/img")
 		require.ErrorContains(t, err, "failed to download image")
 	})
 
@@ -184,7 +189,7 @@ func TestDownloadImageErrors(t *testing.T) {
 			}
 		}))
 		defer server.Close()
-		require.Error(t, cache.DownloadImage(id, server.URL+"/img"))
+		require.Error(t, cache.DownloadImage(context.Background(), id, server.URL+"/img"))
 	})
 
 	t.Run("response exceeds limit", func(t *testing.T) {
@@ -210,8 +215,148 @@ func TestDownloadImageErrors(t *testing.T) {
 			}
 		}))
 		defer server.Close()
-		err := cache.DownloadImage(id, server.URL+"/img")
+		err := cache.DownloadImage(context.Background(), id, server.URL+"/img")
 		require.ErrorContains(t, err, "exceeds")
+	})
+}
+
+func TestDownloadImagePropagatesContext(t *testing.T) {
+	cache := New(t.TempDir())
+	id := uuid.New()
+	t.Cleanup(func() { _ = cache.DeleteImage(id) })
+
+	started := make(chan struct{})
+	handlerDone := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(handlerDone)
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-started
+		cancel()
+	}()
+
+	err := cache.DownloadImage(ctx, id, server.URL+"/img")
+	require.ErrorIs(t, err, context.Canceled)
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server handler did not observe cancellation")
+	}
+	_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
+	require.ErrorIs(t, statErr, fs.ErrNotExist)
+}
+
+func TestDownloadImageValidatesGetResponse(t *testing.T) {
+	id := uuid.New()
+
+	t.Run("non image content type", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/jpeg")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("<html></html>"))
+		}))
+		defer server.Close()
+		cache := New(t.TempDir())
+		err := cache.DownloadImage(context.Background(), id, server.URL+"/img")
+		require.ErrorContains(t, err, "does not point to an image")
+		_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
+		require.ErrorIs(t, statErr, fs.ErrNotExist)
+	})
+
+	t.Run("oversized content length", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "image/jpeg")
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Length", strconv.FormatInt(maxImageBytes+1, 10))
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+		cache := New(t.TempDir())
+		err := cache.DownloadImage(context.Background(), id, server.URL+"/img")
+		require.ErrorContains(t, err, "exceeds")
+	})
+}
+
+func pngHeaderWithDimensions(width, height uint32) []byte {
+	var buf bytes.Buffer
+	buf.WriteString("\x89PNG\r\n\x1a\n")
+	var b [4]byte
+	binary.BigEndian.PutUint32(b[:], 13)
+	buf.Write(b[:])
+	buf.WriteString("IHDR")
+	binary.BigEndian.PutUint32(b[:], width)
+	buf.Write(b[:])
+	binary.BigEndian.PutUint32(b[:], height)
+	buf.Write(b[:])
+	buf.Write([]byte{8, 2, 0, 0, 0})
+	crc := crc32.ChecksumIEEE(buf.Bytes()[8+4:])
+	binary.BigEndian.PutUint32(b[:], crc)
+	buf.Write(b[:])
+	return buf.Bytes()
+}
+
+func TestCheckImageDimensions(t *testing.T) {
+	tests := []struct {
+		name    string
+		width   int
+		height  int
+		wantErr string
+	}{
+		{name: "small", width: 1, height: 1},
+		{name: "max dimension", width: maxImageDimension, height: 1},
+		{name: "square at pixel limit", width: 5000, height: 5000},
+		{name: "width over dimension", width: maxImageDimension + 1, height: 1, wantErr: "dimensions"},
+		{name: "height over dimension", width: 1, height: maxImageDimension + 1, wantErr: "dimensions"},
+		{name: "pixels over limit", width: 5001, height: 5001, wantErr: "pixels"},
+		{name: "zero width", width: 0, height: 10, wantErr: "invalid image dimensions"},
+		{name: "negative height", width: 10, height: -1, wantErr: "invalid image dimensions"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := checkImageDimensions(tt.width, tt.height)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestCompressImageRejectsOversizedDimensions(t *testing.T) {
+	tests := []struct {
+		name    string
+		width   uint32
+		height  uint32
+		wantErr string
+	}{
+		{name: "dimension", width: maxImageDimension + 1, height: 1, wantErr: "exceed limit"},
+		{name: "pixels", width: 5001, height: 5001, wantErr: "exceed limit"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := compressImage(ImageSizeSmall, bytes.NewReader(pngHeaderWithDimensions(tt.width, tt.height)))
+			require.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+
+	t.Run("invalid size", func(t *testing.T) {
+		_, err := compressImage(ImageSize("bogus"), bytes.NewReader(testJPEG(t)))
+		require.ErrorContains(t, err, "invalid image size")
 	})
 }
 

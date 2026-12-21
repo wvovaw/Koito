@@ -126,6 +126,10 @@ func (p *recordingProvider) GetAlbumImage(ctx context.Context, opts images.Album
 	return p.albumURL, p.albumErr
 }
 
+func (p *recordingProvider) ValidateImageURL(ctx context.Context, url string) error {
+	return images.ValidateImageURL(ctx, url)
+}
+
 func (p *recordingProvider) Shutdown() {
 	p.shutdown = true
 }
@@ -140,7 +144,7 @@ func TestImageProviderAdapterForwardsOptions(t *testing.T) {
 	adapter := imageProviderAdapter{provider: fake}
 	ctx := context.Background()
 
-	require.Error(t, adapter.ValidateImageURL("://bad"))
+	require.Error(t, adapter.ValidateImageURL(ctx, "://bad"))
 
 	url, err := adapter.GetArtistImage(ctx, ports.ArtistImageOpts{
 		Aliases: []string{"Artist"},
@@ -205,7 +209,7 @@ func TestImageCacheAdapterForwardsToCache(t *testing.T) {
 	assert.Nil(t, info)
 
 	require.NoError(t, adapter.DeleteImage(id))
-	require.Error(t, adapter.DownloadImage(id, "://bad"))
+	require.Error(t, adapter.DownloadImage(context.Background(), id, "://bad"))
 	require.Error(t, adapter.SaveImage(id, strings.NewReader("")))
 
 	assert.Equal(t, cache.Dir(), adapter.Dir())
