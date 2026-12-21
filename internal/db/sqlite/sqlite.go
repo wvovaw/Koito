@@ -31,12 +31,42 @@ type Sqlite struct {
 	savepointSeq atomic.Uint64
 }
 
-func New(configDir string) (*Sqlite, error) {
+func sqliteFileDSN(dbPath string, foreignKeys bool) string {
+	fk := "OFF"
+	if foreignKeys {
+		fk = "ON"
+	}
 	// WAL allows concurrent readers with one writer. _txlock=immediate makes
 	// write transactions take the write lock at BEGIN so busy_timeout waits
 	// instead of failing a deferred read->write upgrade with SQLITE_BUSY_SNAPSHOT.
-	dsn := path.Join(configDir, "koito.db") + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	return dbPath + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(" + fk + ")&_pragma=busy_timeout(5000)&_txlock=immediate"
+}
+
+func sqliteMemoryDSN(name string, foreignKeys bool) string {
+	fk := "OFF"
+	if foreignKeys {
+		fk = "ON"
+	}
+	return fmt.Sprintf("file:%s?mode=memory&cache=shared&_pragma=foreign_keys(%s)", name, fk)
+}
+
+// migrateDBWithForeignKeysOff runs schema migrations on a connection with
+// foreign-key enforcement disabled. 002_unique_mbid.sql rebuilds parent tables
+// and relies on PRAGMA foreign_keys = OFF, which is a no-op inside goose's
+// transaction, so with foreign keys enabled DROP TABLE cascades deletes.
+func migrateDBWithForeignKeysOff(dsn string) error {
 	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return fmt.Errorf("open migration connection: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	defer func() { _ = db.Close() }()
+	return migrateDB(db)
+}
+
+func New(configDir string) (*Sqlite, error) {
+	dbPath := path.Join(configDir, "koito.db")
+	db, err := sql.Open("sqlite", sqliteFileDSN(dbPath, true))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite.New: open: %w", err)
 	}
@@ -48,7 +78,7 @@ func New(configDir string) (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.New: ping: %w", err)
 	}
 
-	if err := migrateDB(db); err != nil {
+	if err := migrateDBWithForeignKeysOff(sqliteFileDSN(dbPath, false)); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite.New: goose: %w", err)
 	}
@@ -65,8 +95,8 @@ func NewInMemory() (*Sqlite, error) {
 	// prevents parallel test instances from seeing each other's data.
 	// SetMaxOpenConns(1) ensures goose and all subsequent queries use the same
 	// underlying connection (required for in-memory databases to persist).
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared&_pragma=foreign_keys(ON)", uuid.New().String())
-	sqldb, err := sql.Open("sqlite", dsn)
+	name := uuid.New().String()
+	sqldb, err := sql.Open("sqlite", sqliteMemoryDSN(name, true))
 	if err != nil {
 		return nil, fmt.Errorf("sqlite.NewInMemory: open: %w", err)
 	}
@@ -77,7 +107,7 @@ func NewInMemory() (*Sqlite, error) {
 		return nil, fmt.Errorf("sqlite.NewInMemory: ping: %w", err)
 	}
 
-	if err := migrateDB(sqldb); err != nil {
+	if err := migrateDBWithForeignKeysOff(sqliteMemoryDSN(name, false)); err != nil {
 		_ = sqldb.Close()
 		return nil, fmt.Errorf("sqlite.NewInMemory: goose: %w", err)
 	}

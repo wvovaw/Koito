@@ -16,7 +16,7 @@ import (
 func openMigrationTestDB(t *testing.T) (*sql.DB, *goose.Provider) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "koito.db")
-	sqldb, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)")
+	sqldb, err := sql.Open("sqlite", sqliteFileDSN(path, false))
 	require.NoError(t, err)
 	sqldb.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = sqldb.Close() })
@@ -343,15 +343,14 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 	})
 }
 
-func openLegacyVersion1DB(t *testing.T) (*sql.DB, *goose.Provider) {
+func newLegacyVersion1Path(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "legacy.db")
-	sqldb, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(ON)&_pragma=busy_timeout(5000)")
+	path := filepath.Join(t.TempDir(), "koito.db")
+	db, err := sql.Open("sqlite", sqliteFileDSN(path, true))
 	require.NoError(t, err)
-	sqldb.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = sqldb.Close() })
+	db.SetMaxOpenConns(1)
 
-	_, err = sqldb.Exec(`
+	_, err = db.Exec(`
 		CREATE TABLE goose_db_version (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			version_id INTEGER NOT NULL,
@@ -362,7 +361,7 @@ func openLegacyVersion1DB(t *testing.T) (*sql.DB, *goose.Provider) {
 		CREATE TABLE users (
 			id INTEGER PRIMARY KEY,
 			username TEXT NOT NULL UNIQUE,
-			role TEXT NOT NULL DEFAULT 'user',
+			role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
 			password BLOB NOT NULL
 		);
 		CREATE TABLE artists (
@@ -371,6 +370,13 @@ func openLegacyVersion1DB(t *testing.T) (*sql.DB, *goose.Provider) {
 			image TEXT,
 			image_source TEXT
 		);
+		CREATE TABLE artist_aliases (
+			artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+			alias TEXT NOT NULL,
+			source TEXT NOT NULL,
+			is_primary INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (artist_id, alias)
+		);
 		CREATE TABLE releases (
 			id INTEGER PRIMARY KEY,
 			musicbrainz_id TEXT,
@@ -378,11 +384,51 @@ func openLegacyVersion1DB(t *testing.T) (*sql.DB, *goose.Provider) {
 			image_source TEXT,
 			various_artists INTEGER NOT NULL DEFAULT 0
 		);
+		CREATE TABLE artist_releases (
+			artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+			release_id INTEGER NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+			is_primary INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (artist_id, release_id)
+		);
+		CREATE TABLE release_aliases (
+			release_id INTEGER NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
+			alias TEXT NOT NULL,
+			source TEXT NOT NULL,
+			is_primary INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (release_id, alias)
+		);
 		CREATE TABLE tracks (
 			id INTEGER PRIMARY KEY,
 			musicbrainz_id TEXT,
 			release_id INTEGER NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
 			duration INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE artist_tracks (
+			artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			is_primary INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (artist_id, track_id)
+		);
+		CREATE TABLE track_aliases (
+			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			alias TEXT NOT NULL,
+			source TEXT NOT NULL,
+			is_primary INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (track_id, alias)
+		);
+		CREATE TABLE api_keys (
+			id INTEGER PRIMARY KEY,
+			key TEXT NOT NULL UNIQUE,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			created_at INTEGER NOT NULL,
+			label TEXT NOT NULL DEFAULT ''
+		);
+		CREATE TABLE sessions (
+			id TEXT PRIMARY KEY,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			created_at INTEGER NOT NULL,
+			expires_at INTEGER NOT NULL,
+			persistent INTEGER NOT NULL DEFAULT 0
 		);
 		CREATE TABLE listens (
 			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
@@ -393,70 +439,120 @@ func openLegacyVersion1DB(t *testing.T) (*sql.DB, *goose.Provider) {
 		);
 	`)
 	require.NoError(t, err)
-	provider, err := goose.NewProvider(
-		goose.DialectSQLite3,
-		sqldb,
-		migrations_sqlite.Files,
-		goose.WithDisableGlobalRegistry(true),
-	)
-	require.NoError(t, err)
-	return sqldb, provider
+	require.NoError(t, db.Close())
+	return path
 }
 
 func TestMigration002UpgradesLegacySchemaWithoutUnique(t *testing.T) {
-	ctx := context.Background()
-	db, provider := openLegacyVersion1DB(t)
-	_, err := db.Exec(`
+	path := newLegacyVersion1Path(t)
+	raw, err := sql.Open("sqlite", sqliteFileDSN(path, true))
+	require.NoError(t, err)
+	_, err = raw.Exec(`
 		INSERT INTO users(id, username, password) VALUES (1, 'alice', x'00');
 		INSERT INTO artists(id, musicbrainz_id) VALUES
 			(1, '11111111-1111-1111-1111-111111111111'),
 			(2, NULL),
 			(3, NULL);
+		INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES
+			(1, 'Artist One', 'Canonical', 1),
+			(2, 'Artist Two', 'Canonical', 1);
 		INSERT INTO releases(id, musicbrainz_id) VALUES (1, '22222222-2222-2222-2222-222222222222');
+		INSERT INTO release_aliases(release_id, alias, source, is_primary)
+			VALUES (1, 'Release One', 'Canonical', 1);
 		INSERT INTO tracks(id, musicbrainz_id, release_id, duration) VALUES
 			(1, '33333333-3333-3333-3333-333333333333', 1, 120),
 			(2, NULL, 1, 60);
+		INSERT INTO track_aliases(track_id, alias, source, is_primary) VALUES
+			(1, 'Track One', 'Canonical', 1),
+			(2, 'Track Two', 'Canonical', 1);
+		INSERT INTO artist_tracks(artist_id, track_id, is_primary) VALUES (1, 1, 1), (1, 2, 1);
+		INSERT INTO artist_releases(artist_id, release_id, is_primary) VALUES (1, 1, 1);
 		INSERT INTO listens(track_id, listened_at, user_id, client) VALUES
 			(1, 100, 1, 'a'),
 			(2, 200, 1, 'b');
 	`)
 	require.NoError(t, err)
+	require.NoError(t, raw.Close())
 
-	_, err = provider.Up(ctx)
+	store, err := New(filepath.Dir(path))
 	require.NoError(t, err)
-	require.Equal(t, int64(5), migrationVersion(t, provider))
+	t.Cleanup(func() { store.Close(context.Background()) })
 
-	for _, table := range []string{"artists", "releases", "tracks"} {
-		requireObjectExists(t, db, "index", "idx_"+table+"_musicbrainz_id", true)
+	var version int64
+	require.NoError(t, store.QueryRow(`SELECT MAX(version_id) FROM goose_db_version`).Scan(&version))
+	assert.Equal(t, int64(5), version)
+
+	for table, want := range map[string]int{
+		"users":           1,
+		"artists":         3,
+		"artist_aliases":  2,
+		"releases":        1,
+		"release_aliases": 1,
+		"tracks":          2,
+		"track_aliases":   2,
+		"artist_tracks":   2,
+		"artist_releases": 1,
+		"listens":         2,
+	} {
+		var count int
+		require.NoError(t, store.QueryRow(`SELECT COUNT(*) FROM `+table).Scan(&count))
+		assert.Equal(t, want, count, table)
 	}
-	var artists, listens int
-	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM artists`).Scan(&artists))
-	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM listens`).Scan(&listens))
-	assert.Equal(t, 3, artists)
-	assert.Equal(t, 2, listens)
+	for _, view := range []string{"artists_with_name", "releases_with_title", "tracks_with_title"} {
+		var exists bool
+		require.NoError(t, store.QueryRow(
+			`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?)`, view,
+		).Scan(&exists))
+		assert.True(t, exists, "view %s", view)
+	}
+	var trigger bool
+	require.NoError(t, store.QueryRow(
+		`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_delete_orphan_releases')`,
+	).Scan(&trigger))
+	assert.True(t, trigger)
 
-	_, err = db.Exec(`INSERT INTO artists(musicbrainz_id) VALUES ('11111111-1111-1111-1111-111111111111')`)
+	var foreignKeys int
+	require.NoError(t, store.QueryRow(`PRAGMA foreign_keys`).Scan(&foreignKeys))
+	assert.Equal(t, 1, foreignKeys)
+	err = store.Exec(`INSERT INTO listens(track_id, listened_at, user_id) VALUES (999, 300, 1)`)
+	require.ErrorContains(t, err, "FOREIGN KEY constraint failed")
+
+	err = store.Exec(`INSERT INTO artists(musicbrainz_id) VALUES ('11111111-1111-1111-1111-111111111111')`)
 	require.ErrorContains(t, err, "UNIQUE constraint failed")
-	_, err = db.Exec(`INSERT INTO releases(musicbrainz_id) VALUES ('22222222-2222-2222-2222-222222222222')`)
+	err = store.Exec(`INSERT INTO releases(musicbrainz_id) VALUES ('22222222-2222-2222-2222-222222222222')`)
 	require.ErrorContains(t, err, "UNIQUE constraint failed")
-	_, err = db.Exec(`INSERT INTO tracks(musicbrainz_id, release_id) VALUES ('33333333-3333-3333-3333-333333333333', 1)`)
+	err = store.Exec(`INSERT INTO tracks(musicbrainz_id, release_id) VALUES ('33333333-3333-3333-3333-333333333333', 1)`)
 	require.ErrorContains(t, err, "UNIQUE constraint failed")
 
 	t.Run("duplicate legacy mbids fail and roll back", func(t *testing.T) {
-		badDB, badProvider := openLegacyVersion1DB(t)
-		_, err := badDB.Exec(`
+		path := newLegacyVersion1Path(t)
+		raw, err := sql.Open("sqlite", sqliteFileDSN(path, true))
+		require.NoError(t, err)
+		_, err = raw.Exec(`
 			INSERT INTO artists(id, musicbrainz_id) VALUES
 				(1, '11111111-1111-1111-1111-111111111111'),
 				(2, '11111111-1111-1111-1111-111111111111');
 		`)
 		require.NoError(t, err)
-		_, err = badProvider.UpTo(ctx, 2)
+		require.NoError(t, raw.Close())
+
+		store, err := New(filepath.Dir(path))
 		require.Error(t, err)
-		require.Equal(t, int64(1), migrationVersion(t, badProvider))
+		require.Nil(t, store)
+		require.ErrorContains(t, err, "UNIQUE constraint failed")
+
+		raw, err = sql.Open("sqlite", sqliteFileDSN(path, true))
+		require.NoError(t, err)
+		var version int64
+		require.NoError(t, raw.QueryRow(`SELECT MAX(version_id) FROM goose_db_version`).Scan(&version))
+		assert.Equal(t, int64(1), version)
 		var count int
-		require.NoError(t, badDB.QueryRow(`SELECT COUNT(*) FROM artists`).Scan(&count))
+		require.NoError(t, raw.QueryRow(`SELECT COUNT(*) FROM artists`).Scan(&count))
 		assert.Equal(t, 2, count)
-		requireObjectExists(t, badDB, "index", "idx_artists_musicbrainz_id", false)
+		_, err = raw.Exec(`INSERT INTO artists(id, musicbrainz_id) VALUES
+			(3, '11111111-1111-1111-1111-111111111111')`)
+		require.NoError(t, err)
+		require.NoError(t, raw.Close())
 	})
 }
 
