@@ -131,7 +131,11 @@
   (go vet, golangci-lint 0 issues, Go-тесты, typecheck, oxlint, Vitest 102 файла / 506 тестов,
   coverage 95.84/88.91/94.25/96.85, fmt-check, api.check), `make comments.check`,
   `pnpm --filter @koito/web lint/typecheck/test`, `.github/workflows/ci.yml` — валидный YAML.
-- [ ] **R10** — финальная проверка review-доработок, обновить `docs/decisions.md` и
+- [ ] **R10** — баг `ACTIVITY` → `Error: invalid month parameter`: `ActivityGrid`
+  отправляет `month=0/year=0/artist_id=0/album_id=0/track_id=0` на Home/Media без
+  фильтров, а backend с T69 отклоняет нулевые значения; не отправлять незаданные
+  фильтры и покрыть тестом.
+- [ ] **R11** — финальная проверка review-доработок, обновить `docs/decisions.md` и
   `docs/review-fixes.md`, проверить CI/PR.
 
 ## Ответы на вопросы ревью (будут заполнены в R03/R07)
