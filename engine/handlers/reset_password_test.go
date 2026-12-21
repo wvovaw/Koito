@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -17,50 +15,14 @@ import (
 
 	"github.com/gabehf/koito/engine"
 	"github.com/gabehf/koito/engine/handlers"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
 )
 
-func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "koito-handlers-test-*")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "create temp config dir: %v\n", err)
-		os.Exit(1)
-	}
-	getenv := func(key string) string {
-		if key == cfg.CONFIG_DIR_ENV {
-			return dir
-		}
-		return ""
-	}
-	if err := cfg.Load(getenv, "test"); err != nil {
-		fmt.Fprintf(os.Stderr, "cfg.Load: %v\n", err)
-		_ = os.RemoveAll(dir)
-		os.Exit(1)
-	}
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
-}
-
-func clearResetPasswordDB(t *testing.T) {
-	t.Helper()
-	dir := cfg.ConfigDir()
-	files := []string{"koito.db", "koito.db-wal", "koito.db-shm"}
-	remove := func() {
-		for _, name := range files {
-			_ = os.Remove(filepath.Join(dir, name))
-		}
-	}
-	remove()
-	t.Cleanup(remove)
-}
-
 func TestResetPassword(t *testing.T) {
 	t.Run("no admin user returns error", func(t *testing.T) {
-		clearResetPasswordDB(t)
+		useTestConfig(t)
 		var out bytes.Buffer
 
 		err := engine.ResetPassword(func(string) string { return "" }, &out, "vTest")
@@ -69,10 +31,10 @@ func TestResetPassword(t *testing.T) {
 	})
 
 	t.Run("resets admin password and allows login with new password", func(t *testing.T) {
-		clearResetPasswordDB(t)
+		dir := useTestConfig(t)
 		const oldPassword = "oldpassword123"
 
-		store, err := sqlite.New(cfg.ConfigDir())
+		store, err := sqlite.New(dir)
 		require.NoError(t, err)
 		admin, err := store.SaveUser(context.Background(), db.SaveUserOpts{
 			Username: "admin",
@@ -90,7 +52,7 @@ func TestResetPassword(t *testing.T) {
 		newPassword := matches[1]
 		require.NotEqual(t, oldPassword, newPassword)
 
-		store, err = sqlite.New(cfg.ConfigDir())
+		store, err = sqlite.New(dir)
 		require.NoError(t, err)
 		t.Cleanup(func() { store.Close(context.Background()) })
 

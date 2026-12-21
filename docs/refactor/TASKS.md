@@ -307,7 +307,7 @@
   depends: T52, T64.
 - [x] **T106** · `M3` · BE · тесты — импортёры (все 5) + окно импорта/повторный запуск.
   depends: T53.
-- [ ] **T107** · `M3` · BE · тесты — summary (убрать `TestMain`-хак) + ошибки store/handler.
+- [x] **T107** · `M3` · BE · тесты — summary (убрать `TestMain`-хак) + ошибки store/handler.
   depends: T50.
 - [ ] **T108** · `M3` · BE · тесты — MBZ-клиент и очередь через `httptest`/`-race`, shutdown.
   depends: T23, T43.

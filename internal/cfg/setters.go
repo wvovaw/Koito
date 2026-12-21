@@ -25,3 +25,9 @@ func SetAllowedOrigins(origins []string) {
 	defer lock.Unlock()
 	globalConfig.allowedOrigins = append([]string(nil), origins...)
 }
+
+func SetConfigDir(dir string) {
+	lock.Lock()
+	defer lock.Unlock()
+	globalConfig.configDir = dir
+}

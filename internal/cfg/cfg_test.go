@@ -44,3 +44,13 @@ func TestCookieSecureModeGetterSetter(t *testing.T) {
 	SetCookieSecureMode(SecureCookieAlways)
 	assert.Equal(t, SecureCookieAlways, CookieSecureMode())
 }
+
+func TestConfigDirGetterSetter(t *testing.T) {
+	require.NoError(t, Load(func(string) string { return "" }, "test"))
+	prev := ConfigDir()
+	t.Cleanup(func() { SetConfigDir(prev) })
+
+	dir := t.TempDir()
+	SetConfigDir(dir)
+	assert.Equal(t, dir, ConfigDir())
+}

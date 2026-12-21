@@ -15,6 +15,7 @@ import (
 )
 
 func TestOptsFromRequest(t *testing.T) {
+	useTestConfig(t)
 	localTZ := time.Now().Location().String()
 	tests := []struct {
 		name    string
@@ -164,6 +165,7 @@ func TestOptsFromRequest(t *testing.T) {
 }
 
 func TestTimeframeFromRequest(t *testing.T) {
+	useTestConfig(t)
 	tests := []struct {
 		name    string
 		target  string
@@ -220,6 +222,7 @@ func TestTimeframeFromRequest(t *testing.T) {
 }
 
 func TestTimeframeFromRequestTimezone(t *testing.T) {
+	useTestConfig(t)
 	localTZ := time.Now().Location().String()
 	tzCases := []struct {
 		name    string

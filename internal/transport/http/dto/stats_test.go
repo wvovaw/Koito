@@ -2,6 +2,7 @@ package dto_test
 
 import (
 	"encoding/json"
+	"sort"
 	"testing"
 	"time"
 
@@ -124,6 +125,59 @@ func TestMapSummary(t *testing.T) {
 	assert.NotNil(t, nilSummary.TopArtists)
 	assert.NotNil(t, nilSummary.TopAlbums)
 	assert.NotNil(t, nilSummary.TopTracks)
+}
+
+func TestMapSummaryTitleAndJSONShape(t *testing.T) {
+	got := dto.MapSummary(&application.Summary{
+		Title:            "20XX Rewind",
+		TopArtists:       []db.RankedItem[*models.Artist]{},
+		TopAlbums:        []db.RankedItem[*models.Album]{},
+		TopTracks:        []db.RankedItem[*models.Track]{},
+		MinutesListened:  10,
+		AvgMinutesPerDay: 2,
+		Plays:            7,
+		AvgPlaysPerDay:   1.5,
+		UniqueTracks:     3,
+		UniqueAlbums:     2,
+		UniqueArtists:    1,
+		NewTracks:        4,
+		NewAlbums:        5,
+		NewArtists:       6,
+	})
+	assert.Equal(t, "20XX Rewind", got.Title)
+
+	body, err := json.Marshal(got)
+	require.NoError(t, err)
+	var raw map[string]any
+	require.NoError(t, json.Unmarshal(body, &raw))
+	assert.Equal(t, []string{
+		"avg_minutes_listened_per_day",
+		"avg_plays_per_day",
+		"minutes_listened",
+		"new_albums",
+		"new_artists",
+		"new_tracks",
+		"plays",
+		"title",
+		"top_albums",
+		"top_artists",
+		"top_tracks",
+		"unique_albums",
+		"unique_artists",
+		"unique_tracks",
+	}, sortedKeys(raw))
+	assert.Equal(t, []any{}, raw["top_artists"])
+	assert.Equal(t, []any{}, raw["top_albums"])
+	assert.Equal(t, []any{}, raw["top_tracks"])
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func TestMapArtistCountriesResponse(t *testing.T) {

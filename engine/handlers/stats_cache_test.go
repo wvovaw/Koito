@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/engine/handlers"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/memkv"
 )
@@ -30,7 +29,7 @@ func newTestCache(t *testing.T) *memkv.InMemoryStore {
 // and after adding and deleting a listen. StatsHandler caches for 30 minutes, so
 // the second response only reflects the mutation if the cache was invalidated.
 func TestStatsCacheInvalidatedByListenMutations(t *testing.T) {
-	require.NoError(t, cfg.Load(func(string) string { return "" }, "test"))
+	useTestConfig(t)
 	cache := newTestCache(t)
 
 	store, err := sqlite.NewInMemory()
@@ -86,7 +85,7 @@ func TestStatsCacheInvalidatedByListenMutations(t *testing.T) {
 }
 
 func TestStatsCachesAreIsolated(t *testing.T) {
-	require.NoError(t, cfg.Load(func(string) string { return "" }, "test"))
+	useTestConfig(t)
 	cacheA := newTestCache(t)
 	cacheB := newTestCache(t)
 

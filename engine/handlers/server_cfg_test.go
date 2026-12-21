@@ -14,6 +14,7 @@ import (
 )
 
 func TestGetCfgHandler(t *testing.T) {
+	useTestConfig(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/apis/web/v1/config", nil)
 

@@ -59,6 +59,7 @@ func newRelayRecorder(t *testing.T) *relayRecorder {
 
 func useLbzRelay(t *testing.T, enabled bool, relayURL, token string) {
 	t.Helper()
+	useTestConfig(t)
 	prevEnabled, prevURL, prevToken := cfg.LbzRelayEnabled(), cfg.LbzRelayUrl(), cfg.LbzRelayToken()
 	cfg.SetLbzRelay(enabled, relayURL, token)
 	t.Cleanup(func() { cfg.SetLbzRelay(prevEnabled, prevURL, prevToken) })

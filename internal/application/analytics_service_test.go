@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -28,16 +29,17 @@ type fakeAnalyticsRepository struct {
 	topTracksErr   error
 	topTracksOpts  *db.GetItemsOpts
 
-	artistStats    map[int32]db.ItemStats
-	artistStatsErr error
-	artistStatsIDs []int32
-	albumStats     map[int32]db.ItemStats
-	albumStatsErr  error
-	albumStatsIDs  []int32
-	trackStats     map[int32]db.ItemStats
-	trackStatsErr  error
-	trackStatsIDs  []int32
-	statsTimeframe *db.Timeframe
+	artistStats     map[int32]db.ItemStats
+	artistStatsErr  error
+	artistStatsIDs  []int32
+	albumStats      map[int32]db.ItemStats
+	albumStatsErr   error
+	albumStatsIDs   []int32
+	trackStats      map[int32]db.ItemStats
+	trackStatsErr   error
+	trackStatsIDs   []int32
+	statsTimeframe  *db.Timeframe
+	statsTimeframes []db.Timeframe
 
 	countTimeListened    int64
 	countTimeListenedErr error
@@ -56,6 +58,7 @@ type fakeAnalyticsRepository struct {
 	countNewArtists      int64
 	countNewArtistsErr   error
 	countTimeframe       *db.Timeframe
+	countTimeframes      []db.Timeframe
 
 	artist    *models.Artist
 	artistErr error
@@ -136,59 +139,70 @@ func (r *fakeAnalyticsRepository) GetTopTracksPaginated(_ context.Context, opts 
 
 func (r *fakeAnalyticsRepository) GetArtistStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
 	r.statsTimeframe = &tf
+	r.statsTimeframes = append(r.statsTimeframes, tf)
 	r.artistStatsIDs = append([]int32(nil), ids...)
 	return r.artistStats, r.artistStatsErr
 }
 
 func (r *fakeAnalyticsRepository) GetAlbumStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
 	r.statsTimeframe = &tf
+	r.statsTimeframes = append(r.statsTimeframes, tf)
 	r.albumStatsIDs = append([]int32(nil), ids...)
 	return r.albumStats, r.albumStatsErr
 }
 
 func (r *fakeAnalyticsRepository) GetTrackStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
 	r.statsTimeframe = &tf
+	r.statsTimeframes = append(r.statsTimeframes, tf)
 	r.trackStatsIDs = append([]int32(nil), ids...)
 	return r.trackStats, r.trackStatsErr
 }
 
 func (r *fakeAnalyticsRepository) CountTimeListened(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countTimeListened, r.countTimeListenedErr
 }
 
 func (r *fakeAnalyticsRepository) CountListens(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countListens, r.countListensErr
 }
 
 func (r *fakeAnalyticsRepository) CountTracks(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countTracks, r.countTracksErr
 }
 
 func (r *fakeAnalyticsRepository) CountAlbums(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countAlbums, r.countAlbumsErr
 }
 
 func (r *fakeAnalyticsRepository) CountArtists(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countArtists, r.countArtistsErr
 }
 
 func (r *fakeAnalyticsRepository) CountNewTracks(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countNewTracks, r.countNewTracksErr
 }
 
 func (r *fakeAnalyticsRepository) CountNewAlbums(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countNewAlbums, r.countNewAlbumsErr
 }
 
 func (r *fakeAnalyticsRepository) CountNewArtists(_ context.Context, tf db.Timeframe) (int64, error) {
 	r.countTimeframe = &tf
+	r.countTimeframes = append(r.countTimeframes, tf)
 	return r.countNewArtists, r.countNewArtistsErr
 }
 
@@ -572,6 +586,173 @@ func TestAnalyticsServiceSummary(t *testing.T) {
 			assert.Contains(t, err.Error(), "GenerateSummary", "case %d", i)
 		}
 	})
+}
+
+type summaryContextKey struct{}
+
+type contextCheckingSummaryRepo struct {
+	*fakeAnalyticsRepository
+	ctxSeen context.Context
+}
+
+func (r *contextCheckingSummaryRepo) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+	r.ctxSeen = ctx
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return r.fakeAnalyticsRepository.GetTopArtistsPaginated(ctx, opts)
+}
+
+func newEmptySummaryRepo() *fakeAnalyticsRepository {
+	return &fakeAnalyticsRepository{
+		topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{},
+		topAlbums:  &db.PaginatedResponse[db.RankedItem[*models.Album]]{},
+		topTracks:  &db.PaginatedResponse[db.RankedItem[*models.Track]]{},
+	}
+}
+
+func TestAnalyticsServiceSummaryEmptyLimitsAndTimeframes(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("empty data returns zero summary", func(t *testing.T) {
+		repo := newEmptySummaryRepo()
+		summary, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, db.Timeframe{Period: db.PeriodWeek})
+		require.NoError(t, err)
+		require.NotNil(t, summary)
+		assert.Empty(t, summary.TopArtists)
+		assert.Empty(t, summary.TopAlbums)
+		assert.Empty(t, summary.TopTracks)
+		assert.Zero(t, summary.MinutesListened)
+		assert.Zero(t, summary.AvgMinutesPerDay)
+		assert.Zero(t, summary.Plays)
+		assert.Zero(t, summary.AvgPlaysPerDay)
+		assert.Zero(t, summary.UniqueTracks)
+		assert.Zero(t, summary.UniqueAlbums)
+		assert.Zero(t, summary.UniqueArtists)
+		assert.Zero(t, summary.NewTracks)
+		assert.Zero(t, summary.NewAlbums)
+		assert.Zero(t, summary.NewArtists)
+		assert.Empty(t, repo.artistStatsIDs)
+		assert.Empty(t, repo.albumStatsIDs)
+		assert.Empty(t, repo.trackStatsIDs)
+	})
+
+	t.Run("passes timeframe and top-five limit to every query", func(t *testing.T) {
+		timeframes := []db.Timeframe{
+			{Period: db.PeriodDay, Timezone: time.UTC},
+			{Period: db.PeriodWeek, Timezone: time.UTC},
+			{Period: db.PeriodMonth, Timezone: time.UTC},
+			{Period: db.PeriodYear, Timezone: time.UTC},
+			{Period: db.PeriodAllTime, Timezone: time.UTC},
+			{From: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC), To: time.Date(2024, time.February, 1, 0, 0, 0, 0, time.UTC), Timezone: time.UTC},
+		}
+		for _, tf := range timeframes {
+			t.Run(fmt.Sprintf("%s-%d-%d", tf.Period, tf.From.Unix(), tf.To.Unix()), func(t *testing.T) {
+				repo := newEmptySummaryRepo()
+				_, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, tf)
+				require.NoError(t, err)
+
+				for _, opts := range []*db.GetItemsOpts{repo.topArtistsOpts, repo.topAlbumsOpts, repo.topTracksOpts} {
+					require.NotNil(t, opts)
+					assert.Equal(t, 1, opts.Page)
+					assert.Equal(t, 5, opts.Limit)
+					assert.Equal(t, tf, opts.Timeframe)
+				}
+				require.Len(t, repo.statsTimeframes, 3)
+				for i, got := range repo.statsTimeframes {
+					assert.Equal(t, tf, got, "stats query %d", i)
+				}
+				require.Len(t, repo.countTimeframes, 8)
+				for i, got := range repo.countTimeframes {
+					assert.Equal(t, tf, got, "count query %d", i)
+				}
+			})
+		}
+	})
+
+	t.Run("multiple top items batch stats and missing stats become zero", func(t *testing.T) {
+		repo := &fakeAnalyticsRepository{
+			topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{Items: []db.RankedItem[*models.Artist]{
+				{Item: &models.Artist{ID: 1, ListenCount: 99, TimeListened: 999}, Rank: 1},
+				{Item: &models.Artist{ID: 2, ListenCount: 98, TimeListened: 998}, Rank: 2},
+			}},
+			topAlbums: &db.PaginatedResponse[db.RankedItem[*models.Album]]{Items: []db.RankedItem[*models.Album]{
+				{Item: &models.Album{ID: 3, ListenCount: 99, TimeListened: 999}, Rank: 1},
+				{Item: &models.Album{ID: 4, ListenCount: 98, TimeListened: 998}, Rank: 2},
+			}},
+			topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{Items: []db.RankedItem[*models.Track]{
+				{Item: &models.Track{ID: 5, ListenCount: 99, TimeListened: 999}, Rank: 1},
+				{Item: &models.Track{ID: 6, ListenCount: 98, TimeListened: 998}, Rank: 2},
+			}},
+			artistStats: map[int32]db.ItemStats{1: {ListenCount: 3, TimeListened: 120}},
+			albumStats:  map[int32]db.ItemStats{3: {ListenCount: 4, TimeListened: 240}},
+			trackStats:  map[int32]db.ItemStats{5: {ListenCount: 5, TimeListened: 300}},
+		}
+		summary, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, db.Timeframe{Period: db.PeriodAllTime})
+		require.NoError(t, err)
+
+		assert.Equal(t, []int32{1, 2}, repo.artistStatsIDs)
+		assert.Equal(t, []int32{3, 4}, repo.albumStatsIDs)
+		assert.Equal(t, []int32{5, 6}, repo.trackStatsIDs)
+
+		assert.Equal(t, int64(3), summary.TopArtists[0].Item.ListenCount)
+		assert.Equal(t, int64(120), summary.TopArtists[0].Item.TimeListened)
+		assert.Zero(t, summary.TopArtists[1].Item.ListenCount)
+		assert.Zero(t, summary.TopArtists[1].Item.TimeListened)
+		assert.Equal(t, int64(4), summary.TopAlbums[0].Item.ListenCount)
+		assert.Equal(t, int64(240), summary.TopAlbums[0].Item.TimeListened)
+		assert.Zero(t, summary.TopAlbums[1].Item.ListenCount)
+		assert.Zero(t, summary.TopAlbums[1].Item.TimeListened)
+		assert.Equal(t, int64(5), summary.TopTracks[0].Item.ListenCount)
+		assert.Equal(t, int64(300), summary.TopTracks[0].Item.TimeListened)
+		assert.Zero(t, summary.TopTracks[1].Item.ListenCount)
+		assert.Zero(t, summary.TopTracks[1].Item.TimeListened)
+	})
+
+	t.Run("averages use whole days and preserve wrapped store errors", func(t *testing.T) {
+		from := time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)
+		to := from.AddDate(0, 0, 7)
+		repo := newEmptySummaryRepo()
+		repo.countTimeListened = 14 * 60
+		repo.countListens = 21
+		summary, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, db.Timeframe{From: from, To: to, Timezone: time.UTC})
+		require.NoError(t, err)
+		assert.Equal(t, 14, summary.MinutesListened)
+		assert.Equal(t, 2, summary.AvgMinutesPerDay)
+		assert.Equal(t, 21, summary.Plays)
+		assert.Equal(t, float32(3), summary.AvgPlaysPerDay)
+
+		errRepo := newEmptySummaryRepo()
+		errRepo.topAlbumsErr = fmt.Errorf("albums store: %w", db.ErrNotFound)
+		_, err = newAnalyticsForTest(errRepo, nil, nil).GenerateSummary(ctx, db.Timeframe{})
+		require.Error(t, err)
+		assert.ErrorIs(t, err, application.ErrNotFound)
+		assert.Contains(t, err.Error(), "GenerateSummary")
+	})
+}
+
+func TestAnalyticsServiceSummaryContext(t *testing.T) {
+	ctx := context.WithValue(context.Background(), summaryContextKey{}, "request-marker")
+	repo := &contextCheckingSummaryRepo{fakeAnalyticsRepository: newEmptySummaryRepo()}
+
+	_, err := newAnalyticsForTest(repo, nil, nil).GenerateSummary(ctx, db.Timeframe{})
+	require.NoError(t, err)
+	assert.Equal(t, "request-marker", repo.ctxSeen.Value(summaryContextKey{}))
+
+	canceled, cancel := context.WithCancel(context.WithValue(context.Background(), summaryContextKey{}, "canceled-marker"))
+	cancel()
+	_, err = newAnalyticsForTest(repo, nil, nil).GenerateSummary(canceled, db.Timeframe{})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Contains(t, err.Error(), "GenerateSummary")
+	assert.Equal(t, "canceled-marker", repo.ctxSeen.Value(summaryContextKey{}))
+
+	expired, cancelExpired := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelExpired()
+	_, err = newAnalyticsForTest(repo, nil, nil).GenerateSummary(expired, db.Timeframe{})
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Contains(t, err.Error(), "GenerateSummary")
 }
 
 func TestAnalyticsServiceListenActivity(t *testing.T) {

@@ -17,7 +17,6 @@ import (
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/application/ports"
-	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
@@ -27,7 +26,7 @@ import (
 
 func newArtistCountriesTestDB(t *testing.T) *sqlite.Sqlite {
 	t.Helper()
-	require.NoError(t, cfg.Load(func(string) string { return "" }, "test"))
+	useTestConfig(t)
 	store, err := sqlite.NewInMemory()
 	require.NoError(t, err)
 	t.Cleanup(func() { store.Close(context.Background()) })

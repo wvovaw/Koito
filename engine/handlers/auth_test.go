@@ -36,6 +36,7 @@ func newHandlerAuthService(repo ports.AuthRepository) *application.AuthService {
 
 func newAuthTestStore(t *testing.T) *sqlite.Sqlite {
 	t.Helper()
+	useTestConfig(t)
 	store, err := sqlite.NewInMemory()
 	require.NoError(t, err)
 	t.Cleanup(func() { store.Close(context.Background()) })

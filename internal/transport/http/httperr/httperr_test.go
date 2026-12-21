@@ -1,8 +1,10 @@
 package httperr_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -31,6 +33,13 @@ func TestWriteError(t *testing.T) {
 		{name: "application not found", err: application.ErrNotFound, wantStatus: http.StatusNotFound, wantError: "not found"},
 		{name: "application conflict", err: application.ErrConflict, wantStatus: http.StatusConflict, wantError: "conflict"},
 		{name: "application invalid input", err: application.ErrInvalidInput, wantStatus: http.StatusBadRequest, wantError: "invalid input"},
+		{name: "wrapped transport error", err: fmt.Errorf("outer: %w", httperr.NotFound("missing item")), wantStatus: http.StatusNotFound, wantError: "missing item"},
+		{name: "wrapped application not found", err: fmt.Errorf("store: %w", application.ErrNotFound), wantStatus: http.StatusNotFound, wantError: "not found"},
+		{name: "wrapped application conflict", err: fmt.Errorf("store: %w", application.ErrConflict), wantStatus: http.StatusConflict, wantError: "conflict"},
+		{name: "joined conflict", err: errors.Join(application.ErrConflict, errors.New("hidden detail")), wantStatus: http.StatusConflict, wantError: "conflict"},
+		{name: "wrapped application invalid input", err: fmt.Errorf("validate: %w", application.ErrInvalidInput), wantStatus: http.StatusBadRequest, wantError: "invalid input"},
+		{name: "context canceled hides details", err: context.Canceled, fallback: "internal server error", wantStatus: http.StatusInternalServerError, wantError: "internal server error"},
+		{name: "context deadline hides details", err: context.DeadlineExceeded, fallback: "internal server error", wantStatus: http.StatusInternalServerError, wantError: "internal server error"},
 		{name: "unknown error hides details", err: errors.New("secret database detail"), fallback: "internal server error", wantStatus: http.StatusInternalServerError, wantError: "internal server error"},
 	}
 	for _, tc := range tests {

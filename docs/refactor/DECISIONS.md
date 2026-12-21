@@ -1947,3 +1947,22 @@
   импорта нет — запуск один раз при старте через `ImportDirectory`.
 - Покрытие `internal/application`: 93.9% → 94.6%. Проверки: `make check`,
   `go test -race` по application/lbz/engine/sqlite зелёные; Vitest 471 тест.
+
+
+### T107 — summary и ошибки store/handler, удаление TestMain-хака
+
+- Модуль `internal/summary` и `TestMain`-хак в нём удалены ещё в T50; тесты
+  актуальной summary-логики расширены: `analytics_service_test.go` (пустые данные,
+  timeframe/8 counts, top-5/страница, батчевые stats с отсутствующими ID, средние,
+  errors.Is/контекст), новый `engine/handlers/get_summary_test.go` (успешный `/summary`
+  на SQLite с top-5/счётчиками, ошибки всех 14 store-вызовов → JSON 500 без утечки,
+  типы ошибок/отмена/400), `dto/stats_test.go` (полный JSON Summary).
+- Удалён `TestMain`-хак из `engine/handlers/reset_password_test.go`; используется
+  `useTestConfig(t)` с `t.TempDir()` и новый `cfg.SetConfigDir`. Helper'ы подключены к
+  handler/LBZ-тестам, устранена порядковая зависимость `parseTZ` при `-shuffle=on`.
+- Тесты ошибок: `httperr_test.go` (обёрнутые/`errors.Join`, context как скрытые 500),
+  `error_contract_test.go` (обёрнутый `db.ErrNotFound` → 404, wrapped/unknown → generic
+  500). Проверки: `make check`, `-race -shuffle=on` по cfg/application/httperr/engine/
+  handlers, handlers `-count=3 -shuffle=on` зелёные; Vitest 471 тест.
+- Замечание: `cfg.Load` остаётся процессно-глобальным, новые тесты не используют
+  `t.Parallel()`.
