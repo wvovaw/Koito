@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Link } from "react-router";
 
 import type {
@@ -14,6 +16,8 @@ import ArtistLinks from "~/shared/ui/ArtistLinks";
 import MediaItem, { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 import { Skeleton } from "~/shared/ui/Skeleton";
 
+import type { TopKind } from "../model/top";
+
 type Item = Album | Track | Artist;
 type TopListData = PaginatedAlbumsResponse | PaginatedArtistsResponse | PaginatedTracksResponse;
 
@@ -23,7 +27,7 @@ interface Props {
   startIndex?: number;
   separators?: ConstrainBoolean;
   ranked?: boolean;
-  type: "album" | "track" | "artist";
+  type: TopKind;
   className?: string;
   showSeeMore?: boolean;
 }
@@ -37,11 +41,12 @@ export default function TopItemList({
   ranked,
   showSeeMore,
 }: Props) {
-  const items = startIndex ? data.items.slice(startIndex - 1) : data.items;
+  const allItems: Array<{ item: Item; rank: number }> = data.items;
+  const items = startIndex ? allItems.slice(startIndex - 1) : allItems;
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
       {items.map((item, index) => {
-        const itemData: Item = item.item;
+        const itemData = item.item;
         return (
           <div key={`${type}-${itemData.id}`} style={{ fontSize: 12 }} className="mb-0.5">
             <ItemCard ranked={ranked} rank={item.rank} item={itemData} type={type} />
@@ -63,30 +68,26 @@ export default function TopItemList({
   );
 }
 
-function ItemCard({
-  item,
-  type,
-  rank,
-  ranked,
-}: {
-  item: Item;
-  type: "album" | "track" | "artist";
-  rank: number;
-  ranked?: boolean;
-}) {
-  const isAlbum = type === "album";
-  const isArtist = type === "artist";
-  const typedItem = item as Album & Track & Artist;
-
-  const meta = isAlbum ? (
-    typedItem.is_various_artists ? (
+function ItemCard({ item, type, rank, ranked }: { item: Item; type: TopKind; rank: number; ranked?: boolean }) {
+  let title: string;
+  let meta: ReactNode;
+  if (type === "artist") {
+    const artist = item as Artist;
+    title = artist.name;
+    meta = undefined;
+  } else if (type === "album") {
+    const album = item as Album;
+    title = album.title;
+    meta = album.is_various_artists ? (
       "Various Artists"
     ) : (
-      <ArtistLinks artists={[typedItem.artists[0]]} />
-    )
-  ) : !isArtist ? (
-    <ArtistLinks artists={typedItem.artists} />
-  ) : undefined;
+      <ArtistLinks artists={album.artists?.length ? [album.artists[0]] : []} />
+    );
+  } else {
+    const track = item as Track;
+    title = track.title;
+    meta = <ArtistLinks artists={track.artists} />;
+  }
 
   return (
     <table className="table-fixed w-full sm:text-[15px] text-[13px] border-collapse">
@@ -102,17 +103,17 @@ function ItemCard({
           <td className="max-w-0 w-full pr-3 py-1">
             <MediaItem
               className="gap-2"
-              image={typedItem.image}
-              link={`/${type}/${typedItem.id}`}
+              image={item.image}
+              link={`/${type}/${item.id}`}
               size="sm"
-              title={isArtist ? typedItem.name : typedItem.title}
-              alt={isArtist ? typedItem.name : typedItem.title}
+              title={title}
+              alt={title}
               meta={meta}
               lazy
             />
           </td>
           <td className="w-[75px]">
-            <div className="color-fg-secondary text-end">{formatPlays(typedItem.listen_count)}</div>
+            <div className="color-fg-secondary text-end">{formatPlays(item.listen_count)}</div>
           </td>
         </tr>
       </tbody>
@@ -124,7 +125,7 @@ interface SkeletonProps {
   count?: number;
   ranked?: boolean;
   separators?: boolean;
-  type: "album" | "track" | "artist";
+  type: TopKind;
   className?: string;
 }
 

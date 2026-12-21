@@ -18,7 +18,7 @@ vi.mock("~/features/media/components/MediaLayout", () => ({
 }));
 vi.mock("~/features/media/components/ArtistAlbums", () => ({ default: () => null }));
 vi.mock("~/features/listens", () => ({ LastPlayed: () => null, ActivityGrid: () => null }));
-vi.mock("~/components/TopTracks", () => ({ default: () => null }));
+vi.mock("~/features/charts", () => ({ TopTracks: () => null }));
 
 const artistFixture: ArtistData = {
   id: 1,

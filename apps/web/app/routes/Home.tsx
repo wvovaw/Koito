@@ -1,9 +1,7 @@
 import { useState } from "react";
 
 import AllTimeStats from "~/components/AllTimeStats";
-import TopAlbumsCard from "~/components/TopAlbumsCard";
-import TopArtistsCard from "~/components/TopArtistsCard";
-import TopTracks from "~/components/TopTracks";
+import { TopAlbumsCard, TopArtistsCard, TopTracks } from "~/features/charts";
 import { ActivityGrid, LastPlayed } from "~/features/listens";
 
 export function meta() {

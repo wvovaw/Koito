@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { TopArtistsCard } from "~/features/charts";
 import ArtistAlbums from "~/features/media/components/ArtistAlbums";
 import InterestGraph from "~/features/media/components/InterestGraph";
 import { ThemeProvider } from "~/features/theme";
@@ -10,7 +11,6 @@ import { AppProvider } from "~/shared/providers/AppProvider";
 import { topAlbumsFixture, topArtistsFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";
 import { renderWithProviders, renderWithRouter } from "../../test/render";
-import TopArtistsCard from "./TopArtistsCard";
 
 describe("migrated React Query reads", () => {
   it("ArtistAlbums loads albums through the typed client with preserved query params", async () => {

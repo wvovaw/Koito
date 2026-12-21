@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
 import { MediaItemSkeleton } from "~/shared/ui/MediaItem";
@@ -5,7 +7,7 @@ import { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 interface TopCardSkeletonProps {
   header: string;
   numItems?: number;
-  right?: React.ReactNode;
+  right?: ReactNode;
 }
 
 export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeletonProps) {

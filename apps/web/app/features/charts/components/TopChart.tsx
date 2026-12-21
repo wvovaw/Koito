@@ -7,11 +7,11 @@ import type {
   RankedTrack,
 } from "~/shared/api/client";
 
-import TopItemList from "~/components/TopItemList";
 import { Pagination } from "~/shared/ui/Pagination";
 
 import { fetchTopAlbums, fetchTopArtists, fetchTopTracks } from "../api/queries";
 import { ChartLayout } from "./ChartLayout";
+import TopItemList from "./TopItemList";
 
 const chartConfigs = {
   albums: {

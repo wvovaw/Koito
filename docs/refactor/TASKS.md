@@ -269,7 +269,7 @@
   мутации в feature. depends: T79, T80.
 - [x] **T89** · `M3` · FE — мигрировать `theme/settings`, убрать `ThemeHelper` из прод-маршрута/
   оставить dev-only. depends: T79, T80.
-- [ ] **T90** · `M3` · FE — дедупликация Top-компонентов (`TopAlbumsCard`/`TopArtistsCard`/`TopTracks`/
+- [x] **T90** · `M3` · FE — дедупликация Top-компонентов (`TopAlbumsCard`/`TopArtistsCard`/`TopTracks`/
   `TopItemList`) после миграций. depends: T84–T89.
 
 ### Frontend: стили, производительность, типы и линтер

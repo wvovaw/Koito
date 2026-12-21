@@ -1664,3 +1664,20 @@
 - Тесты: перенесены `SettingsModal`/`ExportModal`, добавлен `features/theme/model/
   theme.test.ts` (4 теста). Проверки: `make check`, typecheck/test/lint/fmt/build
   зелёные; Vitest 66 файлов / 327 тестов.
+
+
+### T90 — дедупликация Top-компонентов
+
+- Top-компоненты перенесены в `app/features/charts`: `TopAlbumsCard`/`TopArtistsCard`
+  объединены в `TopItemsCard` с конфигурацией `model/top.ts` (прежние экспорты
+  сохранены); `TopTracks` и `TopItemList` используют общий `TopHeader`/`topPeriodPicker`
+  и `TopCardSkeleton`. Добавлен общий query-слой `api/keys.ts`/`api/queries.ts`
+  (`topCardQueryOptions`, `topTracksQueryOptions`, ключи `["top/*", query]` сохранены).
+- Из `TopItemList` убран пересечённый каст `Album & Track & Artist`, сохранены
+  `ranked`/`separators`/`startIndex`/`showSeeMore`, ссылки/изображения/Various Artists/
+  play counts, добавлена защита от пустых `artists`. Импорты обновлены в Home/Media/
+  WorldMap/ThemeHelper; старые файлы `app/components/Top*` и
+  `skeletons/TopCardSkeleton.tsx` удалены.
+- Тесты: `TopItemList.test.tsx`, `TopItemsCard.test.tsx`, `TopTracks.test.tsx`.
+  Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 68 файлов /
+  342 теста; oxlint 0 errors / 21 warning.

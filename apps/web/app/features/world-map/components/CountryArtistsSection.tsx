@@ -1,6 +1,6 @@
 import type { PaginatedArtistsResponse } from "~/shared/api/client";
 
-import TopItemList from "~/components/TopItemList";
+import { TopItemList } from "~/features/charts";
 import { Pagination } from "~/shared/ui/Pagination";
 
 import { artistCountLabel } from "../model/selectors";
