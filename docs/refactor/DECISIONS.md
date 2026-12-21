@@ -1966,3 +1966,20 @@
   handlers, handlers `-count=3 -shuffle=on` зелёные; Vitest 471 тест.
 - Замечание: `cfg.Load` остаётся процессно-глобальным, новые тесты не используют
   `t.Parallel()`.
+
+
+### T108 — MBZ-клиент и очередь под httptest/-race
+
+- `internal/mbz/*_test.go`: конфиг/заголовки, HTTP 404/500/503 без ретрая,
+  сетевые ошибки/невалидный URL/битый JSON, отмена/deadline, закрытие `resp.Body` на
+  success/non-2xx/read-error через fake RoundTripper, graceful `Shutdown` (ждёт
+  in-flight, новые запросы `ErrQueueClosed`, идемпотентность), конкурентные запросы
+  под `-race`, неположительный `RateLimit`; artist (экранирование кавычек, ошибки,
+  отмена), release/release-titles/latin-titles, track.
+- `queue/queue_test.go`: неположительные `rps`/`burst`, разнесение rate limit,
+  блокировка `Enqueue` при полной очереди/отмена, `Shutdown` с нечитаемым result.
+  Исправлен баг `queue.NewRequestQueue`: деление на ноль при `rps == 0` — `rps`/`burst`
+  приводятся к минимуму 1.
+- Проверки: `make check` и `go test -race -count=3 -shuffle=on ./internal/mbz ./queue`
+  зелёные; покрытие MBZ-клиента ~100% (кроме защитной `resp == nil`), queue 95.9%;
+  Vitest 471 тест.

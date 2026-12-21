@@ -25,6 +25,60 @@ func recvResult(t *testing.T, ch <-chan RequestResult, timeout time.Duration) Re
 	}
 }
 
+func TestNewRequestQueueNonPositiveLimits(t *testing.T) {
+	tests := []struct {
+		name  string
+		rps   int
+		burst int
+	}{
+		{name: "zero", rps: 0, burst: 0},
+		{name: "negative", rps: -5, burst: -5},
+		{name: "zero burst", rps: 10, burst: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var q *RequestQueue
+			require.NotPanics(t, func() {
+				q = NewRequestQueue(tt.rps, tt.burst)
+			})
+			t.Cleanup(q.Shutdown)
+
+			require.Positive(t, float64(q.limiter.Limit()))
+			require.GreaterOrEqual(t, q.limiter.Burst(), 1)
+
+			ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+				done <- RequestResult{Body: []byte("ok")}
+			})
+			res := recvResult(t, ch, time.Second)
+			require.NoError(t, res.Err)
+			require.Equal(t, "ok", string(res.Body))
+		})
+	}
+}
+
+func TestRequestQueueRateLimitSpacesJobs(t *testing.T) {
+	q := NewRequestQueue(5, 1)
+	defer q.Shutdown()
+
+	first := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		done <- RequestResult{Body: []byte("first")}
+	})
+	res := recvResult(t, first, time.Second)
+	require.NoError(t, res.Err)
+
+	start := time.Now()
+	second := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		done <- RequestResult{Body: []byte("second")}
+	})
+	res = recvResult(t, second, 2*time.Second)
+	require.NoError(t, res.Err)
+	require.Equal(t, "second", string(res.Body))
+
+	elapsed := time.Since(start)
+	require.GreaterOrEqual(t, elapsed, 100*time.Millisecond)
+	require.Less(t, elapsed, 2*time.Second)
+}
+
 func TestEnqueueRunsJobAndDeliversResult(t *testing.T) {
 	q := NewRequestQueue(1000, 100)
 	defer q.Shutdown()
@@ -149,6 +203,51 @@ func TestEnqueueCanceledWhenQueueFull(t *testing.T) {
 	require.Less(t, time.Since(start), time.Second)
 }
 
+func TestEnqueueBlocksWhenQueueFull(t *testing.T) {
+	q := NewRequestQueue(1, 1)
+	q.limiter = rate.NewLimiter(rate.Every(time.Hour), 1)
+	require.True(t, q.limiter.Allow())
+
+	baseCtx, cancelBase := context.WithCancel(context.Background())
+	t.Cleanup(func() {
+		cancelBase()
+		q.Shutdown()
+	})
+
+	q.Enqueue(baseCtx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {})
+	require.Eventually(t, func() bool {
+		return len(q.queue) == 0
+	}, time.Second, time.Millisecond, "worker did not pick up first job")
+
+	for range cap(q.queue) {
+		q.Enqueue(baseCtx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {})
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	enqueued := make(chan (<-chan RequestResult), 1)
+	go func() {
+		enqueued <- q.Enqueue(ctx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+			done <- RequestResult{Body: []byte("unexpected")}
+		})
+	}()
+
+	select {
+	case <-enqueued:
+		t.Fatal("Enqueue returned while queue was full")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	cancel()
+	select {
+	case ch := <-enqueued:
+		res := recvResult(t, ch, time.Second)
+		require.ErrorIs(t, res.Err, context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("Enqueue did not return after context cancellation")
+	}
+}
+
 func TestShutdownWaitsForInFlightJob(t *testing.T) {
 	q := NewRequestQueue(1000, 100)
 
@@ -238,6 +337,36 @@ func TestShutdownDrainsQueuedJobs(t *testing.T) {
 		res := recvResult(t, ch, time.Second)
 		require.NoError(t, res.Err)
 		require.Equal(t, fmt.Sprintf("job-%d", i), string(res.Body))
+	}
+}
+
+func TestShutdownDoesNotBlockWhenCallerStopsReading(t *testing.T) {
+	q := NewRequestQueue(100, 100)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	started := make(chan struct{})
+	q.Enqueue(ctx, func(jobCtx context.Context, client *http.Client, done chan<- RequestResult) {
+		close(started)
+		<-jobCtx.Done()
+		done <- RequestResult{Err: jobCtx.Err()}
+	})
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("job did not start")
+	}
+	cancel()
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		q.Shutdown()
+		close(shutdownDone)
+	}()
+	select {
+	case <-shutdownDone:
+	case <-time.After(time.Second):
+		t.Fatal("Shutdown blocked on an unread result channel")
 	}
 }
 

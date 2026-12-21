@@ -42,6 +42,13 @@ type RequestQueue struct {
 // NewRequestQueue creates a new rate-limited request queue.
 // `rps` = requests per second, `burst` = burst capacity
 func NewRequestQueue(rps int, burst int) *RequestQueue {
+	// Avoid division by zero and a limiter that can never grant a token.
+	if rps < 1 {
+		rps = 1
+	}
+	if burst < 1 {
+		burst = 1
+	}
 	q := &RequestQueue{
 		client:  &http.Client{Timeout: 10 * time.Second},
 		limiter: rate.NewLimiter(rate.Every(time.Second/time.Duration(rps)), burst),

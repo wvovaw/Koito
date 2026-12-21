@@ -309,7 +309,7 @@
   depends: T53.
 - [x] **T107** · `M3` · BE · тесты — summary (убрать `TestMain`-хак) + ошибки store/handler.
   depends: T50.
-- [ ] **T108** · `M3` · BE · тесты — MBZ-клиент и очередь через `httptest`/`-race`, shutdown.
+- [x] **T108** · `M3` · BE · тесты — MBZ-клиент и очередь через `httptest`/`-race`, shutdown.
   depends: T23, T43.
 - [ ] **T109** · `M3` · BE · тесты — utils/memkv + fuzz (`ParseArtists`, `DecodeBody`, `ParseIDParam`,
   `OptsFromRequest`, `ParseImageSize`/URL). depends: T24, T69.

@@ -8,8 +8,10 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/queue"
 )
@@ -111,5 +113,71 @@ func TestSearchArtists(t *testing.T) {
 	}
 	if n := requests.Load(); n != 1 {
 		t.Fatalf("expected 1 request, got %d", n)
+	}
+}
+
+func TestSearchArtistsEscapesQuotes(t *testing.T) {
+	queries := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries <- r.URL.Query().Get("query")
+		_, _ = w.Write([]byte(`{"artists":[],"count":0}`))
+	}))
+	defer srv.Close()
+
+	c := newTestMBZClient(t, srv.URL, 10)
+	artists, err := c.SearchArtists(context.Background(), `AC/DC "Live" & More`)
+	require.NoError(t, err)
+	require.Empty(t, artists)
+	require.Equal(t, `artist:"AC/DC Live & More"`, <-queries)
+}
+
+func TestSearchArtistsErrors(t *testing.T) {
+	t.Run("non-ok status", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer srv.Close()
+
+		c := newTestMBZClient(t, srv.URL, 10)
+		artists, err := c.SearchArtists(context.Background(), "Queen")
+		require.Nil(t, artists)
+		require.ErrorContains(t, err, "SearchArtists")
+		require.ErrorContains(t, err, "non-ok status")
+	})
+
+	t.Run("malformed json", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"artists":`))
+		}))
+		defer srv.Close()
+
+		c := newTestMBZClient(t, srv.URL, 10)
+		artists, err := c.SearchArtists(context.Background(), "Queen")
+		require.Nil(t, artists)
+		require.ErrorContains(t, err, "SearchArtists")
+	})
+}
+
+func TestSearchArtistsContextDeadlineDuringRequest(t *testing.T) {
+	handlerDone := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+		close(handlerDone)
+	}))
+	defer srv.Close()
+
+	c := newTestMBZClient(t, srv.URL, 10)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err := c.SearchArtists(ctx, "Queen")
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Less(t, time.Since(start), 2*time.Second)
+
+	select {
+	case <-handlerDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("server handler did not observe request cancellation")
 	}
 }
