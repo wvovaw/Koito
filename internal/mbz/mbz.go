@@ -1,4 +1,3 @@
-// package mbz provides functions for interacting with the musicbrainz api
 package mbz
 
 import (
@@ -16,8 +15,6 @@ import (
 	"github.com/gabehf/koito/queue"
 )
 
-// Type aliases keep internal/mbz source-compatible while the contract and
-// MusicBrainz DTOs live in the application ports package.
 type (
 	MusicBrainzArea         = ports.MusicBrainzArea
 	MusicBrainzArtist       = ports.MusicBrainzArtist

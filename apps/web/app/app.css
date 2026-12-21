@@ -155,10 +155,6 @@ a,
 div {
   transition: color 0.1s ease;
 }
-/*
-a:hover {
-  color: var(--color-link-hover);
-} */
 
 h1 {
   font-family: var(--font-display);
@@ -208,7 +204,7 @@ textarea {
 
 input[type="checkbox"] {
   box-sizing: border-box;
-  position: relative; /* needed for ::after */
+  position: relative;
   width: 20px;
   height: 20px;
   padding: 0;

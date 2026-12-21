@@ -312,8 +312,6 @@ func TestExportImportRoundTrip(t *testing.T) {
 	configDir := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(configDir, "import"), 0o755))
 
-	// GetExportPage runs sub-queries while rows are open, so it deadlocks on
-	// NewInMemory's single connection; use a file-backed store in a temp dir.
 	source, err := sqlite.New(configDir)
 	require.NoError(t, err)
 	t.Cleanup(func() { source.Close(ctx) })
@@ -380,7 +378,6 @@ func TestExportImportRoundTrip(t *testing.T) {
 	target, err := sqlite.NewInMemory()
 	require.NoError(t, err)
 	t.Cleanup(func() { target.Close(ctx) })
-	// ImportKoitoFile stores imported listens under the single-user owner ID.
 	targetUser, err := target.SaveUser(ctx, db.SaveUserOpts{Username: "alice", Password: "password123"})
 	require.NoError(t, err)
 	require.EqualValues(t, models.SingleUserID, targetUser.ID)

@@ -26,14 +26,11 @@ const (
 	AuthModeLoginGate
 )
 
-// Authenticator is the application auth service surface used by middleware.
 type Authenticator interface {
 	AuthenticateSession(ctx context.Context, cookieValue string) (*models.User, error)
 	AuthenticateAPIKey(ctx context.Context, authorizationHeader string) (*models.User, error)
 }
 
-// Authenticate enforces the given authentication mode. loginGate is evaluated
-// per request for AuthModeLoginGate so configuration can change at runtime.
 func Authenticate(auth Authenticator, mode AuthMode, loginGate func() bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +102,7 @@ func validateAPIKey(ctx context.Context, auth Authenticator, r *http.Request) (*
 
 	authH := r.Header.Get("Authorization")
 	if authH == "" {
-		return nil, nil // no header present, not an error
+		return nil, nil
 	}
 	return auth.AuthenticateAPIKey(ctx, authH)
 }

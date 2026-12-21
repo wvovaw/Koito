@@ -8,7 +8,6 @@ import (
 	"github.com/rs/zerolog"
 )
 
-// Define a key type to avoid context key collisions
 type contextKey string
 
 const loggerKey contextKey = "logger"
@@ -20,12 +19,10 @@ func New(level int) *zerolog.Logger {
 		Level(zerolog.Level(level)).
 		With().
 		Timestamp().
-		// Caller().
 		Logger()
 	return &l
 }
 
-// injects the logger into context
 func Inject(r *http.Request, l *zerolog.Logger) *http.Request {
 	ctx := context.WithValue(r.Context(), loggerKey, l)
 	r = r.WithContext(ctx)
@@ -37,7 +34,6 @@ func NewContext(l *zerolog.Logger) context.Context {
 	return ctx
 }
 
-// retrieves the logger from context
 func FromContext(ctx context.Context) *zerolog.Logger {
 	logger, ok := ctx.Value(loggerKey).(*zerolog.Logger)
 	if !ok || logger == nil {

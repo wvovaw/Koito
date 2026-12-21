@@ -454,7 +454,6 @@ func TestCatalogAliasesAndAssociations(t *testing.T) {
 		require.NoError(t, s.DeleteArtistAlias(ctx, artistA.ID, "Alias Two"))
 		require.ErrorIs(t, s.DeleteArtistAlias(ctx, artistA.ID, "Artist A"), db.ErrNotFound)
 
-		// Failed batch must not change existing aliases.
 		require.ErrorContains(t, s.SaveArtistAliases(ctx, artistA.ID, []string{"New", " "}, "Manual"), "blank")
 		aliases, err = s.GetAllArtistAliases(ctx, artistA.ID)
 		require.NoError(t, err)
@@ -1093,7 +1092,6 @@ func TestPurgeAllData(t *testing.T) {
 	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{TrackID: track.ID, Time: time.Unix(100, 0), UserID: 1}))
 	insertTrackRedirect(t, s, "Artist", "Track", "", track.ID, true)
 
-	// Rolling back the surrounding transaction keeps all purged data.
 	txErr := s.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.PurgeAllData(ctx); err != nil {
 			return err

@@ -22,7 +22,6 @@ import (
 
 const ImageSourceUserUpload = "User Upload"
 
-// ImageError carries a user-facing message and whether the failure is internal.
 type ImageError struct {
 	Message  string
 	Internal bool
@@ -82,7 +81,6 @@ type ImageServeResult struct {
 	DefaultSVG []byte
 }
 
-// ReplaceArtistImage replaces the artist's image from a URL or uploaded file.
 func (s *ImageService) ReplaceArtistImage(ctx context.Context, artistID int32, input ImageInput) (*ImageReplaceResult, error) {
 	artist, err := s.Repository.GetArtist(ctx, db.GetArtistOpts{ID: artistID})
 	if err != nil || artist == nil {
@@ -103,7 +101,6 @@ func (s *ImageService) ReplaceArtistImage(ctx context.Context, artistID int32, i
 	)
 }
 
-// ReplaceAlbumImage replaces the album's image from a URL or uploaded file.
 func (s *ImageService) ReplaceAlbumImage(ctx context.Context, albumID int32, input ImageInput) (*ImageReplaceResult, error) {
 	album, err := s.Repository.GetAlbum(ctx, db.GetAlbumOpts{ID: albumID})
 	if err != nil || album == nil {
@@ -178,7 +175,6 @@ func (s *ImageService) resolveImage(ctx context.Context, input ImageInput) (uuid
 	return id, ImageSourceUserUpload, nil
 }
 
-// parses the image id from /image/{uuid}/size.webp style links
 func parseOldImage(link string) *uuid.UUID {
 	ss := strings.Split(link, "/")
 	if len(ss) < 4 {
@@ -191,8 +187,6 @@ func parseOldImage(link string) *uuid.UUID {
 	return &parsed
 }
 
-// GetImage returns the cached image, redownloading it from its source on a
-// cache miss and falling back to the default SVG when the download fails.
 func (s *ImageService) GetImage(ctx context.Context, imgid uuid.UUID, filename string) (*ImageServeResult, error) {
 	if _, err := s.ImageCache.ParseImageSize(filename); err != nil {
 		return nil, ErrNotFound
@@ -251,7 +245,6 @@ func defaultSVG(size ports.ImageSize) []byte {
 	return []byte(svg)
 }
 
-// PruneOrphanedImages finds cached images not associated with any album or artist and deletes them.
 func (s *ImageService) PruneOrphanedImages(ctx context.Context) error {
 	var cachedIDs []uuid.UUID
 	seen := make(map[uuid.UUID]struct{})
@@ -351,7 +344,6 @@ func (s *ImageService) FetchMissingAlbumImages(ctx context.Context) error {
 	}
 }
 
-// MigrateImageCache moves legacy user-uploaded images into the current cache layout.
 func (s *ImageService) MigrateImageCache(ctx context.Context) error {
 	cacheDir := s.ImageCache.Dir()
 

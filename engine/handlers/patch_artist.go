@@ -40,7 +40,6 @@ func SetPrimaryArtistAliasHandler(svc *application.CatalogService) http.HandlerF
 	})
 }
 
-// UpdateArtistHandler updates a given artist.
 func UpdateArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

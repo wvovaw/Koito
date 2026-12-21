@@ -22,7 +22,6 @@ export function toRgba([r, g, b]: Rgb, alpha = 0.2): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-// Eased with https://larsenwork.com/easing-gradients/
 export const easedFadeGradient = `linear-gradient(to top,
             var(--color-bg-secondary) 0%,
             color-mix(in srgb, var(--color-bg-secondary) 99%, transparent) 5%,

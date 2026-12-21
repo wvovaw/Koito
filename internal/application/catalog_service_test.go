@@ -729,7 +729,6 @@ func TestCatalogServiceSubmitListenAppliesRedirect(t *testing.T) {
 	assert.Equal(t, 100*time.Second, cache.expirations["1"])
 	assert.Equal(t, 1, cache.deletedCount)
 
-	// SkipSaveListen (playing_now) updates now-playing without persisting a listen.
 	err = svc.SubmitListen(ctx, application.SubmitListenOpts{
 		Artist:         "Old Artist",
 		TrackTitle:     "Old Track",

@@ -61,7 +61,6 @@ func newStaticFixture(t *testing.T) *staticFixture {
 	writeFile(filepath.Join(f.publicDir, "favicon.ico"), []byte("fake-ico"))
 	writeFile(filepath.Join(f.publicDir, "site.webmanifest"), []byte(`{"name":"koito"}`))
 
-	// Secrets outside both static roots.
 	writeFile(filepath.Join(workDir, "apps", "web", "secret.txt"), []byte(staticSecret))
 	writeFile(filepath.Join(workDir, "secret.txt"), []byte(staticSecret))
 

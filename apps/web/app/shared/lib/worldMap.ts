@@ -7,9 +7,9 @@ import worldData from "world-atlas/countries-110m.json";
 import isoCodesData from "~/data/iso3166-numeric-to-alpha2.json";
 
 export interface MapCountry {
-  code: string; // ISO 3166-1 alpha-2
-  name: string; // английское название из world-atlas (properties.name)
-  path: string; // атрибут d для SVG path, система координат viewBox "0 0 960 500"
+  code: string;
+  name: string;
+  path: string;
 }
 
 export const MAP_VIEW_BOX = "0 0 960 500";

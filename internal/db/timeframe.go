@@ -23,9 +23,6 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 		loc, _ = time.LoadLocation("UTC")
 	}
 
-	// ---------------------------------------------------------------------
-	// 1. Explicit From / To (time.Time) — highest precedence
-	// ---------------------------------------------------------------------
 	if !tf.From.IsZero() {
 		if tf.To.IsZero() {
 			return tf.From, now
@@ -33,9 +30,6 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 		return tf.From, tf.To
 	}
 
-	// ---------------------------------------------------------------------
-	// 2. Unix timestamps
-	// ---------------------------------------------------------------------
 	if tf.FromUnix != 0 {
 		t1 = time.Unix(tf.FromUnix, 0).In(loc)
 		if tf.ToUnix == 0 {
@@ -45,18 +39,12 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 		return t1, t2
 	}
 
-	// ---------------------------------------------------------------------
-	// 3. Derived ranges (Year / Month / Week)
-	// ---------------------------------------------------------------------
-
-	// YEAR only
 	if tf.Year != 0 && tf.Month == 0 && tf.Week == 0 {
 		start := time.Date(tf.Year, 1, 1, 0, 0, 0, 0, loc)
 		end := time.Date(tf.Year+1, 1, 1, 0, 0, 0, 0, loc).Add(-time.Second)
 		return start, end
 	}
 
-	// MONTH (+ optional year)
 	if tf.Month != 0 {
 		year := tf.Year
 		if year == 0 {
@@ -71,7 +59,6 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 		return start, end
 	}
 
-	// WEEK (+ optional year)
 	if tf.Week != 0 {
 		year := tf.Year
 		if year == 0 {
@@ -82,7 +69,6 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 			}
 		}
 
-		// ISO week 1 contains Jan 4
 		jan4 := time.Date(year, 1, 4, 0, 0, 0, 0, loc)
 		week1Start := startOfWeek(jan4)
 
@@ -91,24 +77,16 @@ func TimeframeToTimeRange(tf Timeframe) (t1, t2 time.Time) {
 		return start, end
 	}
 
-	// ---------------------------------------------------------------------
-	// 4. Period
-	// ---------------------------------------------------------------------
-
 	if !tf.Period.IsZero() {
 		return StartTimeFromPeriod(tf.Period), now
 	}
 
-	// ---------------------------------------------------------------------
-	// 5. Fallback: empty timeframe → zero values
-	// ---------------------------------------------------------------------
 	return time.Time{}, time.Time{}
 }
 
 func startOfWeek(t time.Time) time.Time {
-	// ISO week: Monday = 1
 	weekday := int(t.Weekday())
-	if weekday == 0 { // Sunday
+	if weekday == 0 {
 		weekday = 7
 	}
 	return time.Date(t.Year(), t.Month(), t.Day()-weekday+1, 0, 0, 0, 0, t.Location())

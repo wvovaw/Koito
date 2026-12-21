@@ -7,8 +7,6 @@ import (
 	"image/color"
 )
 
-// exifOrientation extracts the EXIF orientation tag from JPEG, PNG or WebP
-// input, returning 1 when no valid orientation is present.
 func exifOrientation(data []byte) int {
 	tiff := findExifTIFF(data)
 	if tiff == nil {

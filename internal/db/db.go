@@ -1,4 +1,3 @@
-// package db defines the database interface
 package db
 
 import (
@@ -102,12 +101,10 @@ type ListenStore interface {
 type UserStore interface {
 	GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error)
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
-	// GetUserByApiKey looks up by the stored SHA-256 hex hash of the API key.
 	GetUserByApiKey(ctx context.Context, keyHash string) (*models.User, error)
 	GetAdminUser(ctx context.Context) (*models.User, error)
 	GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error)
 	SaveUser(ctx context.Context, opts SaveUserOpts) (*models.User, error)
-	// SaveApiKey stores opts.Key as the already-hashed API key value.
 	SaveApiKey(ctx context.Context, opts SaveApiKeyOpts) (*models.ApiKey, error)
 	SaveSession(ctx context.Context, userId int32, expiresAt time.Time, persistent bool) (*models.Session, error)
 	UpdateUser(ctx context.Context, opts UpdateUserOpts) error

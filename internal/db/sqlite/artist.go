@@ -318,7 +318,6 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	offset := (opts.Page - 1) * opts.Limit
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
-	// Unified query using CTEs, deferred joins, and a total_count window function
 	query := `
 		WITH ArtistCounts AS (
 			SELECT at2.artist_id, COUNT(*) AS listen_count
@@ -348,7 +347,6 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	}
 	defer closeRows(&err, rows, "GetTopArtistsPaginated")
 
-	// Pre-allocate slice to prevent dynamic resizing overhead
 	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
 	var totalCount int64
 
@@ -357,7 +355,6 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 		var mbzID, image sql.NullString
 		var item db.RankedItem[*models.Artist]
 
-		// Scan totalCount alongside the row data
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &a.ListenCount, &item.Rank, &totalCount); err != nil {
 			return nil, fmt.Errorf("GetTopArtistsPaginated: scan: %w", err)
 		}
@@ -374,7 +371,7 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 
 	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
 		Items:        artists,
-		TotalCount:   totalCount, // Extracted from the window function
+		TotalCount:   totalCount,
 		ItemsPerPage: int32(opts.Limit),
 		HasNextPage:  int64(offset+len(artists)) < totalCount,
 		CurrentPage:  int32(opts.Page),
@@ -405,7 +402,6 @@ func (s *Sqlite) ArtistsWithoutImages(ctx context.Context, from int32) (artists 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutImages: rows: %w", err)
 	}
-	// Close before the batched alias query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutImages: close rows: %w", err)
 	}

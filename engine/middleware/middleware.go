@@ -32,7 +32,7 @@ const requestIDKey MiddlwareContextKey = "requestID"
 const base62Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 func GenerateRequestID() string {
-	const length = 8 // ~0.23% chance of collision in 1M requests
+	const length = 8
 	id := make([]byte, length)
 	for i := 0; i < length; i++ {
 		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(base62Chars))))
@@ -51,7 +51,6 @@ func WithRequestID(next http.Handler) http.Handler {
 	})
 }
 
-// GetRequestID extracts the request ID from context
 func GetRequestID(ctx context.Context) string {
 	if val, ok := ctx.Value(requestIDKey).(string); ok {
 		return val
@@ -59,7 +58,6 @@ func GetRequestID(ctx context.Context) string {
 	return ""
 }
 
-// Logger logs requests and injects a request-scoped logger with a request ID into the context.
 func Logger(baseLogger *zerolog.Logger) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		fn := func(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +76,6 @@ func Logger(baseLogger *zerolog.Logger) func(next http.Handler) http.Handler {
 
 			l := loggerCtx.Logger()
 
-			// Inject logger into context
 			r = logger.Inject(r, &l)
 
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)

@@ -10,9 +10,9 @@ import (
 
 type Summary struct {
 	Title            string                          `json:"title,omitempty"`
-	TopArtists       []db.RankedItem[*models.Artist] `json:"top_artists"` // ListenCount and TimeListened are overridden with stats from timeframe
-	TopAlbums        []db.RankedItem[*models.Album]  `json:"top_albums"`  // ListenCount and TimeListened are overridden with stats from timeframe
-	TopTracks        []db.RankedItem[*models.Track]  `json:"top_tracks"`  // ListenCount and TimeListened are overridden with stats from timeframe
+	TopArtists       []db.RankedItem[*models.Artist] `json:"top_artists"`
+	TopAlbums        []db.RankedItem[*models.Album]  `json:"top_albums"`
+	TopTracks        []db.RankedItem[*models.Track]  `json:"top_tracks"`
 	MinutesListened  int                             `json:"minutes_listened"`
 	AvgMinutesPerDay int                             `json:"avg_minutes_listened_per_day"`
 	Plays            int                             `json:"plays"`
@@ -33,7 +33,6 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopArtists = topArtists.Items
-	// replace ListenCount and TimeListened with stats from timeframe
 	artistIDs := make([]int32, len(summary.TopArtists))
 	for i := range summary.TopArtists {
 		artistIDs[i] = summary.TopArtists[i].Item.ID
@@ -53,7 +52,6 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopAlbums = topAlbums.Items
-	// replace ListenCount and TimeListened with stats from timeframe
 	albumIDs := make([]int32, len(summary.TopAlbums))
 	for i := range summary.TopAlbums {
 		albumIDs[i] = summary.TopAlbums[i].Item.ID
@@ -73,7 +71,6 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 		return nil, fmt.Errorf("GenerateSummary: %w", err)
 	}
 	summary.TopTracks = topTracks.Items
-	// replace ListenCount and TimeListened with stats from timeframe
 	trackIDs := make([]int32, len(summary.TopTracks))
 	for i := range summary.TopTracks {
 		trackIDs[i] = summary.TopTracks[i].Item.ID
@@ -90,7 +87,6 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
 	daycount := int(t2.Sub(t1).Hours() / 24)
-	// bandaid
 	if daycount == 0 {
 		daycount = 1
 	}

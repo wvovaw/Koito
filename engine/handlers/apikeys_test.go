@@ -59,8 +59,6 @@ func newAPIKeyTestKey(t *testing.T, store *sqlite.Sqlite, userID int32, rawKey, 
 	return k
 }
 
-// apiKeyRequest sends the request with the given user in the context; userID 0
-// means no authenticated user.
 func apiKeyRequest(r http.Handler, userID int32, method, target, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	if body != "" {

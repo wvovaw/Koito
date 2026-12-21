@@ -40,8 +40,6 @@ func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) (artists
 	return artists, nil
 }
 
-// CountArtistsPendingCountry считает артистов с MusicBrainz ID, чья страна ещё
-// не определялась. Именно они стоят в очереди фоновой дозаправки.
 func (s *Sqlite) CountArtistsPendingCountry(ctx context.Context) (int64, error) {
 	var count int64
 	err := s.conn(ctx).QueryRowContext(ctx, `

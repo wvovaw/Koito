@@ -9,9 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-// GetInterest computes N evenly-spaced listen-count buckets spanning the entity's
-// entire listen history. The PG implementation used generate_series + EXTRACT(EPOCH);
-// here we fetch all timestamps in Go and do the bucketing in memory.
 func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) (bucketsOut []db.InterestBucket, err error) {
 	if opts.Buckets == 0 {
 		return nil, errors.New("GetInterest: bucket count must be provided")
@@ -62,7 +59,6 @@ func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) (buck
 	}
 
 	if len(timestamps) == 0 {
-		// return empty buckets spanning now to now
 		now := time.Now().Unix()
 		buckets := make([]db.InterestBucket, opts.Buckets)
 		for i := range buckets {
@@ -80,7 +76,6 @@ func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) (buck
 	totalSeconds := end - start
 	n := int64(opts.Buckets)
 
-	// bucket duration in seconds (may be 0 if all listens at the same instant)
 	bucketSize := totalSeconds / n
 	if bucketSize == 0 {
 		bucketSize = 1

@@ -22,8 +22,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// The React client is built by the pnpm workspace in apps/web and served
-// relative to the working directory, so these have to match apps/web.
 const (
 	webDir       = "apps/web"
 	webBuildDir  = webDir + "/build/client"
@@ -133,7 +131,6 @@ func bindRoutes(
 			r.Patch("/redirects/{id}", handlers.UpdateTrackRedirectHandler(app.Catalog))
 			r.Delete("/redirects/{id}", handlers.DeleteTrackRedirectHandler(app.Catalog))
 			r.Delete("/listens/{id}", handlers.DeleteListenByIDHandler(app.Catalog))
-			// Deprecated: addressed by track id and timestamp; kept for older clients.
 			r.Delete("/listens", handlers.DeleteListenHandler(app.Catalog))
 
 			r.Get("/user/apikeys", handlers.GetApiKeysHandler(app.Auth))
@@ -167,10 +164,8 @@ func bindRoutes(
 }
 
 func registerStaticRoutes(r chi.Router, workDir string) {
-	// serve react client
 	fileServer(r, "/", filepath.Join(workDir, webBuildDir))
 
-	// serve client public files
 	publicServer(r, "/public", filepath.Join(workDir, webPublicDir))
 }
 
@@ -279,7 +274,6 @@ func serveStatic(w http.ResponseWriter, r *http.Request, root *os.Root, file sta
 			w.Header().Add("Vary", "Accept-Encoding")
 			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 				w.Header().Set("Content-Encoding", "gzip")
-				// Pass the original name so ServeContent picks the real Content-Type.
 				http.ServeContent(w, r, file.rel, gzInfo.ModTime(), gz)
 				return true
 			}
@@ -303,7 +297,6 @@ func openRegular(root *os.Root, name string) (*os.File, fs.FileInfo, bool) {
 	return f, info, true
 }
 
-// safeRelPath rejects traversal attempts and returns a root-relative slash path.
 func safeRelPath(requestPath, routePrefix string) (string, bool) {
 	if routePrefix != "/" && requestPath != routePrefix && !strings.HasPrefix(requestPath, routePrefix+"/") {
 		return "", false

@@ -59,7 +59,6 @@ func TestImportMaloja(t *testing.T) {
 
 	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
-	// maloja test import is 38 Magnify Tokyo streams
 	a, err := store.GetArtist(context.Background(), db.GetArtistOpts{Name: "Magnify Tokyo"})
 	require.NoError(t, err)
 	assert.Equal(t, "Magnify Tokyo", a.Name)
@@ -79,8 +78,6 @@ func TestImportSpotify(t *testing.T) {
 	track, err := store.GetTrack(context.Background(), db.GetTrackOpts{Title: "Clairvoyant", ReleaseID: r.ID, ArtistIDs: []int32{a.ID}})
 	require.NoError(t, err)
 	assert.Equal(t, "Clairvoyant", track.Title)
-	// spotify includes duration data, but we only import when reason_end = trackdone
-	// this is the only track with valid duration data
 	assert.EqualValues(t, 181, track.Duration)
 }
 
@@ -239,7 +236,6 @@ func TestImportKoito(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 4 every wave to ever rise, 3 i can't feel you, 5 giri giri, 1 nijinoiroyo
 	giriReleaseMBID := uuid.MustParse("ac1f8da0-21d7-426e-83b0-befff06f0871")
 	suzukiMBID := uuid.MustParse("30f851bb-dba3-4e9b-811c-5f27f595c86a")
 	nijinoTrackMBID := uuid.MustParse("a4f26836-3894-46c1-acac-227808308687")
@@ -247,7 +243,6 @@ func TestImportKoito(t *testing.T) {
 
 	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
-	// ensure all artists are saved
 	_, err := store.GetArtist(ctx, db.GetArtistOpts{Name: "American Football"})
 	assert.NoError(t, err)
 	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "Rachel Goswell"})
@@ -255,12 +250,10 @@ func TestImportKoito(t *testing.T) {
 	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "Elizabeth Powell"})
 	assert.NoError(t, err)
 
-	// ensure client is saved
 	ctn, err := store.Count("SELECT COUNT(*) FROM listens WHERE client IS NOT '';")
 	require.NoError(t, err)
 	assert.Greater(t, ctn, 0)
 
-	// ensure artist aliases are saved
 	artist, err := store.GetArtist(ctx, db.GetArtistOpts{MusicBrainzID: suzukiMBID})
 	require.NoError(t, err)
 	assert.Equal(t, "鈴木雅之", artist.Name)
@@ -268,11 +261,9 @@ func TestImportKoito(t *testing.T) {
 	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "すぅ"})
 	require.NoError(t, err)
 
-	// ensure albums are saved
 	album, err := store.GetAlbum(ctx, db.GetAlbumOpts{MusicBrainzID: giriReleaseMBID})
 	require.NoError(t, err)
 	assert.Equal(t, "GIRI GIRI", album.Title)
-	// ensure album aliases are saved
 	artist, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "NELKE"})
 	require.NoError(t, err)
 	album, err = store.GetAlbum(ctx, db.GetAlbumOpts{Title: "虹の色よ鮮やかであれ (NELKE ver.)", ArtistID: artist.ID})
@@ -280,21 +271,18 @@ func TestImportKoito(t *testing.T) {
 	aliases, err := store.GetAllAlbumAliases(ctx, album.ID)
 	require.NoError(t, err)
 	assert.Contains(t, utils.FlattenAliases(aliases), "Nijinoiroyo Azayakadeare (NELKE ver.)")
-	// ensure album associations are saved
 	album, err = store.GetAlbum(ctx, db.GetAlbumOpts{MusicBrainzID: lp3MBID})
 	require.NoError(t, err)
 	assert.Contains(t, utils.FlattenSimpleArtistNames(album.Artists), "Elizabeth Powell")
 	assert.Contains(t, utils.FlattenSimpleArtistNames(album.Artists), "Rachel Goswell")
 	assert.Contains(t, utils.FlattenSimpleArtistNames(album.Artists), "American Football")
 
-	// ensure all tracks are saved
 	track, err := store.GetTrack(ctx, db.GetTrackOpts{MusicBrainzID: nijinoTrackMBID})
 	require.NoError(t, err)
 	assert.Equal(t, "虹の色よ鮮やかであれ (NELKE ver.)", track.Title)
 	aliases, err = store.GetAllTrackAliases(ctx, track.ID)
 	require.NoError(t, err)
 	assert.Contains(t, utils.FlattenAliases(aliases), "Nijinoiroyo Azayakadeare (NELKE ver.)")
-	// ensure track duration is saved
 	assert.EqualValues(t, 218, track.Duration)
 
 	artist, err = store.GetArtist(ctx, db.GetArtistOpts{MusicBrainzID: suzukiMBID})

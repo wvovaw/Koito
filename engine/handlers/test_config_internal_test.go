@@ -8,8 +8,6 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 )
 
-// useTestConfig ensures the process-wide config is loaded and gives the test
-// its own temporary config directory, restoring the previous one afterwards.
 func useTestConfig(t *testing.T) string {
 	t.Helper()
 	require.NoError(t, cfg.Load(func(string) string { return "" }, "test"))

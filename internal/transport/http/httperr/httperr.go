@@ -1,4 +1,3 @@
-// Package httperr centralizes HTTP error mapping and JSON response writing.
 package httperr
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/dto"
 )
 
-// Error is a transport error with a client-safe message and HTTP status.
 type Error struct {
 	Status  int
 	Message string
@@ -51,28 +49,22 @@ func Internal(message string) error {
 	return New(http.StatusInternalServerError, message)
 }
 
-// WriteJSON writes a JSON response with the content type set before the status.
 func WriteJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-// WriteJSONBytes writes a pre-encoded JSON response with the content type set
-// before the status. It is used by endpoints with a fixed legacy body shape.
 func WriteJSONBytes(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
 }
 
-// Write writes the unified {"error": ...} JSON error response.
 func Write(w http.ResponseWriter, status int, message string) {
 	WriteJSON(w, status, dto.ErrorFromMessage(message))
 }
 
-// WriteError maps typed transport/application errors to HTTP responses.
-// Unknown errors never expose their internal message; fallback is used instead.
 func WriteError(w http.ResponseWriter, err error, fallback string) {
 	var apiErr *Error
 	switch {

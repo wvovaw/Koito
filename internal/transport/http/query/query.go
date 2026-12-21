@@ -1,5 +1,3 @@
-// Package query validates and parses HTTP query parameters into application
-// query options. Parsing errors are typed as HTTP 400 responses.
 package query
 
 import (
@@ -34,9 +32,6 @@ func invalidParam(label string) error {
 	return httperr.BadRequest(fmt.Sprintf("invalid %s parameter", label))
 }
 
-// parseQueryInt parses an optional integer query parameter. An empty value is
-// treated as absent and returns 0. Non-empty values must be an integer in
-// [min, max]; max <= 0 means no upper bound.
 func parseQueryInt(r *http.Request, key, label string, min, max int) (int, error) {
 	raw := r.URL.Query().Get(key)
 	if raw == "" {
@@ -220,7 +215,6 @@ func OptsFromRequest(r *http.Request) (db.GetItemsOpts, error) {
 		if err != nil || v < 0 {
 			return db.GetItemsOpts{}, invalidParam("page")
 		}
-		// Transitional alias: the existing web UI sends page=0.
 		if v == 0 {
 			v = 1
 		}
@@ -299,11 +293,7 @@ func TimeframeFromRequest(r *http.Request) (db.Timeframe, error) {
 }
 
 func parseTZ(r *http.Request) (*time.Location, error) {
-	// this map is obviously AI.
-	// i manually referenced as many links as I could and couldn't find any
-	// incorrect entries here so hopefully it is all correct.
 	overrides := map[string]string{
-		// --- North America ---
 		"America/Indianapolis":  "America/Indiana/Indianapolis",
 		"America/Knoxville":     "America/Indiana/Knoxville",
 		"America/Louisville":    "America/Kentucky/Louisville",
@@ -319,7 +309,7 @@ func parseTZ(r *http.Request) (*time.Location, error) {
 		"America/Catamarca":     "America/Argentina/Catamarca",
 		"America/Cordoba":       "America/Argentina/Cordoba",
 		"America/Buenos_Aires":  "America/Argentina/Buenos_Aires",
-		"America/Coral_Harbour": "America/Atikokan", //nolint:misspell // IANA tz name keeps the original spelling
+		"America/Coral_Harbour": "America/Atikokan", //nolint:misspell
 		"America/Atka":          "America/Adak",
 		"US/Alaska":             "America/Anchorage",
 		"US/Aleutian":           "America/Adak",
@@ -340,7 +330,6 @@ func parseTZ(r *http.Request) (*time.Location, error) {
 		"Canada/Newfoundland":   "America/St_Johns",
 		"Canada/Pacific":        "America/Vancouver",
 
-		// --- Asia ---
 		"Asia/Calcutta":      "Asia/Kolkata",
 		"Asia/Saigon":        "Asia/Ho_Chi_Minh",
 		"Asia/Katmandu":      "Asia/Kathmandu",
@@ -362,7 +351,6 @@ func parseTZ(r *http.Request) (*time.Location, error) {
 		"Singapore":          "Asia/Singapore",
 		"Hongkong":           "Asia/Hong_Kong",
 
-		// --- Europe ---
 		"Europe/Kiev":     "Europe/Kyiv",
 		"Europe/Belfast":  "Europe/London",
 		"Europe/Tiraspol": "Europe/Chisinau",
@@ -376,7 +364,6 @@ func parseTZ(r *http.Request) (*time.Location, error) {
 		"Portugal":        "Europe/Lisbon",
 		"Turkey":          "Europe/Istanbul",
 
-		// --- Australia / Pacific ---
 		"Australia/ACT":        "Australia/Sydney",
 		"Australia/Canberra":   "Australia/Sydney",
 		"Australia/LHI":        "Australia/Lord_Howe",
@@ -395,18 +382,15 @@ func parseTZ(r *http.Request) (*time.Location, error) {
 		"NZ":                   "Pacific/Auckland",
 		"NZ-CHAT":              "Pacific/Chatham",
 
-		// --- Africa ---
 		"Africa/Asmera":   "Africa/Asmara",
 		"Africa/Timbuktu": "Africa/Bamako",
 		"Egypt":           "Africa/Cairo",
 		"Libya":           "Africa/Tripoli",
 
-		// --- Atlantic ---
 		"Atlantic/Faeroe":    "Atlantic/Faroe",
 		"Atlantic/Jan_Mayen": "Europe/Oslo",
 		"Iceland":            "Atlantic/Reykjavik",
 
-		// --- Etc / Misc ---
 		"UTC":       "UTC",
 		"Etc/UTC":   "UTC",
 		"Etc/GMT":   "UTC",

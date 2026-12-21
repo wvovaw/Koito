@@ -8,16 +8,12 @@ export type { components, operations, paths };
 
 const FALLBACK_ORIGIN = "http://localhost:3000";
 
-/** Typed openapi-fetch client bound to the generated Koito schema. */
 export type ApiClient = Client<paths>;
 
-/** Fetch function accepted by the client (openapi-fetch passes a built Request). */
 export type ApiFetch = (request: Request) => Promise<Response>;
 
 export interface ApiClientOptions extends Omit<ClientOptions, "baseUrl" | "fetch"> {
-  /** Defaults to VITE_API_BASE_URL, then window.location.origin, then localhost:3000. */
   baseUrl?: string;
-  /** Custom fetch implementation, mainly for tests and non-browser hosts. */
   fetch?: ApiFetch;
 }
 
@@ -28,11 +24,6 @@ export interface ApiErrorOptions {
   aborted?: boolean;
 }
 
-/**
- * Normalized error thrown by `unwrap()` and by the client fetch layer.
- * `status` is the HTTP status, or 0 for network/abort failures.
- * `body` is the parsed JSON error body, the raw text, or undefined for an empty body.
- */
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
@@ -57,7 +48,6 @@ export type ApiErrorListener = (error: ApiError) => void;
 
 const apiErrorListeners = new Set<ApiErrorListener>();
 
-/** Subscribes to 401/403 responses normalized by `unwrap`; returns an unsubscribe function. */
 export function subscribeApiErrors(listener: ApiErrorListener): () => void {
   apiErrorListeners.add(listener);
   return () => {
@@ -72,9 +62,7 @@ function notifyApiError(error: ApiError): void {
   for (const listener of apiErrorListeners) {
     try {
       listener(error);
-    } catch {
-      // A listener must never hide the API error from the caller.
-    }
+    } catch {}
   }
 }
 
@@ -89,7 +77,6 @@ export function getApiBaseUrl(): string {
   return FALLBACK_ORIGIN;
 }
 
-/** Accepts FormData (multipart boundary must stay automatic) and raw bodies; JSON-serializes everything else. */
 function serializeBody(body: unknown): BodyInit {
   if (body instanceof FormData || body instanceof URLSearchParams || body instanceof Blob || typeof body === "string") {
     return body;
@@ -127,10 +114,6 @@ function normalizeFetch(baseFetch: ApiFetch): ApiFetch {
 
 const isJsonContentType = (contentType: string | null) => contentType !== null && /json/i.test(contentType);
 
-/**
- * openapi-fetch parses successful JSON responses with `JSON.parse()`, which throws a raw
- * SyntaxError for HTML/plain 2xx bodies. Turn that contract mismatch into an ApiError.
- */
 const nonJsonSuccessGuard: Middleware = {
   async onResponse({ response, options }) {
     if (!response.ok || options.parseAs !== "json" || response.status === 204 || response.status === 205) {
@@ -172,16 +155,13 @@ function extractErrorMessage(body: unknown): string | undefined {
   if (typeof body === "string") {
     const text = body.trim();
     if (text) {
-      // Legacy text/plain handlers may still return a JSON-looking string.
       try {
         const parsed: unknown = JSON.parse(text);
         const nested = extractErrorMessage(parsed);
         if (nested) {
           return nested;
         }
-      } catch {
-        // Plain text error body.
-      }
+      } catch {}
       return text;
     }
   }
@@ -200,11 +180,6 @@ export function toApiError(body: unknown, response: Response): ApiError {
   return new ApiError(message, { status: response.status, body: normalizedBody });
 }
 
-/**
- * Unwraps an openapi-fetch result: returns typed 2xx data (undefined for 204/empty),
- * or throws ApiError for non-2xx responses. Network/abort errors already arrive as ApiError
- * because createClient wraps fetch.
- */
 export async function unwrap<T>(result: ApiResult<T>): Promise<T> {
   if (!result.response.ok || result.error !== undefined) {
     const error = toApiError(result.error, result.response);
@@ -214,7 +189,6 @@ export async function unwrap<T>(result: ApiResult<T>): Promise<T> {
   return result.data as T;
 }
 
-/** Fetches a JSON document from an external origin (for example GitHub releases) with ApiError normalization. */
 export async function fetchExternalJson<T>(url: string, init?: RequestInit): Promise<T> {
   const request = new Request(url, init);
   const response = await normalizeFetch((req) => globalThis.fetch(req))(request);
@@ -315,5 +289,4 @@ export type LbzAdditionalInfo = Schema["LbzAdditionalInfo"];
 export type LbzStatusResponse = Schema["LbzStatusResponse"];
 export type LbzValidateResponse = Schema["LbzValidateResponse"];
 
-/** Shared browser client; create a dedicated instance with `createClient()` in tests. */
 export const apiClient = createClient();

@@ -187,7 +187,6 @@ func (r *authFakeRepo) GetApiKeysByUserID(_ context.Context, userID int32) ([]mo
 	var out []models.ApiKey
 	for _, id := range ids {
 		key := r.keys[int32(id)]
-		// Simulate a repository leaking the stored hash; the service must clear it.
 		key.Key = r.keyHashes[int32(id)]
 		out = append(out, key)
 	}

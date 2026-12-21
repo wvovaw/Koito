@@ -32,7 +32,6 @@ var sfGroup singleflight.Group
 
 var lbzRelaySem = make(chan struct{}, maxConcurrentLbzRelays)
 
-// ListenBrainz submit responses keep their fixed legacy body shape.
 var (
 	lbzOKBody       = []byte(`{"status": "ok"}`)
 	lbzInternalBody = []byte(`{"status": "internal server error"}`)
@@ -165,7 +164,6 @@ func doLbzRelayWithClient(ctx context.Context, requestBytes []byte, l *zerolog.L
 		req.Header.Set("Content-Type", "application/json")
 		return req, nil
 	}
-	// The relay has an explicit retry policy for its POST submissions.
 	resp, err := client.DoWithRetry(ctx, build, httpclient.RetryPolicy{
 		MaxAttempts:        100,
 		InitialBackoff:     initialBackoff,
@@ -196,12 +194,5 @@ func doLbzRelayWithClient(ctx context.Context, requestBytes []byte, l *zerolog.L
 }
 
 func buildCaolescingKey(p lbz.SubmitListenPayload) string {
-	// the key not including the listen_type introduces the very rare possibility of a playing_now
-	// request taking precedence over a single, meaning that a listen will not be logged when it
-	// should, however that would require a playing_now request to fire a few seconds before a 'single'
-	// of the same track, which should never happen outside of misbehaving clients
-	//
-	// this could be fixed by restructuring the database inserts for idempotency, which would
-	// eliminate the need to coalesce responses, however i'm not gonna do that right now
 	return fmt.Sprintf("%s:%s:%s", p.TrackMeta.ArtistName, p.TrackMeta.TrackName, p.TrackMeta.ReleaseName)
 }

@@ -67,7 +67,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
 
     root.setAttribute("data-theme", themeName);
-    //custom themes aren't in themes, so use the applied theme
     localStorage.setItem("bgcolor", currentTheme.bg);
 
     if (themeName === "custom") {

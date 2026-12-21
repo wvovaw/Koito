@@ -27,10 +27,8 @@ const (
 )
 
 var (
-	// ErrInvalidCredentials marks a login rejection (unknown user or bad password).
 	ErrInvalidCredentials = errors.New("invalid credentials")
-	// ErrUnauthorized marks missing, malformed, expired or unknown credentials.
-	ErrUnauthorized = errors.New("unauthorized")
+	ErrUnauthorized       = errors.New("unauthorized")
 )
 
 type AuthDeps struct {
@@ -57,14 +55,12 @@ func NewAuthService(deps AuthDeps) *AuthService {
 	}
 }
 
-// LoginResult carries everything the transport needs to set the session cookie.
 type LoginResult struct {
 	User      *models.User
 	Session   *models.Session
 	ExpiresAt time.Time
 }
 
-// HashAPIKey returns the lowercase hex SHA-256 digest stored for a raw API key.
 func HashAPIKey(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
@@ -117,7 +113,6 @@ func (s *AuthService) Logout(ctx context.Context, sessionID uuid.UUID) error {
 	return nil
 }
 
-// AuthenticateSession validates the raw koito_session cookie value.
 func (s *AuthService) AuthenticateSession(ctx context.Context, cookieValue string) (*models.User, error) {
 	sid, err := uuid.Parse(cookieValue)
 	if err != nil {
@@ -135,14 +130,10 @@ func (s *AuthService) ValidateSession(ctx context.Context, sessionID uuid.UUID) 
 		return nil, fmt.Errorf("%w: session not found", ErrUnauthorized)
 	}
 
-	// The repository only renews persistent sessions (WHERE persistent = 1);
-	// non-persistent sessions keep their original 24h expiry. Renewal is
-	// best-effort and never blocks an otherwise valid session.
 	_ = s.Repository.RefreshSession(ctx, sessionID, s.Clock.Now().Add(persistentTTL))
 	return user, nil
 }
 
-// AuthenticateAPIKey parses an "Authorization: Token <key>" header and validates it.
 func (s *AuthService) AuthenticateAPIKey(ctx context.Context, authorizationHeader string) (*models.User, error) {
 	if authorizationHeader == "" {
 		return nil, fmt.Errorf("%w: missing authorization header", ErrUnauthorized)
@@ -157,7 +148,6 @@ func (s *AuthService) AuthenticateAPIKey(ctx context.Context, authorizationHeade
 	return s.ValidateAPIKey(ctx, token)
 }
 
-// ValidateAPIKey hashes the raw key before looking it up in the repository.
 func (s *AuthService) ValidateAPIKey(ctx context.Context, rawKey string) (*models.User, error) {
 	if rawKey == "" {
 		return nil, fmt.Errorf("%w: empty api key", ErrUnauthorized)
@@ -196,15 +186,12 @@ func (s *AuthService) ListAPIKeys(ctx context.Context, userID int32) ([]models.A
 	}
 	out := make([]models.ApiKey, len(keys))
 	for i, key := range keys {
-		// Never expose the stored hash even if a repository populates it.
 		key.Key = ""
 		out[i] = key
 	}
 	return out, nil
 }
 
-// CreateAPIKey generates a raw key, stores only its SHA-256 hash and returns
-// the raw key once on the saved metadata value.
 func (s *AuthService) CreateAPIKey(ctx context.Context, userID int32, label string) (*models.ApiKey, error) {
 	if label == "" {
 		return nil, fmt.Errorf("%w: label is required", ErrInvalidInput)

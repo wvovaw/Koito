@@ -13,9 +13,6 @@ import (
 	"github.com/gabehf/koito/internal/memkv"
 )
 
-// RouterDeps holds the dependencies for assembling the HTTP API without
-// starting a listener or background tasks. Optional fields fall back to
-// defaults; callers own the lifetimes of Store, ImageCache and Cache.
 type RouterDeps struct {
 	Store         ApplicationStore
 	MusicBrainz   mbz.MusicBrainzCaller
@@ -26,8 +23,6 @@ type RouterDeps struct {
 	Clock         ports.Clock
 }
 
-// NewRouter builds the application graph and routes without starting an HTTP
-// server, background jobs or touching the network.
 func NewRouter(deps RouterDeps) http.Handler {
 	ready := deps.Ready
 	if ready == nil {

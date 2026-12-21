@@ -9,8 +9,6 @@ import { listensKeys } from "./keys";
 
 export function useDeleteListen() {
   const queryClient = useQueryClient();
-  // Track deleted ids instead of replacing the page payload, so pagination
-  // keeps working and only the deleted listen disappears from the table.
   const [deletedIds, setDeletedIds] = useState<Set<number>>(() => new Set());
 
   const mutation = useMutation({

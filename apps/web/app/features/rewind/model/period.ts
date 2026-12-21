@@ -39,7 +39,6 @@ export function formatRewindTitle(year: number, month?: number): string {
   return `Your ${month && month > 0 ? MONTHS[month - 1] : ""} ${year} Rewind`;
 }
 
-// monthIndex is 0-indexed (array index), matching JS Date convention
 export function isFutureMonth(monthIndex: number, year: number, now: Date): boolean {
   return new Date(year, monthIndex + 1) > now;
 }

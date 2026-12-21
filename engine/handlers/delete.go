@@ -11,9 +11,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// DeleteListenHandler deletes a listen addressed by track id and listen timestamp.
-// It is kept for backwards compatibility with older clients and providers;
-// new callers should use DeleteListenByIDHandler instead.
 func DeleteListenHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

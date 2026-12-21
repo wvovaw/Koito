@@ -15,7 +15,6 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-// ListenSubmitter is the narrow catalog dependency used by the importers.
 type ListenSubmitter interface {
 	SubmitListen(ctx context.Context, opts SubmitListenOpts) error
 }
@@ -84,8 +83,8 @@ func NewImportExportService(deps ImportExportDeps) *ImportExportService {
 
 type KoitoExport struct {
 	Version    string        `json:"version"`
-	ExportedAt time.Time     `json:"exported_at"` // RFC3339
-	User       string        `json:"user"`        // username
+	ExportedAt time.Time     `json:"exported_at"`
+	User       string        `json:"user"`
 	Listens    []KoitoListen `json:"listens"`
 }
 type KoitoListen struct {
@@ -120,8 +119,6 @@ func (s *ImportExportService) ExportData(ctx context.Context, user *models.User,
 
 	exportedAt := s.Clock.Now()
 
-	// Fetch the first page before writing anything so an immediate store error
-	// can still be reported with a clean error response.
 	rows, err := s.Repository.GetExportPage(ctx, db.GetExportPageOpts{
 		UserID:     user.ID,
 		ListenedAt: lastTime,
@@ -132,7 +129,6 @@ func (s *ImportExportService) ExportData(ctx context.Context, user *models.User,
 		return fmt.Errorf("ExportData: %w", err)
 	}
 
-	// Write the opening of the JSON manually
 	_, err = fmt.Fprintf(
 		out,
 		"{\n  \"version\": \"1\",\n  \"exported_at\": \"%s\",\n  \"user\": \"%s\",\n  \"listens\": [\n",
@@ -146,7 +142,6 @@ func (s *ImportExportService) ExportData(ctx context.Context, user *models.User,
 	first := true
 	for len(rows) > 0 {
 		for _, r := range rows {
-			// Adds a comma after each listen item
 			if !first {
 				if _, err := out.Write([]byte(",\n")); err != nil {
 					return fmt.Errorf("ExportData: write: %w", err)
@@ -160,7 +155,6 @@ func (s *ImportExportService) ExportData(ctx context.Context, user *models.User,
 			if err != nil {
 				return fmt.Errorf("ExportData: marshal: %w", err)
 			}
-			// needed to make the listen item start at the right indent level
 			if _, err := out.Write([]byte("    ")); err != nil {
 				return fmt.Errorf("ExportData: write: %w", err)
 			}
@@ -187,7 +181,6 @@ func (s *ImportExportService) ExportData(ctx context.Context, user *models.User,
 		}
 	}
 
-	// Write closing of the JSON array and object
 	_, err = out.Write([]byte("\n  ]\n}\n"))
 	if err != nil {
 		return fmt.Errorf("ExportData: f.Write: %w", err)

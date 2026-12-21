@@ -16,8 +16,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// T11 bootstrap (11) + T12 LoginGate reads (24) + T13 SessionOrAPIKey mutations/user/export (31)
-// + T13 ListenBrainz (2) = 68 operations.
 const openAPIOperationCount = 68
 
 var publicOpenAPIOperations = []string{
@@ -33,7 +31,6 @@ var listenBrainzOpenAPIOperations = []string{
 	"GET /apis/listenbrainz/1/validate-token",
 }
 
-// sessionOrAPIKeyOpenAPIOperations is the AuthModeSessionOrAPIKey group in engine/routes.go.
 var sessionOrAPIKeyOpenAPIOperations = []string{
 	"DELETE /apis/web/v1/artist/{id}",
 	"DELETE /apis/web/v1/artist/{id}/aliases",
@@ -74,7 +71,6 @@ var sessionOrAPIKeyOpenAPIOperations = []string{
 	"DELETE /apis/web/v1/data",
 }
 
-// loginGateOpenAPIOperations is the AuthModeLoginGate read group in engine/routes.go.
 var loginGateOpenAPIOperations = []string{
 	"GET /apis/web/v1/artist/{id}",
 	"GET /apis/web/v1/artist/{id}/aliases",
@@ -255,7 +251,6 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 	ops := openAPIOperations(t, spec)
 
 	t.Run("operation count", func(t *testing.T) {
-		// T13: raise to 68 and assert exact equality with the router.
 		require.Len(t, ops, openAPIOperationCount)
 	})
 

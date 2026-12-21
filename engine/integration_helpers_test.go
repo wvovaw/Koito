@@ -42,8 +42,6 @@ func (c fixedClock) Now() time.Time {
 	return c.now
 }
 
-// integrationEnv is an isolated API instance backed by an in-memory SQLite
-// database, a temporary image cache and the exported router assembly.
 type integrationEnv struct {
 	t          *testing.T
 	router     http.Handler

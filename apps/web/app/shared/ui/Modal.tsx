@@ -34,11 +34,10 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
     if (!isClosing) return;
     const timeout = setTimeout(() => {
       setIsClosing(false);
-    }, 100); // Match fade-out duration
+    }, 100);
     return () => clearTimeout(timeout);
   }, [isClosing]);
 
-  // Move focus into the modal while open and restore it when closed.
   useEffect(() => {
     if (!isOpen || !shouldRender) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -52,7 +51,6 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
     };
   }, [isOpen, shouldRender]);
 
-  // Handle keyboard events
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -88,7 +86,6 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Close on outside click
   useEffect(() => {
     if (!isOpen) return;
     const handleClick = (e: MouseEvent) => {

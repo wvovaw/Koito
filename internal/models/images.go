@@ -14,8 +14,6 @@ const (
 	ImageSizeXL     = "1000x1000"
 )
 
-// BuildImageList returns the public URL of each cached size of an image.
-// A nil id or uuid.Nil maps to the zero UUID.
 func BuildImageList(imageid *uuid.UUID) ImageList {
 	if imageid == nil || *imageid == uuid.Nil {
 		imageid = &uuid.Nil

@@ -23,8 +23,6 @@ interface Tooltip {
   text: string;
 }
 
-// Шкала логарифмическая: при линейной шкале одна страна с сотнями артистов
-// прижимает все остальные к минимальной прозрачности.
 function fillOpacityFor(count: number, max: number): number {
   if (max <= 1) return 0.45;
   const ratio = Math.log1p(count) / Math.log1p(max);

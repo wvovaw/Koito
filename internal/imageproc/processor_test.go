@@ -389,7 +389,6 @@ func TestProcessFormats(t *testing.T) {
 
 	var webpBuf bytes.Buffer
 	require.NoError(t, webp.Encode(&webpBuf, src, &webp.EncoderOptions{Quality: 85}))
-	// The fixed T122 WebP fixture is also decoded by x/image/webp.
 	fixture, err := base64.StdEncoding.DecodeString(webpFixture)
 	require.NoError(t, err)
 
@@ -558,7 +557,6 @@ func TestApplyOrientation(t *testing.T) {
 	g := color.NRGBA{G: 255, A: 255}
 	b := color.NRGBA{B: 255, A: 255}
 	w := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
-	// row 0: R G B; row 1: W W W
 	src.SetNRGBA(0, 0, r)
 	src.SetNRGBA(1, 0, g)
 	src.SetNRGBA(2, 0, b)

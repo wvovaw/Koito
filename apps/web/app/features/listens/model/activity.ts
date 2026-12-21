@@ -29,11 +29,8 @@ function dateKey(date: Date): string {
 
 export function getActivityFirstDay(language: string): number {
   try {
-    // This doesn't work in Firefox
-    // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/getWeekInfo
     return new Intl.Locale(language).getWeekInfo().firstDay;
   } catch {
-    // Fall back to Monday when getWeekInfo is unavailable.
     return 1;
   }
 }
@@ -49,8 +46,6 @@ export function buildActivityCells(
     listenMap.set(dateKey(new Date(item.start_time)), item.listens);
   }
 
-  // Align the grid to calendar weeks (Monday = row 0, Sunday = row 6).
-  // Column 0 is the oldest week; the last column is the current (partial) week.
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
   const daysSinceFirstDay = (today.getDay() + (7 - firstDay)) % 7;
@@ -71,7 +66,6 @@ export function buildActivityCells(
 
 export function getVisibleActivityCells(cells: ActivityCell[], containerWidth: number): ActivityCell[] {
   const isCompact = containerWidth > 0 && containerWidth < ACTIVITY_COMPACT_WIDTH;
-  // remove 10 oldest weeks so cells stay readable in narrow containers
   return isCompact ? cells.slice(ACTIVITY_HIDDEN_COMPACT_WEEKS * 7) : cells;
 }
 

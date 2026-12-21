@@ -9,7 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// CreateAlbumAliasHandler creates a new alias for a given album.
 func CreateAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

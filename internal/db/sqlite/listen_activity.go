@@ -76,10 +76,8 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 			return nil, fmt.Errorf("GetListenActivity: scan: %w", err)
 		}
 
-		// Convert the UTC hour block to a Go time object localized to the user's timezone
 		t := time.Unix(hourUnix, 0).In(loc)
 
-		// Strip the hours/minutes/seconds to collapse it into a pure calendar day
 		day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 
 		countsByDay[day] += count
@@ -89,7 +87,6 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 		return nil, fmt.Errorf("GetListenActivity: rows: %w", err)
 	}
 
-	// Convert the map to the final slice and sort it chronologically
 	activity := make([]db.ListenActivityItem, 0, len(countsByDay))
 	for day, count := range countsByDay {
 		activity = append(activity, db.ListenActivityItem{
@@ -209,9 +206,6 @@ func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, err
 	return s.getActiveDays(ctx, tz, time.Now())
 }
 
-// getActiveDays counts distinct local calendar days with listens up to the end
-// of now's day in tz. It converts timestamps in Go so DST transitions and
-// non-whole-hour offsets map each listen to the correct local day.
 func (s *Sqlite) getActiveDays(ctx context.Context, tz *time.Location, now time.Time) (count int, err error) {
 	loc := tz
 	if loc == nil {

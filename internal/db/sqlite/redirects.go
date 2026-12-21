@@ -127,9 +127,6 @@ func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
 	return requireRowAffected(res, "DeleteTrackRedirect")
 }
 
-// retargetTrackRedirects keeps existing rules valid when their target track is
-// merged into another track. Updating target_track_id cannot violate the
-// source-signature unique key because those columns are unchanged.
 func retargetTrackRedirects(ctx context.Context, tx querier, fromId, toId int32) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE track_redirects SET target_track_id = ? WHERE target_track_id = ?`,
@@ -137,9 +134,6 @@ func retargetTrackRedirects(ctx context.Context, tx querier, fromId, toId int32)
 	return err
 }
 
-// createTrackRedirectsForMerge snapshots the source track's titles and artist
-// names into redirects to the target. Album matching is deliberately left empty
-// so a track merge also catches future scrobbles from a different release.
 func createTrackRedirectsForMerge(ctx context.Context, tx querier, fromId, toId int32) error {
 	var targetExists int
 	if err := tx.QueryRowContext(ctx,

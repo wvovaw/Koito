@@ -81,14 +81,8 @@ func FlattenArtistIDs(artists []*models.Artist) []int32 {
 	return ids
 }
 
-// DateRange takes optional week, month, and year. If all are 0, it returns the zero time range.
-// If only year is provided, it returns the full year.
-// If both month and year are provided, it returns the start and end of that month.
-// If week and year are provided, it returns the start and end of that week.
-// If only week or month is provided without a year, it's considered invalid.
 func DateRange(week, month, year int) (time.Time, time.Time, error) {
 	if week == 0 && month == 0 && year == 0 {
-		// No filter applied
 		return time.Time{}, time.Time{}, nil
 	}
 
@@ -110,7 +104,6 @@ func DateRange(week, month, year int) (time.Time, time.Time, error) {
 		if month != 0 {
 			return time.Time{}, time.Time{}, errors.New("DateRange: cannot specify both week and month")
 		}
-		// Specific week
 		start := time.Date(year, 1, 1, 0, 0, 0, 0, loc)
 		start = start.AddDate(0, 0, (week-1)*7)
 		end := start.AddDate(0, 0, 7)
@@ -118,35 +111,27 @@ func DateRange(week, month, year int) (time.Time, time.Time, error) {
 	}
 
 	if month == 0 {
-		// Whole year
 		start := time.Date(year, 1, 1, 0, 0, 0, 0, loc)
 		end := start.AddDate(1, 0, 0)
 		return start, end, nil
 	}
 
-	// Specific month
 	start := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc)
 	end := start.AddDate(0, 1, 0)
 	return start, end, nil
 }
 
-// Returns a time.Time that represents the first moment of the day of t.
 func BeginningOfDay(t time.Time) time.Time {
 	year, month, day := t.Date()
 	return time.Date(year, month, day, 0, 0, 0, 0, t.Location())
 }
 
-// CopyFile copies a file from src to dst. If src and dst files exist, and are
-// the same, then return success. Otherise, attempt to create a hard link
-// between the two files. If that fail, copy the file contents from src to dst.
 func CopyFile(src, dst string) (err error) {
 	sfi, err := os.Stat(src)
 	if err != nil {
 		return fmt.Errorf("CopyFile: %w", err)
 	}
 	if !sfi.Mode().IsRegular() {
-		// cannot copy non-regular files (e.g., directories,
-		// symlinks, devices, etc.)
 		return fmt.Errorf("CopyFile: non-regular source file %s (%q)", sfi.Name(), sfi.Mode().String())
 	}
 	dfi, err := os.Stat(dst)
@@ -172,10 +157,6 @@ func CopyFile(src, dst string) (err error) {
 	return nil
 }
 
-// copyFileContents copies the contents of the file named src to the file named
-// by dst. The file will be created if it does not already exist. If the
-// destination file exists, all it's contents will be replaced by the contents
-// of the source file.
 func copyFileContents(src, dst string) (err error) {
 	in, err := os.Open(src)
 	if err != nil {
@@ -197,10 +178,6 @@ func copyFileContents(src, dst string) (err error) {
 	return nil
 }
 
-// Returns the same slice, but with all strings that are equal (with strings.EqualFold)
-// included only once
-// NormalizeName prepares a human-readable name for case-insensitive and
-// whitespace-insensitive comparison.
 func NormalizeName(s string) string {
 	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(s))), " ")
 }
@@ -224,7 +201,6 @@ func UniqueIgnoringCase(s []string) []string {
 	return unique
 }
 
-// Removes duplicates in a string set
 func Unique(xs *[]string) {
 	found := make(map[string]bool)
 	j := 0
@@ -238,7 +214,6 @@ func Unique(xs *[]string) {
 	*xs = (*xs)[:j]
 }
 
-// Returns the same slice, but with all entries that contain non ASCII characters removed
 func RemoveNonAscii(s []string) []string {
 	filtered := []string{}
 	for _, str := range s {
@@ -256,7 +231,6 @@ func RemoveNonAscii(s []string) []string {
 	return filtered
 }
 
-// Returns only items that are in one slice but not the other
 func RemoveInBoth(s, c []string) []string {
 	result := []string{}
 	set := make(map[string]struct{})
@@ -274,14 +248,12 @@ func RemoveInBoth(s, c []string) []string {
 	return result
 }
 
-// MoveFirstMatchToFront moves the first string containing the substring to the front of the slice.
 func MoveFirstMatchToFront(slice []string, substring string) []string {
 	for i, s := range slice {
 		if strings.Contains(s, substring) {
 			if i == 0 {
-				return slice // already at the front
+				return slice
 			}
-			// Move the matching element to the front without mutating the input.
 			out := make([]string, 0, len(slice))
 			out = append(out, slice[i])
 			out = append(out, slice[:i]...)
@@ -289,12 +261,9 @@ func MoveFirstMatchToFront(slice []string, substring string) []string {
 			return out
 		}
 	}
-	// No match found, return unchanged
 	return slice
 }
 
-// Taken with little modification from
-// https://gist.github.com/dopey/c69559607800d2f2f90b1b1ed4e550fb?permalink_comment_id=3527095#gistcomment-3527095
 func GenerateRandomString(length int) (string, error) {
 	if length < 0 {
 		return "", fmt.Errorf("GenerateRandomString: negative length %d", length)
@@ -312,7 +281,6 @@ func GenerateRandomString(length int) (string, error) {
 	return string(ret), nil
 }
 
-// Writes a JSON error response with the given status code.
 func WriteError(w http.ResponseWriter, message string, code int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
@@ -321,14 +289,12 @@ func WriteError(w http.ResponseWriter, message string, code int) {
 	}{Error: message})
 }
 
-// Sets content type and status code, and encodes data to json
 func WriteJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
 }
 
-// Returns true if more than one string is not empty
 func MoreThanOneString(s ...string) bool {
 	count := 0
 	for _, str := range s {
@@ -375,8 +341,6 @@ func ParseIDParam(r *http.Request, param string) (int32, error) {
 	return i32, nil
 }
 
-// DecodeBody decodes a JSON request body into the given type.
-// Returns an error if the body is malformed or cannot be decoded.
 func DecodeBody[T any](r *http.Request) (T, error) {
 	var body T
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

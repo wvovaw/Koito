@@ -71,8 +71,6 @@ export default function MergeModal(props: Props) {
       setMergeWarning(undefined);
     },
     onSuccess: (result) => {
-      // A track merge that had to keep conflicting listens on the source track
-      // replies with 200 and a warning instead of the usual 204.
       if (result && result.conflicting_listens > 0 && result.message) {
         setMergeWarning(result.message);
         return;

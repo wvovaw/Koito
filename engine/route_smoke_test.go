@@ -18,14 +18,12 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		authWant    int
 		destructive bool
 	}{
-		// Public routes.
 		{name: "image", method: http.MethodGet, target: "/image/11111111-1111-1111-1111-111111111111/128x128.webp", anonWant: http.StatusNotFound, authWant: http.StatusNotFound},
 		{name: "config", method: http.MethodGet, target: "/apis/web/v1/config", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "health", method: http.MethodGet, target: "/apis/web/v1/health", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "login", method: http.MethodPost, target: "/apis/web/v1/login", body: `{"username":""}`, anonWant: http.StatusBadRequest, authWant: http.StatusBadRequest},
 		{name: "logout", method: http.MethodPost, target: "/apis/web/v1/logout", anonWant: http.StatusNoContent, authWant: http.StatusNoContent},
 
-		// LoginGate reads.
 		{name: "get artist", method: http.MethodGet, target: "/apis/web/v1/artist/1", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "get artist aliases", method: http.MethodGet, target: "/apis/web/v1/artist/1/aliases", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "get artist interest", method: http.MethodGet, target: "/apis/web/v1/artist/1/interest?buckets=2", anonWant: http.StatusOK, authWant: http.StatusOK},
@@ -51,7 +49,6 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "search", method: http.MethodGet, target: "/apis/web/v1/search?q=Sayuri", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "summary", method: http.MethodGet, target: "/apis/web/v1/summary?period=all_time&tz=UTC", anonWant: http.StatusOK, authWant: http.StatusOK},
 
-		// SessionOrAPIKey mutations and account routes.
 		{name: "delete artist", method: http.MethodDelete, target: "/apis/web/v1/artist/999999", anonWant: http.StatusUnauthorized, authWant: http.StatusNotFound},
 		{name: "delete artist alias", method: http.MethodDelete, target: "/apis/web/v1/artist/999999/aliases", body: `{"alias":"Smoke"}`, anonWant: http.StatusUnauthorized, authWant: http.StatusNotFound},
 		{name: "merge artist", method: http.MethodPost, target: "/apis/web/v1/artist/999999/merge", body: `{"merge_from_id":999998}`, anonWant: http.StatusUnauthorized, authWant: http.StatusNotFound},
@@ -90,7 +87,6 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "export", method: http.MethodGet, target: "/apis/web/v1/export", anonWant: http.StatusUnauthorized, authWant: http.StatusOK},
 		{name: "purge data", method: http.MethodDelete, target: "/apis/web/v1/data", anonWant: http.StatusUnauthorized, authWant: http.StatusNoContent, destructive: true},
 
-		// ListenBrainz routes.
 		{name: "lbz submit listens", method: http.MethodPost, target: "/apis/listenbrainz/1/submit-listens", body: `{}`, anonWant: http.StatusUnauthorized, authWant: http.StatusBadRequest},
 		{name: "lbz validate token", method: http.MethodGet, target: "/apis/listenbrainz/1/validate-token", anonWant: http.StatusUnauthorized, authWant: http.StatusOK},
 	}

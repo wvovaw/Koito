@@ -43,10 +43,6 @@ func compareRGB(t *testing.T, a, b image.Image) (psnr, mae float64) {
 	return 10 * math.Log10(255*255/mse), mae
 }
 
-// TestPureGoMatchesLibvipsReferenceYuu checks that pure-Go output stays close
-// to the legacy libvips/bimg WebP output recorded in testdata (T122 options:
-// center crop, q85/q100, stripped metadata). The reference files were encoded
-// once with libvips 8.19.0 / bimg v1.1.9 so the test stays CGO-free.
 func TestPureGoMatchesLibvipsReferenceYuu(t *testing.T) {
 	input, err := os.ReadFile(filepath.Join("testdata", "yuu.jpg"))
 	require.NoError(t, err)

@@ -10,9 +10,6 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
-// ToSubmitListenOpts maps a ListenBrainz payload to SubmitListenOpts.
-// Fields supplied by the caller (UserID, IsNowPlaying, SkipSaveListen,
-// SkipCacheImage) are left unset. A zero ListenedAt uses defaultTime.
 func ToSubmitListenOpts(payload lbz.SubmitListenPayload, defaultTime time.Time, artistSeparators []*regexp.Regexp) SubmitListenOpts {
 	artistMbzIDs, _ := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
 	if len(artistMbzIDs) < 1 {

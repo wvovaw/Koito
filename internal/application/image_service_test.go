@@ -1199,7 +1199,6 @@ func TestMigrateImageCache(t *testing.T) {
 	t.Run("read directory error propagated", func(t *testing.T) {
 		dir := t.TempDir()
 		require.NoError(t, os.MkdirAll(filepath.Join(dir, "large"), 0755))
-		// A regular file where a legacy directory is expected triggers a non-NotExist ReadDir error.
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "full"), []byte("not a dir"), 0644))
 
 		cache := &fakeImageServiceCache{dir: dir}

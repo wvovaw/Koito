@@ -21,9 +21,7 @@ import (
 
 const (
 	defaultItemsPerPage = 20
-	// maxOpenConns bounds SQLite connections while still allowing WAL readers
-	// to run concurrently with the single writer (see docs/decisions.md).
-	maxOpenConns = 8
+	maxOpenConns        = 8
 )
 
 type Sqlite struct {
@@ -36,9 +34,6 @@ func sqliteFileDSN(dbPath string, foreignKeys bool) string {
 	if foreignKeys {
 		fk = "ON"
 	}
-	// WAL allows concurrent readers with one writer. _txlock=immediate makes
-	// write transactions take the write lock at BEGIN so busy_timeout waits
-	// instead of failing a deferred read->write upgrade with SQLITE_BUSY_SNAPSHOT.
 	return dbPath + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(" + fk + ")&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
@@ -50,10 +45,6 @@ func sqliteMemoryDSN(name string, foreignKeys bool) string {
 	return fmt.Sprintf("file:%s?mode=memory&cache=shared&_pragma=foreign_keys(%s)", name, fk)
 }
 
-// migrateDBWithForeignKeysOff runs schema migrations on a connection with
-// foreign-key enforcement disabled. 002_unique_mbid.sql rebuilds parent tables
-// and relies on PRAGMA foreign_keys = OFF, which is a no-op inside goose's
-// transaction, so with foreign keys enabled DROP TABLE cascades deletes.
 func migrateDBWithForeignKeysOff(dsn string) error {
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -86,15 +77,7 @@ func New(configDir string) (*Sqlite, error) {
 	return &Sqlite{db: db}, nil
 }
 
-// NewInMemory opens an isolated in-memory SQLite database and runs migrations.
-// Each call produces an independent database, making it safe for parallel tests.
-// Not intended for production use.
 func NewInMemory() (*Sqlite, error) {
-	// Named in-memory URIs with cache=shared let multiple sql.DB connections
-	// share the same logical database within a process. A unique name per call
-	// prevents parallel test instances from seeing each other's data.
-	// SetMaxOpenConns(1) ensures goose and all subsequent queries use the same
-	// underlying connection (required for in-memory databases to persist).
 	name := uuid.New().String()
 	sqldb, err := sql.Open("sqlite", sqliteMemoryDSN(name, true))
 	if err != nil {
@@ -115,9 +98,6 @@ func NewInMemory() (*Sqlite, error) {
 	return &Sqlite{db: sqldb}, nil
 }
 
-// migrateDB applies embedded migrations through an isolated goose provider, so
-// concurrent databases never share goose package-level state. The provider is
-// not closed because Provider.Close closes the underlying *sql.DB.
 func migrateDB(db *sql.DB) error {
 	provider, err := goose.NewProvider(
 		goose.DialectSQLite3,
@@ -137,13 +117,11 @@ func migrateDB(db *sql.DB) error {
 	return nil
 }
 
-// Not part of the DB interface this package implements. Only used for testing.
 func (s *Sqlite) Exec(query string, args ...any) error {
 	_, err := s.db.ExecContext(context.Background(), query, args...)
 	return err
 }
 
-// Not part of the DB interface this package implements. Only used for testing.
 func (s *Sqlite) RowExists(query string, args ...any) (bool, error) {
 	var exists bool
 	err := s.db.QueryRowContext(context.Background(), query, args...).Scan(&exists)
@@ -155,20 +133,16 @@ func (s *Sqlite) Count(query string, args ...any) (count int, err error) {
 	return
 }
 
-// Exposes a context-free QueryRow helper. Only used for testing. Not part of the DB interface this package implements.
 func (s *Sqlite) QueryRow(query string, args ...any) *sql.Row {
 	return s.db.QueryRowContext(context.Background(), query, args...)
 }
 
-// closeRows closes rows and records the close error unless another error is
-// already being returned. Use with named returns: defer closeRows(&err, rows, op).
 func closeRows(errp *error, rows *sql.Rows, op string) {
 	if cerr := rows.Close(); cerr != nil && *errp == nil {
 		*errp = fmt.Errorf("%s: close rows: %w", op, cerr)
 	}
 }
 
-// requireRowAffected converts zero affected rows into db.ErrNotFound.
 func requireRowAffected(res sql.Result, op string) error {
 	n, err := res.RowsAffected()
 	if err != nil {
@@ -180,7 +154,6 @@ func requireRowAffected(res sql.Result, op string) error {
 	return nil
 }
 
-// wrapWriteError maps SQLite unique constraint failures to db.ErrConflict.
 func wrapWriteError(err error, op string) error {
 	if isUniqueConstraintError(err) {
 		return fmt.Errorf("%s: %w: %w", op, db.ErrConflict, err)
@@ -188,8 +161,6 @@ func wrapWriteError(err error, op string) error {
 	return fmt.Errorf("%s: %w", op, err)
 }
 
-// requireRow checks that a row with the given id exists in table. Table names
-// are compile-time constants supplied by this package, never user input.
 func requireRow(ctx context.Context, q ports.Querier, table string, id int32, op string) error {
 	var exists int
 	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE id = ?)`, id).Scan(&exists)
@@ -210,7 +181,6 @@ func (s *Sqlite) Close(_ context.Context) {
 	_ = s.db.Close()
 }
 
-// placeholders returns n comma-separated "?" placeholders for IN clauses.
 func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
 }
@@ -236,8 +206,6 @@ func uniqueInt32(ids []int32) []int32 {
 	return out
 }
 
-// artistsForTrack fetches artists for a track as []models.SimpleArtist,
-// replacing the PG get_artists_for_track() function.
 func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) (artists []models.SimpleArtist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, at2.is_primary
@@ -266,8 +234,6 @@ func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) (artists []
 	return artists, nil
 }
 
-// artistsForTracks fetches artists for multiple tracks in one query, keyed by
-// track id and ordered like artistsForTrack.
 func (s *Sqlite) artistsForTracks(ctx context.Context, trackIDs []int32) (artists map[int32][]models.SimpleArtist, err error) {
 	if len(trackIDs) == 0 {
 		return map[int32][]models.SimpleArtist{}, nil
@@ -301,8 +267,6 @@ func (s *Sqlite) artistsForTracks(ctx context.Context, trackIDs []int32) (artist
 	return artists, nil
 }
 
-// artistsForRelease fetches artists for a release as []models.SimpleArtist,
-// replacing the PG get_artists_for_release() function.
 func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) (artists []models.SimpleArtist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, ar.is_primary
@@ -331,8 +295,6 @@ func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) (artist
 	return artists, nil
 }
 
-// artistsForReleases fetches artists for multiple releases in one query,
-// keyed by release id and ordered like artistsForRelease.
 func (s *Sqlite) artistsForReleases(ctx context.Context, releaseIDs []int32) (artists map[int32][]models.SimpleArtist, err error) {
 	if len(releaseIDs) == 0 {
 		return map[int32][]models.SimpleArtist{}, nil
@@ -366,9 +328,6 @@ func (s *Sqlite) artistsForReleases(ctx context.Context, releaseIDs []int32) (ar
 	return artists, nil
 }
 
-// aliasesForEntities fetches aliases for multiple entities in one query from
-// the given alias table. table and idCol are compile-time constants supplied by
-// this package, never user input.
 func (s *Sqlite) aliasesForEntities(ctx context.Context, table, idCol string, ids []int32) (aliases map[int32][]models.Alias, err error) {
 	if len(ids) == 0 {
 		return map[int32][]models.Alias{}, nil
@@ -399,8 +358,6 @@ func (s *Sqlite) aliasesForEntities(ctx context.Context, table, idCol string, id
 	return aliases, nil
 }
 
-// artistsWithAliasesForTracks fetches fully-detailed artists (with aliases) for
-// multiple tracks in two queries. Used for export.
 func (s *Sqlite) artistsWithAliasesForTracks(ctx context.Context, trackIDs []int32) (artists map[int32][]models.ArtistWithFullAliases, err error) {
 	if len(trackIDs) == 0 {
 		return map[int32][]models.ArtistWithFullAliases{}, nil
@@ -436,7 +393,6 @@ func (s *Sqlite) artistsWithAliasesForTracks(ctx context.Context, trackIDs []int
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("artistsWithAliasesForTracks: rows: %w", err)
 	}
-	// Close before the alias query so a single-connection pool cannot deadlock.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("artistsWithAliasesForTracks: close rows: %w", err)
 	}
@@ -454,9 +410,6 @@ func (s *Sqlite) artistsWithAliasesForTracks(ctx context.Context, trackIDs []int
 	return artists, nil
 }
 
-// tzOffset returns the UTC offset in seconds for a time.Location.
-// Used to convert UTC Unix timestamps to local calendar dates in SQL.
-// nullableUUID converts a *uuid.UUID to a sql.NullString for storage.
 func nullableUUID(u *uuid.UUID) sql.NullString {
 	if u == nil || *u == uuid.Nil {
 		return sql.NullString{}
@@ -464,7 +417,6 @@ func nullableUUID(u *uuid.UUID) sql.NullString {
 	return sql.NullString{String: u.String(), Valid: true}
 }
 
-// parseNullableUUID converts a sql.NullString from storage back to *uuid.UUID.
 func parseNullableUUID(s sql.NullString) *uuid.UUID {
 	if !s.Valid || s.String == "" {
 		return nil
@@ -476,17 +428,11 @@ func parseNullableUUID(s sql.NullString) *uuid.UUID {
 	return &u
 }
 
-// cleanOrphanedEntries removes tracks with no listens, cleans artist_release
-// associations where the artist has no tracks in the release, and removes
-// artists with no tracks. Mirrors PG CleanOrphanedEntries + the orphan trigger.
 func cleanOrphanedEntries(ctx context.Context, tx querier) error {
-	// delete tracks with no listens (e.g. the "from" track after a merge)
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM tracks WHERE id NOT IN (SELECT DISTINCT track_id FROM listens)`); err != nil {
 		return err
 	}
-	// delete artist_releases where the artist has no tracks in that release;
-	// the trigger trg_delete_orphan_releases then removes fully-empty releases
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM artist_releases
 		WHERE NOT EXISTS (
@@ -497,7 +443,6 @@ func cleanOrphanedEntries(ctx context.Context, tx querier) error {
 		)`); err != nil {
 		return err
 	}
-	// delete artists with no remaining track associations
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM artists WHERE id NOT IN (SELECT DISTINCT artist_id FROM artist_tracks)`); err != nil {
 		return err
@@ -511,8 +456,6 @@ func (s *Sqlite) PurgeAllData(ctx context.Context) error {
 		return fmt.Errorf("PurgeAllData: BeginTx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	// Order respects foreign-key dependencies; cascades clean up junction and
-	// alias tables automatically.
 	for _, stmt := range []string{
 		`DELETE FROM listens`,
 		`DELETE FROM tracks`,
@@ -526,5 +469,4 @@ func (s *Sqlite) PurgeAllData(ctx context.Context) error {
 	return tx.Commit()
 }
 
-// compile-time assertion that *Sqlite implements db.DB
 var _ db.DB = (*Sqlite)(nil)

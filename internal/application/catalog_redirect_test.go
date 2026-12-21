@@ -47,8 +47,6 @@ func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {
 	require.NotEmpty(t, sources)
 	sourceID := sources[0].ID
 
-	// The only supported way to create a redirect is through a merge with the
-	// redirect option enabled.
 	_, err = store.MergeTracks(ctx, sourceID, targetID, true)
 	require.NoError(t, err)
 
@@ -60,8 +58,6 @@ func TestSubmitListen_AppliesTrackRedirectBeforeCatalogCreation(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, sourceTracks, "merged source track must be removed")
 
-	// A scrobble matching the removed source title must be redirected to the
-	// target without recreating the old catalog entries.
 	err = newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, application.SubmitListenOpts{
 		ArtistNames:  []string{"tool"},
 		Artist:       "tool",

@@ -97,7 +97,6 @@ func TestTransportSetsAndPreservesUserAgent(t *testing.T) {
 	_, err = client.ReadBody(resp)
 	require.NoError(t, err)
 
-	// A request built without the client helper still gets the default agent.
 	rawReq, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
 	require.NoError(t, err)
 	resp, err = client.Do(rawReq)

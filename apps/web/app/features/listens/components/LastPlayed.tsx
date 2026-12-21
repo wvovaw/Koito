@@ -164,13 +164,10 @@ export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
             <div key={column.key} className={`flex flex-col ${column.key === "first" ? "mt-6" : "@min-[1000px]:mt-6"}`}>
               {rowKeys.map((rowKey) => (
                 <div key={rowKey} className="flex items-center gap-3.5 py-3 last:border-none">
-                  {/* Thumbnail */}
                   <Skeleton className="w-10 h-10 shrink-0" />
-                  {/* Track + artist */}
                   <div className="flex flex-col gap-1.5 flex-1 min-w-0">
                     <Skeleton className="h-3.5 w-40" />
                   </div>
-                  {/* Timestamp */}
                   <Skeleton className="h-3 w-16 shrink-0" />
                 </div>
               ))}

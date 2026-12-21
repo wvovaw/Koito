@@ -1,4 +1,3 @@
-// Package application holds Koito use-case services and depends only on ports.
 package application
 
 import (
@@ -7,9 +6,6 @@ import (
 	"github.com/gabehf/koito/internal/application/ports"
 )
 
-// withinTx runs fn inside a UnitOfWork transaction when available. Repository
-// calls must receive the callback context so they execute on the active
-// transaction instead of the connection pool.
 func withinTx(ctx context.Context, uow ports.UnitOfWork, tx ports.TxManager, fn func(context.Context) error) error {
 	if uow != nil {
 		return uow.WithinTx(ctx, func(txCtx context.Context, _ ports.Repositories) error {
@@ -22,7 +18,6 @@ func withinTx(ctx context.Context, uow ports.UnitOfWork, tx ports.TxManager, fn 
 	return fn(ctx)
 }
 
-// App groups the application services built in the composition root.
 type App struct {
 	Catalog      *CatalogService
 	Stats        *StatsService

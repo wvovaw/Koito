@@ -1,6 +1,3 @@
-// Package httpclient provides the shared HTTP client/transport for outbound
-// requests. Requests always carry a context and User-Agent, clients have a
-// timeout, and response bodies are bounded.
 package httpclient
 
 import (
@@ -19,8 +16,6 @@ const (
 	DefaultUserAgent    = "Koito"
 )
 
-// ErrResponseTooLarge is returned when a response body exceeds the configured
-// limit.
 var ErrResponseTooLarge = errors.New("response body exceeds limit")
 
 type Options struct {
@@ -119,7 +114,6 @@ func (c *Client) Head(ctx context.Context, rawURL string) (*http.Response, error
 	return c.Do(req)
 }
 
-// ReadBody reads at most MaxBodyBytes from resp and always closes resp.Body.
 func (c *Client) ReadBody(resp *http.Response) ([]byte, error) {
 	if resp == nil {
 		return nil, errors.New("httpclient: nil response")
@@ -131,7 +125,6 @@ func (c *Client) ReadBody(resp *http.Response) ([]byte, error) {
 	return ReadLimited(resp.Body, c.maxBodyBytes)
 }
 
-// ReadLimited reads at most limit bytes and fails if the reader has more.
 func ReadLimited(r io.Reader, limit int64) ([]byte, error) {
 	if r == nil {
 		return nil, errors.New("httpclient: nil reader")

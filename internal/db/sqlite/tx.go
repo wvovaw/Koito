@@ -22,7 +22,6 @@ func withTx(ctx context.Context, tx querier) context.Context {
 	return context.WithValue(ctx, txContextKey{}, tx)
 }
 
-// conn returns the active transaction stored in ctx, or the pool otherwise.
 func (s *Sqlite) conn(ctx context.Context) ports.Querier {
 	if tx, ok := ctx.Value(txContextKey{}).(ports.Querier); ok && tx != nil {
 		return tx
@@ -62,9 +61,6 @@ func (t *savepointTx) Rollback() error {
 	return err
 }
 
-// beginTx starts a transaction on the pool, or a nested savepoint when ctx
-// already carries an active transaction. This keeps repository methods that
-// open their own transaction on the same connection instead of the pool.
 func (s *Sqlite) beginTx(ctx context.Context) (transaction, error) {
 	if current, ok := ctx.Value(txContextKey{}).(ports.Querier); ok && current != nil {
 		name := fmt.Sprintf("koito_sp_%d", s.savepointSeq.Add(1))
@@ -80,7 +76,6 @@ func (s *Sqlite) beginTx(ctx context.Context) (transaction, error) {
 	return &sqlTx{Tx: tx}, nil
 }
 
-// WithinTx implements ports.TxManager. Nested calls use SQLite savepoints.
 func (s *Sqlite) WithinTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
 	tx, err := s.beginTx(ctx)
 	if err != nil {
@@ -105,8 +100,6 @@ func (s *Sqlite) WithinTx(ctx context.Context, fn func(ctx context.Context) erro
 	return err
 }
 
-// Repositories returns the narrow repository ports implemented by this store.
-// When called with a ctx carrying a transaction, repository methods run on it.
 func (s *Sqlite) Repositories() ports.Repositories {
 	return ports.Repositories{
 		Artists:   s,
@@ -131,7 +124,6 @@ func (u sqliteUnitOfWork) WithinTx(ctx context.Context, fn func(ctx context.Cont
 	})
 }
 
-// UnitOfWork returns a UnitOfWork backed by this store.
 func (s *Sqlite) UnitOfWork() ports.UnitOfWork {
 	return sqliteUnitOfWork{s: s}
 }

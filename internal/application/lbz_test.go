@@ -68,7 +68,6 @@ func TestToSubmitListenOptsPrefersAdditionalInfo(t *testing.T) {
 	assert.EqualValues(t, 180, opts.Duration)
 	assert.Equal(t, time.Unix(1700000000, 0), opts.Time)
 	assert.Equal(t, []application.ArtistMbidMap{{Artist: "Mapped Artist", Mbid: mappedArtistID}}, opts.ArtistMbidMappings)
-	// Caller-specific fields are left for the caller to fill.
 	assert.Zero(t, opts.UserID)
 	assert.False(t, opts.IsNowPlaying)
 	assert.False(t, opts.SkipSaveListen)
@@ -141,7 +140,6 @@ func TestToSubmitListenOptsInvalidUUIDsAndArtistMappings(t *testing.T) {
 	assert.Equal(t, uuid.Nil, opts.RecordingMbzID)
 	assert.Equal(t, "Artist", opts.Artist)
 	assert.Equal(t, "Track", opts.TrackTitle)
-	// An invalid artist UUID is kept as uuid.Nil, matching the existing behavior.
 	assert.Equal(t, []application.ArtistMbidMap{{Artist: "Broken", Mbid: uuid.Nil}}, opts.ArtistMbidMappings)
 }
 
@@ -158,7 +156,6 @@ func TestToSubmitListenOptsTime(t *testing.T) {
 	opts = application.ToSubmitListenOpts(base, defaultTime, nil)
 	assert.True(t, opts.Time.Equal(time.Unix(1749780612, 0)))
 
-	// Importer passes time.Unix(0, 0) to keep its zero-timestamp behavior.
 	base.ListenedAt = 0
 	opts = application.ToSubmitListenOpts(base, time.Unix(0, 0), nil)
 	assert.True(t, opts.Time.Equal(time.Unix(0, 0)))

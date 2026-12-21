@@ -24,8 +24,6 @@ import (
 	xwebp "golang.org/x/image/webp"
 )
 
-// webpFixture is a 200x100 WebP encoded by libvips (bimg), used as a legacy
-// cached source input so WebP decoding is verified against libvips output.
 const webpFixture = "UklGRmADAABXRUJQVlA4IFQDAABwGgCdASrIAGQAPlEmjkYysaGmItv7QlAKCWNuLf+9+4CV+Icx8ezWTTsp/u8v/9VVz1O7QLzv1j+AFuPwD/AfYBvAH0AX2rpTP7K/Bz5EsR/821jpA6BZDdKzP4j50uVHiQn7565ckz03VhN/9xrdB//+4/90sf/Ndxn4kbr/v/jf//0mX/89jr//1lcn2xEMz2O/7LKHOz/9x////qgC2ewJEVDpLOv25X/zeO/8rhv//qlaH0tnCrZRX//9R/63QZXDQX4ORYZny50aKwN/uT/+lis5EyD4KADAAP78p8Lq0/+P49i/YjqQp10pa4yyESS7zPJZ+VIYIHU/7SLoC0H4Q9sGotOhiJyOcB8Xdh1lDEqv5ZB0fNHOU/MCqhOowplRd+aLsCanUM73p+g4wGpveuSLluVIrdahIeFuyUj0qVzz6UONMoE/U5lKXgl8gGzGuHgK4q3fazKzpeCXPHUoLdrYZYmAwaFUKQTCiUDLKRA8uajj4TccZ1PFH5Ce4nmzGWDgtnqHJ9GWit9RSqnHIhacFLY2dKlr0NZQWmtCCor7eFe6za6cnjMAJ+vqCaHRciKNx1819w8U/CUxnZoH8OiUruQjqOLEin3FF2ptoUiGzKyljw4ANBQu2EgxnxH+GHaSrfigFZGBw3a0B+wFvrKrAthKIONKFOoJMcf/1rbe1mkpaz5EnG/5nH4d/gilhPKhWPyeXvW+85y2smjYJMkupONhNZ1PQkwetYwMk2r1vPEAgkDVf4kp3i3Seaxc/dBAQFmNhyL2KgfrTSm46fs+qD3d3b8zPqVOrGO9U89S1nyJON/5rytyxOvAFcBSW0/M2A/Ffs5HZqLDL5QVF8mVZ/dJ/UCdV/Kd4uXsLrXpZEF1sDGbI5Gyn3z6/ChEmleKajgF3KvVsJmb/duJ+H1V1RX2eU/MRHUiA8KG8knuz2W7fmZ9Sp1Yx3qnnqWs+RJxv/NdxCvPpGoJPF6hrmDl/T83Hur4UptAlNlrj2rqkFFaukvFyQ4jxIAVdsmlsJyTGJhmpo1etiTWdVqjOIDULwh1fW+Mv5BusNwbUSsdCi0VxUGv99ZW/v8x52ATn4epfcFb2Ip521vCzdTA2Sc8dm6G1Iq7rhovFbEDwAA="
 
 func encodeTestJPEG(t testing.TB, width, height int, pixel func(x, y int) color.RGBA) []byte {
@@ -305,8 +303,6 @@ func TestCharacterizeCompressImageCenterCrop(t *testing.T) {
 }
 
 func TestCharacterizeCompressImageQuality(t *testing.T) {
-	// 128x128 is small enough that both "small" (quality 85) and "source"
-	// (quality 100) are encoded at the same 128x128 dimensions.
 	input := encodeTestJPEG(t, 128, 128, detailedPixel)
 
 	smallOut, err := compressImage(ImageSizeSmall, bytes.NewReader(input))

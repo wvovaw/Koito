@@ -16,14 +16,12 @@ import (
 	"github.com/gabehf/koito/internal/memkv"
 )
 
-// ApplicationStore is the persistence surface required by the composition root.
 type ApplicationStore interface {
 	db.DB
 	ports.TxManager
 	UnitOfWork() ports.UnitOfWork
 }
 
-// buildApplication wires adapters and application services in the composition root.
 func buildApplication(
 	store ApplicationStore,
 	mbzc mbz.MusicBrainzCaller,

@@ -16,15 +16,8 @@ import (
 	"github.com/gabehf/koito/internal/mbz"
 )
 
-// this file is very long
-
 func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 	store := newTestDB()
-
-	// artist gets created with musicbrainz id
-	// release group gets created with mbz id
-	// track gets created with mbz id
-	// test listen time is opts time
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -55,7 +48,6 @@ func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -64,7 +56,6 @@ func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// Verify that listen time is correct
 	p, err := store.GetListensPaginated(ctx, db.GetItemsOpts{Limit: 1, Page: 1, Timeframe: db.Timeframe{Period: db.PeriodAllTime}})
 	require.NoError(t, err)
 	require.Len(t, p.Items, 1)
@@ -74,8 +65,6 @@ func TestSubmitListen_CreateAllMbzIDs(t *testing.T) {
 
 func TestSubmitListen_CreateAllMbzIDsNoReleaseGroupID(t *testing.T) {
 	store := newTestDB()
-
-	// release group gets created with release id
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -104,7 +93,6 @@ func TestSubmitListen_CreateAllMbzIDsNoReleaseGroupID(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -124,10 +112,6 @@ func TestSubmitListen_CreateAllMbzIDsNoReleaseGroupID(t *testing.T) {
 func TestSubmitListen_CreateAllNoMbzIDs(t *testing.T) {
 	store := newTestDB()
 
-	// artist gets created with artist names
-	// release group gets created with artist and title
-	// track gets created with title and artist
-
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
 	opts := application.SubmitListenOpts{
@@ -142,7 +126,6 @@ func TestSubmitListen_CreateAllNoMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -154,9 +137,6 @@ func TestSubmitListen_CreateAllNoMbzIDs(t *testing.T) {
 
 func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T) {
 	store := newTestDB()
-
-	// artists get created with artist and track title
-	// release group gets created with artist and track title
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{}
@@ -173,7 +153,6 @@ func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T)
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -203,7 +182,6 @@ func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T)
 	require.NoError(t, err)
 	assert.True(t, exists, "expected featured artist to be created")
 
-	// assert that Rat Tally is the primary artist
 	exists, err = store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM artist_tracks
@@ -223,10 +201,6 @@ func TestSubmitListen_CreateAllNoMbzIDsNoArtistNamesNoReleaseTitle(t *testing.T)
 func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 	store := newTestDB()
 	setupTestDataWithMbzIDs(store, t)
-
-	// artist gets matched with musicbrainz id
-	// release gets matched with mbz id
-	// track gets matched with mbz id
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -254,7 +228,6 @@ func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -263,7 +236,6 @@ func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE title = $1
 	`, "Tokyo Calling")
@@ -284,10 +256,6 @@ func TestSubmitListen_MatchAllMbzIDs(t *testing.T) {
 func TestSubmitListen_DoNotOverwriteMbzIDs(t *testing.T) {
 	store := newTestDB()
 	setupTestDataWithMbzIDs(store, t)
-
-	// artist gets matched with musicbrainz id
-	// release gets matched with mbz id
-	// track gets matched with mbz id
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -316,7 +284,6 @@ func TestSubmitListen_DoNotOverwriteMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -325,7 +292,6 @@ func TestSubmitListen_DoNotOverwriteMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE musicbrainz_id = $1
 	`, trackMbzID)
@@ -370,7 +336,6 @@ func TestSubmitListen_MatchTrackFromMbzTitle(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -379,7 +344,6 @@ func TestSubmitListen_MatchTrackFromMbzTitle(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE title = $1
 	`, "Tokyo Calling")
@@ -418,7 +382,6 @@ func TestSubmitListen_VariousArtistsRelease(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -427,7 +390,6 @@ func TestSubmitListen_VariousArtistsRelease(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM releases WHERE various_artists = $1
 	`, 1)
@@ -439,17 +401,12 @@ func TestSubmitListen_MatchOneArtistMbzIDOneArtistName(t *testing.T) {
 	store := newTestDB()
 	setupTestDataWithMbzIDs(store, t)
 
-	// artist gets matched with musicbrainz id
-	// release gets matched with mbz id
-	// track gets matched with mbz id
-
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
 		Artists:  mbzArtistData,
 		Releases: mbzReleaseData,
 		Tracks:   mbzTrackData,
 	}
-	// i really do want to use real tracks for tests but i dont wanna set up all the data for one test
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	releaseMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000101")
 	trackMbzID := uuid.MustParse("00000000-0000-0000-0000-000000001001")
@@ -470,7 +427,6 @@ func TestSubmitListen_MatchOneArtistMbzIDOneArtistName(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -479,7 +435,6 @@ func TestSubmitListen_MatchOneArtistMbzIDOneArtistName(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE title = $1
 	`, "Tokyo Calling")
@@ -506,9 +461,6 @@ func TestSubmitListen_MatchAllMbzIDsNoReleaseGroupIDNoTrackID(t *testing.T) {
 	store := newTestDB()
 	setupTestDataWithMbzIDs(store, t)
 
-	// release group gets matched with release id
-	// track gets matched with title and artist
-
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
 		Artists:       mbzArtistData,
@@ -534,7 +486,6 @@ func TestSubmitListen_MatchAllMbzIDsNoReleaseGroupIDNoTrackID(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -543,7 +494,6 @@ func TestSubmitListen_MatchAllMbzIDsNoReleaseGroupIDNoTrackID(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM releases_with_title WHERE title = $1
 	`, "AG! Calling")
@@ -574,7 +524,6 @@ func TestSubmitListen_MatchNoMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -583,7 +532,6 @@ func TestSubmitListen_MatchNoMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM artists_with_name WHERE name = $1 AND musicbrainz_id IS NULL
 	`, "ATARASHII GAKKO!")
@@ -620,7 +568,6 @@ func TestSubmitListen_UpdateTrackDuration(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -657,7 +604,6 @@ func TestSubmitListen_UpdateTrackDurationWithMbz(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -695,7 +641,6 @@ func TestSubmitListen_MatchFromTrackTitleNoMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT * FROM listens
@@ -704,7 +649,6 @@ func TestSubmitListen_MatchFromTrackTitleNoMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM artists_with_name WHERE name = $1
 	`, "ATARASHII GAKKO!")
@@ -720,10 +664,6 @@ func TestSubmitListen_MatchFromTrackTitleNoMbzIDs(t *testing.T) {
 func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 	store := newTestDB()
 	setupTestDataSansMbzIDs(store, t)
-
-	// existing artist gets associated with mbz id (also updates aliases)
-	// exisiting release gets associated with mbz id
-	// existing track gets associated with mbz id (with new artist association)
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -751,7 +691,6 @@ func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -760,7 +699,6 @@ func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE title = $1
 	`, "Tokyo Calling")
@@ -777,7 +715,6 @@ func TestSubmitListen_AssociateAllMbzIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, count, "duplicate artist created")
 
-	// Verify that the mbz ids were saved
 	exists, err = store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM tracks
@@ -805,10 +742,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 	store := newTestDB()
 	setupTestDataSansMbzIDs(store, t)
 
-	// existing artist gets associated with mbz id (also updates aliases)
-	// exisiting release gets associated with mbz id
-	// existing track gets associated with mbz id (with new artist association)
-
 	ctx := context.Background()
 	mbzc := &mbz.MbzErrorCaller{}
 	artistMbzID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
@@ -831,7 +764,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -840,7 +772,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM tracks_with_title WHERE title = $1
 	`, "Tokyo Calling")
@@ -857,7 +788,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, count, "duplicate artist created")
 
-	// Verify that the mbz ids were saved
 	exists, err = store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM tracks
@@ -871,7 +801,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
       WHERE musicbrainz_id = $1
     )`, artistMbzID)
 	require.NoError(t, err)
-	// as artist names and mbz ids can be ids with unknown order
 	assert.False(t, exists, "artists cannot be associated with mbz ids when mbz is unreachable")
 	exists, err = store.RowExists(`
     SELECT EXISTS (
@@ -885,10 +814,6 @@ func TestSubmitListen_AssociateAllMbzIDsWithMbzUnreachable(t *testing.T) {
 func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 	store := newTestDB()
 	setupTestDataSansMbzIDs(store, t)
-
-	// existing artist gets associated with mbz id (also updates aliases)
-	// exisiting release group gets associated with mbz id
-	// existing track gets associated with mbz id (with new artist association)
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzMockCaller{
@@ -919,7 +844,6 @@ func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -928,7 +852,6 @@ func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// verify that track, release group, and artist are existing ones and not duplicates
 	count, err := store.Count(`
 	SELECT COUNT(*) FROM release_aliases WHERE alias = $1
 	`, "AG! Calling - Alt Title")
@@ -938,8 +861,6 @@ func TestSubmitListen_AssociateReleaseAliases(t *testing.T) {
 
 func TestSubmitListen_MusicBrainzUnreachable(t *testing.T) {
 	store := newTestDB()
-
-	// test don't fail when mbz unreachable
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzErrorCaller{}
@@ -965,7 +886,6 @@ func TestSubmitListen_MusicBrainzUnreachable(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -977,8 +897,6 @@ func TestSubmitListen_MusicBrainzUnreachable(t *testing.T) {
 
 func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	store := newTestDB()
-
-	// correctly associate MBID when musicbrainz unreachable, but map provided
 
 	ctx := context.Background()
 	mbzc := &mbz.MbzErrorCaller{}
@@ -1007,7 +925,6 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	err := newTestCatalogService(store, mbzc, nil).SubmitListen(ctx, opts)
 	require.NoError(t, err)
 
-	// Verify that the listen was saved
 	exists, err := store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM listens
@@ -1016,7 +933,6 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected listen row to exist")
 
-	// Verify that the artist has the mbid saved
 	exists, err = store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM artists
@@ -1025,7 +941,6 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, exists, "expected artist to have correct musicbrainz id")
 
-	// Verify that the artist has the mbid saved
 	exists, err = store.RowExists(`
     SELECT EXISTS (
       SELECT 1 FROM artists

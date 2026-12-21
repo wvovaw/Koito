@@ -49,9 +49,7 @@ function write(level: LogLevel, message: string, error?: unknown): void {
   for (const sink of sinks) {
     try {
       sink(entry);
-    } catch {
-      // Logging must never break the caller.
-    }
+    } catch {}
   }
 }
 

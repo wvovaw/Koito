@@ -76,9 +76,40 @@
   probe-файлом: ловятся `console.debug/info/warn/error` и `console[...]`); добавлен
   `no-restricted-properties` против `globalThis.console`/`window.console`/`self.console`,
   добавлены тесты `defaultSink` в test/dev/production.
-- [ ] **R08** — комментарии: собрать/классифицировать все комментарии в коде,
+- [x] **R08** — комментарии: собрать/классифицировать все комментарии в коде,
   удалить необязательные (оставив обязательные директивы/генерируемые маркеры),
   зафиксировать политику.
+  Ответ: инвентарь до удаления (область — Go `*.go` без
+  `internal/api/openapi/openapi.gen.go`, frontend `apps/web/app` + `apps/web/test`
+  без `generated`/`.react-router`, CSS и SQL-миграции; 167 изменённых файлов):
+  - Go: 847 комментариев-строк в 136 файлах — 474 doc-комментария, 339 отдельных
+    объясняющих, 31 inline/trailing, 3 директивы (`//go:embed *.sql`,
+    `//nolint:staticcheck`, `//nolint:misspell`), 0 TODO/FIXME; среди объясняющих —
+    закомментированная функция в `catalog_helpers_test.go`.
+  - Frontend: 68 комментариев в 27 файлах — 47 line, 15 JSDoc, 6 block (4 из них
+    JSX `{/* ... */}`), директив нет.
+  - CSS: 6 block-комментариев в 2 файлах (`apps/docs/src/styles/global.css` — 4
+    пояснения; `apps/web/app/app.css` — закомментированное правило `a:hover` и
+    inline-пояснение у `position: relative`).
+  - SQL-миграции: 55 строк `--`-комментариев в `001`–`005`, из них 13 директив
+    `-- +goose` (Up/Down/StatementBegin/StatementEnd) и 42 поясняющих.
+  Удалено 960 необязательных комментариев: Go — 844 (включая doc-комментарии и
+  пояснения у `nolint`), frontend — 68, CSS — 6, SQL — 42; Go переформатирован
+  `gofmt`, frontend — `oxfmt`. Сохранены только обязательные директивы: в Go —
+  `//go:embed *.sql` в `db/migrations_sqlite/migrations.go`, `//nolint:staticcheck`
+  в `engine/openapi_contract_test.go` и `//nolint:misspell` в
+  `internal/transport/http/query/query.go` (у `nolint` убраны пояснения после `//`,
+  линтер и embed работают); в SQL — 13 строк `-- +goose ...` в пяти миграциях; в
+  frontend/CSS директив не было. Строковые литералы, в том числе inline-JS
+  `// Ignore storage errors...` внутри `<script>` в `root.tsx`, не изменялись.
+  Генерируемые файлы (`openapi.gen.go`, `apps/web/app/shared/api/generated/**`,
+  `.react-router`) и инфраструктурные/доковые файлы (Makefile с `##`, Dockerfile,
+  CI/YAML, `docs.md`, конфиги вне `apps/web/app` и `apps/web/test`) не трогались.
+  Политика: комментарии в исходниках запрещены; допускаются только обязательные
+  директивы инструментов/фреймворков и генерируемые маркеры; автоматическая
+  проверка — в R09. Проверка: `CGO_ENABLED=0 make check` зелёная (go vet,
+  golangci-lint `0 issues`, все Go-тесты, typecheck, oxlint, Vitest 102 файла /
+  506 тестов, coverage 95.84/88.91/94.25/96.85, fmt-check Go/web, api.check).
 - [ ] **R09** — добавить автоматическую проверку запрета комментариев (с исключениями
   для обязательных директив/генерируемых файлов) в `make check`/CI и документацию.
 - [ ] **R10** — финальная проверка review-доработок, обновить `docs/decisions.md` и

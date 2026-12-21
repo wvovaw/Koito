@@ -13,8 +13,6 @@ func ensureTestConfigLoaded() {
 	}
 }
 
-// useTestConfig ensures the process-wide config is loaded and gives the test
-// its own temporary config directory, restoring the previous one afterwards.
 func useTestConfig(t *testing.T) string {
 	t.Helper()
 	ensureTestConfigLoaded()

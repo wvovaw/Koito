@@ -1,5 +1,4 @@
 import { Merge, MoreHorizontal, Trash2 } from "lucide-react";
-// ListensTable.tsx
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
@@ -30,8 +29,6 @@ export default function ListensTable({
   className = "mt-6",
 }: ListensTableProps) {
   const { user } = useAppContext();
-  // Deleting a listen is irreversible, so require a second click on the same
-  // row. The confirmation resets after a short delay to avoid stale state.
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [actionsOpenId, setActionsOpenId] = useState<number | null>(null);
   const imgColSizeClasses = "py-3 min-w-10 sm:min-w-12";
@@ -156,11 +153,6 @@ export default function ListensTable({
                   <MoreHorizontal size={18} />
                 </button>
               )}
-              {/*
-                Action buttons: fade in above the timestamp on row hover,
-                while the timestamp itself shrinks into the bottom-right
-                corner. On mobile they render inline next to "More actions".
-              */}
               {user && (
                 <div
                   className={`absolute bottom-8 right-2 sm:right-4 hidden sm:flex items-center gap-2 transition-all duration-200 ${

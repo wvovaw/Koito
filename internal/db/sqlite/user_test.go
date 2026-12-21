@@ -741,7 +741,6 @@ func TestSessionOwnership(t *testing.T) {
 	require.NotNil(t, gotBob)
 	assert.Equal(t, bob.ID, gotBob.ID)
 
-	// Deleting one user's session must not invalidate another user's session.
 	require.NoError(t, s.DeleteSession(ctx, aliceSession.ID))
 	gotAlice, err = s.GetUserBySession(ctx, aliceSession.ID)
 	require.NoError(t, err)

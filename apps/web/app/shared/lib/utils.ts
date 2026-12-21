@@ -21,7 +21,6 @@ function timeSince(date: Date) {
     { label: "second", seconds: 1 },
   ];
 
-  // 1 day
   if (seconds > 86400) {
     const dateString = date.toLocaleDateString([], {
       month: "numeric",

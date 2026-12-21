@@ -1,4 +1,3 @@
-// Package imagecache handles the downloading and cacheing of images.
 package imagecache
 
 import (
@@ -90,7 +89,6 @@ func (s ImageSize) String() string {
 	return string(s)
 }
 
-// DownloadImage downloads an image from the given URL, then saves it to the cache at source quality.
 func (c *Cache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error {
 	err := images.ValidateImageURL(ctx, url)
 	if err != nil {
@@ -125,7 +123,6 @@ func (c *Cache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) 
 	return nil
 }
 
-// SaveImage saves the image at source quality to the cache.
 func (c *Cache) SaveImage(imgid uuid.UUID, image io.Reader) error {
 	return c.compressAndSaveImage(context.Background(), imgid, ImageSizeSource, image)
 }
@@ -135,9 +132,6 @@ type ImageInfo struct {
 	Mime string
 }
 
-// GetImage takes the UUID image id and image filename e.g. "128x128.webp" and returns the path and mime type of the
-// image in the cache. If the image does not exist in the cache in either the desired or source sizes,
-// returns a fs.ErrNotExist error.
 func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 	imageSize, err := ParseImageSize(strings.Split(image, ".")[0])
 	if err != nil {
@@ -174,7 +168,6 @@ func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 	}, nil
 }
 
-// Returns the ImageSize from a filename such as "1000x1000.webp", or an error if the size cannot be parsed.
 func ParseImageSize(s string) (ImageSize, error) {
 	s = strings.Split(s, ".")[0]
 	switch ImageSize(s) {
@@ -198,17 +191,14 @@ func (c *Cache) compressAndSaveImage(ctx context.Context, imgid uuid.UUID, size 
 	return nil
 }
 
-// saveImage saves an image to the imgid[:2]/imgid/{size}.ext path
 func (c *Cache) saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error {
 	imagePath := c.BuildImagePath(imgid, size)
 
-	// Ensure the cache directory exists
 	err := os.MkdirAll(filepath.Dir(imagePath), 0744)
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create full image cache directory: %w", err)
 	}
 
-	// Write to a temp file and rename so readers never observe a partial image.
 	file, err := os.CreateTemp(filepath.Dir(imagePath), "."+string(size)+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create image file: %w", err)
@@ -239,7 +229,6 @@ func (c *Cache) saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error
 	return nil
 }
 
-// readAllLimited reads at most limit bytes and reports an error if the stream is larger.
 func readAllLimited(r io.Reader, limit int64) ([]byte, error) {
 	return httpclient.ReadLimited(r, limit)
 }
@@ -300,7 +289,6 @@ func (c *Cache) ForEachCachedImageID(foreach func(imageID uuid.UUID)) error {
 			uuidStr := uuidEntry.Name()
 			imgid, err := uuid.Parse(uuidStr)
 			if err != nil {
-				// non-uuid filaname -> ignore
 				continue
 			}
 			foreach(imgid)

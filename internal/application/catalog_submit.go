@@ -19,11 +19,8 @@ type ArtistMbidMap struct {
 }
 
 type SubmitListenOpts struct {
-	// When true, skips registering the listen and only associates or creates the
-	// artist, release, release group, and track in DB
 	SkipSaveListen bool
 
-	// When true, skips caching the images and only stores the image url in the db
 	SkipCacheImage bool
 
 	ArtistNames        []string
@@ -32,14 +29,12 @@ type SubmitListenOpts struct {
 	ArtistMbidMappings []ArtistMbidMap
 	TrackTitle         string
 	RecordingMbzID     uuid.UUID
-	Duration           int32 // in seconds
+	Duration           int32
 	ReleaseTitle       string
 	ReleaseMbzID       uuid.UUID
 	ReleaseGroupMbzID  uuid.UUID
 	Time               time.Time
 
-	// UserID is the listen owner. Authenticated requests pass the current user
-	// and background imports use models.SingleUserID (Koito is single-user).
 	UserID           int32
 	Client           string
 	IsNowPlaying     bool
@@ -69,12 +64,8 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 		return errors.New("track name and artist are required")
 	}
 
-	// bandaid to ensure new activity does not have sub-second precision
 	opts.Time = opts.Time.Truncate(time.Second)
 
-	// Redirect rules are applied before any artist, album, or track is created.
-	// A merged or manually redirected source should never recreate its old
-	// catalog entries.
 	redirect, _ := s.Repository.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: redirectArtistNames(opts),
 		Title:       opts.TrackTitle,
@@ -132,7 +123,6 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 		return fmt.Errorf("SubmitListen: %w", err)
 	}
 
-	// ensure artists are associated with release group
 	if err := s.Repository.AddArtistsToAlbum(ctx, db.AddArtistsToAlbumOpts{
 		ArtistIDs: artistIDs,
 		AlbumID:   rg.ID,
@@ -191,15 +181,12 @@ func redirectArtistNames(opts SubmitListenOpts) []string {
 }
 
 var (
-	// Bracketed feat patterns
 	bracketFeatPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)\([fF]eat\. ([^)]*)\)`),
 		regexp.MustCompile(`(?i)\[[fF]eat\. ([^\]]*)\]`),
 	}
-	// Inline feat (not in brackets)
 	inlineFeatPattern = regexp.MustCompile(`(?i)[fF]eat\. ([^()\[\]]+)$`)
 
-	// Delimiters only used inside feat. sections
 	featSplitDelimiters = regexp.MustCompile(`(?i)\s*(?:,|&|and|·)\s*`)
 )
 
@@ -212,7 +199,6 @@ func resolveArtistSeparators(separators []*regexp.Regexp) []*regexp.Regexp {
 	return separators
 }
 
-// ParseArtists extracts all contributing artist names from the artist and title strings
 func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) []string {
 	seen := make(map[string]struct{})
 	var out []string
@@ -228,7 +214,6 @@ func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) 
 		}
 	}
 
-	// Extract bracketed features from artist
 	for _, re := range bracketFeatPatterns {
 		if matches := re.FindStringSubmatch(artist); matches != nil {
 			artist = strings.Replace(artist, matches[0], "", 1)
@@ -237,7 +222,6 @@ func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) 
 			}
 		}
 	}
-	// Extract inline feat. from artist
 	if matches := inlineFeatPattern.FindStringSubmatch(artist); matches != nil {
 		artist = strings.Replace(artist, matches[0], "", 1)
 		for _, name := range featSplitDelimiters.Split(matches[1], -1) {
@@ -245,7 +229,6 @@ func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) 
 		}
 	}
 
-	// Add base artist(s)
 	l1 := len(out)
 	for _, re := range addlSeparators {
 		for _, name := range re.Split(artist, -1) {
@@ -255,12 +238,10 @@ func ParseArtists(artist string, title string, addlSeparators []*regexp.Regexp) 
 			add(name)
 		}
 	}
-	// Only add the full artist string if no splitters were matched
 	if l1 == len(out) {
 		add(artist)
 	}
 
-	// Extract features from title
 	for _, re := range bracketFeatPatterns {
 		if matches := re.FindStringSubmatch(title); matches != nil {
 			for _, name := range featSplitDelimiters.Split(matches[1], -1) {

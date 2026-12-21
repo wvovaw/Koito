@@ -128,16 +128,12 @@ func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result an
 	return nil
 }
 
-// Deezer behavior is that it serves a default image when it can't find one for an artist, so
-// this function will just download the default image thinking that it is an actual artist image.
-// I don't know how to fix this yet.
 func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (string, error) {
 	l := logger.FromContext(ctx)
 
 	aliasesUniq := utils.UniqueIgnoringCase(aliases)
 	aliasesAscii := utils.RemoveNonAscii(aliasesUniq)
 
-	// Deezer very often uses romanized names for foreign artists, so check those first
 	for _, a := range aliasesAscii {
 		resp := new(DeezerArtistResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(a)), resp)
@@ -156,7 +152,6 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 		}
 	}
 
-	// if no romanized name exists or couldn't be found, check the rest
 	for _, a := range utils.RemoveInBoth(aliasesUniq, aliasesAscii) {
 		resp := new(DeezerArtistResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(a)), resp)
@@ -180,7 +175,6 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, album string) (string, error) {
 	l := logger.FromContext(ctx)
 	l.Debug().Msgf("Finding album image for %s from artist(s) %v", album, artists)
-	// try to find artist + album match for all artists
 	for _, alias := range artists {
 		resp := new(DeezerAlbumResponse)
 		err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(fmt.Sprintf("artist:\"%s\"album:\"%s\"", alias, album))), resp)
@@ -198,7 +192,6 @@ func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, alb
 		}
 	}
 
-	// if none are found, try to find an album just by album title
 	resp := new(DeezerAlbumResponse)
 	err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(album)), resp)
 	if err != nil {

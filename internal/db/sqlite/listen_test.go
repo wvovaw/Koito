@@ -33,7 +33,6 @@ func TestSaveListenValidationAndIdempotency(t *testing.T) {
 	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
 		TrackID: track.ID, Time: time.Unix(100, 0), UserID: 1, Client: "first",
 	}))
-	// Duplicate (track, timestamp) is ignored, preserving the first row.
 	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
 		TrackID: track.ID, Time: time.Unix(100, 0), UserID: 1, Client: "second",
 	}))
@@ -275,7 +274,6 @@ func TestListenReadsAreInstallationWide(t *testing.T) {
 		TrackID: track.ID, Time: time.Unix(2000, 0), UserID: 2, Client: "two",
 	}))
 
-	// Single-user model: feed reads are installation-wide, not filtered by user_id.
 	page, err := s.GetListensPaginated(ctx, db.GetItemsOpts{
 		Limit:     10,
 		Page:      1,

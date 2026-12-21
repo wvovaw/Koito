@@ -9,7 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// CreateArtistAliasHandler creates a new alias for a given artist.
 func CreateArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

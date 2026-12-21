@@ -20,8 +20,6 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-// exportTestResponseWriter defers the implicit 200 until the handler returns,
-// so a status written after streamed output is still observable.
 type exportTestResponseWriter struct {
 	header http.Header
 	status int

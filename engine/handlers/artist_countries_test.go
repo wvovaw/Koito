@@ -110,7 +110,6 @@ func TestGetArtistCountryCountsHandlerEmpty(t *testing.T) {
 	require.NotNil(t, resp.Countries)
 	require.Empty(t, resp.Countries)
 	require.Zero(t, resp.UnknownArtistCount)
-	// Артист с MusicBrainz ID без страны считается очередью дозаправки.
 	require.Equal(t, int64(1), resp.PendingArtistCount)
 }
 

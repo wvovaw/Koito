@@ -53,7 +53,6 @@ func TestSubmitListen_NowPlayingUsesSingleUserKey(t *testing.T) {
 		MusicBrainz: &mbz.MbzErrorCaller{},
 		Cache:       cache,
 	})
-	// Even a non-default owner ID writes to the single global now-playing slot.
 	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
 		Artist:         "Now Artist",
 		TrackTitle:     "Now Track",

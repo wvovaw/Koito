@@ -11,11 +11,6 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-// Single-user model (D01): Koito has no multi-user isolation. Reads in this
-// file (listen feed, first activity) are installation-wide and intentionally
-// do not filter by user_id; user_id is retained for delete ownership, API keys,
-// sessions and export scoping. The listen uniqueness key stays global.
-
 func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
 	if opts.TrackID == 0 {
 		return errors.New("SaveListen: required parameter TrackID missing")
@@ -34,9 +29,6 @@ func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
 	return err
 }
 
-// DeleteListen deletes the current user's listen identified by its track and
-// timestamp. The user_id predicate is required: listen rows carry the owner and
-// a delete must never reach another user's history.
 func (s *Sqlite) DeleteListen(ctx context.Context, userID int32, trackId int32, listenedAt time.Time) error {
 	if userID == 0 {
 		return errors.New("DeleteListen: required parameter 'userID' missing")
@@ -54,7 +46,6 @@ func (s *Sqlite) DeleteListen(ctx context.Context, userID int32, trackId int32, 
 	return requireRowAffected(res, "DeleteListen")
 }
 
-// DeleteListenByID deletes the current user's listen with the given row id.
 func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) error {
 	if userID == 0 {
 		return errors.New("DeleteListenByID: required parameter 'userID' missing")
@@ -72,9 +63,6 @@ func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) e
 	return requireRowAffected(res, "DeleteListenByID")
 }
 
-// listenRow is an intermediate scan target used to decouple the main rows
-// query from the batched artist lookup: the outer *sql.Rows is closed before
-// the next query, so it also works on single-connection pools.
 type listenRow struct {
 	id         int32
 	listenedAt int64
@@ -90,8 +78,6 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	offset := (opts.Page - 1) * opts.Limit
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
-	// Count queries run first, before any main rows query is opened, so they
-	// never hold a connection while the main query needs one.
 	var count int64
 	var countErr error
 	switch {
@@ -118,8 +104,6 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		return nil, fmt.Errorf("GetListensPaginated: count: %w", countErr)
 	}
 
-	// Open and fully drain the main rows query, then close before the batched
-	// artist query so the connection is free even on single-connection pools.
 	var rows *sql.Rows
 	switch {
 	case opts.TrackID > 0:
@@ -180,7 +164,6 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetListensPaginated: rows: %w", err)
 	}
-	// Explicitly close before querying artists so the connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetListensPaginated: close rows: %w", err)
 	}

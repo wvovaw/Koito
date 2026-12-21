@@ -136,7 +136,6 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 	l := logger.FromContext(ctx)
 	resp := new(SubsonicAlbumResponse)
 	l.Debug().Msgf("Finding album image for %s from artist %s", album, artist)
-	// first try mbid search
 	if mbid != nil {
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching album image by MBID")
 		err := c.getEntity(ctx, fmt.Sprintf(subsonicAlbumSearchFmtStr, c.authParams, url.QueryEscape(mbid.String())), resp)
@@ -148,7 +147,6 @@ func (c *SubsonicClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, art
 			return c.url + fmt.Sprintf(subsonicCoverArtFmtStr, c.authParams, url.QueryEscape(resp.SubsonicResponse.SearchResult3.Album[0].CoverArt)), nil
 		}
 	}
-	// else do artist match
 	l.Debug().Str("title", album).Str("artist", artist).Msg("Searching album image by title and artist")
 	resp = new(SubsonicAlbumResponse)
 	err := c.getEntity(ctx, fmt.Sprintf(subsonicAlbumSearchFmtStr, c.authParams, url.QueryEscape(album)), resp)
@@ -171,7 +169,6 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 	l := logger.FromContext(ctx)
 	resp := new(SubsonicArtistResponse)
 	l.Debug().Msgf("Finding artist image for %s", artist)
-	// first try mbid search
 	if mbid != nil {
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching artist image by MBID")
 		err := c.getEntity(ctx, fmt.Sprintf(subsonicArtistSearchFmtStr, c.authParams, url.QueryEscape(mbid.String())), resp)
@@ -182,7 +179,6 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 		if len(resp.SubsonicResponse.SearchResult3.Artist) < 1 || resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl == "" {
 			return "", fmt.Errorf("GetArtistImage: failed to get artist art")
 		}
-		// Subsonic seems to have a tendency to return an artist image even though the url is a 404
 		if err = validateImageURL(ctx, resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
 			return "", fmt.Errorf("GetArtistImage: failed to get validate image url")
 		}
@@ -198,7 +194,6 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 	if len(resp.SubsonicResponse.SearchResult3.Artist) < 1 || resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl == "" {
 		return "", fmt.Errorf("GetArtistImage: failed to get artist art")
 	}
-	// Subsonic seems to have a tendency to return an artist image even though the url is a 404
 	if err = validateImageURL(ctx, resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
 		return "", fmt.Errorf("GetArtistImage: failed to get validate image url")
 	}

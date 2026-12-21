@@ -10,7 +10,6 @@ export function getSessionUser(queryClient: QueryClient): User | null {
   return queryClient.getQueryData<User | null>(sessionUserKey) ?? null;
 }
 
-/** Drops the current user and cached data that may belong to the previous session. */
 export function clearSessionCache(queryClient: QueryClient): void {
   queryClient.setQueryData<User | null>(sessionUserKey, null);
   queryClient.removeQueries({
@@ -18,7 +17,6 @@ export function clearSessionCache(queryClient: QueryClient): void {
   });
 }
 
-/** Refreshes the session user after logging in and drops data from the guest view. */
 export async function refreshSession(queryClient: QueryClient): Promise<void> {
   queryClient.removeQueries({
     predicate: (query) => !preservedQueryKeys.has(String(query.queryKey[0])),

@@ -11,13 +11,10 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-// fuzzyScore returns a similarity score [0, 1] between query and target using
-// trigram-based matching. Scores below ~0.2 indicate poor matches.
 func fuzzyScore(query, target string) float64 {
 	if query == target {
 		return 1.0
 	}
-	// fuzzy.RankMatchNormalized returns 0 if no match, positive float for match quality
 	rank := fuzzy.RankMatchNormalized(query, target)
 	if rank < 0 {
 		return 0
@@ -25,8 +22,6 @@ func fuzzyScore(query, target string) float64 {
 	return float64(rank) / float64(len(target)+1)
 }
 
-// sliceTopN deduplicates a candidate slice by highest score and returns the top N.
-// The score function extracts the comparable score from each candidate.
 func sliceTopN[T any](candidates []T, scoreOf func(T) float64, n int) []T {
 	sort.Slice(candidates, func(i, j int) bool {
 		return scoreOf(candidates[i]) > scoreOf(candidates[j])
@@ -125,7 +120,6 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) (out []*models.Albu
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("SearchAlbums: rows: %w", err)
 	}
-	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("SearchAlbums: close rows: %w", err)
 	}

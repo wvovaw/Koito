@@ -7,7 +7,6 @@ export default function useWindowWidth() {
     const handleResize = () => setWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
 
-    // Clean up the listener when the component unmounts
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 

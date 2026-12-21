@@ -11,8 +11,6 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-// StatsCacheKeyPrefix identifies every key StatsService writes to the cache.
-// All cached stats responses share it so a history mutation can drop them together.
 const StatsCacheKeyPrefix = "stats_"
 
 const statsCacheTTL = 30 * time.Minute
@@ -61,8 +59,6 @@ func invalidateStatsCache(cache ports.Cache) {
 	}
 }
 
-// GetStats returns cached statistics for the query/timeframe, coalescing
-// identical concurrent cache misses through the long-lived singleflight group.
 func (s *StatsService) GetStats(ctx context.Context, query string, tf db.Timeframe) (*StatsResponse, error) {
 	tzName := "UTC"
 	if tf.Timezone != nil {

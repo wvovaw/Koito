@@ -100,7 +100,6 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	return &track, nil
 }
 
-// trackByTrackInfo finds a track by title + release + all artist IDs. Mirrors GetTrackByTrackInfo.
 func (s *Sqlite) trackByTrackInfo(ctx context.Context, title string, releaseID int32, artistIDs []int32) (int32, error) {
 	if len(artistIDs) == 0 {
 		return 0, errors.New("trackByTrackInfo: no artist IDs provided")
@@ -448,17 +447,14 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	}
 	defer closeRows(&err, rows, "GetTopTracksPaginated")
 
-	// Pre-allocate slice
 	tracks := make([]db.RankedItem[*models.Track], 0, opts.Limit)
 	var totalCount int64
 
-	// Single iteration loop
 	for rows.Next() {
 		var t models.Track
 		var mbzID, image sql.NullString
 		var item db.RankedItem[*models.Track]
 
-		// Scan totalCount directly alongside the row data
 		if err := rows.Scan(&t.ID, &t.Title, &mbzID, &t.AlbumID, &image, &t.ListenCount, &item.Rank, &totalCount); err != nil {
 			return nil, fmt.Errorf("GetTopTracksPaginated: scan: %w", err)
 		}
@@ -473,7 +469,6 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetTopTracksPaginated: rows: %w", err)
 	}
-	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetTopTracksPaginated: close rows: %w", err)
 	}
@@ -499,12 +494,6 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	}, nil
 }
 
-// MergeTracks moves history from fromId to toId and returns the number of
-// listens that could not be moved because toId already has a listen at the same
-// timestamp. Those conflicting rows are preserved on the source track: the
-// UNIQUE (track_id, listened_at) constraint cannot represent both rows on the
-// target, and deleting them would lose history. As a result the source track is
-// kept (not orphaned) when conflicts exist, and the caller can warn the user.
 func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedirect bool) (int64, error) {
 	if fromId == toId {
 		return 0, errors.New("MergeTracks: source and target tracks must differ")
@@ -515,7 +504,6 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// check if tracks are in different releases
 	var fromRelease, toRelease int32
 	if err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, fromId).Scan(&fromRelease); errors.Is(err, sql.ErrNoRows) {
 		return 0, fmt.Errorf("MergeTracks: fetch release of source track: %w", db.ErrNotFound)
@@ -528,13 +516,10 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 		return 0, fmt.Errorf("MergeTracks: fetch release of target track: %w", err)
 	}
 
-	// Redirect every listen that does not collide with an existing
-	// (track_id, listened_at) row on toId. Colliding rows stay on fromId.
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE OR IGNORE listens SET track_id = ? WHERE track_id = ?`, toId, fromId); err != nil {
 		return 0, fmt.Errorf("MergeTracks: redirect listens: %w", err)
 	}
-	// Rows still pointing at fromId are exactly the collisions IGNORE skipped.
 	var conflicts int64
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM listens WHERE track_id = ?`, fromId).Scan(&conflicts); err != nil {
@@ -551,7 +536,6 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 	}
 
 	if fromRelease != toRelease {
-		// associate fromId's artists with toId's release
 		artistIDs, err := collectTrackArtistIDs(ctx, tx, fromId)
 		if err != nil {
 			return 0, fmt.Errorf("MergeTracks: fetch artists: %w", err)
@@ -632,7 +616,6 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) (out []*models.Trac
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("SearchTracks: rows: %w", err)
 	}
-	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("SearchTracks: close rows: %w", err)
 	}

@@ -342,9 +342,9 @@ func TestGetActiveDays(t *testing.T) {
 			now:  utcDate(2024, 3, 12, 12, 0, 0),
 			zone: ny,
 			listens: []time.Time{
-				utcDate(2024, 3, 10, 4, 30, 0), // Mar 9 23:30 EST
-				utcDate(2024, 3, 10, 16, 0, 0), // Mar 10 12:00 EDT
-				utcDate(2024, 3, 11, 4, 30, 0), // Mar 11 00:30 EDT
+				utcDate(2024, 3, 10, 4, 30, 0),
+				utcDate(2024, 3, 10, 16, 0, 0),
+				utcDate(2024, 3, 11, 4, 30, 0),
 			},
 			want: 3,
 		},
@@ -364,9 +364,9 @@ func TestGetActiveDays(t *testing.T) {
 			now:  utcDate(2024, 11, 5, 12, 0, 0),
 			zone: ny,
 			listens: []time.Time{
-				utcDate(2024, 11, 3, 4, 30, 0), // Nov 3 00:30 EDT
-				utcDate(2024, 11, 3, 6, 30, 0), // Nov 3 01:30 EST
-				utcDate(2024, 11, 4, 4, 30, 0), // Nov 3 23:30 EST
+				utcDate(2024, 11, 3, 4, 30, 0),
+				utcDate(2024, 11, 3, 6, 30, 0),
+				utcDate(2024, 11, 4, 4, 30, 0),
 			},
 			want: 1,
 		},
@@ -383,13 +383,13 @@ func TestGetActiveDays(t *testing.T) {
 		},
 		{
 			name: "local day boundaries in Tokyo",
-			now:  utcDate(2024, 6, 15, 11, 0, 0), // Jun 15 20:00 JST
+			now:  utcDate(2024, 6, 15, 11, 0, 0),
 			zone: tokyo,
 			listens: []time.Time{
-				utcDate(2024, 6, 14, 14, 59, 59), // Jun 14 23:59:59 JST
-				utcDate(2024, 6, 14, 15, 0, 0),   // Jun 15 00:00:00 JST
-				utcDate(2024, 6, 15, 14, 59, 59), // Jun 15 23:59:59 JST
-				utcDate(2024, 6, 15, 15, 0, 0),   // Jun 16 00:00:00 JST (excluded)
+				utcDate(2024, 6, 14, 14, 59, 59),
+				utcDate(2024, 6, 14, 15, 0, 0),
+				utcDate(2024, 6, 15, 14, 59, 59),
+				utcDate(2024, 6, 15, 15, 0, 0),
 			},
 			want: 2,
 		},

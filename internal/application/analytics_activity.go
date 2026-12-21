@@ -34,7 +34,6 @@ func (s *AnalyticsService) GetListenActivity(ctx context.Context, opts db.Listen
 	return &ListenActivityResponse{Activity: activity, Streak: streak}, nil
 }
 
-// ngl i hate this
 func processActivity(
 	items []db.ListenActivityItem,
 	opts db.ListenActivityOpts,

@@ -114,9 +114,6 @@ func cookieSecure(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(proto), "https")
 }
 
-// sameOrigin rejects cross-origin browser requests using Origin, or Referer
-// when Origin is absent. Requests with neither header are allowed (non-browser
-// clients); SameSite=Lax covers browser CSRF when headers are stripped.
 func sameOrigin(r *http.Request) bool {
 	raw := r.Header.Get("Origin")
 	if raw == "" {

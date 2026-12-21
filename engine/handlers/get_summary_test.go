@@ -290,8 +290,8 @@ func TestSummaryHandlerWithStoreData(t *testing.T) {
 	require.NoError(t, err)
 
 	const (
-		from = int64(1704067200) // 2024-01-01T00:00:00Z
-		to   = int64(1704153600) // 2024-01-02T00:00:00Z
+		from = int64(1704067200)
+		to   = int64(1704153600)
 	)
 	for i := 1; i <= 6; i++ {
 		artist, err := store.SaveArtist(ctx, db.SaveArtistOpts{Name: fmt.Sprintf("Artist %d", i)})

@@ -3,7 +3,6 @@ PRAGMA foreign_keys = OFF;
 
 DROP TRIGGER IF EXISTS trg_delete_orphan_releases;
 
--- tracks: add UNIQUE to musicbrainz_id
 DROP VIEW IF EXISTS tracks_with_title;
 CREATE TABLE tracks_new (
     id             INTEGER PRIMARY KEY,
@@ -21,7 +20,6 @@ FROM tracks t
 JOIN track_aliases ta ON t.id = ta.track_id
 WHERE ta.is_primary = 1;
 
--- releases: add UNIQUE to musicbrainz_id
 DROP VIEW IF EXISTS releases_with_title;
 CREATE TABLE releases_new (
     id              INTEGER PRIMARY KEY,
@@ -39,7 +37,6 @@ FROM releases r
 JOIN release_aliases ra ON r.id = ra.release_id
 WHERE ra.is_primary = 1;
 
--- artists: add UNIQUE to musicbrainz_id
 DROP VIEW IF EXISTS artists_with_name;
 CREATE TABLE artists_new (
     id             INTEGER PRIMARY KEY,

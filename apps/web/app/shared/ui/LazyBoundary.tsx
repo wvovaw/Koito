@@ -27,7 +27,6 @@ interface LazyBoundaryProps {
   errorFallback?: ReactNode;
 }
 
-/** Keeps a failed lazy chunk from taking down the page around optional UI. */
 export function LazyBoundary({ children, fallback = null, errorFallback = null }: LazyBoundaryProps) {
   return (
     <LazyErrorBoundary fallback={errorFallback}>

@@ -19,7 +19,6 @@ const artistCountryMaxAttempts = 3
 
 const artistCountryMinListensForSearch = 5
 
-// ArtistCountryBackfillState tracks whether a backfill is currently running.
 type ArtistCountryBackfillState struct {
 	active atomic.Bool
 }
@@ -28,9 +27,6 @@ func NewArtistCountryBackfillState() *ArtistCountryBackfillState {
 	return &ArtistCountryBackfillState{}
 }
 
-// Running сообщает, идёт ли сейчас дозаправка стран.
-// Пока она идёт, у части артистов страна ещё не определена, и клиент показывает
-// прогресс вместо того, чтобы выдавать их за артистов без страны.
 func (s *ArtistCountryBackfillState) Running() bool {
 	return s != nil && s.active.Load()
 }
@@ -41,10 +37,6 @@ func (s *ArtistCountryBackfillState) setActive(active bool) {
 	}
 }
 
-// BackfillArtistCountries определяет страну для артистов с MusicBrainz ID и
-// для артистов без ID с достаточным числом прослушиваний, у которых страна
-// ещё не определялась (country_source IS NULL).
-// Вызывается один раз при старте.
 func (s *CatalogService) BackfillArtistCountries(ctx context.Context) error {
 	state := s.BackfillState
 	if state == nil {
@@ -176,7 +168,6 @@ func (s *CatalogService) BackfillTrackDurationsFromMusicBrainz(ctx context.Conte
 			return fmt.Errorf("BackfillTrackDurationsFromMusicBrainz: failed to fetch tracks for duration backfill: %w", err)
 		}
 
-		// nil, nil means no more results
 		if len(tracks) == 0 {
 			return nil
 		}

@@ -17,7 +17,7 @@ type MusicBrainzArtist struct {
 	SortName  string                   `json:"sort_name"`
 	Gender    string                   `json:"gender"`
 	Type      string                   `json:"type"`
-	Country   string                   `json:"country"` // приходит только в результатах поиска
+	Country   string                   `json:"country"`
 	Area      MusicBrainzArea          `json:"area"`
 	BeginArea MusicBrainzArea          `json:"begin-area"`
 	Aliases   []MusicBrainzArtistAlias `json:"aliases"`
@@ -70,8 +70,6 @@ type MusicBrainzCaller interface {
 	Shutdown()
 }
 
-// Коды ISO 3166-1, которые MusicBrainz использует для особых областей, а не
-// для стран. Сейчас это только XW = [Worldwide]. XK (Kosovo) остаётся страной.
 var nonCountryAreaCodes = map[string]bool{"XW": true}
 
 func (a *MusicBrainzArtist) normalizeCountryCode(code string) string {
@@ -90,11 +88,6 @@ func (a *MusicBrainzArtist) normalizeCountryCode(code string) string {
 	return upper
 }
 
-// CountryCode возвращает код страны ISO 3166-1 alpha-2 заглавными буквами или "".
-// Порядок: первый элемент area.iso-3166-1-codes, затем первый элемент
-// begin-area.iso-3166-1-codes, затем поле Country.
-// Значение принимается, только если это ровно две ASCII-латинские буквы и
-// код обозначает страну, а не особую область MusicBrainz (XW).
 func (a *MusicBrainzArtist) CountryCode() string {
 	if a == nil {
 		return ""
@@ -114,8 +107,6 @@ func (a *MusicBrainzArtist) CountryCode() string {
 	return ""
 }
 
-// PrimaryAliases возвращает имя артиста первым элементом, затем все aliases
-// с Primary == true, без повторов.
 func (a *MusicBrainzArtist) PrimaryAliases() []string {
 	ret := []string{a.Name}
 	used := map[string]bool{a.Name: true}

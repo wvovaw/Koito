@@ -136,21 +136,6 @@ var (
 	}
 )
 
-// func truncateTestData(t *testing.T) {
-// 	err := store.Exec(
-// 		`TRUNCATE
-// 		artists,
-// 		artist_aliases,
-// 		tracks,
-// 		artist_tracks,
-// 		releases,
-// 		artist_releases,
-// 		release_aliases,
-// 		listens
-// 		RESTART IDENTITY CASCADE`)
-// 	require.NoError(t, err)
-// }
-
 func setupTestDataWithMbzIDs(store *sqlite.Sqlite, t *testing.T) {
 	err := store.Exec(
 		`INSERT INTO artists (musicbrainz_id)
@@ -227,7 +212,6 @@ func newTestDB() *sqlite.Sqlite {
 		panic(err)
 	}
 
-	// insert a user into the db with id 1 to use for tests
 	err = s.Exec(`INSERT INTO users (username, password) VALUES ('test', 0x123)`)
 	if err != nil {
 		panic(err)
@@ -236,25 +220,7 @@ func newTestDB() *sqlite.Sqlite {
 	return s
 }
 
-// From: https://brandur.org/fragments/go-equal-time
-// EqualTime compares two times in a way that's safer and with better fail
-// output than a call to `require.Equal` would produce.
-//
-// It takes care to:
-//
-//   - Strip off monotonic portions of timestamps so they aren't considered for
-//     purposes of comparison.
-//
-//   - Truncate nanoseconds in a functionally equivalent way to how pgx would do
-//     it so that times that have round-tripped from Postgres can still be
-//     compared. Postgres only stores times to the microsecond level.
-//
-//   - Use formatted, human-friendly time outputs so that in case of a failure,
-//     the discrepancy is easier to pick out.
 func EqualTime(t testing.TB, t1, t2 time.Time) {
-	// Note that leaving off the nanosecond portion will have the effect of
-	// truncating it rather than rounding to the nearest microsecond, which
-	// functionally matches pgx's behavior while persisting.
 	const rfc3339Micro = "2006-01-02T15:04:05.999999Z07:00"
 
 	require.Equal(t,
@@ -269,29 +235,23 @@ func TestArtistStringParse(t *testing.T) {
 		Title string
 	}
 	cases := map[input][]string{
-		// only one artist
 		{"NELKE", ""}:                 {"NELKE"},
 		{"The Brook & The Bluff", ""}: {"The Brook & The Bluff"},
 		{"half·alive", ""}:            {"half·alive"},
-		// Earth, Wind, & Fire
-		{"Earth, Wind & Fire", "The Very Best of Earth, Wind & Fire"}: {"Earth, Wind & Fire"},
-		// only artists in artist string
-		{"Carly Rae Jepsen feat. Rufus Wainwright", ""}: {"Carly Rae Jepsen", "Rufus Wainwright"},
-		{"Mimi (feat. HATSUNE MIKU & KAFU)", ""}:        {"Mimi", "HATSUNE MIKU", "KAFU"},
-		{"Magnify Tokyo · Kanade Ishihara", ""}:         {"Magnify Tokyo", "Kanade Ishihara"},
-		{"Daft Punk [feat. Paul Williams]", ""}:         {"Daft Punk", "Paul Williams"},
-		// primary artist in artist string, features in title
-		{"Tyler, The Creator", "CA (feat. Alice Smith, Leon Ware & Clem Creevy)"}: {"Tyler, The Creator", "Alice Smith", "Leon Ware", "Clem Creevy"},
-		{"ONE OK ROCK", "C.U.R.I.O.S.I.T.Y. (feat. Paledusk and CHICO CARLITO)"}:  {"ONE OK ROCK", "Paledusk", "CHICO CARLITO"},
-		{"Rat Tally", "In My Car feat. Madeline Kenney"}:                          {"Rat Tally", "Madeline Kenney"},
-		// artists in both
+		{"Earth, Wind & Fire", "The Very Best of Earth, Wind & Fire"}:                        {"Earth, Wind & Fire"},
+		{"Carly Rae Jepsen feat. Rufus Wainwright", ""}:                                      {"Carly Rae Jepsen", "Rufus Wainwright"},
+		{"Mimi (feat. HATSUNE MIKU & KAFU)", ""}:                                             {"Mimi", "HATSUNE MIKU", "KAFU"},
+		{"Magnify Tokyo · Kanade Ishihara", ""}:                                              {"Magnify Tokyo", "Kanade Ishihara"},
+		{"Daft Punk [feat. Paul Williams]", ""}:                                              {"Daft Punk", "Paul Williams"},
+		{"Tyler, The Creator", "CA (feat. Alice Smith, Leon Ware & Clem Creevy)"}:            {"Tyler, The Creator", "Alice Smith", "Leon Ware", "Clem Creevy"},
+		{"ONE OK ROCK", "C.U.R.I.O.S.I.T.Y. (feat. Paledusk and CHICO CARLITO)"}:             {"ONE OK ROCK", "Paledusk", "CHICO CARLITO"},
+		{"Rat Tally", "In My Car feat. Madeline Kenney"}:                                     {"Rat Tally", "Madeline Kenney"},
 		{"Daft Punk feat. Julian Casablancas", "Instant Crush (feat. Julian Casablancas)"}:   {"Daft Punk", "Julian Casablancas"},
 		{"Paramore (feat. Joy Williams)", "Hate to See Your Heart Break feat. Joy Williams"}: {"Paramore", "Joy Williams"},
 		{"MINSU", "오해 금지 (Feat. BIG Naughty)"}:                                               {"MINSU", "BIG Naughty"},
 		{"MINSU", "오해 금지 [Feat. BIG Naughty]"}:                                               {"MINSU", "BIG Naughty"},
 		{"MINSU", "오해 금지 Feat. BIG Naughty"}:                                                 {"MINSU", "BIG Naughty"},
 
-		// custom separator
 		{"MIMiNARI//楠木ともり", "眠れない"}: {"MIMiNARI", "楠木ともり"},
 	}
 

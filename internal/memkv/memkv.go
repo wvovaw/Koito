@@ -76,9 +76,6 @@ func (s *InMemoryStore) Delete(key string) {
 	delete(s.data, key)
 }
 
-// DeletePrefix removes every key that starts with prefix. It is used to
-// invalidate grouped caches (for example, every cached stats response) without
-// tracking individual keys.
 func (s *InMemoryStore) DeletePrefix(prefix string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

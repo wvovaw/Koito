@@ -22,7 +22,6 @@ func (c *MusicBrainzClient) GetArtist(ctx context.Context, id uuid.UUID) (*Music
 	return mbzArtist, nil
 }
 
-// SearchArtists ищет артистов по имени. Не более 10 результатов.
 func (c *MusicBrainzClient) SearchArtists(ctx context.Context, name string) ([]*MusicBrainzArtist, error) {
 	q := url.Values{}
 	q.Set("query", `artist:"`+strings.ReplaceAll(name, `"`, "")+`"`)

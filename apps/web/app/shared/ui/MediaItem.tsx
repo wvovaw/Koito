@@ -31,7 +31,7 @@ const sizeToPx = (size: "sm" | "md" | "lg") => {
 };
 
 const sizeToImage = (size: "sm" | "md" | "lg", img: ImageList, alt: string, lazy: boolean): ReactNode => {
-  const px = sizeToPx(size); // 56, 90, 125
+  const px = sizeToPx(size);
 
   let srcset = "";
   let sizes = "";

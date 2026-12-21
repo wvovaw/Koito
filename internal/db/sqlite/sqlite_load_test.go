@@ -18,7 +18,6 @@ import (
 
 const loadBenchBaseUnix = 1_700_000_000
 
-// seedLoadCatalog creates n tracks with five listens each and returns track IDs.
 func seedLoadCatalog(tb testing.TB, s *Sqlite, n int) []int32 {
 	tb.Helper()
 	ctx := context.Background()
@@ -55,8 +54,6 @@ func seedLoadCatalog(tb testing.TB, s *Sqlite, n int) []int32 {
 	return trackIDs
 }
 
-// mixedLoadOp exercises reads, direct writes and read-then-write transactions.
-// op is unique per call, so listened_at timestamps never collide.
 func mixedLoadOp(ctx context.Context, s *Sqlite, trackIDs []int32, op int64) error {
 	trackID := trackIDs[op%int64(len(trackIDs))]
 	saveListen := func(ctx context.Context) error {
@@ -92,7 +89,6 @@ func mixedLoadOp(ctx context.Context, s *Sqlite, trackIDs []int32, op int64) err
 			return saveListen(ctx)
 		})
 	default:
-		// Mirrors SubmitListen-style transactions that read before writing.
 		return s.WithinTx(ctx, func(ctx context.Context) error {
 			if _, err := s.GetTrack(ctx, db.GetTrackOpts{ID: trackID}); err != nil {
 				return err

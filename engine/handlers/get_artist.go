@@ -42,7 +42,6 @@ func GetArtistHandler(svc *application.AnalyticsService) func(w http.ResponseWri
 	})
 }
 
-// GetArtistAliasesHandler retrieves all aliases for a given artist.
 func GetArtistAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -65,7 +64,6 @@ func GetArtistAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc
 	})
 }
 
-// GetArtistInterestHandler retrieves interest data for a given artist.
 func GetArtistInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return interestHandler("artist", func(ctx context.Context, id int32, buckets int) ([]dto.InterestBucket, error) {
 		interest, err := svc.GetArtistInterest(ctx, id, buckets)

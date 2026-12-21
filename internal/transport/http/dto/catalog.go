@@ -1,6 +1,3 @@
-// Package dto contains transport HTTP response DTOs and mappers from domain
-// models. DTO types own the JSON contract and never expose internal/models or
-// database structs directly.
 package dto
 
 import (

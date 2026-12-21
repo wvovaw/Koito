@@ -86,9 +86,6 @@ func MergeAlbumsHandler(svc *application.CatalogService) http.HandlerFunc {
 	})
 }
 
-// MergeTracksResponse is returned by MergeTracksHandler when a merge could not
-// move every listen. Conflicting listens stay on the source track instead of
-// being deleted.
 type MergeTracksResponse struct {
 	ConflictingListens int64  `json:"conflicting_listens"`
 	Message            string `json:"message"`

@@ -36,7 +36,6 @@ func DeleteTrackHandler(svc *application.CatalogService) http.HandlerFunc {
 	})
 }
 
-// DeleteTrackAliasHandler deletes an alias for a given track.
 func DeleteTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -66,7 +65,6 @@ func DeleteTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	})
 }
 
-// DeleteTrackArtistHandler removes an artist from a given track.
 func DeleteTrackArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

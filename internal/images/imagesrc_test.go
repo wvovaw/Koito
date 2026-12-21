@@ -522,7 +522,6 @@ func TestImageSourceInstancesAreIndependent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://cdn.example/b.jpg", imgB)
 
-	// Enabling providers on one instance must not leak into another instance.
 	caaOnly := New(ImageSourceOpts{EnableCAA: true})
 	t.Cleanup(caaOnly.Shutdown)
 	disabled := New(ImageSourceOpts{})
@@ -659,7 +658,6 @@ func TestDeezerClient(t *testing.T) {
 		defer server.Close()
 		c := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
 
-		// warm up the connection so transport goroutines are included in the baseline
 		_, err := c.GetArtistImages(context.Background(), []string{"Artist"})
 		require.NoError(t, err)
 		time.Sleep(50 * time.Millisecond)

@@ -8,8 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// implements a mock caller
-
 type MbzMockCaller struct {
 	Artists        map[uuid.UUID]*MusicBrainzArtist
 	ArtistSearches map[string][]*MusicBrainzArtist

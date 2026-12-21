@@ -11,7 +11,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// SetPrimaryAlbumAliasHandler sets the primary alias for a given album.
 func SetPrimaryAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -41,7 +40,6 @@ func SetPrimaryAlbumAliasHandler(svc *application.CatalogService) http.HandlerFu
 	})
 }
 
-// SetPrimaryAlbumArtistHandler sets whether a given artist is the primary artist for an album.
 func SetPrimaryAlbumArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -77,7 +75,6 @@ func SetPrimaryAlbumArtistHandler(svc *application.CatalogService) http.HandlerF
 	})
 }
 
-// UpdateAlbumHandler updates a given album.
 func UpdateAlbumHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

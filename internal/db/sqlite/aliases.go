@@ -11,7 +11,6 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
-// aliasSpec names the entity table and its alias table for shared alias operations.
 type aliasSpec struct {
 	entity     string
 	table      string
@@ -25,8 +24,6 @@ var (
 	trackAliasSpec  = aliasSpec{entity: "track", table: "tracks", aliasTable: "track_aliases", idColumn: "track_id"}
 )
 
-// collectAliasesTx loads existing aliases within tx and closes rows before
-// the caller issues further statements on the same connection.
 func collectAliasesTx(ctx context.Context, tx querier, table, idColumn string, id int32) (aliases []string, err error) {
 	rows, err := tx.QueryContext(ctx, `SELECT alias FROM `+table+` WHERE `+idColumn+` = ?`, id)
 	if err != nil {
@@ -46,8 +43,6 @@ func collectAliasesTx(ctx context.Context, tx querier, table, idColumn string, i
 	return aliases, nil
 }
 
-// findPrimaryAliasTx returns the current primary alias and whether alias
-// exists for the entity. Rows are closed before returning to the caller.
 func findPrimaryAliasTx(ctx context.Context, tx querier, table, idColumn string, id int32, alias string) (primary string, exists bool, err error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT alias, is_primary FROM `+table+` WHERE `+idColumn+` = ?`, id)
@@ -74,7 +69,6 @@ func findPrimaryAliasTx(ctx context.Context, tx querier, table, idColumn string,
 	return primary, exists, nil
 }
 
-// insertAliasesTx inserts non-primary aliases within tx, skipping existing ones.
 func insertAliasesTx(ctx context.Context, tx querier, table, idColumn string, id int32, aliases []string, source string) error {
 	aliases = append([]string(nil), aliases...)
 	utils.Unique(&aliases)

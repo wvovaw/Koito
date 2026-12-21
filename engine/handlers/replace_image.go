@@ -17,7 +17,6 @@ type ReplaceImageResponse struct {
 	Message string `json:"message,omitempty"`
 }
 
-// ReplaceArtistImageHandler replaces the image for a given artist.
 func ReplaceArtistImageHandler(images *application.ImageService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -45,7 +44,6 @@ func ReplaceArtistImageHandler(images *application.ImageService) http.HandlerFun
 	})
 }
 
-// ReplaceAlbumImageHandler replaces the image for a given album.
 func ReplaceAlbumImageHandler(images *application.ImageService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

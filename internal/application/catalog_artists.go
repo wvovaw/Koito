@@ -28,7 +28,6 @@ type AssociateArtistsOpts struct {
 func (s *CatalogService) AssociateArtists(ctx context.Context, opts AssociateArtistsOpts) ([]*models.Artist, error) {
 	var result []*models.Artist
 
-	// use mbid map first, as it is the most reliable way to get mbid for artists
 	if len(opts.ArtistMbidMap) > 0 {
 		mbzMatches, err := s.matchArtistsByMBIDMappings(ctx, opts)
 		if err != nil {

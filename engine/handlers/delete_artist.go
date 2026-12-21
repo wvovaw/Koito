@@ -36,7 +36,6 @@ func DeleteArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 	})
 }
 
-// DeleteArtistAliasHandler deletes an alias for a given artist.
 func DeleteArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

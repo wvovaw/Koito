@@ -10,13 +10,11 @@ import (
 )
 
 const (
-	// defaultBaseUrl        = "http://127.0.0.1"
 	defaultListenPort     = 4110
 	defaultMusicBrainzUrl = "https://musicbrainz.org"
 )
 
 const (
-	// BASE_URL_ENV                  = "KOITO_BASE_URL"
 	DATABASE_URL_ENV               = "KOITO_DATABASE_URL"
 	BIND_ADDR_ENV                  = "KOITO_BIND_ADDR"
 	LISTEN_PORT_ENV                = "KOITO_LISTEN_PORT"
@@ -59,10 +57,9 @@ const (
 )
 
 type config struct {
-	bindAddr   string
-	listenPort int
-	configDir  string
-	// baseUrl              string
+	bindAddr               string
+	listenPort             int
+	configDir              string
 	musicBrainzUrl         string
 	musicBrainzRateLimit   int
 	logLevel               int
@@ -100,7 +97,6 @@ var (
 	lock         sync.RWMutex
 )
 
-// Initialize initializes the global configuration using the provided getenv function.
 func Load(getenv func(string) string, version string) error {
 	var err error
 	once.Do(func() {
@@ -112,7 +108,6 @@ func Load(getenv func(string) string, version string) error {
 	return nil
 }
 
-// loadConfig loads the configuration from environment variables.
 func loadConfig(getenv func(string) string, version string) (*config, error) {
 	cfg := new(config)
 
@@ -246,8 +241,6 @@ func parseBool(s string) bool {
 	}
 }
 
-// parseCookieSecureMode maps env values to a mode; unknown values fall back to
-// auto so cookies still get Secure over HTTPS/TLS.
 func parseCookieSecureMode(s string) CookieSecureSetting {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "true":

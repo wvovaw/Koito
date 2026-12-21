@@ -35,7 +35,6 @@ func (s *CatalogService) AssociateTrack(ctx context.Context, opts AssociateTrack
 	return s.matchTrackByTrackInfo(ctx, opts)
 }
 
-// If no match is found, will call matchTrackByTitleAndArtist and associate the Mbz ID with the result
 func (s *CatalogService) matchTrackByMbzID(ctx context.Context, opts AssociateTrackOpts) (*models.Track, error) {
 	track, err := s.Repository.GetTrack(ctx, db.GetTrackOpts{
 		MusicBrainzID: opts.TrackMbzID,

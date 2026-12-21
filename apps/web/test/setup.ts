@@ -19,7 +19,6 @@ afterEach(() => {
 
 afterAll(() => server.close());
 
-// jsdom: недостающие API
 if (!window.matchMedia) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: true,
@@ -42,7 +41,6 @@ if (!globalThis.ResizeObserver) {
   globalThis.ResizeObserver = ResizeObserverStub;
 }
 
-// color.js тянет canvas/Image — в jsdom не работает.
 vi.mock("color.js", () => ({
   average: vi.fn().mockResolvedValue([128, 128, 128]),
 }));

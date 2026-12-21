@@ -18,8 +18,6 @@ var (
 	ErrInvalidNowPlayingCache = errors.New("invalid now-playing cache value")
 )
 
-// nowPlayingCacheKey returns the single global now-playing cache slot. Koito is
-// single-user, so the slot is not keyed by the authenticated user.
 func nowPlayingCacheKey() string {
 	return strconv.Itoa(int(models.SingleUserID))
 }
@@ -122,10 +120,8 @@ func (s *AnalyticsService) FirstActivity(ctx context.Context) (time.Time, error)
 type ArtistCountriesResponse struct {
 	Countries          []db.ArtistCountryCount `json:"countries"`
 	UnknownArtistCount int64                   `json:"unknown_artist_count"`
-	// PendingArtistCount counts artists with a MusicBrainz ID that still wait
-	// for country backfill, while BackfillActive reports whether it is running.
-	PendingArtistCount int64 `json:"pending_artist_count"`
-	BackfillActive     bool  `json:"country_backfill_active"`
+	PendingArtistCount int64                   `json:"pending_artist_count"`
+	BackfillActive     bool                    `json:"country_backfill_active"`
 }
 
 func (s *AnalyticsService) GetArtistCountryCounts(ctx context.Context, tf db.Timeframe) (*ArtistCountriesResponse, error) {
@@ -174,7 +170,6 @@ func (s *AnalyticsService) GetArtistsByCountry(ctx context.Context, rawCountry s
 	})
 }
 
-// NowPlaying returns nil, nil when no track is currently playing.
 func (s *AnalyticsService) NowPlaying(ctx context.Context) (*models.Track, error) {
 	if s.Cache == nil {
 		return nil, nil

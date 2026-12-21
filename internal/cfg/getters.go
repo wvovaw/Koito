@@ -150,7 +150,6 @@ func ThrottleImportMs() int {
 	return globalConfig.importThrottleMs
 }
 
-// returns the before, after times, in that order
 func ImportWindow() (time.Time, time.Time) {
 	lock.RLock()
 	defer lock.RUnlock()

@@ -25,9 +25,6 @@ func newTestCache(t *testing.T) *memkv.InMemoryStore {
 	return cache
 }
 
-// TestStatsCacheInvalidatedByListenMutations requests the same stats URL before
-// and after adding and deleting a listen. StatsHandler caches for 30 minutes, so
-// the second response only reflects the mutation if the cache was invalidated.
 func TestStatsCacheInvalidatedByListenMutations(t *testing.T) {
 	useTestConfig(t)
 	cache := newTestCache(t)

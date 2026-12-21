@@ -391,7 +391,6 @@ func (s *Sqlite) GetTopAlbumsPaginated(ctx context.Context, opts db.GetItemsOpts
 	}
 	defer closeRows(&err, rows, "GetTopAlbumsPaginated")
 
-	// Pre-allocate slice
 	albums := make([]db.RankedItem[*models.Album], 0, opts.Limit)
 	var totalCount int64
 
@@ -416,7 +415,6 @@ func (s *Sqlite) GetTopAlbumsPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetTopAlbumsPaginated: rows: %w", err)
 	}
-	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetTopAlbumsPaginated: close rows: %w", err)
 	}
@@ -471,7 +469,6 @@ func (s *Sqlite) AlbumsWithoutImages(ctx context.Context, from int32) (albums []
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("AlbumsWithoutImages: rows: %w", err)
 	}
-	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("AlbumsWithoutImages: close rows: %w", err)
 	}
@@ -506,7 +503,6 @@ func (s *Sqlite) MergeAlbums(ctx context.Context, fromId, toId int32, replaceIma
 		return err
 	}
 
-	// fetch artists from fromId before moving tracks (for re-association)
 	fromArtists, err := s.artistsForRelease(withTx(ctx, tx), fromId)
 	if err != nil {
 		return fmt.Errorf("MergeAlbums: fetch from artists: %w", err)

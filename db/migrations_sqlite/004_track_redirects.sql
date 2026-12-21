@@ -1,8 +1,4 @@
 -- +goose Up
--- Persistent redirects for incoming scrobbles. A redirect is matched by the
--- normalized source artist/title/album before normal catalog association, so
--- future scrobbles of a merged or misnamed track land on the chosen target
--- track without recreating the old catalog entries.
 CREATE TABLE track_redirects (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     source_artist  TEXT NOT NULL DEFAULT '',

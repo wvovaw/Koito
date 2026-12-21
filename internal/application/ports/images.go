@@ -21,7 +21,6 @@ type AlbumImageOpts struct {
 	ReleaseGroupMbzID *uuid.UUID
 }
 
-// ImageProvider resolves artist and album image URLs from upstream sources.
 type ImageProvider interface {
 	GetArtistImage(ctx context.Context, opts ArtistImageOpts) (string, error)
 	GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (string, error)
@@ -64,7 +63,6 @@ type ImageInfo struct {
 	Mime string
 }
 
-// ImageCache stores and serves resized cover images.
 type ImageCache interface {
 	DownloadImage(ctx context.Context, imgid uuid.UUID, url string) error
 	SaveImage(imgid uuid.UUID, image io.Reader) error

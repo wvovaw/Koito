@@ -26,7 +26,6 @@ func newTrackTestDB(t *testing.T) *Sqlite {
 		INSERT INTO artist_tracks(artist_id, track_id, is_primary) VALUES (1, 1, 1)`))
 	require.NoError(t, s.Exec(`
 		INSERT INTO artist_releases(artist_id, release_id, is_primary) VALUES (1, 1, 1)`))
-	// Keep the track alive across cleanOrphanedEntries.
 	require.NoError(t, s.Exec(`
 		INSERT INTO listens(track_id, listened_at, user_id, client) VALUES (1, 100, 1, '')`))
 	return s
@@ -60,8 +59,6 @@ func TestUpdateTrackNoDeadlockOnSingleConn(t *testing.T) {
 		SELECT is_primary FROM artist_releases WHERE artist_id = 2 AND release_id = 1`).Scan(&isPrimary))
 	assert.Equal(t, 0, isPrimary)
 
-	// Removing a non-primary artist drops it (and its orphaned release association);
-	// removing the primary artist leaves it in place.
 	err = s.UpdateTrack(ctx, db.UpdateTrackOpts{
 		ID:            1,
 		RemoveArtists: []int32{1, 2},

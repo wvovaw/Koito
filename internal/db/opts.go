@@ -76,7 +76,6 @@ type SaveUserOpts struct {
 }
 
 type SaveApiKeyOpts struct {
-	// Key is the SHA-256 hex hash of the raw API key, not the raw key itself.
 	Key    string
 	UserID int32
 	Label  string
@@ -148,11 +147,9 @@ type GetItemsOpts struct {
 	Page      int
 	Timeframe Timeframe
 
-	// Used only for getting top tracks
 	ArtistID int
 	AlbumID  int
 
-	// Used for getting listens
 	TrackID int
 }
 

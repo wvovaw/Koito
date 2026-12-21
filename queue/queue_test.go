@@ -173,8 +173,6 @@ func TestEnqueueCanceledWhenQueueFull(t *testing.T) {
 	q := NewRequestQueue(1, 1)
 	defer q.Shutdown()
 
-	// Block the worker in the limiter for the duration of the test so the
-	// channel buffer stays full.
 	q.limiter = rate.NewLimiter(rate.Every(time.Hour), 1)
 	require.True(t, q.limiter.Allow())
 
@@ -302,8 +300,6 @@ func TestShutdownWaitsForInFlightJob(t *testing.T) {
 func TestShutdownDrainsQueuedJobs(t *testing.T) {
 	q := NewRequestQueue(20, 1)
 
-	// Drain the initial token so the worker waits on the limiter, leaving
-	// accepted jobs buffered when Shutdown is called.
 	require.True(t, q.limiter.Allow())
 
 	const jobs = 3
@@ -449,7 +445,6 @@ func TestConcurrentEnqueueAndShutdown(t *testing.T) {
 	require.Equal(t, accepted.Load(), runs.Load())
 }
 
-// Ensure the queue keeps using an HTTP client with a timeout.
 func TestRequestQueueHTTPClientHasTimeout(t *testing.T) {
 	q := NewRequestQueue(10, 10)
 	defer q.Shutdown()

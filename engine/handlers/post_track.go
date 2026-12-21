@@ -9,7 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// CreateTrackAliasHandler creates a new alias for a given track.
 func CreateTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -39,7 +38,6 @@ func CreateTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 	})
 }
 
-// AddTrackArtistsHandler adds artists to a given track.
 func AddTrackArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()

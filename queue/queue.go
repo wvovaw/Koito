@@ -12,17 +12,13 @@ import (
 	"github.com/gabehf/koito/internal/httpclient"
 )
 
-// ErrQueueClosed is returned by Enqueue after Shutdown has been called.
 var ErrQueueClosed = errors.New("queue is shut down")
 
-// RequestResult holds the result of a queued request.
 type RequestResult struct {
 	Body []byte
 	Err  error
 }
 
-// RequestFunc is a function that performs an HTTP request using the provided client,
-// and sends its result to the given result channel.
 type RequestFunc func(ctx context.Context, client *http.Client, done chan<- RequestResult)
 
 type queuedRequest struct {
@@ -36,7 +32,6 @@ const (
 	DefaultConcurrency = 8
 )
 
-// Options configures a RequestQueue.
 type Options struct {
 	RPS         int
 	Burst       int
@@ -55,22 +50,15 @@ type RequestQueue struct {
 	closed bool
 }
 
-// NewRequestQueue creates a new rate-limited request queue.
-// `rps` = requests per second, `burst` = burst capacity
 func NewRequestQueue(rps int, burst int) *RequestQueue {
 	return NewRequestQueueWithOptions(Options{RPS: rps, Burst: burst})
 }
 
-// NewRequestQueueWithClient creates a new rate-limited request queue using the
-// provided HTTP client. A nil client falls back to the shared defaults.
 func NewRequestQueueWithClient(rps int, burst int, client *http.Client) *RequestQueue {
 	return NewRequestQueueWithOptions(Options{RPS: rps, Burst: burst, Client: client})
 }
 
-// NewRequestQueueWithOptions creates a rate-limited queue with bounded
-// concurrency. Non-positive values fall back to safe defaults.
 func NewRequestQueueWithOptions(opts Options) *RequestQueue {
-	// Avoid division by zero and a limiter that can never grant a token.
 	if opts.RPS < 1 {
 		opts.RPS = 1
 	}
@@ -93,7 +81,6 @@ func NewRequestQueueWithOptions(opts Options) *RequestQueue {
 	return q
 }
 
-// Enqueue adds a new request to the queue and returns a result channel.
 func (q *RequestQueue) Enqueue(ctx context.Context, job RequestFunc) <-chan RequestResult {
 	resultChan := make(chan RequestResult, 1)
 	if err := ctx.Err(); err != nil {
@@ -119,7 +106,6 @@ func (q *RequestQueue) Enqueue(ctx context.Context, job RequestFunc) <-chan Requ
 	return resultChan
 }
 
-// start begins the worker loop.
 func (q *RequestQueue) start() {
 	q.wg.Add(1)
 	go func() {
@@ -133,7 +119,6 @@ func (q *RequestQueue) start() {
 				if ctxErr := req.ctx.Err(); ctxErr != nil {
 					err = ctxErr
 				} else if _, hasDeadline := req.ctx.Deadline(); hasDeadline {
-					// rate.Limiter.Wait fails early when the deadline is shorter than the wait.
 					err = context.DeadlineExceeded
 				}
 				req.result <- RequestResult{Err: err}
@@ -159,8 +144,6 @@ func (q *RequestQueue) start() {
 	}()
 }
 
-// Shutdown stops accepting new requests, drains queued requests and waits for
-// in-flight requests to finish. It is safe to call multiple times concurrently.
 func (q *RequestQueue) Shutdown() {
 	q.mu.Lock()
 	if !q.closed {

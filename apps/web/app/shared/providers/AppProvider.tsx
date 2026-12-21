@@ -79,9 +79,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
             return time;
           }
         }
-      } catch {
-        // First activity is optional; failures must not block the app.
-      }
+      } catch {}
       return undefined;
     },
   });
@@ -137,7 +135,6 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  // Block rendering the app until config and user are loaded
   if (user === undefined || contextValue === null) {
     return null;
   }

@@ -56,7 +56,7 @@ func (f failingContractStore) GetArtist(context.Context, db.GetArtistOpts) (*mod
 
 func newOpenAPIContractRouter(t *testing.T) routers.Router {
 	t.Helper()
-	//nolint:staticcheck // T75 targets the generated GetSwagger entry point; GetSpec is its non-deprecated alias.
+	//nolint:staticcheck
 	spec, err := koitoopenapi.GetSwagger()
 	require.NoError(t, err)
 	specRouter, err := legacy.NewRouter(spec)

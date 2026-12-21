@@ -19,8 +19,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/dto"
 )
 
-// These tests lock the HTTP wire shape to the DTO layer rather than domain or
-// database structs, including normalization of nil collections to [].
 func TestReadHandlersDTOJSONContract(t *testing.T) {
 	ts := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
 	repo := &readHandlersTestRepo{

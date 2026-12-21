@@ -19,7 +19,7 @@ type AssociateAlbumOpts struct {
 	ReleaseMbzID      uuid.UUID
 	ReleaseGroupMbzID uuid.UUID
 	ReleaseName       string
-	TrackName         string // required
+	TrackName         string
 	SkipCacheImage    bool
 }
 

@@ -15,8 +15,6 @@ const (
 	DefaultMaxBackoff     = 2 * time.Second
 )
 
-// RetryPolicy controls DoWithRetry. Requests with non-idempotent methods are
-// attempted once unless AllowNonIdempotent is set.
 type RetryPolicy struct {
 	MaxAttempts          int
 	InitialBackoff       time.Duration
@@ -26,7 +24,6 @@ type RetryPolicy struct {
 	RetryTransportErrors bool
 }
 
-// RequestBuilder creates a fresh request (and request body) for each attempt.
 type RequestBuilder func(ctx context.Context) (*http.Request, error)
 
 func (p RetryPolicy) withDefaults() RetryPolicy {
@@ -45,10 +42,6 @@ func (p RetryPolicy) withDefaults() RetryPolicy {
 	return p
 }
 
-// DoWithRetry performs a request built by build, retrying transient failures
-// and retryable statuses with exponential backoff. Every attempt gets a fresh
-// request/body from build; non-final response bodies are always closed. The
-// returned response body (if any) is left open for the caller to close.
 func (c *Client) DoWithRetry(ctx context.Context, build RequestBuilder, policy RetryPolicy) (*http.Response, error) {
 	if ctx == nil {
 		return nil, errors.New("httpclient: nil context")

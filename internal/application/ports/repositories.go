@@ -10,10 +10,6 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-// Narrow repository ports group only the methods used by application use
-// cases. They are composed by the service-facing ports below and can also be
-// bound to a single transaction through UnitOfWork.
-
 type ArtistRepository interface {
 	GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.Artist, error)
 	GetArtistsForAlbum(ctx context.Context, id int32) ([]*models.Artist, error)
@@ -105,10 +101,8 @@ type ListenRepository interface {
 type UserRepository interface {
 	GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error)
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
-	// GetUserByApiKey looks up by the stored SHA-256 hex hash of the API key.
 	GetUserByApiKey(ctx context.Context, keyHash string) (*models.User, error)
 	GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error)
-	// SaveApiKey stores opts.Key as the already-hashed API key value.
 	SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*models.ApiKey, error)
 	SaveSession(ctx context.Context, userId int32, expiresAt time.Time, persistent bool) (*models.Session, error)
 	UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error
@@ -139,9 +133,6 @@ type ExportRepository interface {
 type DataRepository interface {
 	PurgeAllData(ctx context.Context) error
 }
-
-// Service-facing repository ports compose the narrow ports used by each
-// application service.
 
 type CatalogRepository interface {
 	ArtistRepository
@@ -205,8 +196,6 @@ type ImportExportRepository interface {
 	GetExportPage(ctx context.Context, opts db.GetExportPageOpts) ([]*db.ExportItem, error)
 }
 
-// Repositories groups the narrow repository ports, typically bound to one
-// transaction by UnitOfWork.
 type Repositories struct {
 	Artists   ArtistRepository
 	Albums    AlbumRepository

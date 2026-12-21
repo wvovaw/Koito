@@ -42,7 +42,6 @@ func GetTrackHandler(svc *application.AnalyticsService) func(w http.ResponseWrit
 	})
 }
 
-// GetTrackAliasesHandler retrieves all aliases for a given track.
 func GetTrackAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -65,7 +64,6 @@ func GetTrackAliasesHandler(svc *application.AnalyticsService) http.HandlerFunc 
 	})
 }
 
-// GetArtistsForTrackHandler retrieves all artists for a given track.
 func GetArtistsForTrackHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
 		ctx := r.Context()
@@ -88,7 +86,6 @@ func GetArtistsForTrackHandler(svc *application.AnalyticsService) http.HandlerFu
 	})
 }
 
-// GetTrackInterestHandler retrieves interest data for a given track.
 func GetTrackInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
 	return interestHandler("track", func(ctx context.Context, id int32, buckets int) ([]dto.InterestBucket, error) {
 		interest, err := svc.GetTrackInterest(ctx, id, buckets)

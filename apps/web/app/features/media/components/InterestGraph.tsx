@@ -42,10 +42,6 @@ export default function InterestGraph({ buckets = 16, type, id, variant = "card"
     );
   }
 
-  // Note: I would really like to have the animation for the graph, however
-  // the line graph can get weirdly clipped before the animation is done
-  // so I think I just have to remove it for now.
-
   const chart = (
     <AreaChart
       style={{

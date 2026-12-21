@@ -1,6 +1,3 @@
-// Package imageproc resizes and encodes images as WebP in pure Go behind the
-// ImageProcessor interface. It is used by imagecache in production; D07 keeps
-// WebP via github.com/deepteams/webp (docs/decisions.md).
 package imageproc
 
 import (
@@ -26,7 +23,6 @@ const (
 	maxImagePixels    int64 = 25_000_000
 )
 
-// Size is a cached image variant name, matching imagecache.ImageSize.
 type Size string
 
 const (
@@ -38,7 +34,6 @@ const (
 	SizeSource Size = "source"
 )
 
-// Width returns the target square side for named sizes and 1200 for source.
 func (s Size) Width() int {
 	switch s {
 	case SizeXS:
@@ -58,20 +53,14 @@ func (s Size) Width() int {
 	}
 }
 
-// ImageProcessor produces an encoded image variant from an input stream.
 type ImageProcessor interface {
 	Process(ctx context.Context, input io.Reader, size Size) ([]byte, error)
 }
 
 var _ ImageProcessor = PureGo{}
 
-// PureGo processes JPEG, PNG, GIF and WebP input with the standard library,
-// x/image/webp and a pure-Go WebP encoder.
 type PureGo struct{}
 
-// Process mirrors compressImage behavior: center-crop the largest square when
-// px <= max(width, height), upscale it to px x px, otherwise keep the original
-// dimensions; re-encode as WebP at quality 85 (100 for source) without metadata.
 func (PureGo) Process(ctx context.Context, input io.Reader, size Size) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("imageproc: %w", err)

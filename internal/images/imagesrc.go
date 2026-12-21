@@ -1,4 +1,3 @@
-// package imagesrc defines interfaces for album and artist image providers
 package images
 
 import (
@@ -18,12 +17,10 @@ import (
 	"github.com/gabehf/koito/queue"
 )
 
-// MaxImageBytes is the maximum size of an image accepted from providers or users.
 const MaxImageBytes int64 = 20 << 20
 
 const maxImageRedirects = 5
 
-// Provider resolves artist and album image URLs from upstream image sources.
 type Provider interface {
 	GetArtistImage(ctx context.Context, opts ArtistImageOpts) (string, error)
 	GetAlbumImage(ctx context.Context, opts AlbumImageOpts) (string, error)
@@ -83,7 +80,6 @@ const defaultCAABaseURL = "https://coverartarchive.org"
 
 const maxProviderResponseBytes = 1 << 20
 
-// readLimited reads at most limit bytes and reports an error if the response is larger.
 func readLimited(r io.Reader, limit int64) ([]byte, error) {
 	return httpclient.ReadLimited(r, limit)
 }
@@ -92,8 +88,6 @@ func newProviderQueue(userAgent string) *queue.RequestQueue {
 	return queue.NewRequestQueueWithClient(5, 5, newHTTPClient(userAgent).HTTPClient())
 }
 
-// ValidateURL checks that rawURL is an absolute http(s) URL with a host and no
-// embedded credentials.
 func ValidateURL(rawURL string) error {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -113,8 +107,6 @@ func ValidateURL(rawURL string) error {
 	return nil
 }
 
-// SafeRedirect is an http.Client CheckRedirect policy that limits redirect
-// count, validates each target URL and forbids HTTPS downgrades to HTTP.
 func SafeRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxImageRedirects {
 		return fmt.Errorf("too many redirects")
@@ -131,7 +123,6 @@ func SafeRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// IsImageContentType reports whether contentType has an image/* media type.
 func IsImageContentType(contentType string) bool {
 	mediaType, _, err := mime.ParseMediaType(contentType)
 	if err != nil {
@@ -140,7 +131,6 @@ func IsImageContentType(contentType string) bool {
 	return strings.HasPrefix(strings.ToLower(mediaType), "image/")
 }
 
-// New builds an image source with its own provider clients. All functions are no-op if no providers are enabled.
 func New(opts ImageSourceOpts) *ImageSource {
 	s := &ImageSource{
 		caaBaseURL: defaultCAABaseURL,
@@ -346,7 +336,6 @@ func headStatus(ctx context.Context, client *httpclient.Client, url string) (int
 	return resp.StatusCode, nil
 }
 
-// caaHead performs a HEAD request for CoverArtArchive and returns the status code.
 func caaHead(ctx context.Context, url string) (int, error) {
 	return headStatus(ctx, httpClient, url)
 }
@@ -355,7 +344,6 @@ func (s *ImageSource) caaHead(ctx context.Context, url string) (int, error) {
 	return headStatus(ctx, s.client(), url)
 }
 
-// ValidateImageURL checks if the URL points to a valid image by performing a HEAD request.
 func ValidateImageURL(ctx context.Context, url string) error {
 	return validateImageURL(ctx, url)
 }

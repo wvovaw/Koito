@@ -21,8 +21,6 @@ func requestAsUser(r *http.Request, userID int32) *http.Request {
 	return r.WithContext(ctx)
 }
 
-// TestDeleteListenHandlers covers both delete routes: ids are user-scoped and
-// the legacy track_id/unix route cannot remove another user's history.
 func TestDeleteListenHandlers(t *testing.T) {
 	store, err := sqlite.NewInMemory()
 	require.NoError(t, err)
@@ -61,7 +59,6 @@ func TestDeleteListenHandlers(t *testing.T) {
 	})
 
 	t.Run("another user's listen cannot be deleted by id", func(t *testing.T) {
-		// Listen 2 belongs to user 2; user 1 sees it as missing.
 		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens/2", 1).Code)
 
 		exists, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM listens WHERE id = 2)`)
@@ -76,12 +73,10 @@ func TestDeleteListenHandlers(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, exists)
 
-		// Deleting a missing listen returns 404.
 		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens/1", 1).Code)
 	})
 
 	t.Run("another user's listen cannot be deleted by track and timestamp", func(t *testing.T) {
-		// Listen 2 belongs to user 2 at unix 2000.
 		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens?track_id=1&unix=2000", 1).Code)
 
 		exists, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM listens WHERE id = 2)`)

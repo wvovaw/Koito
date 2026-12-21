@@ -25,7 +25,7 @@ export interface MediaLayoutProps {
   musicbrainzId: string | null;
   listenCount: number;
   timeListened: number;
-  firstListen: number; // unix
+  firstListen: number;
   imgItemId: number;
   mergeFunc: MergeFunc;
   mergeCleanerFunc: MergeSearchCleanerFunc;

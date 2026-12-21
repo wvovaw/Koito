@@ -55,7 +55,6 @@ func ReleaseGroupToTitles(rg *MusicBrainzReleaseGroup) []string {
 	return titles
 }
 
-// Searches for Pseudo-Releases of release groups with Latin script, and returns them as an array
 func (c *MusicBrainzClient) GetLatinTitles(ctx context.Context, id uuid.UUID) ([]string, error) {
 	rg, err := c.GetReleaseGroup(ctx, id)
 	if err != nil {
@@ -63,7 +62,7 @@ func (c *MusicBrainzClient) GetLatinTitles(ctx context.Context, id uuid.UUID) ([
 	}
 	titles := make([]string, 0)
 	for _, r := range rg.Releases {
-		if r.Status == "Pseudo-Release" && r.TextRepresentation.Script == "Latn" { // not a typo
+		if r.Status == "Pseudo-Release" && r.TextRepresentation.Script == "Latn" {
 			titles = append(titles, r.Title)
 		}
 	}

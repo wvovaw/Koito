@@ -11,13 +11,10 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-// ExportService is the narrow application dependency used by ExportHandler.
 type ExportService interface {
 	ExportData(ctx context.Context, user *models.User, out io.Writer) error
 }
 
-// lazyExportWriter sets export headers and status only on the first write so
-// preparation errors can still produce a clean JSON error response.
 type lazyExportWriter struct {
 	w       http.ResponseWriter
 	started bool

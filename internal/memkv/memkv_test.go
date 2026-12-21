@@ -241,7 +241,6 @@ func TestInMemoryStore_EdgeCases(t *testing.T) {
 			return !ok
 		}, time.Second, 2*time.Millisecond)
 
-		// A missing key stays missing and returns no value.
 		val, ok := store.Get("key")
 		require.False(t, ok)
 		require.Nil(t, val)

@@ -14,9 +14,6 @@ import (
 	"github.com/gabehf/koito/queue"
 )
 
-// i told gemini to write this cuz i figured it would be simple enough and
-// it looks like it just works? maybe ai is actually worth one quintillion gallons of water
-
 type LastFMClient struct {
 	apiKey       string
 	baseUrl      string
@@ -24,7 +21,6 @@ type LastFMClient struct {
 	requestQueue *queue.RequestQueue
 }
 
-// LastFM JSON structures use "#text" for the value of XML-mapped fields
 type lastFMImage struct {
 	URL  string `json:"#text"`
 	Size string `json:"size"`
@@ -92,9 +88,6 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 			return
 		}
 
-		// LastFM might return 200 OK even for API errors (like "Artist not found"),
-		// so we rely on parsing the JSON body for logic errors later,
-		// but we still check for HTTP protocol failures here.
 		if resp.StatusCode >= 500 {
 			_ = resp.Body.Close()
 			done <- queue.RequestResult{Err: fmt.Errorf("received server error from LastFM: %s", resp.Status)}
@@ -122,11 +115,9 @@ func (c *LastFMClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 func (c *LastFMClient) getEntity(ctx context.Context, params url.Values, result any) error {
 	l := logger.FromContext(ctx)
 
-	// Add standard parameters
 	params.Set("api_key", c.apiKey)
 	params.Set("format", "json")
 
-	// Construct URL
 	reqUrl, err := url.Parse(c.baseUrl)
 	if err != nil {
 		return fmt.Errorf("getEntity: %w", err)
@@ -156,16 +147,9 @@ func (c *LastFMClient) getEntity(ctx context.Context, params url.Values, result 
 	return nil
 }
 
-// lastFMPlaceholderHash is the hash of Last.fm's generic "no artist image" placeholder.
-// Last.fm stopped serving real artist images years ago and returns this for nearly every artist.
 const lastFMPlaceholderHash = "2a96cbd8b46e442fc41c2b86b821562f"
 
-// selectBestImage picks the largest available image from the LastFM slice
 func (c *LastFMClient) selectBestImage(ctx context.Context, images []lastFMImage) string {
-	// Rank preference: mega > extralarge > large > medium > small
-	// Since LastFM usually returns them in order of size, we could take the last one,
-	// but a map lookup is safer against API changes.
-
 	imgMap := make(map[string]string)
 	for _, img := range images {
 		if img.URL != "" && !strings.Contains(img.URL, lastFMPlaceholderHash) {
@@ -204,7 +188,6 @@ func (c *LastFMClient) selectBestImage(ctx context.Context, images []lastFMImage
 	return ""
 }
 
-// lastfm seems to only return a 300x300 image even for "mega" and "extralarge" images, so I'm cheating
 func overrideImgSize(url string) string {
 	return strings.Replace(url, "300x300", "600x600", 1)
 }
@@ -214,7 +197,6 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 	resp := new(lastFMAlbumResponse)
 	l.Debug().Msgf("Finding album image for %s from artist %s", album, artist)
 
-	// Helper to run the fetch
 	fetch := func(query paramsBuilder) error {
 		params := url.Values{}
 		params.Set("method", "album.getInfo")
@@ -222,14 +204,12 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 		return c.getEntity(ctx, params, resp)
 	}
 
-	// 1. Try MBID search first
 	if mbid != nil {
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching album image by MBID")
 		err := fetch(func(p url.Values) {
 			p.Set("mbid", mbid.String())
 		})
 
-		// If success and no API error code
 		if err == nil && resp.Error == 0 && len(resp.Album.Image) > 0 {
 			best := c.selectBestImage(ctx, resp.Album.Image)
 			if best != "" {
@@ -240,16 +220,13 @@ func (c *LastFMClient) GetAlbumImage(ctx context.Context, mbid *uuid.UUID, artis
 		}
 	}
 
-	// 2. Fallback to Artist + Album name match
 	l.Debug().Str("title", album).Str("artist", artist).Msg("Searching album image by title and artist")
 
-	// Clear previous response structure just in case
 	resp = new(lastFMAlbumResponse)
 
 	err := fetch(func(p url.Values) {
 		p.Set("artist", artist)
 		p.Set("album", album)
-		// Auto-correct spelling is useful for name lookups
 		p.Set("autocorrect", "1")
 	})
 
@@ -281,7 +258,6 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 		return c.getEntity(ctx, params, resp)
 	}
 
-	// 1. Try MBID search
 	if mbid != nil {
 		l.Debug().Str("mbid", mbid.String()).Msg("Searching artist image by MBID")
 		err := fetch(func(p url.Values) {
@@ -291,7 +267,6 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 		if err == nil && resp.Error == 0 && len(resp.Artist.Image) > 0 {
 			best := c.selectBestImage(ctx, resp.Artist.Image)
 			if best != "" {
-				// Validate to match Subsonic implementation behavior
 				if err := validateImageURL(ctx, best); err == nil {
 					return best, nil
 				}
@@ -299,7 +274,6 @@ func (c *LastFMClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, arti
 		}
 	}
 
-	// 2. Fallback to Artist name
 	l.Debug().Str("artist", artist).Msg("Searching artist image by name")
 	resp = new(lastFMArtistResponse)
 

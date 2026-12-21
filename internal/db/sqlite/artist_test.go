@@ -46,7 +46,6 @@ func TestSaveArtistWithAliases(t *testing.T) {
 	assert.Equal(t, "MusicBrainz", byName["Alias Two"].Source)
 	assert.False(t, byName["Alias Two"].Primary)
 
-	// The public alias API still appends alongside existing aliases.
 	require.NoError(t, s.SaveArtistAliases(ctx, artist.ID, []string{"Manual Alias", "Alias One"}, "Manual"))
 	aliases, err = s.GetAllArtistAliases(ctx, artist.ID)
 	require.NoError(t, err)

@@ -96,9 +96,6 @@ func TestMergeHandlersHideStoreErrors(t *testing.T) {
 	}
 }
 
-// TestMergeTracksHandlerReportsConflicts checks that a merge which cannot move
-// every listen no longer succeeds silently: the response carries the conflict
-// count and the colliding listens stay on the source track.
 type okMergeStore struct {
 	ports.CatalogRepository
 }
@@ -203,8 +200,6 @@ func TestMergeTracksHandlerReportsConflicts(t *testing.T) {
 	require.EqualValues(t, 1, resp.ConflictingListens)
 	require.NotEmpty(t, resp.Message)
 
-	// The non-conflicting listen moved to the target; the conflicting one was
-	// preserved on the source track rather than dropped.
 	require.Equal(t, uint32(2), countListens(t, store, "track_id = 1"))
 	require.Equal(t, uint32(1), countListens(t, store, "track_id = 2"))
 	require.Equal(t, uint32(3), countListens(t, store, "1 = 1"))

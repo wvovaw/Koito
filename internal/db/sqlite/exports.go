@@ -9,9 +9,6 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-// GetExportPage returns only the rows owned by opts.UserID. Export is
-// intentionally owner-scoped even though Koito is single-user; the other
-// catalog/feed/stats reads are installation-wide.
 func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (items []*db.ExportItem, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT l.listened_at, l.user_id, l.client,
@@ -60,8 +57,6 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetExportPage: rows: %w", err)
 	}
-	// Close before the batched alias/artist queries so a single-connection
-	// pool cannot deadlock.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetExportPage: close rows: %w", err)
 	}

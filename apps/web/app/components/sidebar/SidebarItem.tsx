@@ -12,9 +12,7 @@ interface Props {
   keyHint?: React.ReactNode;
   space?: number;
   externalLink?: boolean;
-  /* true if the keyhint is an icon and not text */
   icon?: boolean;
-  /* Warm data or code for this target after a short hover/focus intent. */
   onIntent?: () => void;
 }
 

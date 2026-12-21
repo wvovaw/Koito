@@ -1,4 +1,3 @@
-// Package lbz contains ListenBrainz submission DTOs and payload mapping.
 package lbz
 
 type ListenType string
@@ -20,8 +19,8 @@ type SubmitListenPayload struct {
 }
 
 type TrackMeta struct {
-	ArtistName     string         `json:"artist_name"` // required
-	TrackName      string         `json:"track_name"`  // required
+	ArtistName     string         `json:"artist_name"`
+	TrackName      string         `json:"track_name"`
 	ReleaseName    string         `json:"release_name,omitempty"`
 	MBIDMapping    MBIDMapping    `json:"mbid_mapping"`
 	AdditionalInfo AdditionalInfo `json:"additional_info,omitempty"`

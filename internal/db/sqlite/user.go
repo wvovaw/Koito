@@ -203,7 +203,6 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 		return nil, wrapWriteError(err, "SaveApiKey")
 	}
 	id64, _ := res.LastInsertId()
-	// The stored value is a hash supplied by the caller; never echo it back.
 	return &models.ApiKey{
 		ID:        int32(id64),
 		UserID:    opts.UserID,
@@ -280,8 +279,6 @@ func hashAPIKey(raw string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// hashLegacyAPIKeys converts pre-T51 plaintext API keys to SHA-256 hex hashes.
-// It is idempotent: values already shaped like a 64-char hex digest are skipped.
 func hashLegacyAPIKeys(ctx context.Context, db *sql.DB) error {
 	type update struct {
 		id   int32
