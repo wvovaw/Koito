@@ -31,6 +31,7 @@ FROM golang:${GO_VERSION} AS backend
 
 ARG KOITO_VERSION
 ENV GOOS=linux
+ENV CGO_ENABLED=0
 
 WORKDIR /app
 

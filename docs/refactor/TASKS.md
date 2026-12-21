@@ -372,7 +372,7 @@ coverage и документация закрыты; `make check` зелёный
 - [ ] **T126** · `M5` · INFRA — убрать `bimg` из `go.mod` (`go mod tidy`), CGO-флаги/`build/cgo` из
   Makefile, `libvips-dev`/`libvips42`/`pkg-config` из Docker/CI/`doctor.sh`/документации; обновить
   `AGENTS.md` (убрать строку libvips). depends: T125.
-- [ ] **T127** · `M5` · INFRA — проверить `CGO_ENABLED=0 make check`, сборку и статичность бинарника
+- [x] **T127** · `M5` · INFRA — проверить `CGO_ENABLED=0 make check`, сборку и статичность бинарника
   (`ldd`/`file`); убедиться, что Docker/CI/doctor работают без libvips. depends: T126.
 - [ ] **T128** · `M5` · BE · тесты — тесты `imagecache`/HTTP-выдачи изображений, регрессия старого
   кэша, визуальное/бенчмарк-сравнение с libvips. depends: T125, T127.

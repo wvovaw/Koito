@@ -171,7 +171,7 @@ go.dev: ## run the api
 	go run cmd/api/main.go
 
 go.build: ## build the koito binary
-	go build -ldflags='-s -w' -o koito ./cmd/api/main.go
+	CGO_ENABLED=0 go build -ldflags='-s -w' -o koito ./cmd/api/main.go
 
 web.dev: ## run the client dev server
 	$(PNPM) --filter $(WEB) dev

@@ -2337,3 +2337,16 @@
   порогами, fmt, OpenAPI drift). Вне docs/refactor остались только исторические
   комментарии/имя теста про legacy libvips-фикстуру; sharp-libvips в pnpm-lock — часть
   Astro, не CGO. Риск: Docker без явного CGO_ENABLED=0 проверяется T127.
+
+
+### T127 — проверка CGO-free static build и libvips-free окружения
+
+- `CGO_ENABLED=0 make check` и полный `CGO_ENABLED=0 go test ./...` зелёные;
+  `CGO_ENABLED=0 go build -ldflags='-s -w' ./cmd/api` даёт статический stripped бинарник
+  (`file`: statically linked; `ldd`: not a dynamic executable), `go list -deps` без
+  runtime/cgo/vips/bimg; `make doctor` ready без libvips/pkg-config. `docker build`
+  успешен, `/app/app` статический, smoke контейнера (`/apis/web/v1/config` 200).
+- Добавлены `ENV CGO_ENABLED=0` в Dockerfile backend-стадию, `CGO_ENABLED: "0"` в CI
+  Go job, `CGO_ENABLED=0` в Makefile `go.build`; отчёт
+  `docs/refactor/T127-cgo-free-verification.md`. Проверки: `make check` зелёный;
+  реальный GitHub Actions/multi-arch не запускались.
