@@ -34,7 +34,7 @@ func SetPrimaryAlbumAliasHandler(svc *application.CatalogService) http.HandlerFu
 
 		if err = svc.SetPrimaryAlbumAlias(ctx, albumID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryAlbumAliasHandler: Failed to set album primary alias")
-			utils.WriteError(w, "failed to set primary alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "alias not found", "alias conflict", "failed to set primary alias")
 			return
 		}
 
@@ -73,7 +73,7 @@ func SetPrimaryAlbumArtistHandler(svc *application.CatalogService) http.HandlerF
 
 		if err = svc.SetPrimaryAlbumArtist(ctx, albumID, artistID, *body.IsPrimary); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryAlbumArtistHandler: Failed to set primary album artist")
-			utils.WriteError(w, "failed to set primary album artist", http.StatusInternalServerError)
+			writeMutationError(w, err, "album artist not found", "album artist conflict", "failed to set primary album artist")
 			return
 		}
 
@@ -122,7 +122,7 @@ func UpdateAlbumHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.UpdateAlbum(ctx, albumID, mbid, body.IsVariousArtists); err != nil {
 			l.Error().Err(err).Msg("UpdateAlbumHandler: Failed to update album")
-			utils.WriteError(w, "failed to update album", http.StatusInternalServerError)
+			writeMutationError(w, err, "album not found", "musicbrainz id already in use", "failed to update album")
 			return
 		}
 

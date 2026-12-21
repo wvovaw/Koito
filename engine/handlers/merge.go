@@ -41,7 +41,7 @@ func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeArtistsHandler: Failed to merge artists")
-			utils.WriteError(w, "failed to merge artists", http.StatusInternalServerError)
+			writeMutationError(w, err, "artist not found", "artist conflict", "failed to merge artists")
 			return
 		}
 
@@ -82,7 +82,7 @@ func MergeAlbumsHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.MergeAlbums(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
 		if err != nil {
 			l.Err(err).Msg("MergeAlbumsHandler: Failed to merge albums")
-			utils.WriteError(w, "failed to merge albums", http.StatusInternalServerError)
+			writeMutationError(w, err, "album not found", "album conflict", "failed to merge albums")
 			return
 		}
 
@@ -131,7 +131,7 @@ func MergeTracksHandler(svc *application.CatalogService) http.HandlerFunc {
 		conflicts, err := svc.MergeTracks(r.Context(), body.MergeFromID, toId, body.CreateRedirect)
 		if err != nil {
 			l.Err(err).Msg("MergeTracksHandler: Failed to merge tracks")
-			utils.WriteError(w, "failed to merge tracks", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "track conflict", "failed to merge tracks")
 			return
 		}
 

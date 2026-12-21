@@ -31,10 +31,6 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	// ErrUnauthorized marks missing, malformed, expired or unknown credentials.
 	ErrUnauthorized = errors.New("unauthorized")
-	// ErrInvalidInput mirrors the repository validation sentinel for transport callers.
-	ErrInvalidInput = db.ErrInvalidInput
-	// ErrConflict mirrors the repository conflict sentinel for transport callers.
-	ErrConflict = db.ErrConflict
 )
 
 type AuthDeps struct {

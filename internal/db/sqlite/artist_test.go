@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -74,4 +75,34 @@ func TestSaveArtistAliasFailureRollsBack(t *testing.T) {
 	count, err = s.Count(`SELECT COUNT(*) FROM artist_aliases`)
 	require.NoError(t, err)
 	assert.Zero(t, count)
+}
+
+func TestArtistErrorConsistency(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx := context.Background()
+
+	mbid := uuid.New()
+	first, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "First", MusicBrainzID: mbid})
+	require.NoError(t, err)
+	_, err = s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Duplicate", MusicBrainzID: mbid})
+	require.ErrorIs(t, err, db.ErrConflict)
+
+	second, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Second"})
+	require.NoError(t, err)
+
+	otherMbid := uuid.New()
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{ID: second.ID, MusicBrainzID: otherMbid}))
+	require.ErrorIs(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{ID: first.ID, MusicBrainzID: otherMbid}), db.ErrConflict)
+	require.ErrorIs(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{ID: 999, MusicBrainzID: uuid.New()}), db.ErrNotFound)
+
+	require.ErrorIs(t, s.DeleteArtist(ctx, 999), db.ErrNotFound)
+	require.ErrorIs(t, s.DeleteArtistAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SetPrimaryArtistAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SaveArtistAliases(ctx, 999, []string{"alias"}, "Manual"), db.ErrNotFound)
+	require.ErrorIs(t, s.SetPrimaryAlbumArtist(ctx, 999, first.ID, true), db.ErrNotFound)
+	require.ErrorIs(t, s.SetPrimaryTrackArtist(ctx, 999, first.ID, true), db.ErrNotFound)
+	require.ErrorIs(t, s.MergeArtists(ctx, 999, first.ID, false), db.ErrNotFound)
+	require.ErrorIs(t, s.MergeArtists(ctx, first.ID, 999, false), db.ErrNotFound)
 }

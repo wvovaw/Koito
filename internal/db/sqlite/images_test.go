@@ -9,6 +9,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/internal/db"
 )
 
 func newImagesTestDB(t *testing.T) *Sqlite {
@@ -73,4 +75,19 @@ func TestGetUserUploadedImageIDsErrors(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "uuid.Parse")
 	})
+}
+
+func TestGetImageSource(t *testing.T) {
+	s := newImagesTestDB(t)
+	ctx := context.Background()
+
+	_, err := s.GetImageSource(ctx, uuid.New())
+	require.ErrorIs(t, err, db.ErrNotFound)
+
+	image := uuid.New()
+	require.NoError(t, s.Exec(
+		`INSERT INTO artists(id, image, image_source) VALUES (1, ?, 'Spotify')`, image.String()))
+	src, err := s.GetImageSource(ctx, image)
+	require.NoError(t, err)
+	require.Equal(t, "Spotify", src)
 }

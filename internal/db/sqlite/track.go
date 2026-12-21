@@ -148,7 +148,7 @@ func (s *Sqlite) SaveTrack(ctx context.Context, opts db.SaveTrackOpts) (*models.
 		nullableUUID(&opts.RecordingMbzID), opts.AlbumID, opts.Duration,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("SaveTrack: insert: %w", err)
+		return nil, wrapWriteError(err, "SaveTrack: insert")
 	}
 	id64, _ := res.LastInsertId()
 	id := int32(id64)
@@ -213,18 +213,14 @@ func (s *Sqlite) SaveTrackAliases(ctx context.Context, id int32, aliases []strin
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `SELECT alias FROM track_aliases WHERE track_id = ?`, id)
+	if err := requireRow(ctx, tx, "tracks", id, "SaveTrackAliases"); err != nil {
+		return err
+	}
+	existing, err := collectAliasesTx(ctx, tx, "track_aliases", "track_id", id)
 	if err != nil {
 		return fmt.Errorf("SaveTrackAliases: fetch existing: %w", err)
 	}
-	for rows.Next() {
-		var a string
-		if err := rows.Scan(&a); err != nil {
-			return fmt.Errorf("SaveTrackAliases: scan: %w", err)
-		}
-		aliases = append(aliases, a)
-	}
-	_ = rows.Close()
+	aliases = append(aliases, existing...)
 
 	if err := insertAliasesTx(ctx, tx, "track_aliases", "track_id", id, aliases, source); err != nil {
 		return fmt.Errorf("SaveTrackAliases: %w", err)
@@ -258,18 +254,29 @@ func (s *Sqlite) UpdateTrack(ctx context.Context, opts db.UpdateTrackOpts) error
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := requireRow(ctx, tx, "tracks", opts.ID, "UpdateTrack"); err != nil {
+		return err
+	}
 	if opts.MusicBrainzID != uuid.Nil {
-		if _, err := tx.ExecContext(ctx,
+		res, err := tx.ExecContext(ctx,
 			`UPDATE tracks SET musicbrainz_id = ? WHERE id = ?`,
-			opts.MusicBrainzID.String(), opts.ID); err != nil {
-			return fmt.Errorf("UpdateTrack: mbzid: %w", err)
+			opts.MusicBrainzID.String(), opts.ID)
+		if err != nil {
+			return wrapWriteError(err, "UpdateTrack: mbzid")
+		}
+		if err := requireRowAffected(res, "UpdateTrack: mbzid"); err != nil {
+			return err
 		}
 	}
 	if opts.Duration != 0 {
-		if _, err := tx.ExecContext(ctx,
+		res, err := tx.ExecContext(ctx,
 			`UPDATE tracks SET duration = ? WHERE id = ?`,
-			opts.Duration, opts.ID); err != nil {
+			opts.Duration, opts.ID)
+		if err != nil {
 			return fmt.Errorf("UpdateTrack: duration: %w", err)
+		}
+		if err := requireRowAffected(res, "UpdateTrack: duration"); err != nil {
+			return err
 		}
 	}
 	if len(opts.AddArtists) > 0 {
@@ -321,8 +328,12 @@ func (s *Sqlite) DeleteTrack(ctx context.Context, id int32) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE id = ?`, id); err != nil {
+	res, err := tx.ExecContext(ctx, `DELETE FROM tracks WHERE id = ?`, id)
+	if err != nil {
 		return fmt.Errorf("DeleteTrack: delete: %w", err)
+	}
+	if err := requireRowAffected(res, "DeleteTrack"); err != nil {
+		return err
 	}
 	if err := cleanOrphanedEntries(ctx, tx); err != nil {
 		return fmt.Errorf("DeleteTrack: clean: %w", err)
@@ -331,31 +342,36 @@ func (s *Sqlite) DeleteTrack(ctx context.Context, id int32) error {
 }
 
 func (s *Sqlite) DeleteTrackAlias(ctx context.Context, id int32, alias string) error {
-	_, err := s.conn(ctx).ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM track_aliases WHERE track_id = ? AND alias = ? AND is_primary = 0`,
 		id, alias)
-	return err
+	if err != nil {
+		return fmt.Errorf("DeleteTrackAlias: %w", err)
+	}
+	return requireRowAffected(res, "DeleteTrackAlias")
 }
 
-func (s *Sqlite) GetAllTrackAliases(ctx context.Context, id int32) ([]models.Alias, error) {
+func (s *Sqlite) GetAllTrackAliases(ctx context.Context, id int32) (aliases []models.Alias, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT alias, source, is_primary FROM track_aliases WHERE track_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetAllTrackAliases: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var aliases []models.Alias
+	defer closeRows(&err, rows, "GetAllTrackAliases")
 	for rows.Next() {
 		var a models.Alias
 		var isPrimary int
 		if err := rows.Scan(&a.Alias, &a.Source, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetAllTrackAliases: scan: %w", err)
 		}
 		a.ID = id
 		a.Primary = isPrimary == 1
 		aliases = append(aliases, a)
 	}
-	return aliases, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetAllTrackAliases: rows: %w", err)
+	}
+	return aliases, nil
 }
 
 func (s *Sqlite) SetPrimaryTrackAlias(ctx context.Context, id int32, alias string) error {
@@ -368,32 +384,15 @@ func (s *Sqlite) SetPrimaryTrackAlias(ctx context.Context, id int32, alias strin
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx,
-		`SELECT alias, is_primary FROM track_aliases WHERE track_id = ?`, id)
+	primary, exists, err := findPrimaryAliasTx(ctx, tx, "track_aliases", "track_id", id, alias)
 	if err != nil {
 		return fmt.Errorf("SetPrimaryTrackAlias: fetch: %w", err)
 	}
-	var primary, exists string
-	for rows.Next() {
-		var a string
-		var isPrimary int
-		if err := rows.Scan(&a, &isPrimary); err != nil {
-			return fmt.Errorf("SetPrimaryTrackAlias: scan: %w", err)
-		}
-		if isPrimary == 1 {
-			primary = a
-		}
-		if a == alias {
-			exists = a
-		}
-	}
-	_ = rows.Close()
-
 	if primary == alias {
 		return nil
 	}
-	if exists == "" {
-		return errors.New("SetPrimaryTrackAlias: alias does not exist")
+	if !exists {
+		return fmt.Errorf("SetPrimaryTrackAlias: alias does not exist: %w", db.ErrNotFound)
 	}
 
 	if _, err := tx.ExecContext(ctx,
@@ -409,7 +408,7 @@ func (s *Sqlite) SetPrimaryTrackAlias(ctx context.Context, id int32, alias strin
 	return tx.Commit()
 }
 
-func (s *Sqlite) GetTracksWithNoDurationButHaveMbzID(ctx context.Context, from int32) ([]*models.Track, error) {
+func (s *Sqlite) GetTracksWithNoDurationButHaveMbzID(ctx context.Context, from int32) (tracks []*models.Track, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT id, musicbrainz_id, duration, release_id, title
 		FROM tracks_with_title
@@ -419,21 +418,23 @@ func (s *Sqlite) GetTracksWithNoDurationButHaveMbzID(ctx context.Context, from i
 	if err != nil {
 		return nil, fmt.Errorf("GetTracksWithNoDurationButHaveMbzID: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var tracks []*models.Track
+	defer closeRows(&err, rows, "GetTracksWithNoDurationButHaveMbzID")
 	for rows.Next() {
 		var t models.Track
 		var mbzID sql.NullString
 		if err := rows.Scan(&t.ID, &mbzID, &t.Duration, &t.AlbumID, &t.Title); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetTracksWithNoDurationButHaveMbzID: scan: %w", err)
 		}
 		t.MbzID = parseNullableUUID(mbzID)
 		tracks = append(tracks, &t)
 	}
-	return tracks, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetTracksWithNoDurationButHaveMbzID: rows: %w", err)
+	}
+	return tracks, nil
 }
 
-func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Track]], error) {
+func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts) (resp *db.PaginatedResponse[db.RankedItem[*models.Track]], err error) {
 	if opts.Limit == 0 {
 		opts.Limit = defaultItemsPerPage
 	}
@@ -441,7 +442,6 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
 	var rows *sql.Rows
-	var err error
 
 	switch {
 	case opts.AlbumID > 0:
@@ -522,7 +522,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err != nil {
 		return nil, fmt.Errorf("GetTopTracksPaginated: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetTopTracksPaginated")
 
 	// Pre-allocate slice
 	tracks := make([]db.RankedItem[*models.Track], 0, opts.Limit)
@@ -536,24 +536,31 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 
 		// Scan totalCount directly alongside the row data
 		if err := rows.Scan(&t.ID, &t.Title, &mbzID, &t.AlbumID, &image, &t.ListenCount, &item.Rank, &totalCount); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetTopTracksPaginated: scan: %w", err)
 		}
 
 		t.MbzID = parseNullableUUID(mbzID)
 		t.Image = models.BuildImageList(parseNullableUUID(image))
-
-		// N+1 Query (acceptable if volume is low, otherwise consider batching)
-		t.Artists, err = s.artistsForTrack(ctx, t.ID)
-		if err != nil {
-			return nil, err
-		}
 
 		item.Item = &t
 		tracks = append(tracks, item)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetTopTracksPaginated: rows: %w", err)
+	}
+	// Close before the per-track artist sub-queries so a single connection is free.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("GetTopTracksPaginated: close rows: %w", err)
+	}
+
+	for i := range tracks {
+		// N+1 Query (acceptable if volume is low, otherwise consider batching)
+		artists, err := s.artistsForTrack(ctx, tracks[i].Item.ID)
+		if err != nil {
+			return nil, err
+		}
+		tracks[i].Item.Artists = artists
 	}
 
 	return &db.PaginatedResponse[db.RankedItem[*models.Track]]{
@@ -583,10 +590,14 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 
 	// check if tracks are in different releases
 	var fromRelease, toRelease int32
-	if err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, fromId).Scan(&fromRelease); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, fromId).Scan(&fromRelease); errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("MergeTracks: fetch release of source track: %w", db.ErrNotFound)
+	} else if err != nil {
 		return 0, fmt.Errorf("MergeTracks: fetch release of source track: %w", err)
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, toId).Scan(&toRelease); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT release_id FROM tracks WHERE id = ?`, toId).Scan(&toRelease); errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("MergeTracks: fetch release of target track: %w", db.ErrNotFound)
+	} else if err != nil {
 		return 0, fmt.Errorf("MergeTracks: fetch release of target track: %w", err)
 	}
 
@@ -614,20 +625,10 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 
 	if fromRelease != toRelease {
 		// associate fromId's artists with toId's release
-		rows, err := tx.QueryContext(ctx,
-			`SELECT artist_id FROM artist_tracks WHERE track_id = ?`, fromId)
+		artistIDs, err := collectTrackArtistIDs(ctx, tx, fromId)
 		if err != nil {
 			return 0, fmt.Errorf("MergeTracks: fetch artists: %w", err)
 		}
-		var artistIDs []int32
-		for rows.Next() {
-			var aid int32
-			if err := rows.Scan(&aid); err != nil {
-				return 0, fmt.Errorf("MergeTracks: scan artist: %w", err)
-			}
-			artistIDs = append(artistIDs, aid)
-		}
-		_ = rows.Close()
 		for _, aid := range artistIDs {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT OR IGNORE INTO artist_releases (artist_id, release_id, is_primary) VALUES (?,?,0)`,
@@ -644,6 +645,25 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 		return 0, err
 	}
 	return conflicts, nil
+}
+
+func collectTrackArtistIDs(ctx context.Context, tx querier, trackID int32) (ids []int32, err error) {
+	rows, err := tx.QueryContext(ctx, `SELECT artist_id FROM artist_tracks WHERE track_id = ?`, trackID)
+	if err != nil {
+		return nil, err
+	}
+	defer closeRows(&err, rows, "collectTrackArtistIDs")
+	for rows.Next() {
+		var aid int32
+		if err := rows.Scan(&aid); err != nil {
+			return nil, err
+		}
+		ids = append(ids, aid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func (s *Sqlite) CountTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {
@@ -668,7 +688,7 @@ func (s *Sqlite) CountNewTracks(ctx context.Context, timeframe db.Timeframe) (in
 	return count, err
 }
 
-func (s *Sqlite) SearchTracks(ctx context.Context, q string) ([]*models.Track, error) {
+func (s *Sqlite) SearchTracks(ctx context.Context, q string) (out []*models.Track, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT t.id, t.title, t.musicbrainz_id, t.release_id, r.image
 		FROM track_aliases ta
@@ -681,7 +701,7 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) ([]*models.Track, e
 	if err != nil {
 		return nil, fmt.Errorf("SearchTracks: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "SearchTracks")
 
 	type candidate struct {
 		track *models.Track
@@ -694,7 +714,7 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) ([]*models.Track, e
 		var t models.Track
 		var mbzID, image sql.NullString
 		if err := rows.Scan(&t.ID, &t.Title, &mbzID, &t.AlbumID, &image); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("SearchTracks: scan: %w", err)
 		}
 		t.MbzID = parseNullableUUID(mbzID)
 		t.Image = models.BuildImageList(parseNullableUUID(image))
@@ -705,10 +725,13 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) ([]*models.Track, e
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("SearchTracks: rows: %w", err)
+	}
+	// Close before the per-track artist sub-queries so a single connection is free.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("SearchTracks: close rows: %w", err)
 	}
 
-	var out []*models.Track
 	for _, c := range sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8) {
 		artists, err := s.artistsForTrack(ctx, c.track.ID)
 		if err != nil {

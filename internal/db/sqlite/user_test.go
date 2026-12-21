@@ -221,7 +221,7 @@ func TestSaveUser(t *testing.T) {
 		s := newUserTestDB(t)
 		saveTestUser(t, s, "Alice", "secret123", "")
 		_, err := s.SaveUser(ctx, db.SaveUserOpts{Username: "alice", Password: "secret456"})
-		require.Error(t, err)
+		require.ErrorIs(t, err, db.ErrConflict)
 		count, err := s.CountUsers(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), count)
@@ -378,6 +378,15 @@ func TestUpdateUser(t *testing.T) {
 		require.NotNil(t, stored)
 		assert.NoError(t, bcrypt.CompareHashAndPassword(stored.Password, []byte("oldsecret123")))
 	})
+
+	t.Run("missing user returns not found", func(t *testing.T) {
+		s := newUserTestDB(t)
+		require.ErrorIs(t, s.UpdateUser(ctx, db.UpdateUserOpts{
+			ID:       999,
+			Username: "nobody",
+		}), db.ErrNotFound)
+		require.ErrorIs(t, s.UpdateUser(ctx, db.UpdateUserOpts{ID: 999}), db.ErrNotFound)
+	})
 }
 
 func TestIsUniqueConstraintError(t *testing.T) {
@@ -425,7 +434,7 @@ func TestSaveApiKey(t *testing.T) {
 	assert.Nil(t, missing)
 
 	_, err = s.SaveApiKey(ctx, db.SaveApiKeyOpts{Key: hash, UserID: u.ID, Label: "duplicate"})
-	require.Error(t, err)
+	require.ErrorIs(t, err, db.ErrConflict)
 }
 
 func TestGetApiKeysByUserID(t *testing.T) {
@@ -727,4 +736,6 @@ func TestDeleteSession(t *testing.T) {
 	count, err := s.Count(`SELECT COUNT(*) FROM sessions WHERE id = ?`, sess.ID.String())
 	require.NoError(t, err)
 	assert.Zero(t, count)
+
+	require.ErrorIs(t, s.DeleteSession(ctx, sess.ID), db.ErrNotFound)
 }

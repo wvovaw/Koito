@@ -61,8 +61,8 @@ func TestDeleteListenHandlers(t *testing.T) {
 	})
 
 	t.Run("another user's listen cannot be deleted by id", func(t *testing.T) {
-		// Listen 2 belongs to user 2; user 1's delete is a no-op, not an error.
-		require.Equal(t, http.StatusNoContent, do(http.MethodDelete, "/listens/2", 1).Code)
+		// Listen 2 belongs to user 2; user 1 sees it as missing.
+		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens/2", 1).Code)
 
 		exists, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM listens WHERE id = 2)`)
 		require.NoError(t, err)
@@ -76,13 +76,13 @@ func TestDeleteListenHandlers(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, exists)
 
-		// Deleting a missing listen is idempotent.
-		require.Equal(t, http.StatusNoContent, do(http.MethodDelete, "/listens/1", 1).Code)
+		// Deleting a missing listen returns 404.
+		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens/1", 1).Code)
 	})
 
 	t.Run("another user's listen cannot be deleted by track and timestamp", func(t *testing.T) {
 		// Listen 2 belongs to user 2 at unix 2000.
-		require.Equal(t, http.StatusNoContent, do(http.MethodDelete, "/listens?track_id=1&unix=2000", 1).Code)
+		require.Equal(t, http.StatusNotFound, do(http.MethodDelete, "/listens?track_id=1&unix=2000", 1).Code)
 
 		exists, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM listens WHERE id = 2)`)
 		require.NoError(t, err)

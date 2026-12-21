@@ -27,7 +27,7 @@ func DeleteArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.DeleteArtist(ctx, artistID)
 		if err != nil {
 			l.Err(err).Msg("DeleteArtistHandler: Failed to delete artist")
-			utils.WriteError(w, "failed to delete artist", http.StatusInternalServerError)
+			writeMutationError(w, err, "artist not found", "artist conflict", "failed to delete artist")
 			return
 		}
 
@@ -60,7 +60,7 @@ func DeleteArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc 
 
 		if err = svc.DeleteArtistAlias(ctx, artistID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("DeleteArtistAliasHandler: Failed to delete artist alias")
-			utils.WriteError(w, "failed to delete alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "alias not found", "alias conflict", "failed to delete alias")
 			return
 		}
 

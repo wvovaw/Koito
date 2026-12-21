@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -166,4 +167,33 @@ func TestMergeAlbumsRollsBackOnMidOperationFailure(t *testing.T) {
 		require.NoError(t, s.QueryRow(`SELECT release_id FROM tracks WHERE id = ?`, id).Scan(&releaseID))
 		assert.Equal(t, from.ID, releaseID, "track %d must stay on source album", id)
 	}
+}
+
+func TestAlbumErrorConsistency(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx := context.Background()
+
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist"})
+	require.NoError(t, err)
+	mbid := uuid.New()
+	first, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "First", ArtistIDs: []int32{artist.ID}, MusicBrainzID: mbid})
+	require.NoError(t, err)
+	_, err = s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Duplicate", ArtistIDs: []int32{artist.ID}, MusicBrainzID: mbid})
+	require.ErrorIs(t, err, db.ErrConflict)
+
+	second, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Second", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	otherMbid := uuid.New()
+	require.NoError(t, s.UpdateAlbum(ctx, db.UpdateAlbumOpts{ID: second.ID, MusicBrainzID: otherMbid}))
+	require.ErrorIs(t, s.UpdateAlbum(ctx, db.UpdateAlbumOpts{ID: first.ID, MusicBrainzID: otherMbid}), db.ErrConflict)
+	require.ErrorIs(t, s.UpdateAlbum(ctx, db.UpdateAlbumOpts{ID: 999, VariousArtistsUpdate: true}), db.ErrNotFound)
+
+	require.ErrorIs(t, s.DeleteAlbum(ctx, 999), db.ErrNotFound)
+	require.ErrorIs(t, s.DeleteAlbumAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SetPrimaryAlbumAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SaveAlbumAliases(ctx, 999, []string{"alias"}, "Manual"), db.ErrNotFound)
+	require.ErrorIs(t, s.MergeAlbums(ctx, 999, first.ID, false), db.ErrNotFound)
+	require.ErrorIs(t, s.MergeAlbums(ctx, first.ID, 999, false), db.ErrNotFound)
 }

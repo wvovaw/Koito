@@ -10,9 +10,6 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-// ErrNotFound mirrors the repository not-found sentinel for transport callers.
-var ErrNotFound = db.ErrNotFound
-
 type CatalogDeps struct {
 	Repository    ports.CatalogRepository
 	MusicBrainz   ports.MusicBrainzCaller

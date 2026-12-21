@@ -9,7 +9,7 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) ([]*db.ExportItem, error) {
+func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (items []*db.ExportItem, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT l.listened_at, l.user_id, l.client,
 		       t.id AS track_id, t.musicbrainz_id AS track_mbid, t.duration,
@@ -29,34 +29,54 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 	if err != nil {
 		return nil, fmt.Errorf("GetExportPage: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetExportPage")
 
-	var items []*db.ExportItem
+	type exportRow struct {
+		item            db.ExportItem
+		listenedAt      int64
+		client          sql.NullString
+		trackMbid       sql.NullString
+		releaseMbid     sql.NullString
+		releaseImage    sql.NullString
+		releaseImageSrc sql.NullString
+		variousArtists  int
+	}
+	var raw []exportRow
 	for rows.Next() {
-		var item db.ExportItem
-		var listenedAt int64
-		var client sql.NullString
-		var trackMbid, releaseMbid, releaseImage, releaseImageSrc sql.NullString
-		var variousArtists int
-
+		var r exportRow
 		if err := rows.Scan(
-			&listenedAt, &item.UserID, &client,
-			&item.TrackID, &trackMbid, &item.TrackDuration,
-			&item.ReleaseID,
-			&releaseMbid, &releaseImage, &releaseImageSrc, &variousArtists,
+			&r.listenedAt, &r.item.UserID, &r.client,
+			&r.item.TrackID, &r.trackMbid, &r.item.TrackDuration,
+			&r.item.ReleaseID,
+			&r.releaseMbid, &r.releaseImage, &r.releaseImageSrc, &r.variousArtists,
 		); err != nil {
 			return nil, fmt.Errorf("GetExportPage: scan: %w", err)
 		}
+		raw = append(raw, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetExportPage: rows: %w", err)
+	}
+	// Close before the per-item alias/artist sub-queries so a single-connection
+	// pool cannot deadlock.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("GetExportPage: close rows: %w", err)
+	}
 
-		item.ListenedAt = time.Unix(listenedAt, 0).UTC()
-		if client.Valid && client.String != "" {
-			item.Client = &client.String
+	items = make([]*db.ExportItem, 0, len(raw))
+	for i := range raw {
+		r := &raw[i]
+		item := r.item
+		item.ListenedAt = time.Unix(r.listenedAt, 0).UTC()
+		if r.client.Valid && r.client.String != "" {
+			client := r.client.String
+			item.Client = &client
 		}
-		item.TrackMbid = parseNullableUUID(trackMbid)
-		item.ReleaseMbid = parseNullableUUID(releaseMbid)
-		item.ReleaseImage = parseNullableUUID(releaseImage)
-		item.ReleaseImageSource = releaseImageSrc.String
-		item.VariousArtists = variousArtists == 1
+		item.TrackMbid = parseNullableUUID(r.trackMbid)
+		item.ReleaseMbid = parseNullableUUID(r.releaseMbid)
+		item.ReleaseImage = parseNullableUUID(r.releaseImage)
+		item.ReleaseImageSource = r.releaseImageSrc.String
+		item.VariousArtists = r.variousArtists == 1
 
 		trackAliases, err := s.getAliasesForEntity(ctx, "track_aliases", "track_id", item.TrackID)
 		if err != nil {
@@ -77,9 +97,6 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 		item.Artists = artists
 
 		items = append(items, &item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return items, nil
 }

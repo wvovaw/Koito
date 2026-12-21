@@ -12,7 +12,7 @@ import (
 // GetInterest computes N evenly-spaced listen-count buckets spanning the entity's
 // entire listen history. The PG implementation used generate_series + EXTRACT(EPOCH);
 // here we fetch all timestamps in Go and do the bucketing in memory.
-func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) ([]db.InterestBucket, error) {
+func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) (bucketsOut []db.InterestBucket, err error) {
 	if opts.Buckets == 0 {
 		return nil, errors.New("GetInterest: bucket count must be provided")
 	}
@@ -47,18 +47,18 @@ func (s *Sqlite) GetInterest(ctx context.Context, opts db.GetInterestOpts) ([]db
 	if err != nil {
 		return nil, fmt.Errorf("GetInterest: query: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetInterest")
 
 	var timestamps []int64
 	for rows.Next() {
 		var t int64
 		if err := rows.Scan(&t); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetInterest: scan: %w", err)
 		}
 		timestamps = append(timestamps, t)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetInterest: rows: %w", err)
 	}
 
 	if len(timestamps) == 0 {

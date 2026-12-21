@@ -61,7 +61,7 @@ func DeleteListenHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.DeleteListen(ctx, u.ID, int32(trackID), time.Unix(unix, 0))
 		if err != nil {
 			l.Err(err).Msg("DeleteListenHandler: Failed to delete listen record")
-			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
+			writeMutationError(w, err, "listen not found", "listen conflict", "failed to delete listen")
 			return
 		}
 
@@ -95,7 +95,7 @@ func DeleteListenByIDHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err := svc.DeleteListenByID(ctx, u.ID, listenID); err != nil {
 			l.Err(err).Msg("DeleteListenByIDHandler: Failed to delete listen record")
-			utils.WriteError(w, "failed to delete listen", http.StatusInternalServerError)
+			writeMutationError(w, err, "listen not found", "listen conflict", "failed to delete listen")
 			return
 		}
 

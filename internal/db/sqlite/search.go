@@ -37,7 +37,7 @@ func sliceTopN[T any](candidates []T, scoreOf func(T) float64, n int) []T {
 	return candidates
 }
 
-func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist, error) {
+func (s *Sqlite) SearchArtists(ctx context.Context, q string) (out []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT a.id, awn.name, a.musicbrainz_id, a.image
 		FROM artist_aliases aa
@@ -50,7 +50,7 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist,
 	if err != nil {
 		return nil, fmt.Errorf("SearchArtists: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "SearchArtists")
 
 	type candidate struct {
 		artist *models.Artist
@@ -63,7 +63,7 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist,
 		var a models.Artist
 		var mbzID, image sql.NullString
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("SearchArtists: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
@@ -74,18 +74,18 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist,
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("SearchArtists: rows: %w", err)
 	}
 
 	top := sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8)
-	out := make([]*models.Artist, len(top))
+	out = make([]*models.Artist, len(top))
 	for i, c := range top {
 		out[i] = c.artist
 	}
 	return out, nil
 }
 
-func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, error) {
+func (s *Sqlite) SearchAlbums(ctx context.Context, q string) (out []*models.Album, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT r.id, r.title, r.musicbrainz_id, r.image, r.various_artists
 		FROM release_aliases ra
@@ -97,7 +97,7 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, e
 	if err != nil {
 		return nil, fmt.Errorf("SearchAlbums: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "SearchAlbums")
 
 	type candidate struct {
 		album *models.Album
@@ -111,7 +111,7 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, e
 		var mbzID, image sql.NullString
 		var variousArtists int
 		if err := rows.Scan(&a.ID, &a.Title, &mbzID, &image, &variousArtists); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("SearchAlbums: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
@@ -123,11 +123,15 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, e
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("SearchAlbums: rows: %w", err)
+	}
+	// Close before the per-album artist sub-queries so a single connection is free.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("SearchAlbums: close rows: %w", err)
 	}
 
 	top := sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8)
-	out := make([]*models.Album, 0, len(top))
+	out = make([]*models.Album, 0, len(top))
 	for _, c := range top {
 		artists, err := s.artistsForRelease(ctx, c.album.ID)
 		if err != nil {

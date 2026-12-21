@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/internal/db"
 )
 
 func (s *Sqlite) ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool, error) {
@@ -32,7 +34,7 @@ func (s *Sqlite) GetImageSource(ctx context.Context, image uuid.UUID) (string, e
 		LIMIT 1`,
 		image.String(), image.String()).Scan(&src)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return "", fmt.Errorf("GetImageSource: %w", db.ErrNotFound)
 	}
 	if err != nil {
 		return "", fmt.Errorf("GetImageSource: %w", err)
@@ -55,13 +57,12 @@ func (s *Sqlite) GetUserUploadedImageIDs(ctx context.Context) ([]uuid.UUID, erro
 	return ret, nil
 }
 
-func (s *Sqlite) collectUserUploadedImageIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
+func (s *Sqlite) collectUserUploadedImageIDs(ctx context.Context, query string) (ids []uuid.UUID, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var ids []uuid.UUID
+	defer closeRows(&err, rows, "GetUserUploadedImageIDs")
 	for rows.Next() {
 		var imgidstr string
 		if err := rows.Scan(&imgidstr); err != nil {

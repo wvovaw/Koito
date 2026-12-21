@@ -629,3 +629,91 @@ func TestPurgeAllDataHandler(t *testing.T) {
 		assert.Equal(t, "failed to purge data", responseError(t, rec))
 	})
 }
+
+func TestCatalogMutationNotFoundAndConflictHandlers(t *testing.T) {
+	mbid := "11111111-1111-1111-1111-111111111111"
+
+	t.Run("missing entities return 404", func(t *testing.T) {
+		store := newCatalogCRUDStore(t)
+		r := newCatalogCRUDRouter(store)
+
+		cases := []struct {
+			name   string
+			method string
+			target string
+			body   string
+			msg    string
+		}{
+			{name: "delete artist", method: http.MethodDelete, target: "/artist/999", msg: "artist not found"},
+			{name: "delete album", method: http.MethodDelete, target: "/album/999", msg: "album not found"},
+			{name: "delete track", method: http.MethodDelete, target: "/track/999", msg: "track not found"},
+			{name: "delete artist alias", method: http.MethodDelete, target: "/artist/1/aliases", body: `{"alias":"Missing"}`, msg: "alias not found"},
+			{name: "set primary artist alias", method: http.MethodPatch, target: "/artist/1/aliases/primary", body: `{"alias":"Missing"}`, msg: "alias not found"},
+			{name: "update artist", method: http.MethodPatch, target: "/artist/999", body: `{"mbid":"` + mbid + `"}`, msg: "artist not found"},
+			{name: "update album", method: http.MethodPatch, target: "/album/999", body: `{"mbid":"` + mbid + `"}`, msg: "album not found"},
+			{name: "update track", method: http.MethodPatch, target: "/track/999", body: `{"mbid":"` + mbid + `"}`, msg: "track not found"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := doCatalogRequest(r, tc.method, tc.target, tc.body)
+				require.Equal(t, http.StatusNotFound, rec.Code)
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				assert.Equal(t, tc.msg, responseError(t, rec))
+			})
+		}
+	})
+
+	t.Run("duplicate musicbrainz ids return 409", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			path string
+		}{
+			{name: "artist", path: "artist"},
+			{name: "album", path: "album"},
+			{name: "track", path: "track"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				store := newCatalogCRUDStore(t)
+				r := newCatalogCRUDRouter(store)
+				switch tc.path {
+				case "album":
+					require.NoError(t, store.Exec(`INSERT INTO releases(id) VALUES (2)`))
+					require.NoError(t, store.Exec(`INSERT INTO release_aliases(release_id, alias, source, is_primary) VALUES (2, 'Second', 'Canonical', 1)`))
+				case "track":
+					require.NoError(t, store.Exec(`INSERT INTO tracks(id, release_id, duration) VALUES (2, 1, 100)`))
+					require.NoError(t, store.Exec(`INSERT INTO track_aliases(track_id, alias, source, is_primary) VALUES (2, 'Second', 'Canonical', 1)`))
+				}
+				rec := doCatalogRequest(r, http.MethodPatch, "/"+tc.path+"/1", `{"mbid":"`+mbid+`"}`)
+				require.Equal(t, http.StatusNoContent, rec.Code)
+				rec = doCatalogRequest(r, http.MethodPatch, "/"+tc.path+"/2", `{"mbid":"`+mbid+`"}`)
+				require.Equal(t, http.StatusConflict, rec.Code)
+				assert.Equal(t, "musicbrainz id already in use", responseError(t, rec))
+			})
+		}
+	})
+}
+
+func TestMergeHandlersNotFound(t *testing.T) {
+	store := newCatalogCRUDStore(t)
+	svc := newTestCatalogService(store, nil)
+	r := chi.NewRouter()
+	r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(svc))
+	r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(svc))
+	r.Post("/track/{id}/merge", handlers.MergeTracksHandler(svc))
+
+	for _, tc := range []struct {
+		name   string
+		target string
+		msg    string
+	}{
+		{name: "artist", target: "/artist/1/merge", msg: "artist not found"},
+		{name: "album", target: "/album/1/merge", msg: "album not found"},
+		{name: "track", target: "/track/1/merge", msg: "track not found"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := doCatalogRequest(r, http.MethodPost, tc.target, `{"merge_from_id":999}`)
+			require.Equal(t, http.StatusNotFound, rec.Code)
+			assert.Equal(t, tc.msg, responseError(t, rec))
+		})
+	}
+}

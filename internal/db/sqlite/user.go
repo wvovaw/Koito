@@ -118,7 +118,7 @@ func (s *Sqlite) SaveUser(ctx context.Context, opts db.SaveUserOpts) (*models.Us
 		strings.ToLower(opts.Username), string(opts.Role), hash,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("SaveUser: insert: %w", err)
+		return nil, wrapWriteError(err, "SaveUser: insert")
 	}
 	id64, _ := res.LastInsertId()
 	return &models.User{
@@ -142,27 +142,44 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 		if err := validateUsername(opts.Username); err != nil {
 			return fmt.Errorf("UpdateUser: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE users SET username = ? WHERE id = ?`,
-			strings.ToLower(opts.Username), opts.ID); err != nil {
-			if isUniqueConstraintError(err) {
-				return fmt.Errorf("UpdateUser: username: %w: %w", db.ErrConflict, err)
-			}
-			return fmt.Errorf("UpdateUser: username: %w", err)
-		}
 	}
+	var password string
 	if opts.Password != "" {
 		pw, err := validateAndNormalizePassword(opts.Password)
 		if err != nil {
 			return fmt.Errorf("UpdateUser: %w", err)
 		}
-		hash, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
+		password = pw
+	}
+	if opts.Username == "" && opts.Password == "" {
+		if err := requireRow(ctx, tx, "users", opts.ID, "UpdateUser"); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	if opts.Username != "" {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE users SET username = ? WHERE id = ?`,
+			strings.ToLower(opts.Username), opts.ID)
+		if err != nil {
+			return wrapWriteError(err, "UpdateUser: username")
+		}
+		if err := requireRowAffected(res, "UpdateUser: username"); err != nil {
+			return err
+		}
+	}
+	if opts.Password != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 		if err != nil {
 			return fmt.Errorf("UpdateUser: bcrypt: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE users SET password = ? WHERE id = ?`, hash, opts.ID); err != nil {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE users SET password = ? WHERE id = ?`, hash, opts.ID)
+		if err != nil {
 			return fmt.Errorf("UpdateUser: password: %w", err)
+		}
+		if err := requireRowAffected(res, "UpdateUser: password"); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
@@ -183,7 +200,7 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 		opts.Key, opts.UserID, now, opts.Label,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("SaveApiKey: %w", err)
+		return nil, wrapWriteError(err, "SaveApiKey")
 	}
 	id64, _ := res.LastInsertId()
 	// The stored value is a hash supplied by the caller; never echo it back.
@@ -195,24 +212,27 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 	}, nil
 }
 
-func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error) {
+func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) (keys []models.ApiKey, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT id, user_id, label, created_at FROM api_keys WHERE user_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetApiKeysByUserID: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	keys := make([]models.ApiKey, 0)
+	defer closeRows(&err, rows, "GetApiKeysByUserID")
+	keys = make([]models.ApiKey, 0)
 	for rows.Next() {
 		var k models.ApiKey
 		var createdAt int64
 		if err := rows.Scan(&k.ID, &k.UserID, &k.Label, &createdAt); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetApiKeysByUserID: scan: %w", err)
 		}
 		k.CreatedAt = time.Unix(createdAt, 0).UTC()
 		keys = append(keys, k)
 	}
-	return keys, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetApiKeysByUserID: rows: %w", err)
+	}
+	return keys, nil
 }
 
 func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabelOpts) error {
@@ -222,14 +242,7 @@ func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabe
 	if err != nil {
 		return fmt.Errorf("UpdateApiKeyLabel: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("UpdateApiKeyLabel: rows affected: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("UpdateApiKeyLabel: %w", db.ErrNotFound)
-	}
-	return nil
+	return requireRowAffected(res, "UpdateApiKeyLabel")
 }
 
 func (s *Sqlite) DeleteApiKey(ctx context.Context, userID, id int32) error {
@@ -238,14 +251,7 @@ func (s *Sqlite) DeleteApiKey(ctx context.Context, userID, id int32) error {
 	if err != nil {
 		return fmt.Errorf("DeleteApiKey: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("DeleteApiKey: rows affected: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("DeleteApiKey: %w", db.ErrNotFound)
-	}
-	return nil
+	return requireRowAffected(res, "DeleteApiKey")
 }
 
 func (s *Sqlite) CountUsers(ctx context.Context) (int64, error) {
@@ -277,33 +283,34 @@ func hashAPIKey(raw string) string {
 // hashLegacyAPIKeys converts pre-T51 plaintext API keys to SHA-256 hex hashes.
 // It is idempotent: values already shaped like a 64-char hex digest are skipped.
 func hashLegacyAPIKeys(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `SELECT id, key FROM api_keys`)
-	if err != nil {
-		return fmt.Errorf("hashLegacyAPIKeys: query: %w", err)
-	}
 	type update struct {
 		id   int32
 		hash string
 	}
-	var updates []update
-	for rows.Next() {
-		var id int32
-		var key string
-		if err := rows.Scan(&id, &key); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("hashLegacyAPIKeys: scan: %w", err)
+	updates, err := func() (updates []update, err error) {
+		rows, err := db.QueryContext(ctx, `SELECT id, key FROM api_keys`)
+		if err != nil {
+			return nil, fmt.Errorf("hashLegacyAPIKeys: query: %w", err)
 		}
-		if isAPIKeyHash(key) {
-			continue
+		defer closeRows(&err, rows, "hashLegacyAPIKeys")
+		for rows.Next() {
+			var id int32
+			var key string
+			if err := rows.Scan(&id, &key); err != nil {
+				return nil, fmt.Errorf("hashLegacyAPIKeys: scan: %w", err)
+			}
+			if isAPIKeyHash(key) {
+				continue
+			}
+			updates = append(updates, update{id: id, hash: hashAPIKey(key)})
 		}
-		updates = append(updates, update{id: id, hash: hashAPIKey(key)})
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return fmt.Errorf("hashLegacyAPIKeys: rows: %w", err)
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("hashLegacyAPIKeys: close rows: %w", err)
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("hashLegacyAPIKeys: rows: %w", err)
+		}
+		return updates, nil
+	}()
+	if err != nil {
+		return err
 	}
 	if len(updates) == 0 {
 		return nil

@@ -41,11 +41,14 @@ func (s *Sqlite) DeleteListen(ctx context.Context, userID int32, trackId int32, 
 	if trackId == 0 {
 		return errors.New("DeleteListen: required parameter 'trackId' missing")
 	}
-	_, err := s.conn(ctx).ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM listens WHERE track_id = ? AND listened_at = ? AND user_id = ?`,
 		trackId, listenedAt.Unix(), userID,
 	)
-	return err
+	if err != nil {
+		return fmt.Errorf("DeleteListen: %w", err)
+	}
+	return requireRowAffected(res, "DeleteListen")
 }
 
 // DeleteListenByID deletes the current user's listen with the given row id.
@@ -56,11 +59,14 @@ func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) e
 	if id == 0 {
 		return errors.New("DeleteListenByID: required parameter 'id' missing")
 	}
-	_, err := s.conn(ctx).ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM listens WHERE id = ? AND user_id = ?`,
 		id, userID,
 	)
-	return err
+	if err != nil {
+		return fmt.Errorf("DeleteListenByID: %w", err)
+	}
+	return requireRowAffected(res, "DeleteListenByID")
 }
 
 // listenRow is an intermediate scan target used to decouple the main rows
@@ -74,7 +80,7 @@ type listenRow struct {
 	title      string
 }
 
-func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[*models.Listen], error) {
+func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) (resp *db.PaginatedResponse[*models.Listen], err error) {
 	if opts.Limit == 0 {
 		opts.Limit = defaultItemsPerPage
 	}
@@ -112,7 +118,6 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	// Open and fully drain the main rows query, then close before any
 	// sub-queries so the connection is free for artistsForTrack.
 	var rows *sql.Rows
-	var err error
 	switch {
 	case opts.TrackID > 0:
 		rows, err = s.conn(ctx).QueryContext(ctx, `
@@ -155,22 +160,22 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	if err != nil {
 		return nil, fmt.Errorf("GetListensPaginated: %w", err)
 	}
+	defer closeRows(&err, rows, "GetListensPaginated")
 
 	var raw []listenRow
 	for rows.Next() {
 		var r listenRow
 		if err := rows.Scan(&r.id, &r.listenedAt, &r.trackID, &r.title); err != nil {
-			_ = rows.Close()
-			return nil, err
+			return nil, fmt.Errorf("GetListensPaginated: scan: %w", err)
 		}
 		raw = append(raw, r)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetListensPaginated: rows: %w", err)
+	}
 	// Explicitly close before calling artistsForTrack so the connection is free.
 	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetListensPaginated: close rows: %w", err)
 	}
 
 	listens := make([]*models.Listen, 0, len(raw))
@@ -228,6 +233,9 @@ func (s *Sqlite) GetFirstListenUnix(ctx context.Context) (int64, error) {
 		SELECT listened_at FROM listens ORDER BY listened_at ASC LIMIT 1;`)
 	var unix int64
 	err := row.Scan(&unix)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("GetFirstListenUnix: %w", db.ErrNotFound)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("GetFirstListenUnix: %w", err)
 	}

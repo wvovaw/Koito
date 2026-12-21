@@ -135,7 +135,7 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 		sql.NullString{String: string(opts.CountrySource), Valid: opts.CountrySource != ""},
 	)
 	if err != nil {
-		return nil, fmt.Errorf("SaveArtist: insert: %w", err)
+		return nil, wrapWriteError(err, "SaveArtist: insert")
 	}
 	id64, _ := res.LastInsertId()
 	id := int32(id64)
@@ -182,18 +182,14 @@ func (s *Sqlite) SaveArtistAliases(ctx context.Context, id int32, aliases []stri
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `SELECT alias FROM artist_aliases WHERE artist_id = ?`, id)
+	if err := requireRow(ctx, tx, "artists", id, "SaveArtistAliases"); err != nil {
+		return err
+	}
+	existing, err := collectAliasesTx(ctx, tx, "artist_aliases", "artist_id", id)
 	if err != nil {
 		return fmt.Errorf("SaveArtistAliases: fetch existing: %w", err)
 	}
-	for rows.Next() {
-		var a string
-		if err := rows.Scan(&a); err != nil {
-			return fmt.Errorf("SaveArtistAliases: scan: %w", err)
-		}
-		aliases = append(aliases, a)
-	}
-	_ = rows.Close()
+	aliases = append(aliases, existing...)
 
 	if err := insertAliasesTx(ctx, tx, "artist_aliases", "artist_id", id, aliases, source); err != nil {
 		return fmt.Errorf("SaveArtistAliases: %w", err)
@@ -205,71 +201,94 @@ func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) err
 	if opts.ID == 0 {
 		return errors.New("UpdateArtist: artist id not specified")
 	}
+	if opts.Image != uuid.Nil && opts.ImageSrc == "" {
+		return errors.New("UpdateArtist: image source must be provided when updating an image")
+	}
 	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("UpdateArtist: BeginTx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := requireRow(ctx, tx, "artists", opts.ID, "UpdateArtist"); err != nil {
+		return err
+	}
 	if opts.MusicBrainzID != uuid.Nil {
-		if _, err := tx.ExecContext(ctx,
+		res, err := tx.ExecContext(ctx,
 			`UPDATE artists SET musicbrainz_id = ? WHERE id = ?`,
-			opts.MusicBrainzID.String(), opts.ID); err != nil {
-			return fmt.Errorf("UpdateArtist: mbzid: %w", err)
+			opts.MusicBrainzID.String(), opts.ID)
+		if err != nil {
+			return wrapWriteError(err, "UpdateArtist: mbzid")
+		}
+		if err := requireRowAffected(res, "UpdateArtist: mbzid"); err != nil {
+			return err
 		}
 	}
 	if opts.Image != uuid.Nil {
-		if opts.ImageSrc == "" {
-			return errors.New("UpdateArtist: image source must be provided when updating an image")
-		}
-		if _, err := tx.ExecContext(ctx,
+		res, err := tx.ExecContext(ctx,
 			`UPDATE artists SET image = ?, image_source = ? WHERE id = ?`,
-			opts.Image.String(), opts.ImageSrc, opts.ID); err != nil {
+			opts.Image.String(), opts.ImageSrc, opts.ID)
+		if err != nil {
 			return fmt.Errorf("UpdateArtist: image: %w", err)
+		}
+		if err := requireRowAffected(res, "UpdateArtist: image"); err != nil {
+			return err
 		}
 	}
 	if opts.CountrySource != "" {
-		if _, err := tx.ExecContext(ctx,
+		res, err := tx.ExecContext(ctx,
 			`UPDATE artists SET country = ?, country_source = ? WHERE id = ?`,
 			sql.NullString{String: opts.Country, Valid: opts.Country != ""},
-			opts.CountrySource, opts.ID); err != nil {
+			opts.CountrySource, opts.ID)
+		if err != nil {
 			return fmt.Errorf("UpdateArtist: country: %w", err)
+		}
+		if err := requireRowAffected(res, "UpdateArtist: country"); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()
 }
 
 func (s *Sqlite) DeleteArtist(ctx context.Context, id int32) error {
-	_, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM artists WHERE id = ?`, id)
-	return err
+	res, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM artists WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("DeleteArtist: %w", err)
+	}
+	return requireRowAffected(res, "DeleteArtist")
 }
 
 func (s *Sqlite) DeleteArtistAlias(ctx context.Context, id int32, alias string) error {
-	_, err := s.conn(ctx).ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM artist_aliases WHERE artist_id = ? AND alias = ? AND is_primary = 0`,
 		id, alias)
-	return err
+	if err != nil {
+		return fmt.Errorf("DeleteArtistAlias: %w", err)
+	}
+	return requireRowAffected(res, "DeleteArtistAlias")
 }
 
-func (s *Sqlite) GetAllArtistAliases(ctx context.Context, id int32) ([]models.Alias, error) {
+func (s *Sqlite) GetAllArtistAliases(ctx context.Context, id int32) (aliases []models.Alias, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT alias, source, is_primary FROM artist_aliases WHERE artist_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetAllArtistAliases: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var aliases []models.Alias
+	defer closeRows(&err, rows, "GetAllArtistAliases")
 	for rows.Next() {
 		var a models.Alias
 		var isPrimary int
 		if err := rows.Scan(&a.Alias, &a.Source, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetAllArtistAliases: scan: %w", err)
 		}
 		a.ID = id
 		a.Primary = isPrimary == 1
 		aliases = append(aliases, a)
 	}
-	return aliases, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetAllArtistAliases: rows: %w", err)
+	}
+	return aliases, nil
 }
 
 func (s *Sqlite) SetPrimaryArtistAlias(ctx context.Context, id int32, alias string) error {
@@ -282,32 +301,15 @@ func (s *Sqlite) SetPrimaryArtistAlias(ctx context.Context, id int32, alias stri
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx,
-		`SELECT alias, is_primary FROM artist_aliases WHERE artist_id = ?`, id)
+	primary, exists, err := findPrimaryAliasTx(ctx, tx, "artist_aliases", "artist_id", id, alias)
 	if err != nil {
 		return fmt.Errorf("SetPrimaryArtistAlias: fetch: %w", err)
 	}
-	var primary, exists string
-	for rows.Next() {
-		var a string
-		var isPrimary int
-		if err := rows.Scan(&a, &isPrimary); err != nil {
-			return fmt.Errorf("SetPrimaryArtistAlias: scan: %w", err)
-		}
-		if isPrimary == 1 {
-			primary = a
-		}
-		if a == alias {
-			exists = a
-		}
-	}
-	_ = rows.Close()
-
 	if primary == alias {
 		return nil
 	}
-	if exists == "" {
-		return errors.New("SetPrimaryArtistAlias: alias does not exist")
+	if !exists {
+		return fmt.Errorf("SetPrimaryArtistAlias: alias does not exist: %w", db.ErrNotFound)
 	}
 
 	if _, err := tx.ExecContext(ctx,
@@ -323,7 +325,7 @@ func (s *Sqlite) SetPrimaryArtistAlias(ctx context.Context, id int32, alias stri
 	return tx.Commit()
 }
 
-func (s *Sqlite) GetArtistsForAlbum(ctx context.Context, id int32) ([]*models.Artist, error) {
+func (s *Sqlite) GetArtistsForAlbum(ctx context.Context, id int32) (artists []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, a.musicbrainz_id, a.image, ar.is_primary
 		FROM artist_releases ar
@@ -335,24 +337,26 @@ func (s *Sqlite) GetArtistsForAlbum(ctx context.Context, id int32) ([]*models.Ar
 	if err != nil {
 		return nil, fmt.Errorf("GetArtistsForAlbum: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []*models.Artist
+	defer closeRows(&err, rows, "GetArtistsForAlbum")
 	for rows.Next() {
 		var a models.Artist
 		var mbzID, image sql.NullString
 		var isPrimary int
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetArtistsForAlbum: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
 		a.IsPrimary = isPrimary == 1
 		artists = append(artists, &a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetArtistsForAlbum: rows: %w", err)
+	}
+	return artists, nil
 }
 
-func (s *Sqlite) GetArtistsForTrack(ctx context.Context, id int32) ([]*models.Artist, error) {
+func (s *Sqlite) GetArtistsForTrack(ctx context.Context, id int32) (artists []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, a.musicbrainz_id, a.image, at2.is_primary
 		FROM artist_tracks at2
@@ -364,24 +368,26 @@ func (s *Sqlite) GetArtistsForTrack(ctx context.Context, id int32) ([]*models.Ar
 	if err != nil {
 		return nil, fmt.Errorf("GetArtistsForTrack: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []*models.Artist
+	defer closeRows(&err, rows, "GetArtistsForTrack")
 	for rows.Next() {
 		var a models.Artist
 		var mbzID, image sql.NullString
 		var isPrimary int
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetArtistsForTrack: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
 		a.IsPrimary = isPrimary == 1
 		artists = append(artists, &a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetArtistsForTrack: rows: %w", err)
+	}
+	return artists, nil
 }
 
-func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpts) (resp *db.PaginatedResponse[db.RankedItem[*models.Artist]], err error) {
 	if opts.Limit == 0 {
 		opts.Limit = defaultItemsPerPage
 	}
@@ -416,7 +422,7 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	if err != nil {
 		return nil, fmt.Errorf("GetTopArtistsPaginated: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetTopArtistsPaginated")
 
 	// Pre-allocate slice to prevent dynamic resizing overhead
 	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
@@ -429,7 +435,7 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 
 		// Scan totalCount alongside the row data
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &a.ListenCount, &item.Rank, &totalCount); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetTopArtistsPaginated: scan: %w", err)
 		}
 
 		a.MbzID = parseNullableUUID(mbzID)
@@ -439,7 +445,7 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetTopArtistsPaginated: rows: %w", err)
 	}
 
 	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
@@ -451,7 +457,7 @@ func (s *Sqlite) GetTopArtistsPaginated(ctx context.Context, opts db.GetItemsOpt
 	}, nil
 }
 
-func (s *Sqlite) ArtistsWithoutImages(ctx context.Context, from int32) ([]*models.Artist, error) {
+func (s *Sqlite) ArtistsWithoutImages(ctx context.Context, from int32) (artists []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT id, musicbrainz_id, image, image_source, name
 		FROM artists_with_name
@@ -461,19 +467,21 @@ func (s *Sqlite) ArtistsWithoutImages(ctx context.Context, from int32) ([]*model
 	if err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutImages: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []*models.Artist
+	defer closeRows(&err, rows, "ArtistsWithoutImages")
 	for rows.Next() {
 		var a models.Artist
 		var mbzID, image, imageSrc sql.NullString
 		if err := rows.Scan(&a.ID, &mbzID, &image, &imageSrc, &a.Name); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("ArtistsWithoutImages: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
 		artists = append(artists, &a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ArtistsWithoutImages: rows: %w", err)
+	}
+	return artists, nil
 }
 
 func (s *Sqlite) SetPrimaryAlbumArtist(ctx context.Context, id int32, artistId int32, value bool) error {
@@ -497,10 +505,14 @@ func (s *Sqlite) SetPrimaryAlbumArtist(ctx context.Context, id int32, artistId i
 	if value && primary == artistId {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`UPDATE artist_releases SET is_primary = ? WHERE artist_id = ? AND release_id = ?`,
-		isPrimaryInt, artistId, id); err != nil {
+		isPrimaryInt, artistId, id)
+	if err != nil {
 		return fmt.Errorf("SetPrimaryAlbumArtist: update: %w", err)
+	}
+	if err := requireRowAffected(res, "SetPrimaryAlbumArtist: update"); err != nil {
+		return err
 	}
 	if value && primary != 0 && primary != artistId {
 		if _, err := tx.ExecContext(ctx,
@@ -533,10 +545,14 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 	if value && primary == artistId {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx,
+	res, err := tx.ExecContext(ctx,
 		`UPDATE artist_tracks SET is_primary = ? WHERE artist_id = ? AND track_id = ?`,
-		isPrimaryInt, artistId, id); err != nil {
+		isPrimaryInt, artistId, id)
+	if err != nil {
 		return fmt.Errorf("SetPrimaryTrackArtist: update: %w", err)
+	}
+	if err := requireRowAffected(res, "SetPrimaryTrackArtist: update"); err != nil {
+		return err
 	}
 	if value && primary != 0 && primary != artistId {
 		if _, err := tx.ExecContext(ctx,
@@ -581,6 +597,13 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 		return fmt.Errorf("MergeArtists: BeginTx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if err := requireRow(ctx, tx, "artists", fromId, "MergeArtists: source"); err != nil {
+		return err
+	}
+	if err := requireRow(ctx, tx, "artists", toId, "MergeArtists: target"); err != nil {
+		return err
+	}
 
 	if replaceImage {
 		var image, imageSrc sql.NullString

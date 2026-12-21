@@ -43,8 +43,11 @@ func (s *Sqlite) RefreshSession(ctx context.Context, sessionId uuid.UUID, expire
 }
 
 func (s *Sqlite) DeleteSession(ctx context.Context, sessionId uuid.UUID) error {
-	_, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionId.String())
-	return err
+	res, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionId.String())
+	if err != nil {
+		return fmt.Errorf("DeleteSession: %w", err)
+	}
+	return requireRowAffected(res, "DeleteSession")
 }
 
 func (s *Sqlite) GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error) {

@@ -11,7 +11,7 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOpts) ([]db.ListenActivityItem, error) {
+func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOpts) (items []db.ListenActivityItem, err error) {
 	if opts.Month != 0 && opts.Year == 0 {
 		return nil, errors.New("GetListenActivity: year must be specified with month")
 	}
@@ -24,7 +24,6 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 	loc := opts.Timezone
 
 	var rows *sql.Rows
-	var err error
 
 	switch {
 	case opts.ArtistID > 0:
@@ -66,7 +65,7 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 	if err != nil {
 		return nil, fmt.Errorf("GetListenActivity: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetListenActivity")
 
 	countsByDay := make(map[time.Time]int)
 
@@ -74,7 +73,7 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 		var hourUnix int64
 		var count int
 		if err := rows.Scan(&hourUnix, &count); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetListenActivity: scan: %w", err)
 		}
 
 		// Convert the UTC hour block to a Go time object localized to the user's timezone
@@ -87,7 +86,7 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetListenActivity: rows: %w", err)
 	}
 
 	// Convert the map to the final slice and sort it chronologically
@@ -106,7 +105,7 @@ func (s *Sqlite) GetListenActivity(ctx context.Context, opts db.ListenActivityOp
 	return activity, nil
 }
 
-func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts) (int, error) {
+func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts) (streak int, err error) {
 	loc := opts.Timezone
 	if loc == nil {
 		loc = time.UTC
@@ -116,7 +115,6 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 999999999, loc)
 
 	var rows *sql.Rows
-	var err error
 
 	switch {
 	case opts.ArtistID > 0:
@@ -161,20 +159,20 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	if err != nil {
 		return 0, fmt.Errorf("GetListenStreak: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetListenStreak")
 
 	daySet := make(map[time.Time]struct{})
 	for rows.Next() {
 		var hourUnix int64
 		if err := rows.Scan(&hourUnix); err != nil {
-			return 0, fmt.Errorf("GetListenStreak: %w", err)
+			return 0, fmt.Errorf("GetListenStreak: scan: %w", err)
 		}
 		t := time.Unix(hourUnix, 0).In(loc)
 		day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 		daySet[day] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("GetListenStreak: rows: %w", err)
 	}
 
 	days := make([]time.Time, 0, len(daySet))
@@ -195,7 +193,6 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 		return 0, nil
 	}
 
-	streak := 0
 	expected := days[0]
 	for _, day := range days {
 		if !day.Equal(expected) {
@@ -208,7 +205,7 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	return streak, nil
 }
 
-func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, error) {
+func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (count int, err error) {
 	now := time.Now()
 	eodUnix := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tz).Unix()
 
@@ -220,21 +217,22 @@ func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, err
 		GROUP BY day_bucket
 		ORDER BY day_bucket DESC`, eodUnix)
 
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return 0, fmt.Errorf("GetListenStreak: %w", err)
+	if err != nil {
+		return 0, fmt.Errorf("GetActiveDays: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-
-	count := 0
+	defer closeRows(&err, rows, "GetActiveDays")
 
 	for rows.Next() {
 		count++
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("GetActiveDays: rows: %w", err)
 	}
 
 	return count, nil
 }
 
-func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActivityOpts) (int, error) {
+func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActivityOpts) (longest int, err error) {
 	loc := opts.Timezone
 	if loc == nil {
 		loc = time.UTC
@@ -244,7 +242,6 @@ func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActiv
 	endOfToday := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 999999999, loc)
 
 	var rows *sql.Rows
-	var err error
 
 	switch {
 	case opts.ArtistID > 0:
@@ -287,22 +284,22 @@ func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActiv
 		)
 	}
 	if err != nil {
-		return 0, fmt.Errorf("GetListenStreak: %w", err)
+		return 0, fmt.Errorf("GetLongestListenStreak: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetLongestListenStreak")
 
 	daySet := make(map[time.Time]struct{})
 	for rows.Next() {
 		var hourUnix int64
 		if err := rows.Scan(&hourUnix); err != nil {
-			return 0, fmt.Errorf("GetLongestListenStreak: %w", err)
+			return 0, fmt.Errorf("GetLongestListenStreak: scan: %w", err)
 		}
 		t := time.Unix(hourUnix, 0).In(loc)
 		day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 		daySet[day] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("GetLongestListenStreak: rows: %w", err)
 	}
 
 	days := make([]time.Time, 0, len(daySet))
@@ -313,7 +310,6 @@ func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActiv
 		return days[i].After(days[j])
 	})
 
-	longest := 0
 	current := 0
 	for i, day := range days {
 		if i == 0 {

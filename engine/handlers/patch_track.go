@@ -34,7 +34,7 @@ func SetPrimaryTrackAliasHandler(svc *application.CatalogService) http.HandlerFu
 
 		if err = svc.SetPrimaryTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackAliasHandler: Failed to set track primary alias")
-			utils.WriteError(w, "failed to set primary alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "alias not found", "alias conflict", "failed to set primary alias")
 			return
 		}
 
@@ -73,7 +73,7 @@ func SetPrimaryTrackArtistHandler(svc *application.CatalogService) http.HandlerF
 
 		if err = svc.SetPrimaryTrackArtist(ctx, trackID, artistID, *body.IsPrimary); err != nil {
 			l.Error().Err(err).Msg("SetPrimaryTrackArtistHandler: Failed to set primary track artist")
-			utils.WriteError(w, "failed to set primary track artist", http.StatusInternalServerError)
+			writeMutationError(w, err, "track artist not found", "track artist conflict", "failed to set primary track artist")
 			return
 		}
 
@@ -118,7 +118,7 @@ func UpdateTrackHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.UpdateTrack(ctx, trackID, mbid); err != nil {
 			l.Error().Err(err).Msg("UpdateTrackHandler: Failed to update track")
-			utils.WriteError(w, "failed to update track", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "musicbrainz id already in use", "failed to update track")
 			return
 		}
 

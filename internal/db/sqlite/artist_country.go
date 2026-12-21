@@ -9,7 +9,7 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) ([]*models.Artist, error) {
+func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) (artists []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, a.musicbrainz_id, awn.name,
 			(SELECT COUNT(*) FROM listens l
@@ -24,18 +24,20 @@ func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) ([]*mode
 	if err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutCountry: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []*models.Artist
+	defer closeRows(&err, rows, "ArtistsWithoutCountry")
 	for rows.Next() {
 		var a models.Artist
 		var mbzID sql.NullString
 		if err := rows.Scan(&a.ID, &mbzID, &a.Name, &a.ListenCount); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("ArtistsWithoutCountry: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		artists = append(artists, &a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ArtistsWithoutCountry: rows: %w", err)
+	}
+	return artists, nil
 }
 
 // CountArtistsPendingCountry считает артистов с MusicBrainz ID, чья страна ещё
@@ -67,14 +69,14 @@ func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timefr
 	if err != nil {
 		return nil, 0, fmt.Errorf("GetArtistCountryCounts: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetArtistCountryCounts")
 
 	counts = make([]db.ArtistCountryCount, 0)
 	for rows.Next() {
 		var country sql.NullString
 		var count int64
 		if err := rows.Scan(&country, &count); err != nil {
-			return nil, 0, err
+			return nil, 0, fmt.Errorf("GetArtistCountryCounts: scan: %w", err)
 		}
 		if !country.Valid {
 			unknown = count
@@ -85,10 +87,13 @@ func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timefr
 			ArtistCount: count,
 		})
 	}
-	return counts, unknown, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("GetArtistCountryCounts: rows: %w", err)
+	}
+	return counts, unknown, nil
 }
 
-func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (resp *db.PaginatedResponse[db.RankedItem[*models.Artist]], err error) {
 	if opts.Limit == 0 {
 		opts.Limit = defaultItemsPerPage
 	}
@@ -140,7 +145,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 	if err != nil {
 		return nil, fmt.Errorf("GetArtistsByCountryPaginated: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "GetArtistsByCountryPaginated")
 
 	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
 	var totalCount int64
@@ -149,7 +154,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 		var mbzID, image sql.NullString
 		var item db.RankedItem[*models.Artist]
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &a.ListenCount, &item.Rank, &totalCount); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("GetArtistsByCountryPaginated: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = models.BuildImageList(parseNullableUUID(image))
@@ -157,7 +162,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 		artists = append(artists, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("GetArtistsByCountryPaginated: rows: %w", err)
 	}
 	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
 		Items:        artists,

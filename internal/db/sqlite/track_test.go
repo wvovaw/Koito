@@ -221,3 +221,40 @@ func TestDeleteTrackRollsBackOnFailure(t *testing.T) {
 		assert.Equal(t, want, count, query)
 	}
 }
+
+func TestTrackErrorConsistency(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx := context.Background()
+
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist"})
+	require.NoError(t, err)
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	mbid := uuid.New()
+	first, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "First", AlbumID: album.ID, ArtistIDs: []int32{artist.ID}, RecordingMbzID: mbid})
+	require.NoError(t, err)
+	_, err = s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Duplicate", AlbumID: album.ID, ArtistIDs: []int32{artist.ID}, RecordingMbzID: mbid})
+	require.ErrorIs(t, err, db.ErrConflict)
+
+	second, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Second", AlbumID: album.ID, ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	otherMbid := uuid.New()
+	require.NoError(t, s.UpdateTrack(ctx, db.UpdateTrackOpts{ID: second.ID, MusicBrainzID: otherMbid}))
+	require.ErrorIs(t, s.UpdateTrack(ctx, db.UpdateTrackOpts{ID: first.ID, MusicBrainzID: otherMbid}), db.ErrConflict)
+	require.ErrorIs(t, s.UpdateTrack(ctx, db.UpdateTrackOpts{ID: 999, MusicBrainzID: uuid.New(), Duration: 10}), db.ErrNotFound)
+
+	require.ErrorIs(t, s.DeleteTrack(ctx, 999), db.ErrNotFound)
+	require.ErrorIs(t, s.DeleteTrackAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SetPrimaryTrackAlias(ctx, first.ID, "missing"), db.ErrNotFound)
+	require.ErrorIs(t, s.SaveTrackAliases(ctx, 999, []string{"alias"}, "Manual"), db.ErrNotFound)
+	require.ErrorIs(t, func() error {
+		_, err := s.MergeTracks(ctx, 999, first.ID, false)
+		return err
+	}(), db.ErrNotFound)
+	require.ErrorIs(t, func() error {
+		_, err := s.MergeTracks(ctx, first.ID, 999, false)
+		return err
+	}(), db.ErrNotFound)
+}

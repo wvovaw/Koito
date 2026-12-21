@@ -455,18 +455,31 @@ func TestDelete(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 404, resp.StatusCode)
 
+	// Deleting the artist cascades to the release and tracks; deleting the
+	// already-removed album/track reports 404.
 	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/album/1", nil)
-	require.NoError(t, err)
-	require.Equal(t, 204, resp.StatusCode)
-
-	resp, err = http.DefaultClient.Get(host() + "/apis/web/v1/album/1")
 	require.NoError(t, err)
 	require.Equal(t, 404, resp.StatusCode)
 
 	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/track/1", nil)
 	require.NoError(t, err)
-	require.Equal(t, 204, resp.StatusCode)
+	require.Equal(t, 404, resp.StatusCode)
 
+	// Recreate data to exercise successful album and track deletions too.
+	truncateTestData(t)
+	t.Run("Submit Listens", doSubmitListens)
+	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/album/1", nil)
+	require.NoError(t, err)
+	require.Equal(t, 204, resp.StatusCode)
+	resp, err = http.DefaultClient.Get(host() + "/apis/web/v1/album/1")
+	require.NoError(t, err)
+	require.Equal(t, 404, resp.StatusCode)
+
+	truncateTestData(t)
+	t.Run("Submit Listens", doSubmitListens)
+	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/track/1", nil)
+	require.NoError(t, err)
+	require.Equal(t, 204, resp.StatusCode)
 	resp, err = http.DefaultClient.Get(host() + "/apis/web/v1/track/1")
 	require.NoError(t, err)
 	require.Equal(t, 404, resp.StatusCode)
@@ -823,10 +836,10 @@ func TestDeleteListen(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 204, resp.StatusCode)
 
-	// deletes are idempotent
+	// deleting a missing listen returns 404
 	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/listens/"+listenID, nil)
 	require.NoError(t, err)
-	require.Equal(t, 204, resp.StatusCode)
+	require.Equal(t, 404, resp.StatusCode)
 
 	// resubmit the same listen to check the legacy track_id/unix route still works
 	req, err = http.NewRequest("POST", host()+"/apis/listenbrainz/1/submit-listens", strings.NewReader(body))
@@ -842,10 +855,10 @@ func TestDeleteListen(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 204, resp.StatusCode)
 
-	// deletes are idempotent
+	// deleting a missing listen returns 404
 	resp, err = makeAuthRequest(t, session, "DELETE", "/apis/web/v1/listens?track_id=1&unix=1749475719", nil)
 	require.NoError(t, err)
-	require.Equal(t, 204, resp.StatusCode)
+	require.Equal(t, 404, resp.StatusCode)
 
 	// listen is deleted
 	resp, err = http.DefaultClient.Get(host() + "/apis/web/v1/track/1")

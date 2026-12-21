@@ -1231,3 +1231,26 @@
   `TestMergeAlbumsNoDeadlockOnSingleConn`, `TestDeleteTrackRollsBackOnFailure`.
 - Проверки: `make check` и `go test -race` по `internal/application`,
   `internal/db/sqlite`, `engine` зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T65 — типизированные ошибки и аудит rows в sqlite
+
+- Transport-facing `ErrNotFound`/`ErrConflict`/`ErrInvalidInput` вынесены в
+  `internal/application/errors.go`; разрозненные объявления убраны. Handlers
+  маппят `ErrNotFound` → 404, `ErrConflict` → 409 (`engine/handlers/errors.go`);
+  удаление отсутствующего listen теперь 404.
+- SQLite: проверки `RowsAffected` возвращают `ErrNotFound` для delete/update/alias/
+  merge/redirect/session/listen; нарушения уникальности (MBID, username, API key) —
+  `ErrConflict`; `GetImageSource`/`GetFirstListenUnix` возвращают `ErrNotFound` вместо
+  `("", nil)`/`sql.ErrNoRows`; Update-методы проверяют существование и `RowsAffected`;
+  тестовые `Exec`/`RowExists`/`Count`/`QueryRow` переведены на `*Context`.
+- Аудит rows исправил: вложенные запросы при открытых `rows` на `MaxOpenConns(1)`
+  (`GetExportPage`, `GetTopAlbumsPaginated`, `GetTopTracksPaginated`, `SearchAlbums`,
+  `SearchTracks`, `artistsWithAliasesForTrack`), незакрытие rows на ранних выходах и
+  игнорирование ошибки закрытия/`rows.Err()` (`Save*Aliases`, `SetPrimary*Alias`,
+  `MergeTracks`, `AlbumsWithoutImages`, `GetExportPage`), отсутствие `rows.Err()` в
+  `GetActiveDays`, неверный префикс ошибки; `hashLegacyAPIKeys` — безопасное закрытие.
+- Тесты: расширены sqlite store-тесты на NotFound/Conflict, новые `listen_test.go`,
+  тесты `GetImageSource`, handler-контракты 404/409, регрессия `MaxOpenConns(1)`.
+- Проверки: `make check` и `go test -race` по sqlite/application/engine зелёные;
+  Vitest 37 файлов / 205 тестов.

@@ -11,6 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	migrations_sqlite "github.com/gabehf/koito/db/migrations_sqlite"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 
@@ -97,25 +98,67 @@ func migrateDB(db *sql.DB) error {
 
 // Not part of the DB interface this package implements. Only used for testing.
 func (s *Sqlite) Exec(query string, args ...any) error {
-	_, err := s.db.Exec(query, args...)
+	_, err := s.db.ExecContext(context.Background(), query, args...)
 	return err
 }
 
 // Not part of the DB interface this package implements. Only used for testing.
 func (s *Sqlite) RowExists(query string, args ...any) (bool, error) {
 	var exists bool
-	err := s.db.QueryRow(query, args...).Scan(&exists)
+	err := s.db.QueryRowContext(context.Background(), query, args...).Scan(&exists)
 	return exists, err
 }
 
 func (s *Sqlite) Count(query string, args ...any) (count int, err error) {
-	err = s.db.QueryRow(query, args...).Scan(&count)
+	err = s.db.QueryRowContext(context.Background(), query, args...).Scan(&count)
 	return
 }
 
-// Exposes db.QueryRow. Only used for testing. Not part of the DB interface this package implements.
+// Exposes a context-free QueryRow helper. Only used for testing. Not part of the DB interface this package implements.
 func (s *Sqlite) QueryRow(query string, args ...any) *sql.Row {
-	return s.db.QueryRow(query, args...)
+	return s.db.QueryRowContext(context.Background(), query, args...)
+}
+
+// closeRows closes rows and records the close error unless another error is
+// already being returned. Use with named returns: defer closeRows(&err, rows, op).
+func closeRows(errp *error, rows *sql.Rows, op string) {
+	if cerr := rows.Close(); cerr != nil && *errp == nil {
+		*errp = fmt.Errorf("%s: close rows: %w", op, cerr)
+	}
+}
+
+// requireRowAffected converts zero affected rows into db.ErrNotFound.
+func requireRowAffected(res sql.Result, op string) error {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%s: rows affected: %w", op, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%s: %w", op, db.ErrNotFound)
+	}
+	return nil
+}
+
+// wrapWriteError maps SQLite unique constraint failures to db.ErrConflict.
+func wrapWriteError(err error, op string) error {
+	if isUniqueConstraintError(err) {
+		return fmt.Errorf("%s: %w: %w", op, db.ErrConflict, err)
+	}
+	return fmt.Errorf("%s: %w", op, err)
+}
+
+// requireRow checks that a row with the given id exists in table. Table names
+// are compile-time constants supplied by this package, never user input.
+func requireRow(ctx context.Context, q ports.Querier, table string, id int32, op string) error {
+	var exists int
+	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE id = ?)`, id).Scan(&exists)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	if exists == 0 {
+		return fmt.Errorf("%s: %w", op, db.ErrNotFound)
+	}
+	return nil
 }
 
 func (s *Sqlite) Ping(ctx context.Context) error {
@@ -128,7 +171,7 @@ func (s *Sqlite) Close(_ context.Context) {
 
 // artistsForTrack fetches artists for a track as []models.SimpleArtist,
 // replacing the PG get_artists_for_track() function.
-func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) ([]models.SimpleArtist, error) {
+func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) (artists []models.SimpleArtist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, at2.is_primary
 		FROM artist_tracks at2
@@ -139,24 +182,26 @@ func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) ([]models.S
 		trackID,
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("artistsForTrack: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []models.SimpleArtist
+	defer closeRows(&err, rows, "artistsForTrack")
 	for rows.Next() {
 		var a models.SimpleArtist
 		var isPrimary int
 		if err := rows.Scan(&a.ID, &a.Name, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("artistsForTrack: scan: %w", err)
 		}
 		artists = append(artists, a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("artistsForTrack: rows: %w", err)
+	}
+	return artists, nil
 }
 
 // artistsForRelease fetches artists for a release as []models.SimpleArtist,
 // replacing the PG get_artists_for_release() function.
-func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) ([]models.SimpleArtist, error) {
+func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) (artists []models.SimpleArtist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, ar.is_primary
 		FROM artist_releases ar
@@ -167,24 +212,26 @@ func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) ([]mode
 		releaseID,
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("artistsForRelease: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var artists []models.SimpleArtist
+	defer closeRows(&err, rows, "artistsForRelease")
 	for rows.Next() {
 		var a models.SimpleArtist
 		var isPrimary int
 		if err := rows.Scan(&a.ID, &a.Name, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("artistsForRelease: scan: %w", err)
 		}
 		artists = append(artists, a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("artistsForRelease: rows: %w", err)
+	}
+	return artists, nil
 }
 
 // artistsWithAliasesForTrack fetches fully-detailed artists (with aliases) for a track.
 // Used for export.
-func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) ([]models.ArtistWithFullAliases, error) {
+func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) (artists []models.ArtistWithFullAliases, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, a.musicbrainz_id, a.image, a.image_source
 		FROM artist_tracks at2
@@ -195,49 +242,59 @@ func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) 
 		trackID,
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("artistsWithAliasesForTrack: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "artistsWithAliasesForTrack")
 
-	var artists []models.ArtistWithFullAliases
 	for rows.Next() {
 		var a models.ArtistWithFullAliases
 		var mbzID, image, imageSrc sql.NullString
 		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &imageSrc); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("artistsWithAliasesForTrack: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
 		a.Image = parseNullableUUID(image)
-		aliases, err := s.getAliasesForEntity(ctx, "artist_aliases", "artist_id", a.ID)
-		if err != nil {
-			return nil, err
-		}
-		a.Aliases = aliases
 		artists = append(artists, a)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTrack: rows: %w", err)
+	}
+	// Close before the alias sub-queries so a single-connection pool cannot deadlock.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTrack: close rows: %w", err)
+	}
+	for i := range artists {
+		aliases, err := s.getAliasesForEntity(ctx, "artist_aliases", "artist_id", artists[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("artistsWithAliasesForTrack: aliases: %w", err)
+		}
+		artists[i].Aliases = aliases
+	}
+	return artists, nil
 }
 
 // getAliasesForEntity fetches all aliases for an entity from the given alias table.
-func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, id int32) ([]models.Alias, error) {
+func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, id int32) (aliases []models.Alias, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT alias, source, is_primary FROM `+table+` WHERE `+idCol+` = ?`, id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("getAliasesForEntity: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-	var aliases []models.Alias
+	defer closeRows(&err, rows, "getAliasesForEntity")
 	for rows.Next() {
 		var a models.Alias
 		var isPrimary int
 		if err := rows.Scan(&a.Alias, &a.Source, &isPrimary); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("getAliasesForEntity: scan: %w", err)
 		}
 		a.ID = id
 		a.Primary = isPrimary == 1
 		aliases = append(aliases, a)
 	}
-	return aliases, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("getAliasesForEntity: rows: %w", err)
+	}
+	return aliases, nil
 }
 
 // tzOffset returns the UTC offset in seconds for a time.Location.

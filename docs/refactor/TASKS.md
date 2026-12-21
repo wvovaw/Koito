@@ -215,7 +215,7 @@
   в sqlite; тесты. depends: GATE M2.
 - [x] **T64** · `M3` · BE — атомарные составные операции (save/merge/delete/import) через UnitOfWork,
   без вызовов пула внутри tx; тесты отката. depends: T63.
-- [ ] **T65** · `M3` · BE — консистентные ошибки `ErrNotFound`/`ErrConflict`, `RowsAffected`,
+- [x] **T65** · `M3` · BE — консистентные ошибки `ErrNotFound`/`ErrConflict`, `RowsAffected`,
   `QueryRowContext`, аудит `rows.Err`/закрытия `rows` по sqlite; тесты. depends: T63.
 - [ ] **T66** · `M3` · BE — single-user alignment (`D01`): убрать/задокументировать противоречия
   `user_id`, без multi-user изоляции; тесты ownership/export. depends: T65.

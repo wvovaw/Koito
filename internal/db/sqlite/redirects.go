@@ -72,7 +72,7 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 	return redirect, nil
 }
 
-func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error) {
+func (s *Sqlite) ListTrackRedirects(ctx context.Context) (redirects []*models.TrackRedirect, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT r.id, r.display_artist, r.display_title, r.display_album,
 		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at,
@@ -89,9 +89,8 @@ func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirec
 	if err != nil {
 		return nil, fmt.Errorf("ListTrackRedirects: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "ListTrackRedirects")
 
-	var redirects []*models.TrackRedirect
 	for rows.Next() {
 		redirect, err := scanTrackRedirect(rows)
 		if err != nil {
@@ -114,14 +113,7 @@ func (s *Sqlite) SetTrackRedirectEnabled(ctx context.Context, id int32, enabled 
 	if err != nil {
 		return fmt.Errorf("SetTrackRedirectEnabled: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("SetTrackRedirectEnabled: rows affected: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("SetTrackRedirectEnabled: %w", db.ErrNotFound)
-	}
-	return nil
+	return requireRowAffected(res, "SetTrackRedirectEnabled")
 }
 
 func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
@@ -132,14 +124,7 @@ func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
 	if err != nil {
 		return fmt.Errorf("DeleteTrackRedirect: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("DeleteTrackRedirect: rows affected: %w", err)
-	}
-	if n == 0 {
-		return fmt.Errorf("DeleteTrackRedirect: %w", db.ErrNotFound)
-	}
-	return nil
+	return requireRowAffected(res, "DeleteTrackRedirect")
 }
 
 // retargetTrackRedirects keeps existing rules valid when their target track is
@@ -162,7 +147,7 @@ func createTrackRedirectsForMerge(ctx context.Context, tx querier, fromId, toId 
 		return err
 	}
 	if targetExists == 0 {
-		return fmt.Errorf("target track %d does not exist", toId)
+		return fmt.Errorf("target track %d does not exist: %w", toId, db.ErrNotFound)
 	}
 
 	titles, err := mergeSourceTitles(ctx, tx, fromId)
@@ -205,15 +190,14 @@ func createTrackRedirectsForMerge(ctx context.Context, tx querier, fromId, toId 
 	return nil
 }
 
-func mergeSourceTitles(ctx context.Context, tx querier, trackId int32) ([]string, error) {
+func mergeSourceTitles(ctx context.Context, tx querier, trackId int32) (titles []string, err error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT alias FROM track_aliases WHERE track_id = ? ORDER BY is_primary DESC, alias ASC`, trackId)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "mergeSourceTitles")
 
-	var titles []string
 	seen := make(map[string]struct{})
 	for rows.Next() {
 		var title string
@@ -231,10 +215,13 @@ func mergeSourceTitles(ctx context.Context, tx querier, trackId int32) ([]string
 		seen[key] = struct{}{}
 		titles = append(titles, title)
 	}
-	return titles, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return titles, nil
 }
 
-func mergeSourceArtists(ctx context.Context, tx querier, trackId int32) ([]string, error) {
+func mergeSourceArtists(ctx context.Context, tx querier, trackId int32) (artists []string, err error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT awn.name
 		FROM artist_tracks at
@@ -244,9 +231,8 @@ func mergeSourceArtists(ctx context.Context, tx querier, trackId int32) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
+	defer closeRows(&err, rows, "mergeSourceArtists")
 
-	var artists []string
 	seen := make(map[string]struct{})
 	for rows.Next() {
 		var artist string
@@ -264,7 +250,10 @@ func mergeSourceArtists(ctx context.Context, tx querier, trackId int32) ([]strin
 		seen[key] = struct{}{}
 		artists = append(artists, artist)
 	}
-	return artists, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return artists, nil
 }
 
 type redirectScanner interface {

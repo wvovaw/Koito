@@ -27,7 +27,7 @@ func DeleteTrackHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.DeleteTrack(ctx, trackID)
 		if err != nil {
 			l.Err(err).Msg("DeleteTrackHandler: Failed to delete track")
-			utils.WriteError(w, "failed to delete track", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "track conflict", "failed to delete track")
 			return
 		}
 
@@ -60,7 +60,7 @@ func DeleteTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.DeleteTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("DeleteTrackAliasHandler: Failed to delete track alias")
-			utils.WriteError(w, "failed to delete alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "alias not found", "alias conflict", "failed to delete alias")
 			return
 		}
 
@@ -90,7 +90,7 @@ func DeleteTrackArtistHandler(svc *application.CatalogService) http.HandlerFunc 
 
 		if err = svc.DeleteTrackArtist(ctx, trackID, artistID); err != nil {
 			l.Error().Err(err).Msg("RemoveTrackArtistHandler: Failed to remove artist from track")
-			utils.WriteError(w, "failed to remove artist from track", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "track conflict", "failed to remove artist from track")
 			return
 		}
 

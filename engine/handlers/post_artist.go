@@ -35,7 +35,7 @@ func CreateArtistAliasHandler(svc *application.CatalogService) http.HandlerFunc 
 
 		if err = svc.CreateArtistAlias(ctx, artistID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("CreateArtistAliasHandler: Failed to save artist alias")
-			utils.WriteError(w, "failed to save alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "artist not found", "alias conflict", "failed to save alias")
 			return
 		}
 

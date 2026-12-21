@@ -32,7 +32,7 @@ func CreateTrackAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.CreateTrackAlias(ctx, trackID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("CreateTrackAliasHandler: Failed to save track alias")
-			utils.WriteError(w, "failed to save alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "alias conflict", "failed to save alias")
 			return
 		}
 
@@ -64,7 +64,7 @@ func AddTrackArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.AddTrackArtists(ctx, trackID, body.Artists); err != nil {
 			l.Error().Err(err).Msg("AddTrackArtistsHandler: Failed to add artists to track")
-			utils.WriteError(w, "failed to add artists to track", http.StatusInternalServerError)
+			writeMutationError(w, err, "track not found", "track conflict", "failed to add artists to track")
 			return
 		}
 

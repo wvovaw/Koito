@@ -32,7 +32,7 @@ func CreateAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.CreateAlbumAlias(ctx, albumID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("CreateAlbumAliasHandler: Failed to save album alias")
-			utils.WriteError(w, "failed to save alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "album not found", "alias conflict", "failed to save alias")
 			return
 		}
 

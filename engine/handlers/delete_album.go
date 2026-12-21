@@ -27,7 +27,7 @@ func DeleteAlbumHandler(svc *application.CatalogService) http.HandlerFunc {
 		err = svc.DeleteAlbum(ctx, albumID)
 		if err != nil {
 			l.Err(err).Msg("DeleteAlbumHandler: Failed to delete album")
-			utils.WriteError(w, "failed to delete album", http.StatusInternalServerError)
+			writeMutationError(w, err, "album not found", "album conflict", "failed to delete album")
 			return
 		}
 
@@ -60,7 +60,7 @@ func DeleteAlbumAliasHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.DeleteAlbumAlias(ctx, albumID, body.Alias); err != nil {
 			l.Error().Err(err).Msg("DeleteAlbumAliasHandler: Failed to delete album alias")
-			utils.WriteError(w, "failed to delete alias", http.StatusInternalServerError)
+			writeMutationError(w, err, "alias not found", "alias conflict", "failed to delete alias")
 			return
 		}
 

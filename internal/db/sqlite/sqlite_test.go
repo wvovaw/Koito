@@ -8,8 +8,11 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/internal/db"
 )
 
 const latestMigrationVersion = 5
@@ -140,4 +143,71 @@ func requireSchemaVersion(t *testing.T, store *Sqlite, want int64) {
 		require.NoError(t, err)
 		require.True(t, exists, "missing table %s", table)
 	}
+}
+
+func TestNestedAndListQueriesNoDeadlockOnSingleConn(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'test', x'00')`))
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist One", Aliases: []string{"Artist Alias"}})
+	require.NoError(t, err)
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album One", ArtistIDs: []int32{artist.ID}, Aliases: []string{"Album Alias"}})
+	require.NoError(t, err)
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title: "Track One", AlbumID: album.ID, ArtistIDs: []int32{artist.ID}, Aliases: []string{"Track Alias"},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+		TrackID: track.ID, Time: time.Unix(1000, 0), UserID: 1,
+	}))
+
+	opts := db.GetItemsOpts{Limit: 10, Page: 1, Timeframe: db.Timeframe{Period: db.PeriodAllTime}}
+
+	topAlbums, err := s.GetTopAlbumsPaginated(ctx, opts)
+	require.NoError(t, err)
+	require.Len(t, topAlbums.Items, 1)
+	require.Len(t, topAlbums.Items[0].Item.Artists, 1)
+
+	topTracks, err := s.GetTopTracksPaginated(ctx, opts)
+	require.NoError(t, err)
+	require.Len(t, topTracks.Items, 1)
+	require.Len(t, topTracks.Items[0].Item.Artists, 1)
+
+	artists, err := s.SearchArtists(ctx, "artist")
+	require.NoError(t, err)
+	require.Len(t, artists, 1)
+
+	albums, err := s.SearchAlbums(ctx, "album")
+	require.NoError(t, err)
+	require.Len(t, albums, 1)
+	require.Len(t, albums[0].Artists, 1)
+
+	tracks, err := s.SearchTracks(ctx, "track")
+	require.NoError(t, err)
+	require.Len(t, tracks, 1)
+	require.Len(t, tracks[0].Artists, 1)
+
+	listens, err := s.GetListensPaginated(ctx, opts)
+	require.NoError(t, err)
+	require.Len(t, listens.Items, 1)
+	require.Len(t, listens.Items[0].Track.Artists, 1)
+
+	withoutImages, err := s.AlbumsWithoutImages(ctx, 0)
+	require.NoError(t, err)
+	require.Len(t, withoutImages, 1)
+	require.Len(t, withoutImages[0].Artists, 1)
+
+	items, err := s.GetExportPage(ctx, db.GetExportPageOpts{
+		UserID: 1, ListenedAt: time.Unix(0, 0), TrackID: 0, Limit: 100,
+	})
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Len(t, items[0].TrackAliases, 2)
+	require.Len(t, items[0].ReleaseAliases, 2)
+	require.Len(t, items[0].Artists, 1)
+	require.Len(t, items[0].Artists[0].Aliases, 2)
 }
