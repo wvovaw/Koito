@@ -220,9 +220,10 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `reportOnFailure`; отчёт `docs/testing.md`; CI загружает артефакты `go-coverage` и
   `web-coverage`.
 - Сборка/инфра: SPA `build/client` + gzip; Go-сервер раздаёт статику; Docker multi-stage
-  `node → golang → debian-slim` без apt/libvips; `CGO_ENABLED=0` в CI/Docker/`go.build`;
-  статический stripped бинарник; `make tools` ставит `golangci-lint` v2.16.0, `lefthook`
-  v2.3.3, `oapi-codegen` v2.8.2 (с `GOTOOLCHAIN` из `go.mod`).
+  `node → golang → debian-slim` без apt/libvips; статический stripped бинарник через
+  `go build -tags netgo,osusergo` без явного `CGO_ENABLED=0` (нет cgo-зависимостей);
+  `make tools` ставит `golangci-lint` v2.16.0, `lefthook` v2.3.3, `oapi-codegen` v2.8.2
+  (с `GOTOOLCHAIN` из `go.mod`).
 
 ## 4. Финальная проверка T130
 

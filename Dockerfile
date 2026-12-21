@@ -31,7 +31,6 @@ FROM golang:${GO_VERSION} AS backend
 
 ARG KOITO_VERSION
 ENV GOOS=linux
-ENV CGO_ENABLED=0
 
 WORKDIR /app
 
@@ -40,7 +39,7 @@ RUN go mod download
 
 COPY . .
 
-RUN go build -ldflags "-X main.Version=$KOITO_VERSION" -o app ./cmd/api
+RUN go build -tags netgo,osusergo -ldflags "-X main.Version=$KOITO_VERSION" -o app ./cmd/api
 
 
 FROM debian:bookworm-slim AS final

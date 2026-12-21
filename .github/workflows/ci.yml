@@ -14,8 +14,6 @@ jobs:
   go:
     name: Go
     runs-on: ubuntu-latest
-    env:
-      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@v4
 

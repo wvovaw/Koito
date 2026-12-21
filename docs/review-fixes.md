@@ -49,8 +49,19 @@
   `index.html` до hydration; inline-скрипт `bgcolor` и custom-тема не менялись.
   Sync-тест заменён тестом генерации CSS, `root.test.tsx` проверяет наличие стилей в
   `<head>`.
-- [ ] **R06** — `Makefile` (и связанные Docker/CI): убрать лишние явные `CGO_ENABLED`
+- [x] **R06** — `Makefile` (и связанные Docker/CI): убрать лишние явные `CGO_ENABLED`
   директивы, проверить сборку/тесты/Docker и зафиксировать результат.
+  Ответ: убраны `CGO_ENABLED=0` из `go.build` (`Makefile`), `Dockerfile`
+  (`ENV CGO_ENABLED=0`) и job Go в `.github/workflows/ci.yml`. Cgo-зависимостей больше нет,
+  но при `CGO_ENABLED=1` стандартные `net`/`os/user` дают динамическую линковку, поэтому
+  для сохранения статического stripped бинарника в `go.build` и `Dockerfile` добавлены
+  теги `-tags netgo,osusergo`. В `docs/decisions.md` обновлено текущее описание сборки;
+  исторические записи M5/T130/T133 оставлены как хронология. Проверено: обычный `make check`
+  и `CGO_ENABLED=0 make check` зелёные (102 файла / 503 теста, coverage
+  95.34/88.21/94.25/96.3), `make build` даёт `statically linked`, `stripped`,
+  `ldd` — not a dynamic executable, `go list -deps -tags netgo,osusergo ./cmd/api/main.go`
+  без `runtime/cgo`; `docker build` и smoke (`/health` 200, `/` 200, SIGTERM shutdown
+  successful) прошли, бинарник в образе статический.
 - [ ] **R07** — логирование: описать архитектуру логирования, проверить запрет
   `console.*` правилом линтера и где/куда пишутся логи; при пробелах — закрыть.
 - [ ] **R08** — комментарии: собрать/классифицировать все комментарии в коде,
