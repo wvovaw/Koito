@@ -2388,3 +2388,31 @@
   читается без миграции/лениво генерируется; контракт размеров/качества/EXIF/ошибок
   покрыт characterization/legacy/quality/serving тестами. CI/Docker/Makefile/doctor/
   docs/AGENTS без libvips/pkg-config/CGO.
+
+
+## M6
+
+### T130 — финальная проверка и аудит high-рисков
+
+- `CGO_ENABLED=0 make check` exit 0: Go vet/lint 0 issues, все Go-тесты,
+  web typecheck/oxlint 0 warnings/Vitest 101 файл 499 тестов/coverage 95.17/88.16/
+  94.12/96.12 (пороги 95/88/94/96), fmt, OpenAPI drift Go+TS. Дополнительно
+  `GOTOOLCHAIN=go1.25.0 CGO_ENABLED=0 make check`, `go test -shuffle=on`,
+  `go test -race -shuffle=on`, `go build ./...`, SPA build, статический stripped
+  бинарник (ldd not dynamic), docker build --check, ручной SIGTERM smoke (exit 0,
+  Shutdown successful), `make doctor` ready.
+- CI PR #16 падал на `Check Go API drift` из-за отличий deflate-спеки oapi-codegen
+  между Go 1.27.5 локально и 1.25.0 в CI. Исправлено пином `GO_TOOLCHAIN` в Makefile
+  для сборки `oapi-codegen` и перегенерацией `openapi.gen.go` под Go 1.25.0;
+  `make api.check.go` теперь зелёный в обоих тулчейнах. Для T130-коммита нужен
+  пуш/PR (сделан ведущим).
+- Аудит high-рисков: backend B-01…B-07 закрыты (T14–T21, T42–T70, arch-тесты,
+  UnitOfWork, пул SQLite), frontend H1–H9 закрыты (T27–T36, T54–T60, T79–T117).
+  Дополнительно исправлено: `RequestIDHook` подключён в `initLogger`;
+  `PruneOrphanedImages` при ошибке ассоциаций возвращает ошибку и не удаляет кэш.
+  Подтверждены: порядок `TestNowPlaying` (`-shuffle=on` зелёный), `OptsFromRequest`
+  (T69), `GetImageSource` → `ErrNotFound` (T65), `PassthroughTxManager` только тестовый.
+- Остаточные ограничения (не high): нет автотеста SIGTERM `engine.Run` (ручной smoke
+  пройден), логирование application опущено из-за arch-запрета, multipart File через
+  сетевой слой jsdom не проверяется, `logger.New`/`cfg.Load` процессно-глобальные.
+  Отчёт `docs/refactor/T130-final-verification.md`.

@@ -386,7 +386,7 @@ coverage и документация закрыты; `make check` зелёный
 
 ## M6. Финальная проверка и карта «после»
 
-- [ ] **T130** · `M6` · FINAL — финальный `make check` (Go/web тесты, `CGO_ENABLED=0`, drift-проверки,
+- [x] **T130** · `M6` · FINAL — финальный `make check` (Go/web тесты, `CGO_ENABLED=0`, drift-проверки,
   coverage, build) и проверка зелёного CI; подтвердить закрытие high-рисков.
 - [ ] **T131** · `M6` · DOC — `docs/refactor/07-architecture-map-after.md` в той же структуре, что
   `01-architecture-map-before.md` (пакеты, маршруты, потоки, интеграции) + таблица «было / стало».

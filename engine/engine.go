@@ -37,6 +37,7 @@ func initLogger(getenv func(string) string, version string, w io.Writer) (*zerol
 	}
 
 	l := logger.New(cfg.LogLevel())
+	*l = l.Hook(middleware.RequestIDHook{})
 
 	if cfg.StructuredLogging() {
 		l.Debug().Msg("Engine: Enabling structured logging")

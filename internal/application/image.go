@@ -271,9 +271,7 @@ func (s *ImageService) PruneOrphanedImages(ctx context.Context) error {
 	}
 	associated, err := s.Repository.ImagesWithAssociations(ctx, uniqueIDs)
 	if err != nil {
-		// Preserve previous behavior: an association lookup failure treated every
-		// image as orphaned instead of failing the prune.
-		associated = nil
+		return fmt.Errorf("PruneOrphanedImages: %w", err)
 	}
 	for _, imageID := range cachedIDs {
 		if !associated[imageID] {

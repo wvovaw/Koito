@@ -791,12 +791,14 @@ func TestPruneOrphanedImages(t *testing.T) {
 		assert.Equal(t, 1, repo.associationCalls[orphan])
 	})
 
-	t.Run("association error follows existing delete behavior", func(t *testing.T) {
+	t.Run("association error propagated without deleting", func(t *testing.T) {
 		id := uuid.New()
 		repo := &fakeImageServiceRepo{associationErr: errors.New("db down")}
 		cache := &fakeImageServiceCache{foreachIDs: []uuid.UUID{id}}
-		require.NoError(t, newImageService(repo, &fakeImageServiceProvider{}, cache).PruneOrphanedImages(context.Background()))
-		assert.Equal(t, []uuid.UUID{id}, cache.deleteCalls)
+		err := newImageService(repo, &fakeImageServiceProvider{}, cache).PruneOrphanedImages(context.Background())
+		require.ErrorContains(t, err, "PruneOrphanedImages:")
+		require.ErrorContains(t, err, "db down")
+		assert.Empty(t, cache.deleteCalls)
 	})
 
 	t.Run("foreach error propagated", func(t *testing.T) {
