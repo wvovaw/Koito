@@ -29,16 +29,16 @@ function renderSettings() {
 }
 
 describe("SidebarSettings", () => {
-  it("opens from the button and toggles with the backslash shortcut", async () => {
+  it("lazy-loads the modal from the button and toggles it with the backslash shortcut", async () => {
     const { container } = renderSettings();
-    const modal = screen.getByTestId("settings-modal");
-    expect(modal).toHaveAttribute("data-open", "false");
+    expect(screen.queryByTestId("settings-modal")).not.toBeInTheDocument();
 
     const settingsButton = screen.getByRole("button", { name: "Settings" });
     expect(settingsButton.querySelector(".bg-info")).not.toBeNull();
 
     const user = userEvent.setup();
     await user.click(settingsButton);
+    const modal = await screen.findByTestId("settings-modal");
     expect(modal).toHaveAttribute("data-open", "true");
 
     await user.click(screen.getByRole("button", { name: "Mock close settings" }));
@@ -55,18 +55,15 @@ describe("SidebarSettings", () => {
   it("ignores the shortcut while typing and removes its listener on unmount", () => {
     const removeListener = vi.spyOn(document, "removeEventListener");
     const { unmount } = renderSettings();
-    const modal = screen.getByTestId("settings-modal");
 
     screen.getByLabelText("Other input").focus();
     fireEvent.keyDown(document, { key: "\\" });
-    expect(modal).toHaveAttribute("data-open", "false");
 
     screen.getByLabelText("Other textarea").focus();
     fireEvent.keyDown(document, { key: "\\" });
-    expect(modal).toHaveAttribute("data-open", "false");
 
     fireEvent.keyDown(document, { key: "x" });
-    expect(modal).toHaveAttribute("data-open", "false");
+    expect(screen.queryByTestId("settings-modal")).not.toBeInTheDocument();
 
     unmount();
     expect(removeListener).toHaveBeenCalledWith("keydown", expect.any(Function));

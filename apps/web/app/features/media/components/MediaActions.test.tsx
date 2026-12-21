@@ -32,7 +32,7 @@ describe("MediaActions", () => {
     expect(screen.queryByRole("button", { name: "Replace Image" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add Listen" }));
 
-    expect(screen.getByTestId("active-modal")).toHaveTextContent("add-listen");
+    expect(await screen.findByTestId("active-modal")).toHaveTextContent("add-listen");
   });
 
   it.each([
@@ -45,6 +45,6 @@ describe("MediaActions", () => {
 
     await userEvent.setup().click(screen.getByRole("button", { name: buttonName }));
 
-    expect(screen.getByTestId("active-modal")).toHaveTextContent(modal);
+    expect(await screen.findByTestId("active-modal")).toHaveTextContent(modal);
   });
 });

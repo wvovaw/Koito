@@ -1,4 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Earth, History, Home } from "lucide-react";
+
+import { redirectsQueryOptions } from "~/features/redirects";
+import { parseParams, rewindSummaryQueryOptions } from "~/features/rewind";
+import { artistCountriesQueryOptions } from "~/features/world-map";
 
 import SidebarItem from "./SidebarItem";
 import SidebarSearch from "./SidebarSearch";
@@ -6,6 +11,7 @@ import SidebarSettings from "./SidebarSettings";
 
 export default function Sidebar() {
   const iconSize = 18;
+  const queryClient = useQueryClient();
 
   return (
     <nav
@@ -42,15 +48,39 @@ export default function Sidebar() {
         <SidebarItem space={10} to="/" name="Home" onClick={() => {}} modal={<></>}>
           <Home size={iconSize} />
         </SidebarItem>
-        <SidebarItem space={10} to="/world-map" name="World map" onClick={() => {}} modal={<></>}>
+        <SidebarItem
+          space={10}
+          to="/world-map"
+          name="World map"
+          onClick={() => {}}
+          modal={<></>}
+          onIntent={() => void queryClient.prefetchQuery(artistCountriesQueryOptions(""))}
+        >
           <Earth size={iconSize} />
         </SidebarItem>
-        <SidebarItem space={10} to="/rewind" name="Rewind" onClick={() => {}} modal={<></>}>
+        <SidebarItem
+          space={10}
+          to="/rewind"
+          name="Rewind"
+          onClick={() => {}}
+          modal={<></>}
+          onIntent={() => {
+            const { year, month } = parseParams(new URLSearchParams());
+            void queryClient.prefetchQuery(rewindSummaryQueryOptions(year, month));
+          }}
+        >
           <History size={iconSize} />
         </SidebarItem>
       </div>
       <div className="flex gap-4 sm:flex-col">
-        <SidebarItem space={10} to="/redirects" name="Redirects" onClick={() => {}} modal={<></>}>
+        <SidebarItem
+          space={10}
+          to="/redirects"
+          name="Redirects"
+          onClick={() => {}}
+          modal={<></>}
+          onIntent={() => void queryClient.prefetchQuery(redirectsQueryOptions)}
+        >
           <ArrowLeftRight size={iconSize} />
         </SidebarItem>
         <SidebarSettings size={iconSize} />

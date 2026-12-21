@@ -1,16 +1,25 @@
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useState } from "react";
 
-import { SearchModal } from "~/features/search";
+import { LazyBoundary } from "~/shared/ui/LazyBoundary";
 
 import SidebarItem from "./SidebarItem";
+
+const loadSearchModal = () => import("~/features/search");
+const SearchModal = lazy(() => loadSearchModal().then((module) => ({ default: module.SearchModal })));
 
 interface Props {
   size: number;
 }
 
 export default function SidebarSearch({ size }: Props) {
-  const [open, setModalOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [modalLoaded, setModalLoaded] = useState(false);
+
+  const setModalOpen = useCallback((nextOpen: boolean) => {
+    if (nextOpen) setModalLoaded(true);
+    setOpen(nextOpen);
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -27,15 +36,22 @@ export default function SidebarSearch({ size }: Props) {
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, [open, setModalOpen]);
 
   return (
     <SidebarItem
       space={26}
       onClick={() => setModalOpen(true)}
+      onIntent={() => void loadSearchModal()}
       name="Search"
       keyHint="/"
-      modal={<SearchModal open={open} setOpen={setModalOpen} />}
+      modal={
+        modalLoaded ? (
+          <LazyBoundary fallback={null}>
+            <SearchModal open={open} setOpen={setModalOpen} />
+          </LazyBoundary>
+        ) : null
+      }
     >
       <Search size={size} />
     </SidebarItem>

@@ -3,6 +3,9 @@
   "version": "dev",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "api:gen": "openapi-typescript ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts",
     "build": "react-router build",

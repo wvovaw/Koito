@@ -2174,3 +2174,22 @@
 - Тесты: logger, toast, 401/403-подписка, retry-политика, истечение сессии, login/logout
   без reload, guest read-only UI/скрытие drag/drop. Проверки: `make check`,
   typecheck/test (99 файлов / 495 тестов)/lint (0/0)/fmt/build зелёные.
+
+
+### T118 — code splitting, bundle-анализ и prefetch
+
+- Анализ: route-модули уже split, `InterestGraph`/`WorldMap` уже lazy (T93/T94);
+  barrel-реэкспорты без `sideEffects` тянули listens/charts/AllTimeStats (~100 kB) на
+  все страницы, а SearchModal/SettingsModal/MediaModals грузились сразу. После
+  изменений root closure 369.7 → 229.2 kB, Home 311.4 → 240.3 kB, media
+  315.3 → 257.6/257.0/249.5 kB, root chunk 45.5 → 11.1 kB; search/settings/MediaModals/
+  MergeModal/TrackMergeModal вынесены в lazy-чанки без preload в index.html.
+- `package.json` получил `"sideEffects": ["**/*.css"]`; `SidebarSearch`/`SidebarSettings`
+  используют `React.lazy` + `Suspense`/`LazyBoundary` и монтируются после первого
+  открытия/наведения; `LastPlayed`/`ListensPage`/`MediaActions` лениво грузят модалки
+  по действию. Добавлен `shared/ui/LazyBoundary`. `SidebarItem` использует
+  `prefetch="intent"` + debounce 100 мс hover/focus с отменой; `Sidebar` прогревает
+  queryClient для `/redirects`, `/world-map`, `/rewind` через `prefetchQuery`.
+- Тесты: `Sidebar`, `SidebarItem`, `LazyBoundary`, sidebar search/settings,
+  MediaActions. Проверки: `make check`, typecheck/test (101 файл / 499 тестов)/lint (0/0)/
+  fmt/build зелёные; визуально в браузере не проверялось (покрыто тестами).

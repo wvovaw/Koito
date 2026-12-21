@@ -1,9 +1,13 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithRouter } from "../../../test/render";
 import SidebarItem from "./SidebarItem";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("SidebarItem", () => {
   it("renders an external navigation link with a text shortcut and modal", () => {
@@ -44,5 +48,32 @@ describe("SidebarItem", () => {
 
     await user.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs onIntent after a short hover or focus and cancels on leave or blur", () => {
+    vi.useFakeTimers();
+    const onIntent = vi.fn();
+    renderWithRouter(() => (
+      <SidebarItem name="Intent" onClick={vi.fn()} onIntent={onIntent} modal={null}>
+        <span>Icon</span>
+      </SidebarItem>
+    ));
+    const button = screen.getByRole("button", { name: "Intent" });
+
+    fireEvent.mouseEnter(button);
+    act(() => vi.advanceTimersByTime(99));
+    expect(onIntent).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onIntent).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseEnter(button);
+    fireEvent.mouseLeave(button);
+    act(() => vi.advanceTimersByTime(200));
+    expect(onIntent).toHaveBeenCalledTimes(1);
+
+    fireEvent.focus(button);
+    fireEvent.blur(button);
+    act(() => vi.advanceTimersByTime(200));
+    expect(onIntent).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { lazy, useState } from "react";
 
 import type { Listen } from "~/shared/api/client";
 
 import { ChartLayout } from "~/features/charts";
+import { LazyBoundary } from "~/shared/ui/LazyBoundary";
 import { Pagination } from "~/shared/ui/Pagination";
 
 import { useDeleteListen } from "../api/mutations";
 import { fetchListens } from "../api/queries";
 import ListensTable from "./ListensTable";
-import TrackMergeModal from "./TrackMergeModal";
+const TrackMergeModal = lazy(() => import("./TrackMergeModal"));
 
 export function ListensPage() {
   const { deletedIds, deleteListen } = useDeleteListen();
@@ -32,7 +33,11 @@ export function ListensPage() {
             </div>
             <Pagination page={page} hasNextPage={data.has_next_page} onPrev={onPrev} onNext={onNext} />
           </div>
-          {mergeTrack && <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />}
+          {mergeTrack && (
+            <LazyBoundary fallback={null}>
+              <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />
+            </LazyBoundary>
+          )}
         </>
       )}
     />

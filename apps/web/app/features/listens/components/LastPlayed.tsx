@@ -1,16 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, useState } from "react";
 import { Link } from "react-router";
 
 import type { Listen } from "~/shared/api/client";
 
 import CardHeader from "~/shared/ui/CardHeader";
+import { LazyBoundary } from "~/shared/ui/LazyBoundary";
 import { Skeleton } from "~/shared/ui/Skeleton";
 
 import { useDeleteListen } from "../api/mutations";
 import { lastListensQueryOptions, nowPlayingQueryOptions } from "../api/queries";
 import ListensTable from "./ListensTable";
-import TrackMergeModal from "./TrackMergeModal";
+const TrackMergeModal = lazy(() => import("./TrackMergeModal"));
 
 interface Props {
   limit: number;
@@ -130,7 +131,11 @@ export default function LastPlays(props: Props) {
           </div>
         )}
       </div>
-      {mergeTrack && <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />}
+      {mergeTrack && (
+        <LazyBoundary fallback={null}>
+          <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />
+        </LazyBoundary>
+      )}
     </>
   );
 }

@@ -26,13 +26,13 @@ function renderSearch() {
 }
 
 describe("SidebarSearch", () => {
-  it("opens from the button and toggles with the slash shortcut", async () => {
+  it("lazy-loads the modal from the button and toggles it with the slash shortcut", async () => {
     renderSearch();
-    const modal = screen.getByTestId("search-modal");
-    expect(modal).toHaveAttribute("data-open", "false");
+    expect(screen.queryByTestId("search-modal")).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Search" }));
+    const modal = await screen.findByTestId("search-modal");
     expect(modal).toHaveAttribute("data-open", "true");
     expect(screen.getByText("/")).toBeInTheDocument();
 
@@ -46,28 +46,24 @@ describe("SidebarSearch", () => {
     expect(modal).toHaveAttribute("data-open", "false");
   });
 
-  it("ignores the shortcut while typing in inputs, textareas, or editable areas", () => {
+  it("ignores the shortcut while typing in inputs, textareas, or editable areas", async () => {
     renderSearch();
-    const modal = screen.getByTestId("search-modal");
 
     const input = screen.getByLabelText("Other input");
     input.focus();
     fireEvent.keyDown(document, { key: "/" });
-    expect(modal).toHaveAttribute("data-open", "false");
 
     const textarea = screen.getByLabelText("Other textarea");
     textarea.focus();
     fireEvent.keyDown(document, { key: "/" });
-    expect(modal).toHaveAttribute("data-open", "false");
 
     const editable = screen.getByRole("textbox", { name: "Editable area" });
     Object.defineProperty(editable, "isContentEditable", { configurable: true, value: true });
     editable.focus();
     fireEvent.keyDown(document, { key: "/" });
-    expect(modal).toHaveAttribute("data-open", "false");
 
     fireEvent.keyDown(document, { key: "a" });
-    expect(modal).toHaveAttribute("data-open", "false");
+    expect(screen.queryByTestId("search-modal")).not.toBeInTheDocument();
   });
 
   it("removes the document key listener on unmount", () => {
