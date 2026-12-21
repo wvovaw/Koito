@@ -1449,3 +1449,22 @@
 - Расхождений spec ↔ код не найдено; production-код и `api/openapi.yaml` не менялись.
   Проверки: `make check` и `go test -race ./engine/...` зелёные; Vitest 37 файлов /
   205 тестов.
+
+
+### T77 — PoC chi-server/strict-server: не внедрять
+
+- PoC через `oapi-codegen v2.8.2` на полной spec (11 873 строки с моделями / 68
+  операций), группе api-keys (746 строк) и чтениях artist/album/track (627 строк):
+  код компилируется и проходит `go vet`; адаптер api-keys (~98 строк) + тесты (~166
+  строк) зелёные, временный код удалён.
+- Находки: `strict-server` не валидирует запросы по схеме (только JSON-декод);
+  error-callback’и по умолчанию пишут `text/plain`; path binding идёт до auth
+  (неавторизованный `DELETE /user/apikeys/abc` → 400 вместо 401); `ExportData200JSONResponse`
+  буферизует весь экспорт и ломает streaming; групповые middleware и теги spec не
+  совпадают с auth-группами; `models:true` дублирует DTO, `models:false` требует
+  маппинга/других имён полей.
+- Решение: **не внедрять** `chi-server`/`strict-server`; оставить spec-first
+  `api/openapi.yaml` + `openapi.gen.go` (models/embedded-spec) + DTO/`httperr` +
+  chi-роуты + контрактные тесты T75/T76. Обоснование и команды воспроизведения —
+  `docs/refactor/openapi-strict-poc.md`. Проверки: `make check` зелёный;
+  Vitest 37 файлов / 205 тестов.

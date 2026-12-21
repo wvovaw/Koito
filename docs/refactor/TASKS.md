@@ -242,7 +242,7 @@
   nullable, 201/204, ошибки 400/401/404/500. depends: T74, T10.
 - [x] **T76** · `M3` · API · тесты — контрактные тесты special: multipart-загрузка, `/export`,
   LBZ, LoginGate off/on. depends: T74, T75.
-- [ ] **T77** · `M3` · API — PoC `chi-server`/`strict-server` на одной группе (например API keys или
+- [x] **T77** · `M3` · API — PoC `chi-server`/`strict-server` на одной группе (например API keys или
   чтение артиста/альбома/трека), оценить объём/риски и зафиксировать решение. depends: T75, T76.
 - [ ] **T78** · `M3` · API/INFRA — `make api.gen.go`, read-only `make api.check` (Go+TS drift),
   включить в `make check`/CI и документацию PR. depends: T54, T74.
