@@ -1,4 +1,4 @@
-import type { Theme } from "./themes";
+import { themes, type Theme } from "./themes";
 
 export const themeKeys = [
   "bg",
@@ -33,3 +33,10 @@ export const themeVars = {
   info: "--color-info",
   success: "--color-success",
 } as const satisfies Record<(typeof themeKeys)[number], string>;
+
+export const themesCss = Object.entries(themes)
+  .map(
+    ([name, theme]) =>
+      `[data-theme="${name}"] {\n${themeKeys.map((key) => `  ${themeVars[key]}: ${theme[key]};`).join("\n")}\n}`,
+  )
+  .join("\n\n");

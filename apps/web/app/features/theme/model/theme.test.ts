@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { themes } from "~/shared/styles/themes";
-import { themeKeys, themeVars } from "~/shared/styles/vars";
+import { themeKeys, themeVars, themesCss } from "~/shared/styles/vars";
 
 import {
   applyCustomThemeVars,
@@ -42,15 +41,15 @@ describe("theme model", () => {
     }
   });
 
-  it("keeps theme CSS in sync with theme data", () => {
-    const themesCss = readFileSync("app/shared/styles/themes.css", "utf8");
+  it("generates theme CSS from theme data", () => {
     for (const [name, theme] of Object.entries(themes)) {
       const block = new RegExp(`\\[data-theme="${name}"\\]\\s*\\{([^}]*)\\}`).exec(themesCss)?.[1];
       expect(block, name).toBeDefined();
       for (const key of themeKeys) {
-        expect(block).toContain(`${themeVars[key]}: ${theme[key].toLowerCase()};`);
+        expect(block).toContain(`${themeVars[key]}: ${theme[key]};`);
       }
     }
+    expect(themesCss.match(/\[data-theme="/g)).toHaveLength(Object.keys(themes).length);
   });
 
   it("reads stored custom themes and strips the name field", () => {

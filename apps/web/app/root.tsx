@@ -9,6 +9,7 @@ import { AppProviders } from "./providers/AppProviders";
 import { pageMeta } from "./shared/lib/meta";
 import { initTimezoneCookie } from "./shared/lib/tz";
 import { appQueryClient } from "./shared/providers/queryClient";
+import { themesCss } from "./shared/styles/vars";
 
 initTimezoneCookie();
 
@@ -45,6 +46,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             `,
           }}
         />
+        <style dangerouslySetInnerHTML={{ __html: themesCss }} />
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />

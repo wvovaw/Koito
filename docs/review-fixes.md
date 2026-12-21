@@ -40,9 +40,15 @@
   и тестов убраны ручные обёртки `ThemeProvider`. `Layout` и `ErrorBoundary` в
   `root.tsx` — специальные экспорты root route React Router 7, они используются
   фреймворком и оставлены; подробности ниже.
-- [ ] **R05** — `shared/styles/themes.ts` ↔ `themes.css`: убрать дублирование цветов,
+- [x] **R05** — `shared/styles/themes.ts` ↔ `themes.css`: убрать дублирование цветов,
   сделать единый источник истины для тем (с сохранением начальной темы до hydration и
   кастомных тем), обновить тесты.
+  Ответ: `themes.css` удалён; CSS для `[data-theme="..."]` генерируется из `themes`
+  через `themeKeys`/`themeVars` в `shared/styles/vars.ts` (`themesCss`) и встраивается
+  в `<head>` из `Layout` (`root.tsx`), поэтому правила есть уже в пререндеренном
+  `index.html` до hydration; inline-скрипт `bgcolor` и custom-тема не менялись.
+  Sync-тест заменён тестом генерации CSS, `root.test.tsx` проверяет наличие стилей в
+  `<head>`.
 - [ ] **R06** — `Makefile` (и связанные Docker/CI): убрать лишние явные `CGO_ENABLED`
   директивы, проверить сборку/тесты/Docker и зафиксировать результат.
 - [ ] **R07** — логирование: описать архитектуру логирования, проверить запрет
