@@ -205,31 +205,45 @@ func (s *Sqlite) GetListenStreak(ctx context.Context, opts db.ListenActivityOpts
 	return streak, nil
 }
 
-func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (count int, err error) {
-	now := time.Now()
-	eodUnix := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, tz).Unix()
+func (s *Sqlite) GetActiveDays(ctx context.Context, tz *time.Location) (int, error) {
+	return s.getActiveDays(ctx, tz, time.Now())
+}
+
+// getActiveDays counts distinct local calendar days with listens up to the end
+// of now's day in tz. It converts timestamps in Go so DST transitions and
+// non-whole-hour offsets map each listen to the correct local day.
+func (s *Sqlite) getActiveDays(ctx context.Context, tz *time.Location, now time.Time) (count int, err error) {
+	loc := tz
+	if loc == nil {
+		loc = time.UTC
+	}
+	localNow := now.In(loc)
+	endOfToday := time.Date(localNow.Year(), localNow.Month(), localNow.Day()+1, 0, 0, 0, 0, loc).Unix()
 
 	rows, err := s.conn(ctx).QueryContext(ctx, `
-		SELECT (listened_at / 86400) * 86400 AS day_bucket,
-       	COUNT(*) AS listen_count
+		SELECT listened_at
 		FROM listens
-		WHERE listened_at <= ?
-		GROUP BY day_bucket
-		ORDER BY day_bucket DESC`, eodUnix)
-
+		WHERE listened_at < ?`,
+		endOfToday)
 	if err != nil {
 		return 0, fmt.Errorf("GetActiveDays: %w", err)
 	}
 	defer closeRows(&err, rows, "GetActiveDays")
 
+	days := make(map[int]struct{})
 	for rows.Next() {
-		count++
+		var listenedAt int64
+		if err := rows.Scan(&listenedAt); err != nil {
+			return 0, fmt.Errorf("GetActiveDays: scan: %w", err)
+		}
+		t := time.Unix(listenedAt, 0).In(loc)
+		days[t.Year()*10000+int(t.Month())*100+t.Day()] = struct{}{}
 	}
 	if err := rows.Err(); err != nil {
 		return 0, fmt.Errorf("GetActiveDays: rows: %w", err)
 	}
 
-	return count, nil
+	return len(days), nil
 }
 
 func (s *Sqlite) GetLongestListenStreak(ctx context.Context, opts db.ListenActivityOpts) (longest int, err error) {

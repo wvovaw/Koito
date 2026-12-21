@@ -221,7 +221,7 @@
   `user_id`, без multi-user изоляции; тесты ownership/export. depends: T65.
 - [x] **T67** · `M3` · BE — устранить N+1 в summary/списках/топах батчевыми запросами; тесты
   фиксированного числа запросов. depends: T65.
-- [ ] **T68** · `M3` · BE — `GetActiveDays` с учётом `tz`, проверка `rows.Err`; тесты на фиксированных
+- [x] **T68** · `M3` · BE — `GetActiveDays` с учётом `tz`, проверка `rows.Err`; тесты на фиксированных
   датах/зонах. depends: T65.
 - [ ] **T69** · `M3` · BE — `OptsFromRequest` (лимиты/пагинация/period) и `parseTZ` (валидация/fallback),
   единые 400; табличные тесты.

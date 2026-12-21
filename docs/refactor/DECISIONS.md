@@ -1287,3 +1287,20 @@
   экспорта (`N=1` и `N=5`), summary (16 запросов), image backfill (3), associations (1).
 - Проверки: `make check` (golangci-lint 0 issues) и `go test -race` по
   sqlite/application/handlers/engine зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T68 — GetActiveDays с таймзоной и rows.Err
+
+- `GetActiveDays` группирует прослушивания по локальным календарным дням через
+  `time.Unix(...).In(loc)` (при `nil` — UTC), конец сегодняшних суток считается от
+  `now.In(loc)` и исключается через `listened_at < endOfToday`; корректны
+  положительные/отрицательные/дробные смещения и DST-переходы. Сохранены
+  `rows.Err()`, `rows.Scan` и `defer closeRows`; для детерминированных тестов
+  выделен внутренний `getActiveDays(ctx, tz, now)`.
+- `listen_activity_test.go`: табличные тесты UTC, `nil`, Tokyo (+9), New York
+  (зима/лето), Kolkata (+5:30), Kathmandu (+5:45), -3:30, границы суток, DST
+  spring/fall; тесты ошибки `rows.Err()` с проверкой закрытия и отменённого контекста.
+- Проверки: `make check` и `go test -race` по sqlite/application/handlers/engine
+  зелёные; Vitest 37 файлов / 205 тестов.
+- Замечание: при большой истории запрос читает все `listened_at` до конца текущих
+  суток вместо агрегации в SQL — цена точного учёта DST и дробных смещений.
