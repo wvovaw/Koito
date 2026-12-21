@@ -62,8 +62,20 @@
   `ldd` — not a dynamic executable, `go list -deps -tags netgo,osusergo ./cmd/api/main.go`
   без `runtime/cgo`; `docker build` и smoke (`/health` 200, `/` 200, SIGTERM shutdown
   successful) прошли, бинарник в образе статический.
-- [ ] **R07** — логирование: описать архитектуру логирования, проверить запрет
+- [x] **R07** — логирование: описать архитектуру логирования, проверить запрет
   `console.*` правилом линтера и где/куда пишутся логи; при пробелах — закрыть.
+  Ответ: архитектура зафиксирована в [`docs/logging.md`](logging.md). Backend —
+  `zerolog` через `internal/logger`/`engine.initLogger`, вывод в `stdout` (JSON при
+  `KOITO_ENABLE_STRUCTURED_LOGGING=true`, иначе `ConsoleWriter`), уровень
+  `KOITO_LOG_LEVEL`, request-scoped логгер с `X-Request-ID` и access-log в
+  `engine/middleware`; `internal/application` логгер не импортирует (arch-тест), ошибки
+  логируются transport/engine. Frontend — `shared/lib/logger.ts`: уровни
+  debug/info/warn/error, `Set` sinks, `defaultSink` в консоль (`[koito] `; в dev все
+  уровни, в prod только warn/error, в test молчание), `addLogSink` для своих sinks.
+  `no-console: error` запрещает прямой `console.*` везде кроме `logger.ts` (проверено
+  probe-файлом: ловятся `console.debug/info/warn/error` и `console[...]`); добавлен
+  `no-restricted-properties` против `globalThis.console`/`window.console`/`self.console`,
+  добавлены тесты `defaultSink` в test/dev/production.
 - [ ] **R08** — комментарии: собрать/классифицировать все комментарии в коде,
   удалить необязательные (оставив обязательные директивы/генерируемые маркеры),
   зафиксировать политику.
@@ -129,4 +141,31 @@
   нарушил бы lint-границу (`shared` не может импортировать `features/theme`). Сам
   компонент теперь использует общий `AppProviders` без ручной обёртки `ThemeProvider`.
   Реэкспорт из `root.tsx` удалять нельзя.
-- Логирование — ...
+- Логирование (`apps/web/app/shared/lib/logger.ts`, `internal/logger`, R07) — на
+  frontend логирование централизовано в `apps/web/app/shared/lib/logger.ts`: уровни
+  `debug | info | warn | error`, запись `{ level, message, error? }` и `Set` sinks
+  (`addLogSink` возвращает отписку; ошибки sink подавляются). Встроенный `defaultSink`
+  пишет в браузерную консоль с префиксом `[koito] ` через
+  `console.debug/info/warn/error`: в test-режиме молчит, в dev выводит все уровни, в
+  production — только `warn`/`error`; своего удалённого sink нет. Сейчас `logger`
+  используется в `shared/providers/AppProvider.tsx` (warn по ошибкам сессии/API).
+  Прямые `console.*` запрещены правилом oxlint `no-console: "error"` (проверено:
+  ловятся `console.debug/info/warn/error` и `console[...]`); единственный override —
+  `app/shared/lib/logger.ts`. Дополнительно `no-restricted-properties` запрещает
+  `globalThis.console`/`window.console`/`self.console`; в `apps/web/app` других
+  `console.*`/`print` нет. На backend логирование централизовано через `zerolog`:
+  `engine.initLogger` создаёт логгер через `internal/logger.New(cfg.LogLevel())`
+  (уровень из `KOITO_LOG_LEVEL`: debug/info/warn/error/fatal), подключает
+  `middleware.RequestIDHook` и пишет в `w` = `os.Stdout` из `cmd/api/main.go` —
+  структурированный JSON при `KOITO_ENABLE_STRUCTURED_LOGGING=true`, иначе
+  `zerolog.ConsoleWriter` (RFC3339, цветной префикс). Файловых sink/ротации нет; в
+  Docker логи идут в stdout контейнера. `WithRequestID` кладёт 8-символьный ID в
+  `X-Request-ID` и контекст, `middleware.Logger` создаёт request-scoped логгер с
+  `request_id` и query-параметрами (кроме ключей с `password`), пишет access-log
+  (`/apis/*` — info, остальное — debug) и ловит паники с логированием stack + JSON 500.
+  Логгер из контекста (`logger.FromContext`/`Inject`/`NewContext`) используют
+  `engine/engine.go`, `engine/middleware`, `engine/handlers`,
+  `internal/transport/http/query`, `internal/images`, `internal/mbz`; фоновые задачи
+  старта получают `NewContext(l)`. `internal/application` логгер не импортирует
+  (arch-тест) — ошибки возвращаются в transport/engine и логируются там, поэтому
+  наблюдаемость внутри сервисов ограничена. Подробнее — `docs/logging.md`.

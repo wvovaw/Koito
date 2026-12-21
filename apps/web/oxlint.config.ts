@@ -35,6 +35,24 @@ export default defineConfig({
         checkGlobalObject: true,
       },
     ],
+    "no-restricted-properties": [
+      "error",
+      {
+        object: "globalThis",
+        property: "console",
+        message: "Use shared/lib/logger.ts instead of console directly.",
+      },
+      {
+        object: "window",
+        property: "console",
+        message: "Use shared/lib/logger.ts instead of console directly.",
+      },
+      {
+        object: "self",
+        property: "console",
+        message: "Use shared/lib/logger.ts instead of console directly.",
+      },
+    ],
   },
   overrides: [
     {
