@@ -159,11 +159,11 @@ func CopyFile(src, dst string) (err error) {
 			return fmt.Errorf("CopyFile: non-regular destination file %s (%q)", dfi.Name(), dfi.Mode().String())
 		}
 		if os.SameFile(sfi, dfi) {
-			return fmt.Errorf("CopyFile: %w", err)
+			return nil
 		}
 	}
 	if err = os.Link(src, dst); err == nil {
-		return fmt.Errorf("CopyFile: %w", err)
+		return nil
 	}
 	err = copyFileContents(src, dst)
 	if err != nil {
@@ -281,8 +281,12 @@ func MoveFirstMatchToFront(slice []string, substring string) []string {
 			if i == 0 {
 				return slice // already at the front
 			}
-			// Move the matching element to the front
-			return append([]string{slice[i]}, append(slice[:i], slice[i+1:]...)...)
+			// Move the matching element to the front without mutating the input.
+			out := make([]string, 0, len(slice))
+			out = append(out, slice[i])
+			out = append(out, slice[:i]...)
+			out = append(out, slice[i+1:]...)
+			return out
 		}
 	}
 	// No match found, return unchanged
@@ -292,6 +296,9 @@ func MoveFirstMatchToFront(slice []string, substring string) []string {
 // Taken with little modification from
 // https://gist.github.com/dopey/c69559607800d2f2f90b1b1ed4e550fb?permalink_comment_id=3527095#gistcomment-3527095
 func GenerateRandomString(length int) (string, error) {
+	if length < 0 {
+		return "", fmt.Errorf("GenerateRandomString: negative length %d", length)
+	}
 	const letters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-"
 	ret := make([]byte, length)
 	for i := range length {

@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -313,5 +314,61 @@ func newBackfillCatalogService(store ports.CatalogRepository, mbzc ports.MusicBr
 		Repository:    store,
 		MusicBrainz:   mbzc,
 		BackfillState: state,
+	})
+}
+
+func TestParseArtistsEdgeCases(t *testing.T) {
+	seps := []*regexp.Regexp{regexp.MustCompile(`\s*//\s*`)}
+
+	t.Run("empty input returns no artists", func(t *testing.T) {
+		assert.Empty(t, application.ParseArtists("", "", seps))
+		assert.Empty(t, application.ParseArtists("   ", "\t\n", seps))
+	})
+
+	t.Run("deduplicates exact names", func(t *testing.T) {
+		got := application.ParseArtists("A feat. A", "", seps)
+		assert.Equal(t, []string{"A"}, got)
+	})
+
+	t.Run("trims names from feature lists", func(t *testing.T) {
+		got := application.ParseArtists("A // B", "Song (feat. C & D)", seps)
+		assert.Equal(t, []string{"A", "B", "C", "D"}, got)
+	})
+}
+
+func FuzzParseArtists(f *testing.F) {
+	for _, seed := range [][2]string{
+		{"", ""},
+		{"Artist", "Title"},
+		{"Carly Rae Jepsen feat. Rufus Wainwright", ""},
+		{"Mimi (feat. HATSUNE MIKU & KAFU)", ""},
+		{"Daft Punk [feat. Paul Williams]", ""},
+		{"Tyler, The Creator", "CA (feat. Alice Smith, Leon Ware & Clem Creevy)"},
+		{"Rat Tally", "In My Car feat. Madeline Kenney"},
+		{"MIMiNARI//楠木ともり", "眠れない"},
+		{"Magnify Tokyo · Kanade Ishihara", ""},
+		{"   ", "   "},
+		{"A feat. B (feat. C) [feat. D]", "X feat. Y"},
+	} {
+		f.Add(seed[0], seed[1])
+	}
+
+	seps := []*regexp.Regexp{
+		regexp.MustCompile(`\s*//\s*`),
+		regexp.MustCompile(`\s+·\s+`),
+	}
+	f.Fuzz(func(t *testing.T, artist, title string) {
+		got := application.ParseArtists(artist, title, seps)
+		seen := make(map[string]struct{}, len(got))
+		for _, name := range got {
+			require.NotEmpty(t, name)
+			require.Equal(t, strings.TrimSpace(name), name)
+			_, duplicate := seen[name]
+			require.False(t, duplicate, "duplicate artist %q in %#v", name, got)
+			seen[name] = struct{}{}
+		}
+
+		again := application.ParseArtists(artist, title, seps)
+		require.Equal(t, got, again)
 	})
 }

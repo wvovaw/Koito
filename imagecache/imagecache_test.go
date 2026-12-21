@@ -380,3 +380,34 @@ func TestForEachCachedImageIDEdgeCases(t *testing.T) {
 		assert.ElementsMatch(t, []uuid.UUID{first, second}, seen)
 	})
 }
+
+func FuzzParseImageSize(f *testing.F) {
+	for _, seed := range []string{
+		"64x64",
+		"128x128.webp",
+		"300x300.png",
+		"640x640",
+		"1000x1000.webp",
+		"source",
+		"",
+		".",
+		"...",
+		"128X128",
+		" 128x128",
+		"128x128 ",
+		"128x128.webp.extra",
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, input string) {
+		size, err := ParseImageSize(input)
+		if err != nil {
+			require.ErrorContains(t, err, "invalid image size")
+			require.Empty(t, size)
+			return
+		}
+		require.Contains(t, []ImageSize{ImageSizeXS, ImageSizeSmall, ImageSizeMedium, ImageSizeLarge, ImageSizeXL}, size)
+		require.Equal(t, strings.Split(input, ".")[0], size.String())
+	})
+}

@@ -1,6 +1,7 @@
 package memkv_test
 
 import (
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -157,4 +158,137 @@ func TestInMemoryStore_Close(t *testing.T) {
 
 		require.NotPanics(t, store.Close)
 	})
+}
+
+func TestInMemoryStore_EdgeCases(t *testing.T) {
+	t.Run("delete missing key is a no-op", func(t *testing.T) {
+		store := memkv.NewStore(time.Minute)
+		t.Cleanup(store.Close)
+
+		require.NotPanics(t, func() { store.Delete("missing") })
+	})
+
+	t.Run("nil value is stored and found", func(t *testing.T) {
+		store := memkv.NewStore(time.Minute)
+		t.Cleanup(store.Close)
+
+		store.Set("key", nil)
+		val, ok := store.Get("key")
+		require.True(t, ok)
+		require.Nil(t, val)
+	})
+
+	t.Run("empty prefix deletes everything", func(t *testing.T) {
+		store := memkv.NewStore(time.Minute)
+		t.Cleanup(store.Close)
+
+		store.Set("a", 1)
+		store.Set("b", 2)
+		store.DeletePrefix("")
+
+		_, ok := store.Get("a")
+		require.False(t, ok)
+		_, ok = store.Get("b")
+		require.False(t, ok)
+	})
+
+	t.Run("non-positive default expiration never expires", func(t *testing.T) {
+		for _, exp := range []time.Duration{0, -time.Second} {
+			t.Run(exp.String(), func(t *testing.T) {
+				store := memkv.NewStore(exp)
+				t.Cleanup(store.Close)
+
+				store.Set("key", "value")
+				time.Sleep(20 * time.Millisecond)
+				val, ok := store.Get("key")
+				require.True(t, ok)
+				require.Equal(t, "value", val)
+			})
+		}
+	})
+
+	t.Run("explicit positive expiration overrides negative default", func(t *testing.T) {
+		store := memkv.NewStore(-time.Second)
+		t.Cleanup(store.Close)
+
+		store.Set("key", "value", 10*time.Millisecond)
+		require.Eventually(t, func() bool {
+			_, ok := store.Get("key")
+			return !ok
+		}, time.Second, 2*time.Millisecond)
+	})
+
+	t.Run("overwrite replaces expiration", func(t *testing.T) {
+		store := memkv.NewStore(time.Minute)
+		t.Cleanup(store.Close)
+
+		store.Set("key", "short", 10*time.Millisecond)
+		store.Set("key", "long", time.Minute)
+		time.Sleep(30 * time.Millisecond)
+
+		val, ok := store.Get("key")
+		require.True(t, ok)
+		require.Equal(t, "long", val)
+	})
+
+	t.Run("expired key is removed on Get", func(t *testing.T) {
+		store := memkv.NewStore(time.Minute)
+		t.Cleanup(store.Close)
+
+		store.Set("key", "value", 5*time.Millisecond)
+		require.Eventually(t, func() bool {
+			_, ok := store.Get("key")
+			return !ok
+		}, time.Second, 2*time.Millisecond)
+
+		// A missing key stays missing and returns no value.
+		val, ok := store.Get("key")
+		require.False(t, ok)
+		require.Nil(t, val)
+	})
+}
+
+func TestInMemoryStore_Concurrency(t *testing.T) {
+	store := memkv.NewStore(5 * time.Millisecond)
+	t.Cleanup(store.Close)
+
+	const goroutines = 16
+	const iterations = 50
+
+	var wg sync.WaitGroup
+	for g := range goroutines {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := range iterations {
+				key := fmt.Sprintf("prefix_%d_%d", g, i)
+				store.Set(key, i, time.Duration(i%5)*time.Millisecond)
+				_, _ = store.Get(key)
+				if i%3 == 0 {
+					store.Set("shared", i)
+					_, _ = store.Get("shared")
+				}
+				if i%5 == 0 {
+					store.Delete(key)
+				}
+				if i%7 == 0 {
+					store.DeletePrefix("prefix_")
+				}
+			}
+		}(g)
+	}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		time.Sleep(2 * time.Millisecond)
+		store.Close()
+	}()
+
+	require.NotPanics(t, wg.Wait)
+
+	store.Set("after", "close")
+	val, ok := store.Get("after")
+	require.True(t, ok)
+	require.Equal(t, "close", val)
 }

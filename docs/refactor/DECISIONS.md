@@ -1983,3 +1983,21 @@
 - Проверки: `make check` и `go test -race -count=3 -shuffle=on ./internal/mbz ./queue`
   зелёные; покрытие MBZ-клиента ~100% (кроме защитной `resp == nil`), queue 95.9%;
   Vitest 471 тест.
+
+
+### T109 — utils/memkv и fuzz парсеров
+
+- `internal/utils/utils_test.go`: unit-тесты IDFromString/ParseUUIDSlice/Flatten/DateRange/
+  BeginningOfDay/CopyFile/NormalizeName/Unique/MoveFirstMatchToFront/GenerateRandomString/
+  WriteJSON/MoreThanOneString/ParseBool/ParseIDParam/DecodeBody; fuzz `FuzzParseIDParam`,
+  `FuzzDecodeBody`. `memkv_test.go` + `memkv_internal_test.go`: TTL/перезапись/DeletePrefix("")/
+  nil/конкурентный Close/cleanup/janitor. `catalog_helpers_test.go`: edge-тесты и
+  `FuzzParseArtists`; `query/query_test.go`: smoke + `FuzzOptsFromRequest` (400-инварианты);
+  `imagecache`: `FuzzParseImageSize`; `images`: `FuzzValidateImageURL` через fake RoundTripper
+  с проверкой закрытия body.
+- Исправлены баги `internal/utils/utils.go`: `CopyFile` возвращал ошибочный
+  `fmt.Errorf("... %w", nil)` при успешном `os.Link`/копировании в себя; `MoveFirstMatchToFront`
+  из-за алиасинга возвращал неверный элемент и мутировал входной слайс;
+  `GenerateRandomString` паниковал при отрицательной длине (теперь ошибка).
+- Проверки: `make check`, `go test -race` по затронутым пакетам и fuzz-прогоны
+  (`-fuzztime=2s` для 6 таргетов) зелёные; Vitest 471 тест.

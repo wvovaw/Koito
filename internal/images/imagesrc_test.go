@@ -1056,3 +1056,51 @@ func TestLastFMClient(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func FuzzValidateImageURL(f *testing.F) {
+	for _, seed := range []string{
+		"",
+		"http://example.invalid/image.jpg",
+		"https://example.invalid/image.png?size=large",
+		"://bad-url",
+		"ftp://example.invalid/image",
+		"http://",
+		"http://[::1",
+		"not a url",
+		"http://example.invalid/a b",
+		"http://user:pass@example.invalid/image",
+	} {
+		f.Add(seed)
+	}
+
+	orig := httpClient
+	f.Cleanup(func() { httpClient = orig })
+
+	var lastBody *closeTracker
+	httpClient = &http.Client{
+		Timeout: time.Second,
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			lastBody = &closeTracker{Reader: strings.NewReader("")}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Status:     "200 OK",
+				Header:     http.Header{"Content-Type": []string{"image/png"}},
+				Body:       lastBody,
+				Request:    r,
+			}, nil
+		}),
+	}
+
+	f.Fuzz(func(t *testing.T, rawURL string) {
+		lastBody = nil
+		err := ValidateImageURL(rawURL)
+		if err != nil {
+			require.Nil(t, lastBody, "response body must not exist when validation fails before the request")
+			require.Error(t, ValidateImageURL(rawURL))
+			return
+		}
+		require.NotNil(t, lastBody)
+		require.True(t, lastBody.closed, "response body must be closed on success")
+		require.NoError(t, ValidateImageURL(rawURL))
+	})
+}

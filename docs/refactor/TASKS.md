@@ -311,7 +311,7 @@
   depends: T50.
 - [x] **T108** · `M3` · BE · тесты — MBZ-клиент и очередь через `httptest`/`-race`, shutdown.
   depends: T23, T43.
-- [ ] **T109** · `M3` · BE · тесты — utils/memkv + fuzz (`ParseArtists`, `DecodeBody`, `ParseIDParam`,
+- [x] **T109** · `M3` · BE · тесты — utils/memkv + fuzz (`ParseArtists`, `DecodeBody`, `ParseIDParam`,
   `OptsFromRequest`, `ParseImageSize`/URL). depends: T24, T69.
 - [ ] **T110** · `M3` · BE · тесты — разбить `long_test.go` на детерминированные integration-сценарии
   через экспортируемую сборку роутера + route smoke. depends: T49–T53.
