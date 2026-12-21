@@ -67,7 +67,7 @@ func newOpenAPIContractRouter(t *testing.T) routers.Router {
 func newOpenAPIContractEnv(
 	t *testing.T,
 	specRouter routers.Router,
-	wrap func(*sqlite.Sqlite) applicationStore,
+	wrap func(*sqlite.Sqlite) ApplicationStore,
 ) *openAPIContractEnv {
 	t.Helper()
 
@@ -78,7 +78,7 @@ func newOpenAPIContractEnv(
 	cache := memkv.NewStore(10 * time.Minute)
 	t.Cleanup(cache.Close)
 
-	var appStore applicationStore = store
+	var appStore ApplicationStore = store
 	if wrap != nil {
 		appStore = wrap(store)
 	}
@@ -513,7 +513,7 @@ func TestOpenAPIContractErrors(t *testing.T) {
 	})
 
 	t.Run("500 store failure", func(t *testing.T) {
-		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) applicationStore {
+		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) ApplicationStore {
 			return failingContractStore{Sqlite: store}
 		})
 		rec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID), "")

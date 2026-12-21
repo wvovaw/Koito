@@ -16,7 +16,8 @@ import (
 	"github.com/gabehf/koito/internal/memkv"
 )
 
-type applicationStore interface {
+// ApplicationStore is the persistence surface required by the composition root.
+type ApplicationStore interface {
 	db.DB
 	ports.TxManager
 	UnitOfWork() ports.UnitOfWork
@@ -24,13 +25,26 @@ type applicationStore interface {
 
 // buildApplication wires adapters and application services in the composition root.
 func buildApplication(
-	store applicationStore,
+	store ApplicationStore,
 	mbzc mbz.MusicBrainzCaller,
 	imageProvider images.Provider,
 	imageCache *imagecache.Cache,
 	cache *memkv.InMemoryStore,
 ) *application.App {
-	clock := ports.SystemClock{}
+	return buildApplicationWithClock(store, mbzc, imageProvider, imageCache, cache, ports.SystemClock{})
+}
+
+func buildApplicationWithClock(
+	store ApplicationStore,
+	mbzc mbz.MusicBrainzCaller,
+	imageProvider images.Provider,
+	imageCache *imagecache.Cache,
+	cache *memkv.InMemoryStore,
+	clock ports.Clock,
+) *application.App {
+	if clock == nil {
+		clock = ports.SystemClock{}
+	}
 	txManager := ports.TxManager(store)
 	uow := store.UnitOfWork()
 	provider := imageProviderAdapter{provider: imageProvider}

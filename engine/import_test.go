@@ -3,7 +3,6 @@ package engine_test
 import (
 	"context"
 	"os"
-	"path"
 	"path/filepath"
 	"testing"
 	"time"
@@ -19,7 +18,20 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller) {
+func prepareImportDir(t *testing.T, fixtures ...string) string {
+	t.Helper()
+	configDir := t.TempDir()
+	importDir := filepath.Join(configDir, "import")
+	require.NoError(t, os.MkdirAll(importDir, 0o755))
+	for _, fixture := range fixtures {
+		input, err := os.ReadFile(filepath.Join("testdata", fixture))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(importDir, filepath.Base(fixture)), input, 0o644))
+	}
+	return configDir
+}
+
+func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller, configDir string) {
 	t.Helper()
 	catalogSvc := application.NewCatalogService(application.CatalogDeps{
 		Repository:  store,
@@ -30,7 +42,7 @@ func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller) {
 		Repository: store,
 		Catalog:    catalogSvc,
 		Config: application.ImportExportConfig{
-			ConfigDir:               cfg.ConfigDir(),
+			ConfigDir:               configDir,
 			ThrottleImportMs:        cfg.ThrottleImportMs(),
 			ImportBefore:            importBefore,
 			ImportAfter:             importAfter,
@@ -42,38 +54,23 @@ func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller) {
 }
 
 func TestImportMaloja(t *testing.T) {
-	store := newTestDB()
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "maloja_import_test.json")
 
-	src := path.Join("testdata", "maloja_import_test.json")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "maloja_import_test.json")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	// maloja test import is 38 Magnify Tokyo streams
 	a, err := store.GetArtist(context.Background(), db.GetArtistOpts{Name: "Magnify Tokyo"})
 	require.NoError(t, err)
-	t.Log(a)
 	assert.Equal(t, "Magnify Tokyo", a.Name)
 	assert.EqualValues(t, 38, a.ListenCount)
 }
 
 func TestImportSpotify(t *testing.T) {
-	store := newTestDB()
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "Streaming_History_Audio_spotify_import_test.json")
 
-	src := path.Join("testdata", "Streaming_History_Audio_spotify_import_test.json")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "Streaming_History_Audio_spotify_import_test.json")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	a, err := store.GetArtist(context.Background(), db.GetArtistOpts{Name: "The Story So Far"})
 	require.NoError(t, err)
@@ -81,7 +78,6 @@ func TestImportSpotify(t *testing.T) {
 	require.NoError(t, err)
 	track, err := store.GetTrack(context.Background(), db.GetTrackOpts{Title: "Clairvoyant", ReleaseID: r.ID, ArtistIDs: []int32{a.ID}})
 	require.NoError(t, err)
-	t.Log(track)
 	assert.Equal(t, "Clairvoyant", track.Title)
 	// spotify includes duration data, but we only import when reason_end = trackdone
 	// this is the only track with valid duration data
@@ -89,15 +85,8 @@ func TestImportSpotify(t *testing.T) {
 }
 
 func TestImportLastFM(t *testing.T) {
-	store := newTestDB()
-
-	src := path.Join("testdata", "recenttracks-shoko2-1749776100.json")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "recenttracks-shoko2-1749776100.json")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "recenttracks-shoko2-1749776100.json")
 
 	mbzcMock := &mbz.MbzMockCaller{
 		Artists: map[uuid.UUID]*mbz.MusicBrainzArtist{
@@ -110,7 +99,7 @@ func TestImportLastFM(t *testing.T) {
 		},
 	}
 
-	runTestImporter(t, store, mbzcMock)
+	runTestImporter(t, store, mbzcMock, configDir)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("e9e78802-0bf8-4ca3-9655-1d943d2d2fa0")})
 	require.NoError(t, err)
@@ -122,7 +111,6 @@ func TestImportLastFM(t *testing.T) {
 	require.NoError(t, err)
 	track, err := store.GetTrack(context.Background(), db.GetTrackOpts{Title: "放課後の記憶", ReleaseID: album.ID, ArtistIDs: []int32{artist.ID}})
 	require.NoError(t, err)
-	t.Log(track)
 	listens, err := store.GetListensPaginated(context.Background(), db.GetItemsOpts{TrackID: int(track.ID), Timeframe: db.Timeframe{Period: db.PeriodAllTime}})
 	require.NoError(t, err)
 	require.Len(t, listens.Items, 1)
@@ -130,17 +118,10 @@ func TestImportLastFM(t *testing.T) {
 }
 
 func TestImportLastFM_MbzDisabled(t *testing.T) {
-	store := newTestDB()
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "recenttracks-shoko2-1749776100.json")
 
-	src := path.Join("testdata", "recenttracks-shoko2-1749776100.json")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "recenttracks-shoko2-1749776100.json")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("e9e78802-0bf8-4ca3-9655-1d943d2d2fa0")})
 	require.NoError(t, err)
@@ -152,7 +133,6 @@ func TestImportLastFM_MbzDisabled(t *testing.T) {
 	require.NoError(t, err)
 	track, err := store.GetTrack(context.Background(), db.GetTrackOpts{Title: "放課後の記憶", ReleaseID: album.ID, ArtistIDs: []int32{artist.ID}})
 	require.NoError(t, err)
-	t.Log(track)
 	listens, err := store.GetListensPaginated(context.Background(), db.GetItemsOpts{TrackID: int(track.ID), Timeframe: db.Timeframe{Period: db.PeriodAllTime}})
 	require.NoError(t, err)
 	require.Len(t, listens.Items, 1)
@@ -160,15 +140,8 @@ func TestImportLastFM_MbzDisabled(t *testing.T) {
 }
 
 func TestImportListenBrainz(t *testing.T) {
-	store := newTestDB()
-
-	src := path.Join("testdata", "listenbrainz_shoko1_1749780844.zip")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "listenbrainz_shoko1_1749780844.zip")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "listenbrainz_shoko1_1749780844.zip")
 
 	mbzcMock := &mbz.MbzMockCaller{
 		Artists: map[uuid.UUID]*mbz.MusicBrainzArtist{
@@ -193,7 +166,7 @@ func TestImportListenBrainz(t *testing.T) {
 		},
 	}
 
-	runTestImporter(t, store, mbzcMock)
+	runTestImporter(t, store, mbzcMock, configDir)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("ce330d67-9c46-4a3b-9d62-08406370f234")})
 	require.NoError(t, err)
@@ -217,17 +190,10 @@ func TestImportListenBrainz(t *testing.T) {
 }
 
 func TestImportListenBrainz_MbzDisabled(t *testing.T) {
-	store := newTestDB()
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "listenbrainz_shoko1_1749780844.zip")
 
-	src := path.Join("testdata", "listenbrainz_shoko1_1749780844.zip")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "listenbrainz_shoko1_1749780844.zip")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("ce330d67-9c46-4a3b-9d62-08406370f234")})
 	require.NoError(t, err)
@@ -251,17 +217,10 @@ func TestImportListenBrainz_MbzDisabled(t *testing.T) {
 }
 
 func TestImportListenBrainz_MBIDMapping(t *testing.T) {
-	store := newTestDB()
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "listenbrainz_shoko1_123456789.zip")
 
-	src := path.Join("testdata", "listenbrainz_shoko1_123456789.zip")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "listenbrainz_shoko1_123456789.zip")
-
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	album, err := store.GetAlbum(context.Background(), db.GetAlbumOpts{MusicBrainzID: uuid.MustParse("177ebc28-0115-3897-8eb3-ebf74ce23790")})
 	require.NoError(t, err)
@@ -275,11 +234,8 @@ func TestImportListenBrainz_MBIDMapping(t *testing.T) {
 }
 
 func TestImportKoito(t *testing.T) {
-	store := newTestDB()
-
-	src := path.Join("testdata", "koito_export_test.json")
-	destDir := filepath.Join(cfg.ConfigDir(), "import")
-	dest := filepath.Join(destDir, "koito_export_test.json")
+	store := newTestDB(t)
+	configDir := prepareImportDir(t, "koito_export_test.json")
 
 	ctx := context.Background()
 
@@ -289,14 +245,10 @@ func TestImportKoito(t *testing.T) {
 	nijinoTrackMBID := uuid.MustParse("a4f26836-3894-46c1-acac-227808308687")
 	lp3MBID := uuid.MustParse("d0ec30bd-7cdc-417c-979d-5a0631b8a161")
 
-	input, err := os.ReadFile(src)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(dest, input, os.ModePerm))
-
-	runTestImporter(t, store, &mbz.MbzErrorCaller{})
+	runTestImporter(t, store, &mbz.MbzErrorCaller{}, configDir)
 
 	// ensure all artists are saved
-	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "American Football"})
+	_, err := store.GetArtist(ctx, db.GetArtistOpts{Name: "American Football"})
 	assert.NoError(t, err)
 	_, err = store.GetArtist(ctx, db.GetArtistOpts{Name: "Rachel Goswell"})
 	assert.NoError(t, err)

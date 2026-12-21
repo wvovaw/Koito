@@ -275,7 +275,7 @@ func TestOpenAPIContractSpecialImageUpload(t *testing.T) {
 	})
 
 	t.Run("update failure returns 500 error", func(t *testing.T) {
-		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) applicationStore {
+		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) ApplicationStore {
 			return failingImageUpdateContractStore{Sqlite: store}
 		})
 		req := contractMultipartRequest(
@@ -336,7 +336,7 @@ func TestOpenAPIContractSpecialExport(t *testing.T) {
 	})
 
 	t.Run("pre-stream store failure returns 500 error without export headers", func(t *testing.T) {
-		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) applicationStore {
+		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) ApplicationStore {
 			return failingExportContractStore{Sqlite: store}
 		})
 		rec := env.do(http.MethodGet, "/apis/web/v1/export", "")
@@ -436,7 +436,7 @@ func TestOpenAPIContractSpecialLbz(t *testing.T) {
 
 	t.Run("submit listens store failure returns legacy 500 body", func(t *testing.T) {
 		useContractLbzRelay(t, false, "", "")
-		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) applicationStore {
+		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) ApplicationStore {
 			return failingListenContractStore{Sqlite: store}
 		})
 		body := validSubmitBody("Failing Artist", "Failing Track")

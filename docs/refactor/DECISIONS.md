@@ -2001,3 +2001,42 @@
   `GenerateRandomString` паниковал при отрицательной длине (теперь ошибка).
 - Проверки: `make check`, `go test -race` по затронутым пакетам и fuzz-прогоны
   (`-fuzztime=2s` для 6 таргетов) зелёные; Vitest 471 тест.
+
+
+### T110 — детерминированные router integration-сценарии
+
+- Удалён `engine/long_test.go`; `engine/engine_test.go` больше не поднимает реальный
+  сервер и общую БД (TestMain только загружает конфиг). Добавлена экспортируемая
+  сборка роутера `engine/router.go` (`NewRouter(RouterDeps) http.Handler`,
+  `ApplicationStore` в `engine/app.go`, опциональные `Clock`/`Ready`, без listener/фоновых
+  задач; `App` собирается через `buildApplicationWithClock`).
+- Добавлены deterministic integration-сценарии в `package engine_test`:
+  `integration_helpers_test.go` (изолированное окружение на `sqlite.NewInMemory`,
+  memkv, imagecache `t.TempDir`, фиксированные даты, LBZ-фикстуры), `integration_catalog_test.go`,
+  `integration_auth_test.go`, `integration_listens_test.go`, `integration_stats_test.go`,
+  `integration_image_test.go`, `import_test.go` (5 импортёров, каждый со своим
+  t.TempDir/БД), `route_smoke_test.go` (таблица всех 68 API-операций с ожидаемыми
+  кодами без/с auth, guard `len == 68`).
+- Проверки: `make check`, `go test -race -shuffle=on -count=1 ./engine ./engine/handlers
+  ./internal/application` зелёные; Vitest 97 файлов / 471 тест.
+
+---
+
+## GATE M3
+
+- Транзакции: T63 введены repository-порты/`Querier`/`TxManager`/`UnitOfWork`,
+  T64 переведены составные catalog/import операции на UnitOfWork с rollback-тестами;
+  pool `MaxOpenConns(8)` + `_txlock=immediate` (T70), ошибки типизированы
+  `ErrNotFound`/`ErrConflict`/`ErrInvalidInput` (T65/T73), rows закрываются с `rows.Err`.
+- Контракт: T69 валидация query/tz; T71–T73 DTO/handlers/error middleware; T74–T77
+  сгенерированы Go models/embedded spec + kin-openapi contract tests, решение не
+  внедрять strict-server; T78 `make api.check` (Go+TS drift) в `make check` и CI.
+- Frontend: T79 структура `routes → features → shared`; T80–T90 UI-примитивы и фичи
+  (redirects/rewind/world-map/charts/media/listens/search/auth/theme/settings) + Top
+  дедупликация; T91–T92 единые CSS/Tailwind токены, vanilla-extract и legacy themes
+  удалены, шрифты Jost+League Spartan (D02); T93–T94 lazy recharts/world-atlas; T95–T96
+  типы/route typegen + noUnused; T97–T98 oxlint 0 errors / 0 warnings, границы импортов
+  и tech-debt правила в error; T99 формы/URL state, D04 без RHF/zod.
+- Тесты: T100–T103 Vitest 97 файлов / 471 тест, coverage statements 95.57% / branches
+  88.46%; T104–T110 backend sqlite/images/importers/summary/MBZ/utils/fuzz/router
+  integration тесты; `make check` зелёный.

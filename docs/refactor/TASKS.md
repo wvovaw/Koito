@@ -313,10 +313,10 @@
   depends: T23, T43.
 - [x] **T109** · `M3` · BE · тесты — utils/memkv + fuzz (`ParseArtists`, `DecodeBody`, `ParseIDParam`,
   `OptsFromRequest`, `ParseImageSize`/URL). depends: T24, T69.
-- [ ] **T110** · `M3` · BE · тесты — разбить `long_test.go` на детерминированные integration-сценарии
+- [x] **T110** · `M3` · BE · тесты — разбить `long_test.go` на детерминированные integration-сценарии
   через экспортируемую сборку роутера + route smoke. depends: T49–T53.
 
-**GATE M3**: [ ] транзакции атомарны и ошибки типизированы; spec ↔ код проверяются в CI; фронт в
+**GATE M3**: [x] транзакции атомарны и ошибки типизированы; spec ↔ код проверяются в CI; фронт в
 `routes → features → shared`, стили единые, `oxlint` без предупреждений, strict TS включён.
 
 ---
