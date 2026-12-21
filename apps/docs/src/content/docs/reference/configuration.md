@@ -31,6 +31,11 @@ If the environment variable is defined without **and** with the suffix at the sa
 - Default: `false`
 - Description: When `true`, Koito will not show any statistics unless the user is logged in.
 
+##### KOITO_COOKIE_SECURE
+
+- Default: `auto`
+- Description: Controls the `Secure` flag on the session cookie. `auto` sets it when the request is over TLS or arrives with `X-Forwarded-Proto: https`; `true` and `false` force it. Unknown values fall back to `auto`.
+
 ##### KOITO_BIND_ADDR
 
 - Description: The address to bind to. The default blank value is equivalent to `0.0.0.0`.

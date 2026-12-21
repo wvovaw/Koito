@@ -22,15 +22,7 @@ export default defineConfig({
       "unknown",
     ],
   },
-  ignorePatterns: [
-    "node_modules",
-    "dist",
-    "build",
-    ".react-router",
-    "package-lock.json",
-    "public",
-    "app/shared/api/generated",
-  ],
+  ignorePatterns: ["node_modules", "dist", "build", ".react-router", "public", "app/shared/api/generated"],
   overrides: [
     {
       files: ["**/*.json", "**/*.jsonc"],

@@ -10,7 +10,7 @@ By far the easiest way to get up and running with Koito is using docker. Here is
 ```yaml title="compose.yaml"
 services:
   koito:
-    image: gabehf/koito:latest
+    image: ghcr.io/gabehf/koito:latest
     container_name: koito
     ports:
       - "4110:4110"

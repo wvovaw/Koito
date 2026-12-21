@@ -2223,3 +2223,35 @@
   --frozen-lockfile`, typecheck/test (101 файл / 499 тестов)/test:coverage/lint 0-0/
   fmt/build/`make check` зелёные. Риск: штатный server entry при build-time ошибках
   пишет через `console.error`, не через logger.
+
+
+### T121 — ревизия Dockerfile, ассетов и документации
+
+- Фактический Dockerfile — корневой; устаревшие `apps/web/Dockerfile` и
+  `apps/web/.dockerignore` (`node:20-alpine`, `npm ci`, `package-lock.json`,
+  `npm run start`) удалены. Из Dockerfile убран лишний `COPY ./db ./db`
+  (миграции встроены `go:embed`), в `.dockerignore` добавлен `apps/web/coverage`,
+  из `apps/web/oxfmt.config.ts` убран ignore `package-lock.json`. Все файлы
+  `apps/web/public` используются; локальных шрифтов нет (только Jost/League Spartan
+  из root.tsx); остатков themes/vanilla-extract/SSR/start нет.
+- Документация: обновлены образы `ghcr.io/gabehf/koito:latest` в README/installation/
+  navidrome, добавлен `KOITO_COOKIE_SECURE` в configuration; docs/testing.md/AGENTS
+  актуальны. Проверки: `make check`, typecheck/test:coverage/lint/fmt/build,
+  `pnpm --filter @koito/docs build`, `docker build --check`, реальный `docker build`
+  и smoke контейнера (`/`, `/apis/web/v1/config`) зелёные.
+
+---
+
+## GATE M4
+
+- Backend: T111 единый `internal/httpclient` (timeouts/UA/лимиты/ctx), T112 retry +
+  context-aware очередь/лимит конкурентности/graceful shutdown, T113 аудит
+  image-провайдеров (ctx/закрытие тел/URL+redirects/лимиты пикселей/размера), T114
+  удаление дублей/мёртвого кода/устаревших env-флагов, T115 финальный sweep
+  (`-race -shuffle=on`, coverage total 86.7%, handlers 99.1%, middleware 100%).
+- Frontend: T116 meta во всех маршрутах, T117 401/403/сессия + logger/toasts + guest UI,
+  T118 code splitting (root closure 369.7→229.2 kB) + prefetch, T119 coverage ratchet
+  (95/88/94/96) + CI artifacts + docs/testing.md, T120 D03 (удалён SSR entry/serve,
+  SPA build), T121 Dockerfile/assets/docs cleanup + успешный docker build/smoke.
+- Все проверки зелёные: `make check`, web 101 файл / 499 тестов, coverage thresholds
+  95.17/88.16/94.12/96.12, `go test -race -shuffle=on ./...`, Docker build/smoke.

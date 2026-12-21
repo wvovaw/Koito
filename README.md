@@ -45,7 +45,7 @@ See the [installation guide](https://koito.io/guides/installation/), or, if you 
 ```yaml
 services:
   koito:
-    image: gabehf/koito:latest
+    image: ghcr.io/gabehf/koito:latest
     container_name: koito
     ports:
       - "4110:4110"
