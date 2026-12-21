@@ -2156,3 +2156,21 @@
 - Тесты: `routes/meta.test.ts` (статические/динамические meta, errors, media loader),
   обновлён `RedirectsPage.test.tsx`. Проверки: `make check`, typecheck/test/lint (0/0)/
   fmt/build зелёные; Vitest 98 файлов / 484 теста.
+
+
+### T117 — 401/403, сессия, логгер/тосты, guest UI
+
+- `unwrap()` уведомляет подписчиков об 401/403. `AppProvider`: на 401 сбрасывает
+  user, чистит кэш кроме config/user и показывает тост «Your session has expired…»;
+  403 не сбрасывает сессию (тост + лог); повторные 401 без разлогиненного не плодят
+  тосты. `shouldRetryQuery` не ретраит 4xx/abort и один раз ретраит транзиентные.
+- login/logout больше не делают `location.reload()`: `refreshSession` перезапрашивает
+  `/user` и чистит кэш, logout через `clearSessionCache`; `pageReload` удалён.
+- Добавлены `shared/lib/logger.ts` и `ToastProvider`/`useToast`; `entry.server.tsx`
+  использует логгер; прямых `console.*` в app нет (override только в logger.ts).
+- `user === null`: публичные экраны доступны, админ-контролы скрыты, drag/drop загрузки
+  изображений не монтируется, действия listens скрыты, redirects показывает read-only
+  уведомление, Settings — только вход.
+- Тесты: logger, toast, 401/403-подписка, retry-политика, истечение сессии, login/logout
+  без reload, guest read-only UI/скрытие drag/drop. Проверки: `make check`,
+  typecheck/test (99 файлов / 495 тестов)/lint (0/0)/fmt/build зелёные.

@@ -142,32 +142,36 @@ export default function ListensTable({
               >
                 {timeSince(new Date(item.time))}
               </span>
-              {actionsOpenId === item.id && (
+              {user && actionsOpenId === item.id && (
                 <div className="sm:hidden inline-flex items-center gap-1 align-middle">{actionButtons(item)}</div>
               )}
-              <button
-                type="button"
-                className="sm:hidden inline-flex h-8 w-8 items-center justify-center align-middle text-fg-tertiary hover:text-fg"
-                aria-label="More actions"
-                aria-expanded={actionsOpenId === item.id}
-                onClick={() => setActionsOpenId((prev) => (prev === item.id ? null : item.id))}
-              >
-                <MoreHorizontal size={18} />
-              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="sm:hidden inline-flex h-8 w-8 items-center justify-center align-middle text-fg-tertiary hover:text-fg"
+                  aria-label="More actions"
+                  aria-expanded={actionsOpenId === item.id}
+                  onClick={() => setActionsOpenId((prev) => (prev === item.id ? null : item.id))}
+                >
+                  <MoreHorizontal size={18} />
+                </button>
+              )}
               {/*
                 Action buttons: fade in above the timestamp on row hover,
                 while the timestamp itself shrinks into the bottom-right
                 corner. On mobile they render inline next to "More actions".
               */}
-              <div
-                className={`absolute bottom-8 right-2 sm:right-4 hidden sm:flex items-center gap-2 transition-all duration-200 ${
-                  pendingDeleteId === item.id
-                    ? "opacity-100 visible"
-                    : "opacity-0 invisible group-hover:opacity-100 group-hover:visible"
-                }`}
-              >
-                {actionButtons(item)}
-              </div>
+              {user && (
+                <div
+                  className={`absolute bottom-8 right-2 sm:right-4 hidden sm:flex items-center gap-2 transition-all duration-200 ${
+                    pendingDeleteId === item.id
+                      ? "opacity-100 visible"
+                      : "opacity-0 invisible group-hover:opacity-100 group-hover:visible"
+                  }`}
+                >
+                  {actionButtons(item)}
+                </div>
+              )}
             </td>
           </tr>
         ))}

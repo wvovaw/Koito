@@ -92,4 +92,15 @@ describe("ListensPage", () => {
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
+
+  it("keeps listens read-only for guests", async () => {
+    server.use(http.get("*/apis/web/v1/user", () => HttpResponse.json({ error: "unauthorized" }, { status: 401 })));
+
+    renderListens();
+
+    expect(await screen.findByText("Fixture Listen One")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Merge track" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+  });
 });

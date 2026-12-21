@@ -2,6 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ApiError } from "~/shared/api/client";
+
 import { AppProviders } from "./AppProviders";
 import { createQueryClient } from "./queryClient";
 
@@ -9,10 +11,28 @@ describe("createQueryClient", () => {
   it("returns a fresh client with centralized query defaults", () => {
     const first = createQueryClient();
     const second = createQueryClient();
+    const retry = first.getDefaultOptions().queries?.retry;
 
     expect(first).not.toBe(second);
     expect(first.getDefaultOptions().queries?.staleTime).toBe(30_000);
-    expect(first.getDefaultOptions().queries?.retry).toBe(1);
+    expect(retry).toEqual(expect.any(Function));
+    expect(typeof retry === "function" ? retry(0, new ApiError("unauthorized", { status: 401 })) : undefined).toBe(
+      false,
+    );
+  });
+
+  it("does not retry 4xx or aborted requests and retries transient errors once", () => {
+    const retry = createQueryClient().getDefaultOptions().queries?.retry;
+    if (typeof retry !== "function") throw new Error("default retry strategy is missing");
+
+    expect(retry(0, new ApiError("unauthorized", { status: 401 }))).toBe(false);
+    expect(retry(0, new ApiError("forbidden", { status: 403 }))).toBe(false);
+    expect(retry(0, new ApiError("bad request", { status: 400 }))).toBe(false);
+    expect(retry(0, new ApiError("aborted", { status: 0, aborted: true }))).toBe(false);
+    expect(retry(0, new ApiError("boom", { status: 500 }))).toBe(true);
+    expect(retry(1, new ApiError("boom", { status: 500 }))).toBe(false);
+    expect(retry(0, new Error("network"))).toBe(true);
+    expect(retry(1, new Error("network"))).toBe(false);
   });
 
   it("allows overriding query defaults", () => {

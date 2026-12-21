@@ -96,6 +96,12 @@ export function RedirectsPage() {
           </div>
         </div>
 
+        {!user && (
+          <Card className="mb-5 p-4 text-sm text-fg-secondary">
+            Read-only view. Log in from Settings → Account to edit redirects.
+          </Card>
+        )}
+
         {!loading && !displayError && redirects.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg-secondary p-1">

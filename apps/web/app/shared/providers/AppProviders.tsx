@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 
 import { AppProvider } from "./AppProvider";
 import { createQueryClient } from "./queryClient";
+import { ToastProvider } from "./ToastProvider";
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -15,7 +16,9 @@ export function AppProviders({ children, queryClient }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={client}>
-      <AppProvider>{children}</AppProvider>
+      <ToastProvider>
+        <AppProvider>{children}</AppProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

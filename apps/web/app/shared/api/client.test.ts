@@ -6,6 +6,7 @@ import {
   fetchExternalJson,
   getApiBaseUrl,
   isPeriod,
+  subscribeApiErrors,
   unwrap,
   type Artist,
   type Config,
@@ -316,6 +317,32 @@ describe("createClient", () => {
     });
 
     await expect(api.GET("/apis/web/v1/config")).rejects.toBe(apiError);
+  });
+
+  it("notifies subscribers about 401/403 errors only and survives throwing listeners", async () => {
+    const responses = [
+      jsonResponse({ error: "unauthorized" }, 401),
+      jsonResponse({ error: "forbidden" }, 403),
+      jsonResponse({ error: "server error" }, 500),
+      jsonResponse({ error: "expired" }, 401),
+    ];
+    const { fetch } = createFetchMock(() => responses.shift() ?? new Response(null, { status: 500 }));
+    const api = createClient({ fetch });
+    const seen: number[] = [];
+    const unsubscribe = subscribeApiErrors((error) => seen.push(error.status));
+    const unsubscribeThrowing = subscribeApiErrors(() => {
+      throw new Error("listener failed");
+    });
+
+    await expect(unwrap(await api.GET("/apis/web/v1/config"))).rejects.toMatchObject({ status: 401 });
+    await expect(unwrap(await api.GET("/apis/web/v1/config"))).rejects.toMatchObject({ status: 403 });
+    await expect(unwrap(await api.GET("/apis/web/v1/config"))).rejects.toMatchObject({ status: 500 });
+    expect(seen).toEqual([401, 403]);
+
+    unsubscribe();
+    unsubscribeThrowing();
+    await expect(unwrap(await api.GET("/apis/web/v1/config"))).rejects.toMatchObject({ status: 401 });
+    expect(seen).toEqual([401, 403]);
   });
 });
 

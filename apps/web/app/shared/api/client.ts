@@ -53,6 +53,31 @@ export interface ApiResult<T> {
   response: Response;
 }
 
+export type ApiErrorListener = (error: ApiError) => void;
+
+const apiErrorListeners = new Set<ApiErrorListener>();
+
+/** Subscribes to 401/403 responses normalized by `unwrap`; returns an unsubscribe function. */
+export function subscribeApiErrors(listener: ApiErrorListener): () => void {
+  apiErrorListeners.add(listener);
+  return () => {
+    apiErrorListeners.delete(listener);
+  };
+}
+
+function notifyApiError(error: ApiError): void {
+  if (error.status !== 401 && error.status !== 403) {
+    return;
+  }
+  for (const listener of apiErrorListeners) {
+    try {
+      listener(error);
+    } catch {
+      // A listener must never hide the API error from the caller.
+    }
+  }
+}
+
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
   if (configured) {
@@ -182,7 +207,9 @@ export function toApiError(body: unknown, response: Response): ApiError {
  */
 export async function unwrap<T>(result: ApiResult<T>): Promise<T> {
   if (!result.response.ok || result.error !== undefined) {
-    throw toApiError(result.error, result.response);
+    const error = toApiError(result.error, result.response);
+    notifyApiError(error);
+    throw error;
   }
   return result.data as T;
 }

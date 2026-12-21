@@ -57,7 +57,7 @@ export default function MediaLayout(props: MediaLayoutProps) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-40 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
         <LazyInterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
       </div>
-      <ImageDropHandler itemType={dropTarget.itemType} id={dropTarget.id} onComplete={replaceImageCallback} />
+      {user && <ImageDropHandler itemType={dropTarget.itemType} id={dropTarget.id} onComplete={replaceImageCallback} />}
       <div className={`relative z-10 mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}>
         <div className="flex flex-col xl:flex-row gap-8 xl:gap-10 xl:items-start xl:justify-between sm:mb-6">
           <MediaHeader

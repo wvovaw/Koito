@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { apiClient, unwrap } from "~/shared/api/client";
+
 import { configFixture, firstActivityFixture, userFixture } from "../../../test/mocks/fixtures";
 import { server } from "../../../test/mocks/server";
 import { renderWithProviders } from "../../../test/render";
@@ -17,6 +19,17 @@ function Probe() {
       <span data-testid="first-activity">{firstActivity ? firstActivity.toISOString() : "none"}</span>
       <button type="button" onClick={() => setUsername("renamed")}>
         Rename
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          void apiClient
+            .GET("/apis/web/v1/user/apikeys")
+            .then(unwrap)
+            .catch(() => {});
+        }}
+      >
+        Request API keys
       </button>
     </div>
   );
@@ -100,5 +113,50 @@ describe("AppProvider", () => {
     expect(await screen.findByTestId("user")).toHaveTextContent(userFixture.username);
     expect(screen.getByTestId("theme")).toHaveTextContent(configFixture.default_theme);
     expect(screen.getByTestId("first-activity")).toHaveTextContent("none");
+  });
+
+  it("clears the session user and cache and shows a toast when a request returns 401", async () => {
+    let requests = 0;
+    server.use(
+      http.get("*/apis/web/v1/user/apikeys", () => {
+        requests += 1;
+        return HttpResponse.json({ error: "unauthorized" }, { status: 401 });
+      }),
+    );
+
+    const { queryClient } = renderWithProviders(
+      <AppProvider>
+        <Probe />
+      </AppProvider>,
+    );
+    expect(await screen.findByTestId("user")).toHaveTextContent(userFixture.username);
+    queryClient.setQueryData(["secret"], "cached");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Request API keys" }));
+
+    expect(await screen.findByText(/session has expired/i)).toBeInTheDocument();
+    expect(screen.getByTestId("user")).toHaveTextContent("guest");
+    expect(queryClient.getQueryData(["secret"])).toBeUndefined();
+    expect(queryClient.getQueryData(["config"])).toEqual(configFixture);
+    expect(requests).toBe(1);
+  });
+
+  it("keeps the session user and shows a toast when a request returns 403", async () => {
+    let requests = 0;
+    server.use(
+      http.get("*/apis/web/v1/user/apikeys", () => {
+        requests += 1;
+        return HttpResponse.json({ error: "cross-origin request forbidden" }, { status: 403 });
+      }),
+    );
+
+    renderProvider();
+    expect(await screen.findByTestId("user")).toHaveTextContent(userFixture.username);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Request API keys" }));
+
+    expect(await screen.findByText("Request failed: cross-origin request forbidden")).toBeInTheDocument();
+    expect(screen.getByTestId("user")).toHaveTextContent(userFixture.username);
+    expect(requests).toBe(1);
   });
 });

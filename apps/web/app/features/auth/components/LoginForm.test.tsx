@@ -1,21 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-import { reloadPage } from "~/shared/lib/pageReload";
+import { describe, expect, it } from "vitest";
 
 import { server } from "../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../test/render";
 import LoginForm from "./LoginForm";
-
-vi.mock("~/shared/lib/pageReload", () => ({
-  reloadPage: vi.fn(),
-}));
-
-beforeEach(() => {
-  vi.mocked(reloadPage).mockClear();
-});
 
 describe("LoginForm", () => {
   it("keeps the button loading until the login request settles", async () => {
@@ -42,7 +32,7 @@ describe("LoginForm", () => {
 
     releaseLogin?.();
 
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Logged in.")).toBeInTheDocument();
     await waitFor(() => expect(button).toBeEnabled());
   });
 
@@ -61,10 +51,10 @@ describe("LoginForm", () => {
 
     expect(await screen.findByText("invalid credentials")).toBeInTheDocument();
     expect(button).toBeEnabled();
-    expect(reloadPage).not.toHaveBeenCalled();
+    expect(screen.queryByText("Logged in.")).not.toBeInTheDocument();
   });
 
-  it("reloads the page through the wrapper after a successful login", async () => {
+  it("shows a success toast and sends the credentials after a successful login", async () => {
     const bodies: unknown[] = [];
     server.use(
       http.post("*/apis/web/v1/login", async ({ request }) => {
@@ -80,7 +70,7 @@ describe("LoginForm", () => {
     await user.type(screen.getByPlaceholderText("Password"), "secret");
     await user.click(screen.getByRole("button", { name: "Login" }));
 
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Logged in.")).toBeInTheDocument();
     expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: false }]);
   });
 
@@ -104,7 +94,7 @@ describe("LoginForm", () => {
     expect(password).toHaveValue("secret");
     await user.keyboard("{Enter}");
 
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Logged in.")).toBeInTheDocument();
     expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: false }]);
   });
 
@@ -132,7 +122,7 @@ describe("LoginForm", () => {
     expect(remember).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Login" }));
 
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Logged in.")).toBeInTheDocument();
     expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: true }]);
   });
 
@@ -156,6 +146,6 @@ describe("LoginForm", () => {
     await user.click(submit);
     expect(await screen.findByText("username and password are required")).toBeInTheDocument();
     expect(requests).toBe(0);
-    expect(reloadPage).not.toHaveBeenCalled();
+    expect(screen.queryByText("Logged in.")).not.toBeInTheDocument();
   });
 });

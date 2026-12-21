@@ -1,19 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { Album } from "~/shared/api/client";
-
-import { reloadPage } from "~/shared/lib/pageReload";
 
 import { server } from "../../../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../../../test/render";
 import SetVariousArtists from "./SetVariousArtist";
-
-vi.mock("~/shared/lib/pageReload", () => ({
-  reloadPage: vi.fn(),
-}));
 
 function album(isVariousArtists: boolean): Album {
   return {
@@ -70,7 +64,6 @@ describe("SetVariousArtists", () => {
     await waitFor(() => expect(getCount).toBe(2));
     expect(select).toHaveValue("true");
     expect(select).toBeEnabled();
-    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it("shows the API error, restores the selection, and does not invalidate on failure", async () => {
@@ -94,7 +87,6 @@ describe("SetVariousArtists", () => {
     expect(select).toHaveValue("false");
     expect(screen.queryByText("Successfully updated album")).not.toBeInTheDocument();
     expect(getCount).toBe(1);
-    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it("shows loading while the album is fetched and surfaces list errors", async () => {

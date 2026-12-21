@@ -297,6 +297,7 @@ describe("RedirectsPage", () => {
 
     expect(await screen.findByText("Public Source")).toBeInTheDocument();
     expect(screen.getByText("1 active rule")).toBeInTheDocument();
+    expect(screen.getByText(/read-only view/i)).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /delete redirect/i })).not.toBeInTheDocument();
   });

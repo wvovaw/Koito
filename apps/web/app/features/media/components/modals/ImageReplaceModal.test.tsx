@@ -5,17 +5,12 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { replaceImage } from "~/shared/api/operations";
-import { reloadPage } from "~/shared/lib/pageReload";
 
 import { createTestQueryClient } from "../../../../../test/render";
 import ImageReplaceModal from "./ImageReplaceModal";
 
 vi.mock("~/shared/api/operations", () => ({
   replaceImage: vi.fn(),
-}));
-
-vi.mock("~/shared/lib/pageReload", () => ({
-  reloadPage: vi.fn(),
 }));
 
 function renderImageReplaceModal(props: { type?: string; id?: number; musicbrainzId?: string | null } = {}) {
@@ -57,7 +52,6 @@ function renderImageReplaceModal(props: { type?: string; id?: number; musicbrain
 
 beforeEach(() => {
   vi.mocked(replaceImage).mockReset();
-  vi.mocked(reloadPage).mockClear();
 });
 
 describe("ImageReplaceModal", () => {
@@ -78,7 +72,6 @@ describe("ImageReplaceModal", () => {
     expect(invalidateSpy).toHaveBeenCalledWith();
     expect(setOpen).toHaveBeenCalledWith(false);
     expect(input).toHaveValue("");
-    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it("submits the suggested cover art URL for an album with a MusicBrainz ID", async () => {

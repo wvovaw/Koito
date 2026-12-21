@@ -2,9 +2,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createRoutesStub } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { reloadPage } from "~/shared/lib/pageReload";
 import { AppProviders } from "~/shared/providers/AppProviders";
 
 import { userFixture } from "../../../../test/mocks/fixtures";
@@ -12,26 +11,19 @@ import { server } from "../../../../test/mocks/server";
 import { createTestQueryClient } from "../../../../test/render";
 import Account from "./Account";
 
-vi.mock("~/shared/lib/pageReload", () => ({
-  reloadPage: vi.fn(),
-}));
-
-beforeEach(() => {
-  vi.mocked(reloadPage).mockClear();
-});
-
 function renderAccount() {
   const queryClient = createTestQueryClient();
   const Stub = createRoutesStub([{ path: "/", Component: Account }]);
-  return render(
+  const result = render(
     <AppProviders queryClient={queryClient}>
       <Stub initialEntries={["/"]} />
     </AppProviders>,
   );
+  return { ...result, queryClient };
 }
 
 describe("Account", () => {
-  it("logs out through the mutation and reloads the page", async () => {
+  it("logs out through the mutation, clears the session user and shows a toast", async () => {
     let logoutRequests = 0;
     server.use(
       http.post("*/apis/web/v1/logout", () => {
@@ -40,11 +32,13 @@ describe("Account", () => {
       }),
     );
 
-    renderAccount();
+    const { queryClient } = renderAccount();
     await screen.findByRole("heading", { name: "Account" });
+    expect(queryClient.getQueryData(["user"])).toEqual(userFixture);
     await userEvent.setup().click(screen.getByRole("button", { name: "Logout" }));
 
-    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(queryClient.getQueryData(["user"])).toBeNull());
+    expect(await screen.findByText("Logged out.")).toBeInTheDocument();
     expect(logoutRequests).toBe(1);
   });
 
@@ -60,7 +54,7 @@ describe("Account", () => {
       }),
     );
 
-    renderAccount();
+    const { queryClient } = renderAccount();
     await screen.findByRole("heading", { name: "Account" });
     const user = userEvent.setup();
     const logout = screen.getByRole("button", { name: "Logout" });
@@ -75,7 +69,8 @@ describe("Account", () => {
 
     expect(await screen.findByText("logout failed")).toBeInTheDocument();
     await waitFor(() => expect(logout).toBeEnabled());
-    expect(reloadPage).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(["user"])).toEqual(userFixture);
+    expect(screen.queryByText("Logged out.")).not.toBeInTheDocument();
   });
 
   it("disables logout and both submit buttons while an update is pending", async () => {
@@ -189,6 +184,5 @@ describe("Account", () => {
     expect(await screen.findByText("username already taken")).toBeInTheDocument();
     expect(usernameInput).toHaveValue("taken");
     expect(screen.queryByText("sucessfully updated user")).not.toBeInTheDocument();
-    expect(reloadPage).not.toHaveBeenCalled();
   });
 });

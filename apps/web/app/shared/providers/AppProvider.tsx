@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useMemo } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 
-import { apiClient, unwrap, type User } from "~/shared/api/client";
+import { ApiError, apiClient, subscribeApiErrors, unwrap, type User } from "~/shared/api/client";
+import { logger } from "~/shared/lib/logger";
 
 import pkg from "../../../package.json";
+import { clearSessionCache, getSessionUser, sessionUserKey } from "./session";
+import { useToast } from "./ToastProvider";
 import { checkForUpdate } from "./updateCheck";
 
 const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
@@ -29,9 +32,26 @@ export const useAppContext = () => {
 
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    return subscribeApiErrors((error) => {
+      if (error.status === 401) {
+        if (!getSessionUser(queryClient)) {
+          return;
+        }
+        logger.warn("Session expired; clearing user and cache", error);
+        clearSessionCache(queryClient);
+        showToast("Your session has expired. Log in again in Settings → Account.", { variant: "error" });
+        return;
+      }
+      logger.warn("Request forbidden", error);
+      showToast(error.message ? `Request failed: ${error.message}` : "Request forbidden.", { variant: "error" });
+    });
+  }, [queryClient, showToast]);
 
   const userQuery = useQuery({
-    queryKey: ["user"],
+    queryKey: sessionUserKey,
     queryFn: async (): Promise<User | null> => {
       try {
         const data = await unwrap(await apiClient.GET("/apis/web/v1/user"));
@@ -39,7 +59,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           return data;
         }
         return null;
-      } catch {
+      } catch (error) {
+        if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) {
+          logger.warn("Failed to load session user", error);
+        }
         return null;
       }
     },
@@ -77,7 +100,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
 
   const setUsername = useCallback(
     (value: string) => {
-      queryClient.setQueryData<User | null>(["user"], (current) =>
+      queryClient.setQueryData<User | null>(sessionUserKey, (current) =>
         current ? { ...current, username: value } : current,
       );
     },

@@ -3,11 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createRoutesStub, useParams } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { MergeFunc } from "~/shared/api/operations";
-
-import { reloadPage } from "~/shared/lib/pageReload";
 
 import { createTestQueryClient } from "../../../../../test/render";
 import MergeModal from "./MergeModal";
@@ -18,10 +16,6 @@ vi.mock("../MergeComboBox", () => ({
       Pick target
     </button>
   ),
-}));
-
-vi.mock("~/shared/lib/pageReload", () => ({
-  reloadPage: vi.fn(),
 }));
 
 function RouteHeading({ label }: { label: string }) {
@@ -74,10 +68,6 @@ function renderMergeModal(props: { type: string; currentId?: number; currentTitl
   return { ...result, queryClient, setOpen, loaderCalls: () => loaderCalls };
 }
 
-beforeEach(() => {
-  vi.mocked(reloadPage).mockClear();
-});
-
 describe("MergeModal", () => {
   it("revalidates and invalidates instead of reloading after a reversed merge", async () => {
     const mergeFunc = vi.fn(async () => undefined);
@@ -96,7 +86,6 @@ describe("MergeModal", () => {
     await waitFor(() => expect(loaderCalls()).toBe(2));
     expect(invalidateSpy).toHaveBeenCalledWith();
     expect(setOpen).toHaveBeenCalledWith(false);
-    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it("merges into the selected album with replace-image enabled and navigates to it", async () => {

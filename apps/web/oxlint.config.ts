@@ -101,9 +101,9 @@ export default defineConfig({
       },
     },
     {
-      files: ["app/entry.server.tsx"],
+      files: ["app/shared/lib/logger.ts"],
       rules: {
-        "no-console": ["error", { allow: ["error"] }],
+        "no-console": "off",
       },
     },
   ],

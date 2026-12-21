@@ -10,6 +10,7 @@ import { ThemeProvider } from "~/features/theme";
 import Home from "~/routes/Home";
 import { AppProviders } from "~/shared/providers/AppProviders";
 import { createQueryClient } from "~/shared/providers/queryClient";
+import { ToastProvider } from "~/shared/providers/ToastProvider";
 
 export function createTestQueryClient() {
   return createQueryClient({
@@ -24,7 +25,9 @@ export function renderWithProviders(
   const queryClient = createTestQueryClient();
   const result = render(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
     ),
     ...options,
   });
@@ -39,7 +42,9 @@ export function renderWithRouter(
   const Stub = createRoutesStub([{ path: opts.path ?? "/", Component, loader: opts.loader }]);
   const result = render(
     <QueryClientProvider client={queryClient}>
-      <Stub initialEntries={[opts.route ?? "/"]} />
+      <ToastProvider>
+        <Stub initialEntries={[opts.route ?? "/"]} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return { queryClient, ...result };

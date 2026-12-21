@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ImageList } from "~/shared/api/client";
 
@@ -11,14 +12,17 @@ interface DropHandlerProps {
   onComplete: () => void;
 }
 
-const { dropProps, revalidate } = vi.hoisted(() => ({
+const { dropProps, revalidate, mockState } = vi.hoisted(() => ({
   dropProps: vi.fn<(props: DropHandlerProps) => void>(),
   revalidate: vi.fn(),
+  mockState: {
+    user: { id: 1, username: "admin", role: "admin" } as { id: number; username: string; role: string } | null,
+  },
 }));
 
 vi.mock("react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router")>();
-  return { ...actual, useRevalidator: () => ({ state: "idle", revalidate }) };
+  return { ...actual, useRevalidator: () => ({ state: "idle", revalidate }), useNavigate: () => vi.fn() };
 });
 vi.mock("./ImageDropHandler", () => ({
   default: (props: DropHandlerProps) => {
@@ -28,7 +32,12 @@ vi.mock("./ImageDropHandler", () => ({
 }));
 vi.mock("~/features/listens/components/ActivityGrid", () => ({ default: () => null }));
 vi.mock("./InterestGraph", () => ({ default: () => null }));
-vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
+vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: mockState.user }) }));
+
+beforeEach(() => {
+  mockState.user = { id: 1, username: "admin", role: "admin" };
+  dropProps.mockClear();
+});
 
 const image: ImageList = {
   xs: "xs.jpg",
@@ -114,5 +123,13 @@ describe("MediaLayout image drop target", () => {
 
     expect(revalidate).toHaveBeenCalledTimes(1);
     expect(invalidateSpy).toHaveBeenCalledWith();
+  });
+
+  it("does not mount drop handling or edit actions for guests", () => {
+    mockState.user = null;
+    renderLayout("Album", 22, 22);
+
+    expect(dropProps).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Edit Item" })).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, unwrap, type CreatedApiKey } from "~/shared/api/client";
-import { reloadPage } from "~/shared/lib/pageReload";
+import { clearSessionCache, refreshSession } from "~/shared/providers/session";
+import { useToast } from "~/shared/providers/ToastProvider";
 
 import { authKeys } from "./keys";
 
@@ -17,6 +18,9 @@ export interface UpdateUserInput {
 }
 
 export function useLogin() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
   return useMutation({
     mutationFn: async (input: LoginInput) =>
       unwrap(
@@ -28,14 +32,23 @@ export function useLogin() {
           },
         }),
       ),
-    onSuccess: () => reloadPage(),
+    onSuccess: async () => {
+      await refreshSession(queryClient);
+      showToast("Logged in.", { variant: "success" });
+    },
   });
 }
 
 export function useLogout() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
   return useMutation({
     mutationFn: async () => unwrap(await apiClient.POST("/apis/web/v1/logout")),
-    onSuccess: () => reloadPage(),
+    onSuccess: () => {
+      clearSessionCache(queryClient);
+      showToast("Logged out.", { variant: "success" });
+    },
   });
 }
 
