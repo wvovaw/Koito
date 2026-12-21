@@ -3,7 +3,6 @@ import { Check } from "lucide-react";
 import Image from "~/shared/ui/Image";
 
 interface Props {
-  id: number;
   onClick: React.MouseEventHandler<HTMLButtonElement>;
   img: string;
   text: string;
@@ -14,9 +13,10 @@ interface Props {
 export default function SearchResultSelectorItem(props: Props) {
   return (
     <button
+      type="button"
       className="px-3 py-4 flex gap-3 items-center hover:text-(--color-fg-secondary) rounded-(--border-radius) hover:cursor-pointer w-full"
       style={{
-        border: props.active ? "1px solid var(--color-fg-tertiary" : "",
+        border: props.active ? "1px solid var(--color-fg-tertiary)" : "",
       }}
       onClick={props.onClick}
     >

@@ -22,17 +22,21 @@ function SearchHarness() {
   );
 }
 
-function ArtistRoute() {
+function MediaRoute({ label }: { label: string }) {
   const { id } = useParams();
-  return <h1>Artist route {id}</h1>;
+  return (
+    <h1>
+      {label} route {id}
+    </h1>
+  );
 }
 
 function renderSearch() {
   const Stub = createRoutesStub([
     { path: "/", Component: SearchHarness },
-    { path: "/artist/:id", Component: ArtistRoute },
-    { path: "/album/:id", Component: () => <h1>Album route</h1> },
-    { path: "/track/:id", Component: () => <h1>Track route</h1> },
+    { path: "/artist/:id", Component: () => <MediaRoute label="Artist" /> },
+    { path: "/album/:id", Component: () => <MediaRoute label="Album" /> },
+    { path: "/track/:id", Component: () => <MediaRoute label="Track" /> },
   ]);
   return renderWithProviders(<Stub initialEntries={["/"]} />);
 }
@@ -76,6 +80,23 @@ describe("SearchModal", () => {
     await waitFor(() => expect(screen.queryByRole("textbox", { name: searchInputName })).not.toBeInTheDocument());
   });
 
+  it.each([
+    [/Fixture Album Alpha/, "Album route 10"],
+    [/Fixture Track Alpha/, "Track route 20"],
+  ])("navigates to %s and closes the modal", async (linkName, routeHeading) => {
+    renderSearch();
+
+    const input = await screen.findByRole("textbox", { name: searchInputName });
+    const user = userEvent.setup();
+    await user.type(input, "alpha");
+
+    const link = await screen.findByRole("link", { name: linkName });
+    await user.click(link);
+
+    expect(await screen.findByRole("heading", { name: routeHeading })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: searchInputName })).not.toBeInTheDocument());
+  });
+
   it("supports id: lookups", async () => {
     const requests: URL[] = [];
     server.use(
@@ -99,6 +120,24 @@ describe("SearchModal", () => {
     expect(screen.queryByRole("heading", { name: "Albums" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Tracks" })).not.toBeInTheDocument();
     await waitFor(() => expect(requests.some((url) => url.searchParams.get("q") === "id:1")).toBe(true));
+  });
+
+  it("focuses the input, traps Tab inside the dialog, and closes on Escape", async () => {
+    renderSearch();
+
+    const input = await screen.findByRole("textbox", { name: searchInputName });
+    const dialog = screen.getByRole("dialog", { name: "Search" });
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(dialog).toContainElement(input);
+
+    const user = userEvent.setup();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    await user.tab();
+    expect(input).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: searchInputName })).not.toBeInTheDocument());
   });
 
   it("closes on Escape, clears the query, and can be reopened", async () => {

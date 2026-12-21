@@ -11,13 +11,14 @@ interface ModalProps {
   maxW?: number;
   h?: number;
   ariaLabel?: string;
+  align?: "center" | "top";
 }
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
 }
 
-export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel }: ModalProps) {
+export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "center" }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
@@ -107,9 +108,9 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel }: ModalPr
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/90 transition-opacity duration-100 ${
-        isClosing ? "animate-fade-out" : "animate-fade-in"
-      }`}
+      className={`fixed inset-0 z-50 flex justify-center bg-black/90 transition-opacity duration-100 ${
+        align === "top" ? "items-start px-4 py-12" : "items-center"
+      } ${isClosing ? "animate-fade-out" : "animate-fade-in"}`}
     >
       <div
         ref={modalRef}

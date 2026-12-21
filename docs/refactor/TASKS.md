@@ -263,7 +263,7 @@
   вынести селекторы/URL-парсеры. depends: T79, T80, T81.
 - [x] **T86** · `M3` · FE — мигрировать `listens`/activity (`ActivityGrid`, `ListensTable`,
   `ActivityOptsSelector`) и удалить неиспользуемые пропсы/файлы. depends: T79, T80.
-- [ ] **T87** · `M3` · FE — мигрировать `search`, объединить `SearchModal` с `Modal`, типизировать
+- [x] **T87** · `M3` · FE — мигрировать `search`, объединить `SearchModal` с `Modal`, типизировать
   результат/навигацию. depends: T79, T80.
 - [ ] **T88** · `M3` · FE — мигрировать `auth/account/apikeys` (+ confirm-механизмы), вынести формы/
   мутации в feature. depends: T79, T80.

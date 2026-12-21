@@ -1,11 +1,4 @@
-import {
-  apiClient,
-  unwrap,
-  type Alias,
-  type ImageUploadRequest,
-  type SearchResponse,
-  type TrackMergeConflictResponse,
-} from "./client";
+import { apiClient, unwrap, type Alias, type ImageUploadRequest, type TrackMergeConflictResponse } from "./client";
 
 export type MergeOptions = {
   replaceImage?: boolean;
@@ -13,10 +6,6 @@ export type MergeOptions = {
 };
 export type MergeResult = TrackMergeConflictResponse | undefined;
 export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<MergeResult>;
-
-export async function search(q: string): Promise<SearchResponse> {
-  return unwrap(await apiClient.GET("/apis/web/v1/search", { params: { query: { q } } }));
-}
 
 export async function replaceImage(type: string, id: number, form: FormData) {
   const body = form as unknown as ImageUploadRequest;

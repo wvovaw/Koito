@@ -1611,3 +1611,23 @@
   (URL-фильтры/пагинация, удаление с confirm, merge-модалка). Проверки: `make check`,
   typecheck/test/lint/fmt/build зелёные; Vitest 59 файлов / 296 тестов; oxlint
   0 errors / 26 warnings.
+
+
+### T87 — миграция search, SearchModal на общем Modal
+
+- Создан `app/features/search`: `api/{keys,queries}.ts` (`["search", q]` +
+  опциональный scope для MergeComboBox, typed `apiClient`, `search` удалён из
+  `shared/api/operations.ts`), `model/results.ts` (discriminated union
+  `SearchArtist/Album/Track`, `selectSearchResults`, `searchResultPath`,
+  `searchResultKey`), `components/{SearchModal,SearchResults,SearchResultItem,
+  SearchResultSelectorItem,ComboBox}.tsx`; старые файлы `app/components/.../SearchModal`
+  удалены.
+- `SearchModal` использует `shared/ui/Modal` (добавлен `align?: "center" | "top"`),
+  собственные portal/overlay/focus-trap/Escape/outside/анимация удалены; сохранены
+  очистка запроса при закрытии, ARIA/focus trap/restore. Навигация через
+  `searchResultPath` (`/artist|album|track/:id`), в selector-mode ключ `kind:id`.
+- Тесты: `SearchModal.test.tsx` (переходы, `id:`-поиск, focus trap/Tab, Escape,
+  очистка, клик вне, ошибка 500), `ComboBox.test.tsx`, `model/results.test.ts`,
+  `api/queries.test.ts`; тесты поиска перенесены из `operations.test.ts`.
+  Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 61 файл /
+  303 теста.

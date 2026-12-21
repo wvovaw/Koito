@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash } from "lucide-react";
 import { useCallback, useState } from "react";
 
-import ComboBox from "~/components/ComboBox";
+import { ComboBox } from "~/features/search";
 import { apiClient, unwrap, type Artist } from "~/shared/api/client";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import { ConfirmButton } from "~/shared/ui/ConfirmButton";

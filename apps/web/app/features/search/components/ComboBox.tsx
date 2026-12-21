@@ -3,29 +3,27 @@ import { useDeferredValue, useMemo, useState } from "react";
 
 import type { SearchResponse } from "~/shared/api/client";
 
-import { search } from "~/shared/api/operations";
 import { Combobox } from "~/shared/ui/Combobox";
 
-export type ComboBoxItem =
-  | NonNullable<SearchResponse["artists"]>[number]
-  | NonNullable<SearchResponse["albums"]>[number]
-  | NonNullable<SearchResponse["tracks"]>[number];
+import type { SearchItem } from "../model/results";
+
+import { searchQueryOptions } from "../api/queries";
 
 interface Props {
-  onSelection: (selection: ComboBoxItem) => void;
+  onSelection: (selection: SearchItem) => void;
   filterFunction: (r: SearchResponse) => SearchResponse;
 }
 
-function itemLabel(item: ComboBoxItem): string {
+function itemLabel(item: SearchItem): string {
   return "title" in item ? item.title : item.name;
 }
 
-function itemKey(item: ComboBoxItem): string {
+function itemKey(item: SearchItem): string {
   const prefix = "name" in item ? "artist" : "album_id" in item ? "track" : "album";
   return `${prefix}-${item.id}`;
 }
 
-function itemToString(item: ComboBoxItem | null): string {
+function itemToString(item: SearchItem | null): string {
   return item ? itemLabel(item) : "";
 }
 
@@ -33,13 +31,9 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
 
-  const { data: searchData } = useQuery({
-    queryKey: ["search", deferredQuery],
-    queryFn: () => search(deferredQuery),
-    enabled: deferredQuery.length > 0,
-  });
+  const { data: searchData } = useQuery(searchQueryOptions(deferredQuery));
 
-  const data = useMemo<ComboBoxItem[]>(() => {
+  const data = useMemo<SearchItem[]>(() => {
     if (!deferredQuery || !searchData) return [];
     const filtered = filterFunction({
       ...searchData,

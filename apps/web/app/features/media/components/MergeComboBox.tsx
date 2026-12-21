@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 import type { SearchResponse } from "~/shared/api/client";
 
-import { search } from "~/shared/api/operations";
+import { searchQueryOptions } from "~/features/search";
 import { Combobox, type ComboboxRenderState } from "~/shared/ui/Combobox";
 import Image from "~/shared/ui/Image";
 
@@ -177,11 +177,7 @@ export default function MergeComboBox(props: Props) {
   const { currentId, onSelect, filterFunction } = props;
 
   const q = deferredQuery.trim();
-  const { data: searchData } = useQuery({
-    queryKey: ["search", q, currentId],
-    queryFn: () => search(q),
-    enabled: q.length > 0,
-  });
+  const { data: searchData } = useQuery(searchQueryOptions(q, currentId));
 
   const options = useMemo(() => {
     if (!q || !searchData) return [];
