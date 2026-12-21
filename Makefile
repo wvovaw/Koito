@@ -14,8 +14,6 @@ endif
 	api.gen.ts api.gen.go api.check api.check.go api.check.ts \
 	go.dev go.build web.dev web.build docs.dev
 
-export CGO_CFLAGS := -I$(CURDIR)/build/cgo
-
 # tools live in ./bin, so each keeps its own version
 # and nothing leaks into go.mod or the global GOPATH
 BIN_DIR := $(CURDIR)/bin
@@ -98,13 +96,13 @@ web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint, tes
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
 
 go.vet: ## go vet
-	CGO_ENABLED=1 go vet $(GO_PKG)
+	go vet $(GO_PKG)
 
 go.lint: tools.check ## golangci-lint run
 	$(GOLANGCI_LINT) run
 
 go.test: ## go test (GO_PKG=./pkg, GO_RUN=TestName)
-	CGO_ENABLED=1 go test $(GO_TEST_FLAGS) $(if $(strip $(GO_RUN)),-run '$(GO_RUN)') $(GO_PKG)
+	go test $(GO_TEST_FLAGS) $(if $(strip $(GO_RUN)),-run '$(GO_RUN)') $(GO_PKG)
 
 go.fmt.check: tools.check ## gofmt + goimports check
 	$(GOLANGCI_LINT) fmt --diff
@@ -169,11 +167,11 @@ api.check.ts: ## check TypeScript OpenAPI generated types for drift (read-only)
 # ---------------------------------------------------------------------------
 ### dev
 # ---------------------------------------------------------------------------
-go.dev: ## run the api with cgo enabled
-	CGO_ENABLED=1 go run cmd/api/main.go
+go.dev: ## run the api
+	go run cmd/api/main.go
 
 go.build: ## build the koito binary
-	CGO_ENABLED=1 go build -ldflags='-s -w' -o koito ./cmd/api/main.go
+	go build -ldflags='-s -w' -o koito ./cmd/api/main.go
 
 web.dev: ## run the client dev server
 	$(PNPM) --filter $(WEB) dev

@@ -22,14 +22,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Install libvips
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libvips-dev
-
-      - name: Verify libvips install
-        run: vips --version
-
       - name: Install tools
         run: make tools
 
@@ -41,8 +33,6 @@ jobs:
 
       - name: Vet
         run: make go.vet
-        env:
-          CGO_ENABLED: "1"
 
       - name: Lint
         run: make go.lint

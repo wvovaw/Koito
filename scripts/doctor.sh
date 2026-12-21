@@ -40,21 +40,6 @@ else
 	fi
 fi
 
-# native deps for CGO (bimg) ---------------------------------------------
-if ! have pkg-config; then
-	fail pkg-config "not installed; needed to build bimg"
-elif vips=$(pkg-config --modversion vips 2>/dev/null); then
-	ok libvips "$vips"
-else
-	fail libvips "not found; install libvips-dev (Arch: libvips)"
-fi
-
-if [ -f build/cgo/vips/vips7compat.h ]; then
-	ok "cgo headers" "build/cgo/vips"
-else
-	fail "cgo headers" "build/cgo/vips/vips7compat.h is missing"
-fi
-
 # node + pnpm ------------------------------------------------------------
 want_node=$(tr -d '[:space:]' < .nvmrc 2>/dev/null)
 if ! have node; then

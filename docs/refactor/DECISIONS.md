@@ -2323,3 +2323,17 @@
   103.0 MB bimg (~2.2× ниже). Проверки: `CGO_ENABLED=0 go test ./imagecache
   ./internal/imageproc`, `-race`, `make check` зелёные; Vitest 499 тестов. bimg остаётся
   только в go.mod/исторических docs до T126.
+
+
+### T126 — удаление bimg/libvips/CGO из сборки
+
+- `go mod tidy` удалил `github.com/h2non/bimg v1.1.9`; `go mod why github.com/h2non/bimg`
+  пуст. Из Makefile убраны `CGO_CFLAGS`/`CGO_ENABLED=1` из vet/test/dev/build, удалён
+  `build/cgo/vips/vips7compat.h`. Из Dockerfile/CI/`scripts/doctor.sh`/installation docs
+  убраны `libvips-dev`/`libvips42`/`pkg-config`/`vips` и CGO_ENV; `AGENTS.md` без
+  строки libvips.
+- Проверки: `make doctor` ready без libvips/pkg-config; `CGO_ENABLED=0 make check`
+  зелёный (Go vet/lint 0 issues, Go tests, web 101 файл / 499 тестов с coverage-
+  порогами, fmt, OpenAPI drift). Вне docs/refactor остались только исторические
+  комментарии/имя теста про legacy libvips-фикстуру; sharp-libvips в pnpm-lock — часть
+  Astro, не CGO. Риск: Docker без явного CGO_ENABLED=0 проверяется T127.

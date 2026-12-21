@@ -57,7 +57,6 @@ make doctor
 | Node.js | `.nvmrc` (CI: тот же файл, Docker: build-arg) | nvm |
 | pnpm | `packageManager` в корневом `package.json` | corepack |
 | `golangci-lint`, `lefthook`, `oapi-codegen` | `golangci_lint_version` / `lefthook_version` / `oapi_codegen_version` в `Makefile` | `make tools` |
-| `libvips` (CGO) | не пинится, системный пакет: Arch `pacman -S libvips`, Debian `apt install libvips-dev` | пакетный менеджер |
 | docs (`apps/docs`) | пакет `@koito/docs` в том же workspace, Pages собирает `.github/workflows/astro.yml` | `make docs.dev` |
 | служебные скрипты (`scripts/`) | shell: `make doctor` должен работать до установки go/node | — |
 
