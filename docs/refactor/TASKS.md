@@ -333,7 +333,7 @@
   HEAD/GET, закрытие тел, лимиты пикселей/размера, единый интерфейс; тесты. depends: T111, T22.
 - [x] **T114** · `M4` · BE — удалить мёртвый код (`internal/summary/image.go`), дубли парсинга
   LBZ/алиасов/interest/counts, устаревшие env-флаги (`sqliteEnabled`). depends: GATE M3.
-- [ ] **T115** · `M4` · BE · тесты — финальный backend test sweep: `-race`/`-shuffle=on`, покрытие
+- [x] **T115** · `M4` · BE · тесты — финальный backend test sweep: `-race`/`-shuffle=on`, покрытие
   критичных пакетов, устранение флаков/пустых тестов. depends: T104–T110, T111–T114.
 
 ### Frontend

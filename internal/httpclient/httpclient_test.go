@@ -306,3 +306,23 @@ func TestClientCheckRedirectOption(t *testing.T) {
 	require.ErrorContains(t, err, "redirect blocked")
 	require.Equal(t, 1, calls)
 }
+
+func TestHead(t *testing.T) {
+	var method string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		w.Header().Set("Content-Length", "123")
+	}))
+	defer srv.Close()
+
+	client := New(Options{UserAgent: "head-agent"})
+	resp, err := client.Head(context.Background(), srv.URL)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+	require.Equal(t, http.MethodHead, method)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.Equal(t, "123", resp.Header.Get("Content-Length"))
+
+	_, err = client.Head(context.Background(), "://bad-url")
+	require.Error(t, err)
+}

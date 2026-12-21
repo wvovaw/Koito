@@ -2124,3 +2124,19 @@
   cfg-тесты на игнорирование удалённых флагов и запрет `KOITO_DATABASE_URL`.
 - Проверки: `make check` и `go test -race` по cfg/sqlite/handlers/engine зелёные;
   Vitest 97 файлов / 471 тест; oxlint 0/0.
+
+
+### T115 — финальный backend test sweep
+
+- Удалён пустой тест-заглушка `TestListenActivityOptsToTimes` (`internal/db/period_test.go`),
+  добавлены табличные тесты `StartTimeFromPeriod`/`TimeframeToTimeRange` (границы
+  года/месяца/ISO-недели, TZ, unix/from-to, период, fallback). Покрытие: `internal/db`
+  1.1% → 93.2%, `internal/cfg` 38.7% → 99.0%, `internal/transport/http/query`
+  53.3% → 96.7%, `internal/httpclient` 84.0% → 86.2%, `ports` 5.4% → 27.0%.
+- Флаков/порядковых зависимостей/утечек под `-race`/`-shuffle=on` не воспроизведено;
+  пустых `Test*`/`t.Skip` в Go-тестах нет. Проверки: `make check`,
+  `go test -race -shuffle=on -count=1 ./...` и `-count=2` по затронутым пакетам зелёные.
+  Итоговое покрытие total 86.7%; handlers 99.1%, middleware 100%, sqlite 84.9%,
+  application 94.7%, imagecache 95.1%, images 87.9%, httpclient 86.2%, mbz 74.3%,
+  utils 97.3%, queue 96.7%, cfg 99.0%, db 93.2%, query 96.7%, engine 50.9% (Run/
+  startup вне тестов). Риск ручного SIGTERM `engine.Run` остаётся.
