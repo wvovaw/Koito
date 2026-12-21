@@ -2,14 +2,14 @@ import { screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
+import ArtistAlbums from "~/features/media/components/ArtistAlbums";
+import InterestGraph from "~/features/media/components/InterestGraph";
 import { AppProvider } from "~/shared/providers/AppProvider";
 import { ThemeProvider } from "~/shared/providers/ThemeProvider";
 
 import { topAlbumsFixture, topArtistsFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";
 import { renderWithProviders, renderWithRouter } from "../../test/render";
-import ArtistAlbums from "./ArtistAlbums";
-import InterestGraph from "./InterestGraph";
 import TopArtistsCard from "./TopArtistsCard";
 
 describe("migrated React Query reads", () => {

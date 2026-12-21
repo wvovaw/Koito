@@ -7,8 +7,8 @@ import type { Album } from "~/shared/api/client";
 
 import { reloadPage } from "~/shared/lib/pageReload";
 
-import { server } from "../../../../test/mocks/server";
-import { renderWithProviders } from "../../../../test/render";
+import { server } from "../../../../../../test/mocks/server";
+import { renderWithProviders } from "../../../../../../test/render";
 import SetVariousArtists from "./SetVariousArtist";
 
 vi.mock("~/shared/lib/pageReload", () => ({

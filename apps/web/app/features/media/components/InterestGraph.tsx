@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart } from "recharts";
 
-import { apiClient, unwrap, type InterestBucket } from "~/shared/api/client";
 import { useTheme } from "~/shared/hooks/useTheme";
 import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
 import { Skeleton } from "~/shared/ui/Skeleton";
+
+import { interestQueryOptions } from "../api/queries";
 
 interface Props {
   buckets?: number;
@@ -14,42 +15,13 @@ interface Props {
   variant?: "card" | "background";
 }
 
-async function getInterest(args: { buckets: number; type: string; id: number }): Promise<InterestBucket[]> {
-  const { buckets, id } = args;
-  switch (args.type.toLowerCase()) {
-    case "artist":
-      return unwrap(
-        await apiClient.GET("/apis/web/v1/artist/{id}/interest", {
-          params: { path: { id }, query: { buckets } },
-        }),
-      );
-    case "album":
-      return unwrap(
-        await apiClient.GET("/apis/web/v1/album/{id}/interest", {
-          params: { path: { id }, query: { buckets } },
-        }),
-      );
-    case "track":
-      return unwrap(
-        await apiClient.GET("/apis/web/v1/track/{id}/interest", {
-          params: { path: { id }, query: { buckets } },
-        }),
-      );
-    default:
-      throw new Error(`Unsupported interest type: ${args.type}`);
-  }
-}
-
 export default function InterestGraph({ buckets = 16, type, id, variant = "card" }: Props) {
   const args = {
     buckets,
-    type: type,
-    id: id,
+    type,
+    id,
   };
-  const { isPending, isError, data, error } = useQuery({
-    queryKey: ["interest", args],
-    queryFn: () => getInterest(args),
-  });
+  const { isPending, isError, data, error } = useQuery(interestQueryOptions(args));
 
   const { theme } = useTheme();
   const color = theme.primary;

@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { artistAlpha } from "../../../../test/mocks/fixtures";
-import { server } from "../../../../test/mocks/server";
-import { renderWithProviders } from "../../../../test/render";
+import { artistAlpha } from "../../../../../../test/mocks/fixtures";
+import { server } from "../../../../../../test/mocks/server";
+import { renderWithProviders } from "../../../../../../test/render";
 import ArtistManager from "./ArtistManager";
 
 describe("ArtistManager", () => {

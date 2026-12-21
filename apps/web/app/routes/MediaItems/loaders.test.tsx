@@ -15,7 +15,7 @@ import Album from "./Album";
 import Artist from "./Artist";
 import Track from "./Track";
 
-vi.mock("~/components/InterestGraph", () => ({
+vi.mock("~/features/media/components/InterestGraph", () => ({
   default: () => null,
 }));
 

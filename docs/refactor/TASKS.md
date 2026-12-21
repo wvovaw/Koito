@@ -259,7 +259,7 @@
 - [x] **T83** · `M3` · FE — мигрировать `world-map` в `features/world-map`. depends: T79, T80.
 - [x] **T84** · `M3` · FE — мигрировать `charts` (+ `listens`? только charts) и унифицировать
   `AlbumChart`/`ArtistChart`/`TrackChart` через конфигурируемый компонент. depends: T79, T80.
-- [ ] **T85** · `M3` · FE — мигрировать `media` (album/artist/track), разбить `MediaLayout` и
+- [x] **T85** · `M3` · FE — мигрировать `media` (album/artist/track), разбить `MediaLayout` и
   вынести селекторы/URL-парсеры. depends: T79, T80, T81.
 - [ ] **T86** · `M3` · FE — мигрировать `listens`/activity (`ActivityGrid`, `ListensTable`,
   `ActivityOptsSelector`) и удалить неиспользуемые пропсы/файлы. depends: T79, T80.

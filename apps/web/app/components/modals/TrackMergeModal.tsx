@@ -1,15 +1,6 @@
-import type { MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
-
+import MergeModal from "~/features/media/components/modals/MergeModal";
+import { cleanTrackMergeResults } from "~/features/media/model/selectors";
 import { mergeTracks } from "~/shared/api/operations";
-
-import MergeModal from "./MergeModal";
-
-const cleanTrackMergeResults: MergeSearchCleanerFunc = (r, id) => {
-  r.albums = [];
-  r.artists = [];
-  r.tracks = r.tracks.filter((track) => track.id !== id);
-  return r;
-};
 
 interface Props {
   track: { id: number; title: string };

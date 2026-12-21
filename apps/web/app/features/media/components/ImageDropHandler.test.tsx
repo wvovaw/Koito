@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "~/shared/api/client";
 import { replaceImage } from "~/shared/api/operations";
 
-import { renderWithProviders } from "../../test/render";
+import { renderWithProviders } from "../../../../test/render";
 import ImageDropHandler from "./ImageDropHandler";
 
 vi.mock("~/shared/api/operations", () => ({

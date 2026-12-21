@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Alias } from "~/shared/api/client";
 
-import { server } from "../../../../test/mocks/server";
-import { renderWithProviders } from "../../../../test/render";
+import { server } from "../../../../../../test/mocks/server";
+import { renderWithProviders } from "../../../../../../test/render";
 import AliasManager from "./AliasManager";
 
 const initialAliases: Alias[] = [

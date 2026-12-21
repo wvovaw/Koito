@@ -3,11 +3,13 @@ import { ArrowLeftRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 
-import type { MergeFunc, MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
+import type { MergeFunc } from "~/shared/api/operations";
 
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import { Modal } from "~/shared/ui/Modal";
 import SubHeader from "~/shared/ui/SubHeader";
+
+import type { MergeSearchCleanerFunc } from "../../model/selectors";
 
 import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
 

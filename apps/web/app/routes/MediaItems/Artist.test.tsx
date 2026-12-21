@@ -10,13 +10,13 @@ import Artist from "./Artist";
 
 const { layoutProps } = vi.hoisted(() => ({ layoutProps: vi.fn() }));
 
-vi.mock("./MediaLayout", () => ({
+vi.mock("~/features/media/components/MediaLayout", () => ({
   default: (props: { title: string }) => {
     layoutProps(props);
     return null;
   },
 }));
-vi.mock("~/components/ArtistAlbums", () => ({ default: () => null }));
+vi.mock("~/features/media/components/ArtistAlbums", () => ({ default: () => null }));
 vi.mock("~/components/LastPlayed", () => ({ default: () => null }));
 vi.mock("~/components/TopTracks", () => ({ default: () => null }));
 

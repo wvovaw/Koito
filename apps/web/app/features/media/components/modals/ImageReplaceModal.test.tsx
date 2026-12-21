@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { replaceImage } from "~/shared/api/operations";
 import { reloadPage } from "~/shared/lib/pageReload";
 
-import { createTestQueryClient } from "../../../test/render";
+import { createTestQueryClient } from "../../../../../test/render";
 import ImageReplaceModal from "./ImageReplaceModal";
 
 vi.mock("~/shared/api/operations", () => ({

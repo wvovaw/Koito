@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { reloadPage } from "~/shared/lib/pageReload";
 
-import { createTestQueryClient } from "../../../test/render";
+import { createTestQueryClient } from "../../../../../test/render";
 import MergeModal from "./MergeModal";
 
 vi.mock("../MergeComboBox", () => ({

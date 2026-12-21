@@ -1,17 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { apiClient, unwrap } from "~/shared/api/client";
 import { formatPlays } from "~/shared/lib/utils";
 import CardHeader from "~/shared/ui/CardHeader";
 import MediaItem from "~/shared/ui/MediaItem";
 
-async function getArtistAlbums(artistId: number) {
-  return unwrap(
-    await apiClient.GET("/apis/web/v1/top/albums", {
-      params: { query: { period: "all_time", limit: 99, artist_id: artistId } },
-    }),
-  );
-}
+import { artistAlbumsQueryOptions } from "../api/queries";
 
 interface Props {
   artistId: number;
@@ -20,10 +13,7 @@ interface Props {
 }
 
 export default function ArtistAlbums({ artistId, name }: Props) {
-  const { isPending, isError, data, error } = useQuery({
-    queryKey: ["artist-albums", artistId],
-    queryFn: () => getArtistAlbums(artistId),
-  });
+  const { isPending, isError, data, error } = useQuery(artistAlbumsQueryOptions(artistId));
 
   if (isPending) {
     return (

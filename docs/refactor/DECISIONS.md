@@ -1576,3 +1576,20 @@
 - Тесты: `model/query.test.ts`, `model/selectors.test.ts`, `TopChart.test.tsx`,
   существующий `routes/Charts/Charts.test.tsx` без изменений. Проверки: `make check`,
   typecheck/test/lint/fmt/build зелёные; Vitest 53 файла / 259 тестов.
+
+
+### T85 — миграция media и декомпозиция MediaLayout
+
+- Создан `app/features/media`: `api/{keys,queries}.ts` (artist/album/track, artist-albums,
+  interest), `model/{query,selectors}.ts` (parseMediaId/mediaPath, цели drop-загрузки,
+  MusicBrainz URL, merge-cleaners), компоненты-страницы `ArtistPage`/`AlbumPage`/
+  `TrackPage`, `MediaLayout` разбит на `MediaHeader`, `MediaActions`, `MediaModals`,
+  `MediaStats`, `MediaActivity`; перенесены `AlbumDisplay`, `ArtistAlbums`,
+  `InterestGraph`, `ImageDropHandler`, `MergeComboBox` и media-модалки (delete/image/
+  merge/edit aliases/artists/various/MBZ). `routes/MediaItems/*` — тонкие обёртки;
+  `TrackMergeModal` оставлен в components (используется listens). Listen/search/auth/
+  theme не мигрировались.
+- Тесты: перенесены/обновлены пути тестов медиа и модалок, добавлены
+  `model/query.test.ts`, `model/selectors.test.ts`, `MediaActions.test.tsx`.
+  Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 56 файлов /
+  284 теста; oxlint 0 errors / 27 warnings.

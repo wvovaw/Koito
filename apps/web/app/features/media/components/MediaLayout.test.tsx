@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ImageList } from "~/shared/api/client";
 
-import { renderWithProviders } from "../../../test/render";
+import { renderWithProviders } from "../../../../test/render";
 import MediaLayout from "./MediaLayout";
 
 const { dropProps, revalidate } = vi.hoisted(() => ({ dropProps: vi.fn(), revalidate: vi.fn() }));
@@ -11,14 +11,14 @@ vi.mock("react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router")>();
   return { ...actual, useRevalidator: () => ({ state: "idle", revalidate }) };
 });
-vi.mock("~/components/ImageDropHandler", () => ({
+vi.mock("./ImageDropHandler", () => ({
   default: (props: unknown) => {
     dropProps(props);
     return null;
   },
 }));
 vi.mock("~/components/ActivityGrid", () => ({ default: () => null }));
-vi.mock("~/components/InterestGraph", () => ({ default: () => null }));
+vi.mock("./InterestGraph", () => ({ default: () => null }));
 vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
 
 const image = { xs: "xs.jpg", large: "large.jpg", xl: "xl.jpg" } as ImageList;

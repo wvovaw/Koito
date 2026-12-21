@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { searchResponseFixture } from "../../test/mocks/fixtures";
-import { server } from "../../test/mocks/server";
-import { renderWithProviders } from "../../test/render";
+import { searchResponseFixture } from "../../../../test/mocks/fixtures";
+import { server } from "../../../../test/mocks/server";
+import { renderWithProviders } from "../../../../test/render";
 import MergeComboBox from "./MergeComboBox";
 
 describe("MergeComboBox", () => {
