@@ -1,6 +1,6 @@
 // Package imageproc resizes and encodes images as WebP in pure Go behind the
 // ImageProcessor interface. It is used by imagecache in production; D07 keeps
-// WebP via github.com/deepteams/webp (docs/refactor/D07-image-format-decision.md).
+// WebP via github.com/deepteams/webp (docs/decisions.md).
 package imageproc
 
 import (

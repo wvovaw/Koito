@@ -22,7 +22,7 @@ import (
 const (
 	defaultItemsPerPage = 20
 	// maxOpenConns bounds SQLite connections while still allowing WAL readers
-	// to run concurrently with the single writer (see docs/refactor/sqlite-pool-decision.md).
+	// to run concurrently with the single writer (see docs/decisions.md).
 	maxOpenConns = 8
 )
 
