@@ -11,6 +11,7 @@ afterEach(() => {
   server.resetHandlers();
   localStorage.clear();
   document.documentElement.removeAttribute("data-theme");
+  document.documentElement.removeAttribute("style");
   vi.restoreAllMocks();
 });
 

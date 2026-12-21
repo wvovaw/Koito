@@ -1139,3 +1139,54 @@
   может потребовать отдельного browser-теста.
 - Проверки: `make check` зелёный; Vitest 35 файлов / 193 теста; oxlint 0 errors,
   29 warnings; typecheck/fmt зелёные; production-код не менялся.
+
+
+### T61 — сценарные тесты Rewind, поиска и настроек/темы
+
+- Rewind: `routes/RewindPage.test.tsx` расширен 3 тестами (фиксированное время):
+  рендер summary из fixture с Top Artist/Album/Track, переключение показа
+  time listened, недоступные будущие месяцы/`Next year`, переходы по годам в
+  `YEARLY` и возврат в `MONTHLY` с проверкой `?year=...&month=...`, пустой summary.
+- Поиск: новый `components/modals/SearchModal/SearchModal.test.tsx` (5 MSW-тестов):
+  typed `GET /search?q=...`, artists/albums/tracks и ссылки, переход на `/artist/:id`
+  с закрытием модалки, `id:`-поиск, Escape/очистка/повторное открытие, клик вне
+  модалки, ошибка 500 без результатов.
+- Настройки/тема: новый `components/modals/SettingsModal.test.tsx` (4 MSW-теста):
+  config/user, default-тема, вкладки залогиненного, переключение на Varia
+  (`data-theme`, `localStorage`, `bgcolor`), Reset, Escape; сохранённая тема и
+  custom-theme JSON с очисткой CSS-переменных; вкладка API Keys (список, создание
+  ключа и инвалидация/обновление); out-сценарий (скрытие API Keys/Export, форма
+  входа). Добавлены `searchResponseFixture`/дефолтный MSW-хендлер `/search` и очистка
+  inline-style `documentElement` в `test/setup.ts`.
+- Проверки: `make check` зелёный; Vitest 37 файлов / 205 тестов; oxlint 0 errors,
+  28 warnings; typecheck/fmt зелёные; production-код не менялся. E2E/визуальные
+  цвета вне рамок T61.
+
+---
+
+## GATE M2
+
+- Все задачи M2 закрыты: backend `T42–T53`, `T62` (ветка `refactor/m2-be`) и
+  API/frontend `T54–T61` повторно выполнены через субагентов в ветке `refactor/m2-fe`
+  (T58–T61 пересобраны после сброса ручных коммитов; T54–T57 сохранены).
+- Границы backend: `internal/catalog`, `internal/importer`, `internal/export` удалены;
+  `go list ./...` не содержит этих пакетов; `internal/application` зависит от портов/
+  моделей/stdlib и покрыт arch-тестами; handlers не вызывают store/адаптеры напрямую
+  (остался только импорт `internal/db` в `handlers.go` ради типов query-opts до
+  T69/T73; `cfg` в cookie/LBZ/static handlers — транспортная конфигурация до T73);
+  `PassthroughTxManager` оставлен до T63/T64. Backend-проверки M2 и arch-тесты
+  зелёные, `make check` зелёный.
+- Границы frontend/API: один типизированный клиент `shared/api/client.ts` (+
+  `operations.ts`), generated `shared/api/generated/schema.d.ts`, React Query для
+  чтений/мутаций/инвалидации, route `clientLoader` заменены на `useQuery` (T58);
+  старый `apps/web/api/*` удалён (T59); прямых `fetch(` в production `apps/web/app`
+  вне `shared/api` нет (единственный `fetch(` в `test/infra.test.tsx` — тест MSW).
+  Мутации на `useMutation` с инвалидацией; Vitest 37 файлов / 205 тестов; oxlint
+  0 errors / 28 warnings (baseline M0 54 → M1 42 → M2 28).
+- Технические замечания для M3: `RequestIDHook` исправлен, но не подключён к логгеру;
+  `TestNowPlaying` в `engine` зависит от порядка тестов (`-shuffle=on ./engine` падает);
+  `OptsFromRequest` не клампит `limit <= 0`/игнорирует `period`; `GetImageSource` при
+  отсутствии строки возвращает `("", nil)`; `PruneOrphanedImages` при ошибке
+  `ImageHasAssociation` удаляет файл; логирование перенесённой catalog-логики опущено
+  из-за arch-запрета logger в application; `PassthroughTxManager` → T63/T64.
+  Мультипарт с реальным `File` через сетевой слой в jsdom не проверяется (см. T60).

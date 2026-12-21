@@ -10,6 +10,7 @@ import type {
   PaginatedListensResponse,
   PaginatedTracksResponse,
   RewindStats,
+  SearchResponse,
   Stats,
   Track,
   User,
@@ -219,6 +220,12 @@ export const rewindStatsFixture: RewindStats = {
   new_tracks: 12,
   new_albums: 4,
   new_artists: 3,
+};
+
+export const searchResponseFixture: SearchResponse = {
+  artists: [artistAlpha],
+  albums: [albumAlpha],
+  tracks: [trackAlpha],
 };
 
 export const nowPlayingFixture: NowPlaying = {
