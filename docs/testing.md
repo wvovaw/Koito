@@ -36,6 +36,31 @@ Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можн
 (`app/shared/api/client.ts`), тесты (`*.test.*`, `*.spec.*`) и тестовая инфраструктура
 (`test/**`).
 
+## Запрет комментариев
+
+Поясняющие комментарии в исходниках запрещены (R08); допускаются только обязательные
+директивы инструментов/фреймворков и генерируемые маркеры. Проверка входит в `make check`
+и запускается отдельно:
+
+```bash
+make comments.check       # Go + web/SQL/CSS
+make comments.check.go    # только Go
+make comments.check.web   # только web/SQL/CSS
+```
+
+- **Go** (`internal/commentpolicy/commentpolicy_test.go`): `go/parser` разбирает все `*.go`,
+  кроме `internal/api/openapi/openapi.gen.go`. Разрешены `//go:...`, `// +build`,
+  `//nolint`, `//line `, `//export ` и `// Code generated ... DO NOT EDIT.`.
+- **Web/SQL/CSS** (`scripts/check-comments.mjs`): TS/TSX/JS/JSX в `apps/web/app` и
+  `apps/web/test` разбираются TypeScript compiler API (исключены
+  `apps/web/app/shared/api/generated` и `.react-router`), CSS в `apps/web/app`,
+  `apps/web/test` и `apps/docs/src`, SQL — в `db/migrations_sqlite`. Разрешены TS/JS
+  директивы `@ts-check`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`,
+  `/// <reference ...>`, `oxlint-disable*`, `eslint-disable*`, `@vitest-environment`,
+  `c8 ignore*` и shebang; в SQL — только `-- +goose ...`; в CSS — ничего.
+- Генерируемые файлы, `docs`/markdown и инфраструктурные комментарии Makefile, Dockerfile,
+  CI/YAML не проверяются. Строковые литералы и JSX/template-текст не считаются комментариями.
+
 ## Coverage web
 
 Конфигурация — `apps/web/vitest.config.ts` (провайдер `v8`, отчёты `text`, `html`,
@@ -82,6 +107,8 @@ Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
   В `coverage.reportOnFailure: true`, поэтому отчёт появляется и при падении порогов/тестов.
 - job **Go** запускает `make go.test` с `-coverprofile=coverage.out` и загружает артефакт
   `go-coverage`.
+- Оба job также запускают проверку комментариев: Go — `make comments.check.go`, Web —
+  `make comments.check.web`.
 
 Локальный `make check` и CI проверяют те же пороги; `make web.test` нужен только для
 быстрых прогонов без coverage.

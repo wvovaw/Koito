@@ -40,6 +40,9 @@ jobs:
       - name: Check formatting
         run: make go.fmt.check
 
+      - name: Check comments
+        run: make comments.check.go
+
       - name: Test
         run: make go.test GO_TEST_FLAGS="-timeout 120s -coverprofile=coverage.out -covermode=count"
 
@@ -80,6 +83,9 @@ jobs:
 
       - name: Check formatting
         run: make web.fmt.check
+
+      - name: Check comments
+        run: make comments.check.web
 
       - name: Test
         run: make web.test.coverage

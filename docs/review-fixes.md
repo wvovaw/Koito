@@ -110,8 +110,27 @@
   проверка — в R09. Проверка: `CGO_ENABLED=0 make check` зелёная (go vet,
   golangci-lint `0 issues`, все Go-тесты, typecheck, oxlint, Vitest 102 файла /
   506 тестов, coverage 95.84/88.91/94.25/96.85, fmt-check Go/web, api.check).
-- [ ] **R09** — добавить автоматическую проверку запрета комментариев (с исключениями
+- [x] **R09** — добавить автоматическую проверку запрета комментариев (с исключениями
   для обязательных директив/генерируемых файлов) в `make check`/CI и документацию.
+  Ответ: добавлена цель `make comments.check` (`comments.check.go` + `comments.check.web`),
+  включена в `make check`, `go.check` и `web.check`; CI job Go запускает
+  `make comments.check.go`, Web — `make comments.check.web`. Go-проверка — тест
+  `internal/commentpolicy` (`go/parser` по всем `*.go`, кроме
+  `internal/api/openapi/openapi.gen.go`), allow-list: `//go:...`, `// +build`, `//nolint`,
+  `//line `, `//export `, `// Code generated ... DO NOT EDIT.`. Web/SQL/CSS —
+  `scripts/check-comments.mjs`: TypeScript compiler API для TS/TSX/JS/JSX в `apps/web/app` и
+  `apps/web/test` (исключены `app/shared/api/generated`, `.react-router`), CSS-сканер для
+  `apps/web/app`, `apps/web/test`, `apps/docs/src` и SQL-сканер для `db/migrations_sqlite`.
+  Allow-list TS/JS: `@ts-check`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`,
+  `/// <reference ...>`, `oxlint-disable*`, `eslint-disable*`, `@vitest-environment`,
+  `c8 ignore*`, shebang; SQL — только `-- +goose ...`; CSS — ничего. Строки, template-литералы
+  и JSX-текст комментариями не считаются. Временными probe-файлами проверено: запрещённые
+  комментарии Go/TSX/CSS/SQL ловятся (exit 1), разрешённые директивы, shebang, goose и
+  generated-файлы проходят (exit 0); probe удалены. Политика и команды описаны в
+  `docs/testing.md` и `docs/decisions.md`. Проверка: `CGO_ENABLED=0 make check` зелёная
+  (go vet, golangci-lint 0 issues, Go-тесты, typecheck, oxlint, Vitest 102 файла / 506 тестов,
+  coverage 95.84/88.91/94.25/96.85, fmt-check, api.check), `make comments.check`,
+  `pnpm --filter @koito/web lint/typecheck/test`, `.github/workflows/ci.yml` — валидный YAML.
 - [ ] **R10** — финальная проверка review-доработок, обновить `docs/decisions.md` и
   `docs/review-fixes.md`, проверить CI/PR.
 

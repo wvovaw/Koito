@@ -225,6 +225,21 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `make tools` ставит `golangci-lint` v2.16.0, `lefthook` v2.3.3, `oapi-codegen` v2.8.2
   (с `GOTOOLCHAIN` из `go.mod`).
 
+### Запрет комментариев в исходниках (R08–R09)
+
+- В исходниках запрещены поясняющие комментарии; допускаются только обязательные
+  директивы инструментов/фреймворков и генерируемые маркеры. Проверка — `make comments.check`
+  (входит в `make check`): Go-тест `internal/commentpolicy` парсит `*.go` через `go/parser`
+  (исключён `internal/api/openapi/openapi.gen.go`), а `scripts/check-comments.mjs` проверяет
+  TS/TSX/JS через TypeScript compiler API, CSS и SQL-миграции сканером.
+- Allow-list: Go — `//go:...`, `// +build`, `//nolint`, `//line`, `//export`,
+  `// Code generated ... DO NOT EDIT.`; TS/JS — `@ts-check`/`@ts-ignore`/`@ts-expect-error`/
+  `@ts-nocheck`, `/// <reference`, `oxlint-disable*`/`eslint-disable*`,
+  `@vitest-environment`, `c8 ignore*`, shebang; SQL — только `-- +goose ...`; CSS — ничего.
+- Генерируемые файлы (`openapi.gen.go`, `apps/web/app/shared/api/generated/**`,
+  `.react-router`) и инфраструктурные/доковые файлы (Makefile, Dockerfile, CI/YAML,
+  markdown) вне области проверки. Детали и CI — в [`docs/testing.md`](testing.md).
+
 ## 4. Финальная проверка T130
 
 - `CGO_ENABLED=0 make check` — exit 0: `go vet`, `golangci-lint` 0 issues, все Go-пакеты `ok`,
