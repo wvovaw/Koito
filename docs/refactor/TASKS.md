@@ -361,7 +361,7 @@ coverage и документация закрыты; `make check` зелёный
 - [x] **T122** · `M5` · BE · тесты/бенчмарки — характеризовать `imagecache`: размеры `64/128/300/640/1000`
   и source `1200`, центр-кроп, качество, `StripMetadata`/EXIF, MIME, ошибки; baseline размера/скорости/памяти.
   depends: GATE M4.
-- [ ] **T123** · `M5` · BE — PoC pure-Go `ImageProcessor` за интерфейсом: stdlib + `golang.org/x/image/webp`,
+- [x] **T123** · `M5` · BE — PoC pure-Go `ImageProcessor` за интерфейсом: stdlib + `golang.org/x/image/webp`,
   `image.DecodeConfig`, ресайз/кроп `x/image/draw` или `imaging`/`bild`; сравнительные бенчмарки.
   depends: T122.
 - [ ] **T124** · `M5` · BE — решение по WebP (`D07`): проверить зрелый pure-Go WebP-энкодер или перейти

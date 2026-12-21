@@ -10,16 +10,18 @@ require (
 	github.com/pressly/goose/v3 v3.24.3
 	github.com/rs/zerolog v1.34.0
 	github.com/stretchr/testify v1.11.1
-	golang.org/x/sync v0.20.0
+	golang.org/x/sync v0.22.0
 	golang.org/x/time v0.14.0
 )
 
 require (
+	github.com/deepteams/webp v1.2.9
 	github.com/getkin/kin-openapi v0.142.0
 	github.com/go-chi/httprate v0.15.0
 	github.com/lithammer/fuzzysearch v1.1.8
 	github.com/oapi-codegen/runtime v1.8.0
 	golang.org/x/crypto v0.46.0
+	golang.org/x/image v0.45.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.49.1
 )
@@ -44,8 +46,8 @@ require (
 	github.com/sethvargo/go-retry v0.3.0 // indirect
 	github.com/zeebo/xxh3 v1.0.2 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	golang.org/x/sys v0.42.0 // indirect
-	golang.org/x/text v0.32.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
 	modernc.org/libc v1.72.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect

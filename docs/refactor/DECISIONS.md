@@ -2272,3 +2272,22 @@
   9.10ms/9286B, 640 — 30.95ms/29920B, 1000 — 58.23ms/45466B, source 1200 q100 —
   94.34ms/194022B; память 494–689 KB/op. Проверки: `make check`, `go test -race
   ./imagecache ./internal/images` зелёные; Vitest 101 файл / 499 тестов.
+
+
+### T123 — pure-Go ImageProcessor PoC и бенчмарки
+
+- `internal/imageproc`: PoC за интерфейсом `ImageProcessor` — JPEG/PNG/GIF/WebP вход
+  (`image.DecodeConfig` + `golang.org/x/image/webp`), лимиты 20 MiB/8192px/25M пикселей,
+  контракт T122 (64/128/300/640/1000 + source 1200, центр-кроп, upscale по
+  `px <= max(w,h)`, alpha), EXIF orientation до кропа, метаданные не выводятся;
+  ресайз `x/image/draw` ApproxBiLinear + быстрый RGBA путь; WebP-выход
+  `github.com/deepteams/webp v1.2.9` (pure Go lossy VP8, q85/100). Добавлены тесты и
+  бенчмарк. Production `imagecache`/bimg не тронуты.
+- Бенчмарки vs T122: 64/128/300/640/1000/source — 15.70/17.10/21.11/35.50/56.22/96.20 ms
+  (vs 3.42/4.36/9.10/30.95/58.23/94.34 ms; на крупных паритет, мелкие медленнее);
+  WebP 2114/4962/9270/26404/33502/148914 B (vs 1834/4666/9286/29920/45466/194022 B);
+  Go-heap 4.5–16.3 MiB/op (libvips память в C-heap, не сравнение RSS). Проверялись
+  gen2brain/webp (WASM→Go медленнее/тяжелее), nativewebp (lossless), JPEG-fallback
+  (быстрее, но больше). Вывод: `deepteams/webp` — практичный кандидат для D07/T124.
+- Проверки: `make check`, `go test -race ./internal/imageproc ./imagecache`,
+  `CGO_ENABLED=0 go test ./internal/imageproc` зелёные; Vitest 499 тестов.
