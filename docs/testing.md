@@ -28,6 +28,14 @@ make web.check           # typecheck + lint + test:coverage
 Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можно сузить через
 `GO_PKG=./pkg` / `GO_RUN=TestName`).
 
+## Линтер и запрет сырого fetch
+
+`apps/web/oxlint.config.ts` запрещает глобальный `fetch` (включая `globalThis.fetch`,
+`window.fetch` и `self.fetch`) через `eslint/no-restricted-globals`. В приложении
+используйте `shared/api/client.ts` и операции фич. Исключения: сам клиент
+(`app/shared/api/client.ts`), тесты (`*.test.*`, `*.spec.*`) и тестовая инфраструктура
+(`test/**`).
+
 ## Coverage web
 
 Конфигурация — `apps/web/vitest.config.ts` (провайдер `v8`, отчёты `text`, `html`,

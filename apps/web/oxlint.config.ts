@@ -23,6 +23,18 @@ export default defineConfig({
     "react/refs": "error",
     "typescript/no-explicit-any": "error",
     "no-console": "error",
+    "no-restricted-globals": [
+      "error",
+      {
+        globals: [
+          {
+            name: "fetch",
+            message: "Use the shared API client (shared/api/client.ts) or feature API operations instead of raw fetch.",
+          },
+        ],
+        checkGlobalObject: true,
+      },
+    ],
   },
   overrides: [
     {
@@ -104,6 +116,12 @@ export default defineConfig({
       files: ["app/shared/lib/logger.ts"],
       rules: {
         "no-console": "off",
+      },
+    },
+    {
+      files: ["app/shared/api/client.ts", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "test/**/*.{ts,tsx}"],
+      rules: {
+        "no-restricted-globals": "off",
       },
     },
   ],

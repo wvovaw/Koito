@@ -13,9 +13,14 @@
   (`migrateDBWithForeignKeysOff`), рантайм-пул остаётся с `foreign_keys=ON`; тесты
   проверяют пошаговую историю, upgrade legacy v1 с сохранением данных и откат при
   дубликатах MBID.
-- [ ] **R02** — `apps/web/app/shared/api/client.ts`: добавить линтер-правило, которое
+- [x] **R02** — `apps/web/app/shared/api/client.ts`: добавить линтер-правило, которое
   запрещает сырой `fetch` вне `shared/api/client.ts` (с явными исключениями для
   клиента/тестов/инфраструктуры), проверить срабатывание и обновить конфиг/доки.
+  Ответ: в `apps/web/oxlint.config.ts` добавлено `eslint/no-restricted-globals`
+  (`fetch`, `checkGlobalObject: true`), которое ловит `fetch(...)`, `globalThis.fetch`,
+  `window.fetch` и `self.fetch` в коде приложения. Исключения: `app/shared/api/client.ts`,
+  `**/*.test.{ts,tsx}`, `**/*.spec.{ts,tsx}`, `test/**/*.{ts,tsx}`. Проверено временным
+  probe-файлом; описание — в `docs/testing.md`.
 - [ ] **R03** — `color.ts:25` (git blame: кто добавил `easedFadeGradient`/комментарий) и
   `worldMap.ts:42`: зафиксировать ответ по происхождению строки; убрать бесполезный
   комментарий или добавить тест, если поведение действительно важно.
