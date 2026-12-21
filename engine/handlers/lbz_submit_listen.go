@@ -172,61 +172,43 @@ func doLbzRelayWithClient(ctx context.Context, requestBytes []byte, l *zerolog.L
 	url := cfg.LbzRelayUrl() + "/submit-listens"
 	token := cfg.LbzRelayToken()
 
-	start := time.Now()
-	backoff := initialBackoff
-
-	for {
-		l.Debug().Msg("doLbzRelay: Building ListenBrainz relay request")
+	build := func(ctx context.Context) (*http.Request, error) {
 		req, err := client.NewRequest(ctx, http.MethodPost, url, bytes.NewReader(requestBytes))
 		if err != nil {
-			l.Err(err).Msg("doLbzRelay: Failed to build ListenBrainz relay request")
-			return
+			return nil, err
 		}
 		req.Header.Set("Authorization", "Token "+token)
 		req.Header.Set("Content-Type", "application/json")
-
-		l.Debug().Msg("doLbzRelay: Sending ListenBrainz relay request")
-		resp, err := client.Do(req)
-		if err != nil {
-			if resp != nil && resp.Body != nil {
-				_ = resp.Body.Close()
-			}
-			l.Err(err).Msg("doLbzRelay: Failed to send ListenBrainz relay request")
-			return
-		}
-		if resp == nil {
-			l.Error().Msg("doLbzRelay: Received nil response from ListenBrainz relay")
-			return
-		}
-
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			_ = resp.Body.Close()
-			l.Info().Msg("doLbzRelay: Successfully relayed ListenBrainz submission")
-			return
-		}
-
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, lbzRelayMaxResponseSize))
-		_ = resp.Body.Close()
-
-		if resp.StatusCode >= 500 && time.Since(start)+backoff <= maxRetryDuration {
-			l.Warn().
-				Int("status", resp.StatusCode).
-				Str("response", string(body)).
-				Msg("doLbzRelay: Retryable server error from ListenBrainz relay, retrying...")
-			time.Sleep(backoff)
-			backoff *= 2
-			if backoff > maxBackoff {
-				backoff = maxBackoff
-			}
-			continue
-		}
-
-		l.Warn().
-			Int("status", resp.StatusCode).
-			Str("response", string(body)).
-			Msg("doLbzRelay: Non-2XX response from ListenBrainz relay")
+		return req, nil
+	}
+	// The relay has an explicit retry policy for its POST submissions.
+	resp, err := client.DoWithRetry(ctx, build, httpclient.RetryPolicy{
+		MaxAttempts:        100,
+		InitialBackoff:     initialBackoff,
+		MaxBackoff:         maxBackoff,
+		MaxElapsed:         maxRetryDuration,
+		AllowNonIdempotent: true,
+	})
+	if err != nil {
+		l.Err(err).Msg("doLbzRelay: Failed to send ListenBrainz relay request")
 		return
 	}
+	if resp == nil {
+		l.Error().Msg("doLbzRelay: Received nil response from ListenBrainz relay")
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		l.Info().Msg("doLbzRelay: Successfully relayed ListenBrainz submission")
+		return
+	}
+
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, lbzRelayMaxResponseSize))
+	l.Warn().
+		Int("status", resp.StatusCode).
+		Str("response", string(body)).
+		Msg("doLbzRelay: Non-2XX response from ListenBrainz relay")
 }
 
 func buildCaolescingKey(p LbzSubmitListenPayload) string {

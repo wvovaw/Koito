@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -224,4 +225,68 @@ func TestLbzRelayStopsOnClientError(t *testing.T) {
 	doLbzRelayWithClient(t.Context(), []byte(`{"payload":[]}`), relayTestLogger(), client, time.Millisecond, 2*time.Millisecond, time.Second)
 
 	require.EqualValues(t, 1, attempts.Load())
+}
+
+func TestLbzRelayContextCanceledDuringBackoff(t *testing.T) {
+	useLbzRelay(t, true, "http://lbz.invalid", "relay-token")
+
+	attempted := make(chan struct{})
+	var body *trackingRelayBody
+	var mu sync.Mutex
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			resp, rb := relayTestResponse(r, http.StatusServiceUnavailable, "still broken")
+			mu.Lock()
+			body = rb
+			mu.Unlock()
+			close(attempted)
+			return resp, nil
+		}),
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		doLbzRelayWithClient(ctx, []byte(`{"payload":[]}`), relayTestLogger(), client, time.Hour, time.Hour, time.Hour)
+		close(done)
+	}()
+
+	select {
+	case <-attempted:
+	case <-time.After(time.Second):
+		t.Fatal("relay request did not start")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("relay did not stop after context cancellation")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	require.True(t, body.closed.Load())
+}
+
+func TestLbzRelayHonorsRetryAfter(t *testing.T) {
+	useLbzRelay(t, true, "http://lbz.invalid", "relay-token")
+
+	var attempts atomic.Int32
+	client := httpclient.New(httpclient.Options{
+		Timeout: time.Second,
+		Transport: relayTestRoundTripper(func(r *http.Request) (*http.Response, error) {
+			if attempts.Add(1) == 1 {
+				resp, _ := relayTestResponse(r, http.StatusTooManyRequests, "slow down")
+				resp.Header.Set("Retry-After", "0")
+				return resp, nil
+			}
+			resp, _ := relayTestResponse(r, http.StatusOK, "ok")
+			return resp, nil
+		}),
+	})
+
+	start := time.Now()
+	doLbzRelayWithClient(t.Context(), []byte(`{"payload":[]}`), relayTestLogger(), client, 5*time.Second, 5*time.Second, time.Minute)
+	require.EqualValues(t, 2, attempts.Load())
+	require.Less(t, time.Since(start), 500*time.Millisecond)
 }

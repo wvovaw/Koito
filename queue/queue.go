@@ -31,10 +31,24 @@ type queuedRequest struct {
 	result chan RequestResult
 }
 
+const (
+	defaultQueueBuffer = 100
+	DefaultConcurrency = 8
+)
+
+// Options configures a RequestQueue.
+type Options struct {
+	RPS         int
+	Burst       int
+	Concurrency int
+	Client      *http.Client
+}
+
 type RequestQueue struct {
 	client  *http.Client
 	limiter *rate.Limiter
 	queue   chan queuedRequest
+	slots   chan struct{}
 	wg      sync.WaitGroup
 
 	mu     sync.RWMutex
@@ -44,28 +58,36 @@ type RequestQueue struct {
 // NewRequestQueue creates a new rate-limited request queue.
 // `rps` = requests per second, `burst` = burst capacity
 func NewRequestQueue(rps int, burst int) *RequestQueue {
-	return NewRequestQueueWithClient(rps, burst, httpclient.New(httpclient.Options{
-		Timeout: 10 * time.Second,
-	}).HTTPClient())
+	return NewRequestQueueWithOptions(Options{RPS: rps, Burst: burst})
 }
 
 // NewRequestQueueWithClient creates a new rate-limited request queue using the
 // provided HTTP client. A nil client falls back to the shared defaults.
 func NewRequestQueueWithClient(rps int, burst int, client *http.Client) *RequestQueue {
+	return NewRequestQueueWithOptions(Options{RPS: rps, Burst: burst, Client: client})
+}
+
+// NewRequestQueueWithOptions creates a rate-limited queue with bounded
+// concurrency. Non-positive values fall back to safe defaults.
+func NewRequestQueueWithOptions(opts Options) *RequestQueue {
 	// Avoid division by zero and a limiter that can never grant a token.
-	if rps < 1 {
-		rps = 1
+	if opts.RPS < 1 {
+		opts.RPS = 1
 	}
-	if burst < 1 {
-		burst = 1
+	if opts.Burst < 1 {
+		opts.Burst = 1
 	}
-	if client == nil {
-		client = httpclient.New(httpclient.Options{Timeout: 10 * time.Second}).HTTPClient()
+	if opts.Concurrency < 1 {
+		opts.Concurrency = DefaultConcurrency
+	}
+	if opts.Client == nil {
+		opts.Client = httpclient.New(httpclient.Options{Timeout: 10 * time.Second}).HTTPClient()
 	}
 	q := &RequestQueue{
-		client:  client,
-		limiter: rate.NewLimiter(rate.Every(time.Second/time.Duration(rps)), burst),
-		queue:   make(chan queuedRequest, 100),
+		client:  opts.Client,
+		limiter: rate.NewLimiter(rate.Every(time.Second/time.Duration(opts.RPS)), opts.Burst),
+		queue:   make(chan queuedRequest, defaultQueueBuffer),
+		slots:   make(chan struct{}, opts.Concurrency),
 	}
 	q.start()
 	return q
@@ -121,11 +143,18 @@ func (q *RequestQueue) start() {
 				req.result <- RequestResult{Err: err}
 				continue
 			}
+			select {
+			case q.slots <- struct{}{}:
+			case <-req.ctx.Done():
+				req.result <- RequestResult{Err: req.ctx.Err()}
+				continue
+			}
 			q.wg.Add(1)
-			go func() {
+			go func(req queuedRequest) {
 				defer q.wg.Done()
+				defer func() { <-q.slots }()
 				req.job(req.ctx, q.client, req.result)
-			}()
+			}(req)
 		}
 	}()
 }

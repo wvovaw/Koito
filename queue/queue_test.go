@@ -480,3 +480,165 @@ func TestRequestQueueWithClientUsesProvidedClient(t *testing.T) {
 	res := recvResult(t, ch, time.Second)
 	require.NoError(t, res.Err)
 }
+
+func TestRequestQueueWithOptionsDefaults(t *testing.T) {
+	q := NewRequestQueueWithOptions(Options{})
+	defer q.Shutdown()
+	require.Equal(t, DefaultConcurrency, cap(q.slots))
+
+	ch := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		done <- RequestResult{Body: []byte("ok")}
+	})
+	res := recvResult(t, ch, time.Second)
+	require.NoError(t, res.Err)
+	require.Equal(t, "ok", string(res.Body))
+}
+
+func TestRequestQueueLimitsConcurrency(t *testing.T) {
+	const (
+		concurrency = 2
+		jobs        = 6
+	)
+	q := NewRequestQueueWithOptions(Options{
+		RPS:         1000,
+		Burst:       1000,
+		Concurrency: concurrency,
+	})
+	defer q.Shutdown()
+
+	started := make(chan struct{}, jobs)
+	release := make(chan struct{})
+	var active, maxActive atomic.Int32
+
+	chans := make([]<-chan RequestResult, 0, jobs)
+	for i := range jobs {
+		chans = append(chans, q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+			cur := active.Add(1)
+			for {
+				prev := maxActive.Load()
+				if cur <= prev || maxActive.CompareAndSwap(prev, cur) {
+					break
+				}
+			}
+			started <- struct{}{}
+			<-release
+			active.Add(-1)
+			done <- RequestResult{Body: []byte(fmt.Sprintf("job-%d", i))}
+		}))
+	}
+
+	for range concurrency {
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatal("expected jobs to start")
+		}
+	}
+	select {
+	case <-started:
+		t.Fatal("concurrency limit exceeded")
+	case <-time.After(50 * time.Millisecond):
+	}
+	require.EqualValues(t, concurrency, active.Load())
+
+	close(release)
+	for i, ch := range chans {
+		res := recvResult(t, ch, 2*time.Second)
+		require.NoError(t, res.Err)
+		require.Equal(t, fmt.Sprintf("job-%d", i), string(res.Body))
+	}
+	require.LessOrEqual(t, maxActive.Load(), int32(concurrency))
+	require.EqualValues(t, concurrency, maxActive.Load())
+}
+
+func TestEnqueueCanceledWhileWaitingForConcurrencySlot(t *testing.T) {
+	q := NewRequestQueueWithOptions(Options{
+		RPS:         1000,
+		Burst:       1000,
+		Concurrency: 1,
+	})
+	defer q.Shutdown()
+
+	firstStarted := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	first := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		close(firstStarted)
+		<-releaseFirst
+		done <- RequestResult{Body: []byte("first")}
+	})
+	select {
+	case <-firstStarted:
+	case <-time.After(time.Second):
+		t.Fatal("first job did not start")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var secondRan atomic.Bool
+	second := q.Enqueue(ctx, func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		secondRan.Store(true)
+		done <- RequestResult{Body: []byte("second")}
+	})
+	time.Sleep(20 * time.Millisecond)
+	cancel()
+
+	res := recvResult(t, second, time.Second)
+	require.ErrorIs(t, res.Err, context.Canceled)
+	require.False(t, secondRan.Load())
+
+	close(releaseFirst)
+	res = recvResult(t, first, time.Second)
+	require.NoError(t, res.Err)
+	require.Equal(t, "first", string(res.Body))
+}
+
+func TestShutdownWithConcurrencyLimitWaitsAndDrains(t *testing.T) {
+	q := NewRequestQueueWithOptions(Options{
+		RPS:         1000,
+		Burst:       1000,
+		Concurrency: 1,
+	})
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var completed atomic.Int32
+	first := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		close(started)
+		<-release
+		completed.Add(1)
+		done <- RequestResult{Body: []byte("first")}
+	})
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("first job did not start")
+	}
+	second := q.Enqueue(context.Background(), func(ctx context.Context, client *http.Client, done chan<- RequestResult) {
+		completed.Add(1)
+		done <- RequestResult{Body: []byte("second")}
+	})
+
+	shutdownDone := make(chan struct{})
+	go func() {
+		q.Shutdown()
+		close(shutdownDone)
+	}()
+	select {
+	case <-shutdownDone:
+		t.Fatal("Shutdown returned before in-flight job finished")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(release)
+	select {
+	case <-shutdownDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown did not drain queued job after concurrency slot freed")
+	}
+	require.EqualValues(t, 2, completed.Load())
+
+	for i, ch := range []<-chan RequestResult{first, second} {
+		res := recvResult(t, ch, time.Second)
+		require.NoError(t, res.Err)
+		require.NotEmpty(t, res.Body, "job %d", i)
+	}
+}

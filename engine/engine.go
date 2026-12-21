@@ -79,6 +79,8 @@ func Run(
 	if err != nil {
 		log.Fatalf("Engine: %v", err)
 	}
+	appCtx, cancelApp := context.WithCancel(ctx)
+	defer cancelApp()
 
 	l.Debug().Msg("Engine: Starting application initialization")
 
@@ -273,27 +275,27 @@ func Run(
 	}()
 	l.Info().Msg("Engine: Running duration backfill task")
 	go func() {
-		if err := app.Catalog.BackfillTrackDurationsFromMusicBrainz(ctx); err != nil {
+		if err := app.Catalog.BackfillTrackDurationsFromMusicBrainz(appCtx); err != nil {
 			l.Err(err).Msg("Engine: Failed to backfill track durations")
 		}
 	}()
 	if !cfg.MusicBrainzDisabled() {
 		l.Info().Msg("Engine: Running artist country backfill task")
 		go func() {
-			if err := app.Catalog.BackfillArtistCountries(ctx); err != nil {
+			if err := app.Catalog.BackfillArtistCountries(appCtx); err != nil {
 				l.Err(err).Msg("Engine: Failed to backfill artist countries")
 			}
 		}()
 	}
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
 	go func() {
-		if err := app.Images.FetchMissingArtistImages(ctx); err != nil {
+		if err := app.Images.FetchMissingArtistImages(appCtx); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing artist images")
 		}
 	}()
 	l.Info().Msg("Engine: Attempting to fetch missing album images")
 	go func() {
-		if err := app.Images.FetchMissingAlbumImages(ctx); err != nil {
+		if err := app.Images.FetchMissingAlbumImages(appCtx); err != nil {
 			l.Err(err).Msg("Engine: Failed to fetch missing album images")
 		}
 	}()
@@ -304,15 +306,18 @@ func Run(
 	<-quit
 	l.Info().Msg("Engine: Received server shutdown notice")
 
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	cancelApp()
+	shutdownCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	l.Info().Msg("Engine: Waiting for all processes to finish")
-	mbzC.Shutdown()
-	imageProvider.Shutdown()
-	if err := httpServer.Shutdown(ctx); err != nil {
-		l.Fatal().Err(err).Msg("Engine: Error during server shutdown")
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		l.Error().Err(err).Msg("Engine: Error during server shutdown")
+		mbzC.Shutdown()
+		imageProvider.Shutdown()
 		return err
 	}
+	mbzC.Shutdown()
+	imageProvider.Shutdown()
 	l.Info().Msg("Engine: Shutdown successful")
 	return nil
 }

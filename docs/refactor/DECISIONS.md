@@ -2061,3 +2061,25 @@
   imagecache/queue, добавлены проверки лимита MBZ и переданного клиента queue.
 - Проверки: `make check`, `go test -race` по httpclient/queue/mbz/images/imagecache/
   handlers/engine зелёные; Vitest 471 тест.
+
+
+### T112 — retry и context-aware очередь
+
+- `internal/httpclient/retry.go`: `DoWithRetry`/`RetryPolicy` пересоздаёт
+  запрос/тело на каждую попытку, закрывает тела промежуточных ответов/ошибок `Do`,
+  делает backoff с `MaxBackoff`/`MaxElapsed` и ожиданием по `ctx.Done()`, учитывает
+  `Retry-After` (секунды/HTTP-date), по умолчанию ретраит только идемпотентные методы
+  (`POST/PATCH` — только явный opt-in).
+- LBZ relay переведён на `DoWithRetry` с сохранением существующей политики retry для
+  POST (явный `AllowNonIdempotent`), контекстом/закрытием тел/`Retry-After`.
+  `queue`: `Options`/`NewRequestQueueWithOptions`, лимит конкурентности через слоты
+  (`DefaultConcurrency = 8`), отмена ожидания слота, сохранены rate limit/drain/
+  идемпотентный `Shutdown`. `engine/engine.go`: фоновая работа отменяется отдельным
+  `appCtx`, при shutdown сначала останавливается HTTP-сервер, затем дренатся очередь
+  MBZ/images.
+- Тесты: `httpclient/retry_test.go` (успех/пересоздание тела/закрытие/исчерпание/
+  отмена/`Retry-After`/`MaxElapsed`/transport/запрет retry POST/парсинг заголовка),
+  `queue_test.go` (лимит конкурентности, отмена слота, shutdown/drain),
+  `lbz_relay_test.go` (отмена в backoff, `Retry-After`). Проверки: `make check`,
+  `go test -race` по httpclient/queue/handlers/engine зелёные; Vitest 471 тест.
+  Риск: ручной SIGTERM сценарий `engine.Run` не тестировался.
