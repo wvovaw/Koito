@@ -17,10 +17,10 @@ export function TrackPage() {
   const albumQuery = useQuery(albumQueryOptions(albumId));
 
   if (trackQuery.isPending) return <p>Loading...</p>;
-  if (trackQuery.isError) return <p className="error">Failed to load track: {trackQuery.error.message}</p>;
+  if (trackQuery.isError) return <p className="text-error">Failed to load track: {trackQuery.error.message}</p>;
   if (albumQuery.isPending) return <p>Loading...</p>;
   if (albumQuery.isError) {
-    return <p className="error">Failed to load album for track: {albumQuery.error.message}</p>;
+    return <p className="text-error">Failed to load album for track: {albumQuery.error.message}</p>;
   }
   if (!track) return <p>Loading...</p>;
   const album = albumQuery.data;

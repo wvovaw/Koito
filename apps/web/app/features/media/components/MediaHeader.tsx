@@ -50,7 +50,7 @@ export function MediaHeader(props: Props) {
           srcSet={`${props.img.large} 1x, ${props.img.xl} 2x`}
           sizes="(max-width: 480px) 280px, 385px"
           alt={props.title}
-          className="md:w-[385px] rounded-(--border-radius) border w-[280px] h-auto"
+          className="md:w-[385px] rounded-base border border-border w-[280px] h-auto"
         />
         <div className="flex gap-3 items-center">
           {props.musicbrainzId && (
@@ -82,9 +82,7 @@ export function MediaHeader(props: Props) {
         <div className="flex">
           <h5 className={`mt-2 sm:mt-4 mb-1 sm:mb-3 font-semibold ${headersizeclass}`}>
             {props.title}
-            <span className="text-xl font-medium text-(--color-fg-secondary) pl-2">
-              {props.rank !== 0 && "#" + props.rank}
-            </span>
+            <span className="text-xl font-medium text-fg-secondary pl-2">{props.rank !== 0 && "#" + props.rank}</span>
           </h5>
         </div>
         <div className="flex flex-col gap-1.5 items-start">

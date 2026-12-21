@@ -59,9 +59,9 @@ export default function ComboBox({ onSelection, filterFunction }: Props) {
       ariaLabel="Add an artist"
       placeholder="Add an artist"
       className="flex-grow"
-      inputClassName="mx-auto fg bg rounded-md p-3 w-full"
-      menuClassName="bg rounded-b-md p-3 absolute"
-      itemClassName="fg py-2 px-3 rounded-md shadow-sm cursor-pointer hover:bg-(--color-bg-tertiary)"
+      inputClassName="mx-auto text-fg bg-bg rounded-md p-3 w-full"
+      menuClassName="bg-bg rounded-b-md p-3 absolute"
+      itemClassName="text-fg py-2 px-3 rounded-md shadow-sm cursor-pointer hover:bg-bg-tertiary"
     />
   );
 }

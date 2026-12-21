@@ -101,7 +101,7 @@ export function WorldMapPage() {
       <title>{pgTitle}</title>
       <meta property="og:title" content={pgTitle} />
       <meta name="description" content={pgTitle} />
-      <div className="w-(100%-3) sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
+      <div className="w-[calc(100%-0.75rem)] sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
         <h1>World Map</h1>
         <PeriodControls defaultPeriod="all_time" resetParams={["country", "q"]} />
         <div className="mt-10 sm:mt-16 w-full max-w-[1000px]">
@@ -110,7 +110,7 @@ export function WorldMapPage() {
             <button
               type="button"
               onClick={() => selectCountry("unknown")}
-              className={`underline ${selectedIsUnknown ? "text-(--color-primary)" : ""}`}
+              className={`underline ${selectedIsUnknown ? "text-primary" : ""}`}
             >
               Unknown — {artistCountLabel(unknownCount)}
             </button>
@@ -119,19 +119,19 @@ export function WorldMapPage() {
                 key={c.country}
                 to={countryLink(c.country)}
                 onClick={() => setSearch("")}
-                className="underline text-(--color-fg-secondary) hover:text-(--color-fg)"
+                className="underline text-fg-secondary hover:text-fg"
               >
                 {countryName(c.country)} — {artistCountLabel(c.artist_count)}
               </Link>
             ))}
           </div>
-          {mapQuery.isError && <p className="error">Error: {mapQuery.error.message}</p>}
+          {mapQuery.isError && <p className="text-error">Error: {mapQuery.error.message}</p>}
           {mapData?.country_backfill_active && (
-            <p className="mt-3 text-sm text-(--color-fg-secondary)">
+            <p className="mt-3 text-sm text-fg-secondary">
               Determining countries from MusicBrainz… {artistCountLabel(mapData.pending_artist_count)} left
             </p>
           )}
-          {noArtists && <p className="mt-4 text-sm text-(--color-fg-secondary)">No artists in this period</p>}
+          {noArtists && <p className="mt-4 text-sm text-fg-secondary">No artists in this period</p>}
         </div>
         {selectedCountry && (
           <CountryArtistsSection

@@ -12,7 +12,7 @@ export default function CardHeader({ isOffset, children, to, right }: Props) {
   const mb = right ? "" : "sm:mb-1";
 
   const content = to ? (
-    <Link to={to} className={`text-(--color-fg-secondary) hover:text-(--color-fg) inline-block ${mb} group`}>
+    <Link to={to} className={`text-fg-secondary hover:text-fg inline-block ${mb} group`}>
       <h2
         style={{
           marginLeft: ml || 0,
@@ -34,7 +34,7 @@ export default function CardHeader({ isOffset, children, to, right }: Props) {
         fontWeight: 400,
         textTransform: "uppercase",
       }}
-      className={`color-fg-secondary inline-block ${mb}`}
+      className={`text-fg-secondary inline-block ${mb}`}
     >
       {children}
     </h2>

@@ -36,12 +36,12 @@ export function ThemeSwitcher() {
       </div>
       <div>
         <SubHeader>Use Custom Theme</SubHeader>
-        <div className="flex flex-col items-center gap-3 bg-secondary p-5 rounded-lg">
+        <div className="flex flex-col items-center gap-3 bg-bg-secondary p-5 rounded-lg">
           <textarea
             name="custom-theme"
             onChange={(e) => setCustom(e.target.value)}
             id="custom-theme-input"
-            className="bg-(--color-bg) h-[450px] w-[300px] p-5 rounded-md"
+            className="bg-bg h-[450px] w-[300px] p-5 rounded-md"
             value={custom}
           />
           <AsyncButton onClick={handleCustomTheme}>Submit</AsyncButton>

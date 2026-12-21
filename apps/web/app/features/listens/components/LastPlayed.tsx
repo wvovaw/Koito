@@ -71,7 +71,7 @@ export default function LastPlays(props: Props) {
     return (
       <div className={`${sizeClasses}`}>
         <h3>{header}</h3>
-        <p className="error">Error: {error.message}</p>
+        <p className="text-error">Error: {error.message}</p>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export default function LastPlays(props: Props) {
               />
             </div>
             {secondColumn.length > 0 && (
-              <div className="border-t border-(--color-bg-tertiary) @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
+              <div className="border-t border-border @min-[1000px]:mt-6 @min-[1000px]:border-t-0">
                 <ListensTable
                   listens={secondColumn}
                   npData={playing}
@@ -123,7 +123,7 @@ export default function LastPlays(props: Props) {
           <div className="flex items-center w-full mt-2">
             <Link
               to={`/listens?period=all_time${params}`}
-              className="inline-block w-fit mx-auto text-(--color-fg-secondary) hover:text-(--color-fg) hover:cursor-pointer"
+              className="inline-block w-fit mx-auto text-fg-secondary hover:text-fg hover:cursor-pointer"
             >
               SEE MORE →
             </Link>

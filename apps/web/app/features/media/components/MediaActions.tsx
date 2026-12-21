@@ -32,7 +32,7 @@ export function MediaActions(props: Props) {
           className="hover:cursor-pointer"
           onClick={() => setActiveModal("add-listen")}
         >
-          <Plus size={props.iconSize} className="hover:stroke-(--color-fg-secondary)" />
+          <Plus size={props.iconSize} className="hover:stroke-fg-secondary" />
         </button>
       )}
       <button
@@ -42,7 +42,7 @@ export function MediaActions(props: Props) {
         className="hover:cursor-pointer"
         onClick={() => setActiveModal("edit")}
       >
-        <Edit size={props.iconSize} className="hover:stroke-(--color-fg-secondary)" />
+        <Edit size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
       {props.type !== "Track" && (
         <button
@@ -52,7 +52,7 @@ export function MediaActions(props: Props) {
           className="hover:cursor-pointer"
           onClick={() => setActiveModal("image")}
         >
-          <ImageIcon size={props.iconSize} className="hover:stroke-(--color-fg-secondary)" />
+          <ImageIcon size={props.iconSize} className="hover:stroke-fg-secondary" />
         </button>
       )}
       <button
@@ -62,7 +62,7 @@ export function MediaActions(props: Props) {
         className="hover:cursor-pointer"
         onClick={() => setActiveModal("merge")}
       >
-        <Merge size={props.iconSize} className="hover:stroke-(--color-fg-secondary)" />
+        <Merge size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
       <button
         type="button"
@@ -71,7 +71,7 @@ export function MediaActions(props: Props) {
         className="hover:cursor-pointer"
         onClick={() => setActiveModal("delete")}
       >
-        <Trash size={props.iconSize} className="hover:stroke-(--color-fg-secondary)" />
+        <Trash size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
       <MediaModals {...props} activeModal={activeModal} onClose={() => setActiveModal(null)} />
     </>

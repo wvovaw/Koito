@@ -54,7 +54,7 @@ export default function ApiKeysModal() {
   const displayData = data ?? [];
 
   if (isError) {
-    return <p className="error">Error: {error.message}</p>;
+    return <p className="text-error">Error: {error.message}</p>;
   }
   if (isPending) {
     return <p>Loading...</p>;
@@ -112,10 +112,10 @@ export default function ApiKeysModal() {
       <SubHeader>API Keys</SubHeader>
       <div ref={containerRef} className="flex flex-col gap-4 relative">
         {createdKey && (
-          <div role="status" className="bg rounded-md p-3 flex flex-col gap-2">
+          <div role="status" className="bg-bg rounded-md p-3 flex flex-col gap-2">
             <p className="text-sm">Copy this API key now. It will not be shown again after you close this dialog.</p>
             <div className="flex gap-2 items-center">
-              <code className="bg p-2 rounded-md flex-grow select-all break-all">{createdKey.key}</code>
+              <code className="bg-bg p-2 rounded-md flex-grow select-all break-all">{createdKey.key}</code>
               <Button
                 aria-label="Copy new API key"
                 onClick={(e) => handleCopy(e, createdKey.key)}
@@ -128,7 +128,7 @@ export default function ApiKeysModal() {
         )}
         {displayData.map((v) => (
           <div className="flex gap-2" key={v.id}>
-            <div className="bg p-3 rounded-md flex-grow min-w-0">
+            <div className="bg-bg p-3 rounded-md flex-grow min-w-0">
               <div className="truncate font-medium">{v.label}</div>
               <div className="text-xs opacity-70">
                 #{v.id} · {formatCreatedAt(v.created_at)}
@@ -144,7 +144,7 @@ export default function ApiKeysModal() {
             type="text"
             aria-label="New API key label"
             placeholder="Add a label for a new API key"
-            className="mx-auto fg bg rounded-md p-3 flex-grow"
+            className="mx-auto text-fg bg-bg rounded-md p-3 flex-grow"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
@@ -152,7 +152,7 @@ export default function ApiKeysModal() {
             Create
           </AsyncButton>
         </div>
-        {err && <p className="error">{err}</p>}
+        {err && <p className="text-error">{err}</p>}
         {copied?.visible && (
           <div
             style={{
@@ -161,7 +161,7 @@ export default function ApiKeysModal() {
               left: copied.x,
               transform: "translate(-50%, -100%)",
             }}
-            className="pointer-events-none bg-black text-white text-sm px-2 py-1 rounded shadow-lg opacity-90 animate-fade"
+            className="pointer-events-none bg-black text-white text-sm px-2 py-1 rounded shadow-lg opacity-90 animate-fade-in"
           >
             Copied!
           </div>

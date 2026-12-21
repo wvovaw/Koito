@@ -26,14 +26,14 @@ export default function SearchModal({ open, setOpen }: Props) {
   return (
     <Modal isOpen={open} onClose={closeSearchModal} maxW={600} align="top" ariaLabel="Search">
       <SubHeader isOffset>Search</SubHeader>
-      <div className="border bg-secondary rounded-(--border-radius) p-6 w-full relative transition-all duration-100">
+      <div className="border border-border bg-bg-secondary rounded-base p-6 w-full relative transition-all duration-100">
         <input
           type="text"
           autoFocus
           value={query}
           aria-label="Search for an artist, album, or track"
           placeholder="Search for an artist, album, or track"
-          className="w-full mx-auto fg bg rounded p-2"
+          className="w-full mx-auto text-fg bg-bg rounded p-2"
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>

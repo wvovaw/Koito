@@ -62,7 +62,7 @@ export default function PeriodSelector({ setter, current, disableCache = false, 
         <div key={`period_setter_${p}`}>
           <button
             className={`uppercase period-selector inline-flex items-center min-h-6 ${
-              p === current ? "color-fg underline font-semibold" : "color-fg-tertiary"
+              p === current ? "text-fg underline font-semibold" : "text-fg-tertiary"
             } ${i !== periods.length - 1 ? "pr-8" : ""}`}
             onClick={() => setPeriod(p)}
             aria-pressed={p === current}

@@ -35,7 +35,7 @@ export default function InterestGraph({ buckets = 16, type, id, variant = "card"
     return isBackground ? null : (
       <div className="w-full max-w-[550px]">
         <CardHeader isOffset>{title}</CardHeader>
-        <p className="error">Error: {error.message}</p>
+        <p className="text-error">Error: {error.message}</p>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export function InterestGraphSkeleton() {
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>Interest over time</CardHeader>
       <Card className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6">
-        <div className="w-full h-[120px] relative overflow-hidden rounded-(--border-radius) flex justify-around items-center">
+        <div className="w-full h-[120px] relative overflow-hidden rounded-base flex justify-around items-center">
           <Skeleton tone="base" className="w-full h-3/4" />
         </div>
       </Card>

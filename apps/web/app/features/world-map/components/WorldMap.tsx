@@ -73,7 +73,7 @@ export default function WorldMap({ counts, selected, onSelect }: Props) {
       </svg>
       {tooltip && (
         <div
-          className="fixed z-50 pointer-events-none px-2 py-1 text-xs rounded bg-(--color-bg) text-(--color-fg) border border-(--color-bg-tertiary)"
+          className="fixed z-50 pointer-events-none px-2 py-1 text-xs rounded bg-bg text-fg border border-border"
           style={{ left: tooltip.x + 12, top: tooltip.y + 12 }}
         >
           {tooltip.text}

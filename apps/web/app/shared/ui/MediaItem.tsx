@@ -62,10 +62,10 @@ export default function MediaItem({ image, size, title, link, subtitle, meta, al
       </Link>
       <div className="flex flex-col items-start" style={alignTop ? { marginTop: 6 } : undefined}>
         <Link to={link} style={{ minWidth: sizeToPx(size) }}>
-          <div className="line-clamp-2 wrap-anywhere hover:text-(--color-fg-secondary)">{title}</div>
+          <div className="line-clamp-2 wrap-anywhere hover:text-fg-secondary">{title}</div>
         </Link>
         {subtitle !== undefined && <div className="text-[12px] sm:text-[14px] wrap-anywhere">{subtitle}</div>}
-        {meta !== undefined && <div className="color-fg-secondary text-[12px] sm:text-[14px]">{meta}</div>}
+        {meta !== undefined && <div className="text-fg-secondary text-[12px] sm:text-[14px]">{meta}</div>}
       </div>
     </div>
   );
@@ -76,14 +76,13 @@ interface SkeletonProps {
   subtitle?: boolean;
   meta?: boolean;
   className?: string;
-  bgColor?: string;
+  tone?: "base" | "secondary";
   alignTop?: boolean;
 }
 
-export function MediaItemSkeleton({ size, subtitle, meta, className, bgColor, alignTop }: SkeletonProps) {
+export function MediaItemSkeleton({ size, subtitle, meta, className, tone = "secondary", alignTop }: SkeletonProps) {
   const px = sizeToPx(size);
   const titleW = size === "sm" ? 100 : size === "md" ? 140 : 180;
-  const tone = bgColor === "bg" ? "base" : "secondary";
 
   return (
     <div className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${className ?? ""}`}>

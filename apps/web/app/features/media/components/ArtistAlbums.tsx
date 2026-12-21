@@ -27,7 +27,7 @@ export default function ArtistAlbums({ artistId, name }: Props) {
     return (
       <div>
         <CardHeader>Albums From This Artist</CardHeader>
-        <p className="error">Error:{error.message}</p>
+        <p className="text-error">Error:{error.message}</p>
       </div>
     );
   }

@@ -31,15 +31,11 @@ export function parseCustomTheme(value: string): Theme | undefined {
   }
 }
 
-export function toKebabCase(str: string) {
-  return str.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
-}
-
 export function applyCustomThemeVars(theme: Theme) {
   const root = document.documentElement;
-  for (const [key, value] of Object.entries(theme)) {
-    if (key === "name") continue;
-    root.style.setProperty(`--color-${toKebabCase(key)}`, value);
+  for (const key of Object.keys(themeVars) as Array<keyof Theme>) {
+    const value = theme[key];
+    if (value) root.style.setProperty(themeVars[key], value);
   }
 }
 

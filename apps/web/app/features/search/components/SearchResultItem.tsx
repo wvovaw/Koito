@@ -17,7 +17,7 @@ function SearchResultItem(props: Props) {
   return (
     <Link
       to={props.to}
-      className={`flex items-center hover:text-(--color-fg-secondary) min-w-0 ${
+      className={`flex items-center hover:text-fg-secondary min-w-0 ${
         props.compact ? "px-2 py-2 gap-2.5 text-sm" : "px-3 py-2 gap-3"
       }`}
       onClick={props.onClick}
@@ -28,7 +28,7 @@ function SearchResultItem(props: Props) {
         {props.subtext ? (
           <>
             <br />
-            <span className="color-fg-secondary">{props.subtext}</span>
+            <span className="text-fg-secondary">{props.subtext}</span>
           </>
         ) : (
           ""
@@ -50,7 +50,7 @@ function SearchResultArtistItem(props: Props) {
           className="w-full aspect-square object-cover"
         />
         <div
-          className="absolute inset-0 border"
+          className="absolute inset-0 border border-border"
           style={{
             backgroundImage: easedFadeGradient,
             borderRadius: "var(--border-radius)",

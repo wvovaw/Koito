@@ -44,7 +44,7 @@ export function TopTracks(props: Props) {
     return (
       <div className={props.className}>
         <TopHeader title={header} period={props.period} onPeriodChange={props.onPeriodChange} />
-        <p className="error">Error: {error.message}</p>
+        <p className="text-error">Error: {error.message}</p>
       </div>
     );
   }

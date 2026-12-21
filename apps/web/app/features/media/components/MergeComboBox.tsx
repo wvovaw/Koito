@@ -133,7 +133,7 @@ function MergeMenu({
             }
           : undefined
       }
-      className={`z-[60] overflow-y-auto border bg-secondary rounded-(--border-radius) shadow-lg ${
+      className={`z-[60] overflow-y-auto border border-border bg-bg-secondary rounded-base shadow-lg ${
         menuVisible && menuPosition ? "" : "hidden"
       }`}
     >
@@ -144,13 +144,13 @@ function MergeMenu({
             key={`${item.id}-${item.title}`}
             {...getItemProps({ item, index })}
             className={`flex items-center gap-3 px-3 py-2 cursor-pointer text-left ${
-              highlightedIndex === index ? "bg-tertiary" : ""
+              highlightedIndex === index ? "bg-bg-tertiary" : ""
             }`}
           >
             <Image src={item.image} size={40} alt={item.title} />
             <span className="flex min-w-0 flex-col">
               <span className="truncate">{item.title}</span>
-              {item.subtitle && <span className="truncate text-xs color-fg-secondary">{item.subtitle}</span>}
+              {item.subtitle && <span className="truncate text-xs text-fg-secondary">{item.subtitle}</span>}
             </span>
           </li>
         ))}
@@ -219,7 +219,7 @@ export default function MergeComboBox(props: Props) {
         placeholder={`${inputLabel}...`}
         autoFocus
         className="w-full"
-        inputClassName="w-full fg bg border rounded-(--border-radius) px-3 py-1.5"
+        inputClassName="w-full text-fg bg-bg border border-border rounded-base px-3 py-1.5"
       >
         {(state) => <MergeMenu anchorRef={anchorRef} state={state} />}
       </Combobox>

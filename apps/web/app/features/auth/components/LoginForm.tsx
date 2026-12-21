@@ -42,7 +42,7 @@ export default function LoginForm() {
             type="text"
             placeholder="Username"
             aria-label="Username"
-            className="w-full mx-auto fg bg rounded p-2"
+            className="w-full mx-auto text-fg bg-bg rounded p-2"
             onChange={(e) => setUsername(e.target.value)}
           />
           <input
@@ -50,7 +50,7 @@ export default function LoginForm() {
             type="password"
             placeholder="Password"
             aria-label="Password"
-            className="w-full mx-auto fg bg rounded p-2"
+            className="w-full mx-auto text-fg bg-bg rounded p-2"
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex gap-2 items-center">
@@ -61,7 +61,7 @@ export default function LoginForm() {
             Login
           </AsyncButton>
         </form>
-        <p className="error">{error}</p>
+        <p className="text-error">{error}</p>
       </div>
     </>
   );

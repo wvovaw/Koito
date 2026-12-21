@@ -65,10 +65,7 @@ export default function ImageDropHandler({ itemType, id, onComplete }: Props) {
   if (!error) return null;
 
   return (
-    <p
-      role="alert"
-      className="error fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-(--color-bg) px-4 py-2 shadow"
-    >
+    <p role="alert" className="text-error fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-bg px-4 py-2 shadow">
       {error}
     </p>
   );

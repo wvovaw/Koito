@@ -71,7 +71,7 @@ export default function Account() {
               type="text"
               aria-label="Update username"
               placeholder="Update username"
-              className="w-full mx-auto fg bg rounded p-2"
+              className="w-full mx-auto text-fg bg-bg rounded p-2"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
@@ -89,7 +89,7 @@ export default function Account() {
               type="password"
               aria-label="Update password"
               placeholder="Update password"
-              className="w-full mx-auto fg bg rounded p-2"
+              className="w-full mx-auto text-fg bg-bg rounded p-2"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -98,7 +98,7 @@ export default function Account() {
               type="password"
               aria-label="Confirm new password"
               placeholder="Confirm new password"
-              className="w-full mx-auto fg bg rounded p-2"
+              className="w-full mx-auto text-fg bg-bg rounded p-2"
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
             />
@@ -109,8 +109,8 @@ export default function Account() {
             </AsyncButton>
           </div>
         </form>
-        {success != "" && <p className="success">{success}</p>}
-        {error != "" && <p className="error">{error}</p>}
+        {success != "" && <p className="text-success">{success}</p>}
+        {error != "" && <p className="text-error">{error}</p>}
       </div>
     </>
   );

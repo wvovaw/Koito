@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { themes } from "~/shared/styles/themes.css";
+import { themeVars } from "~/shared/styles/vars.css";
 
 import {
   applyCustomThemeVars,
@@ -10,7 +11,6 @@ import {
   parseCustomTheme,
   resolveInitialTheme,
   serializeCustomTheme,
-  toKebabCase,
 } from "./theme";
 
 describe("theme model", () => {
@@ -23,18 +23,20 @@ describe("theme model", () => {
     expect(parseCustomTheme("null")).toBeUndefined();
   });
 
-  it("converts camelCase keys and applies/clears custom theme CSS variables", () => {
-    expect(toKebabCase("bgSecondary")).toBe("bg-secondary");
+  it("applies and clears every custom theme CSS variable", () => {
+    const custom = { ...defaultCustomTheme, bg: "#010203", fg: "#fefefe" };
+    applyCustomThemeVars(custom);
 
-    applyCustomThemeVars({ ...defaultCustomTheme, bg: "#010203", fg: "#fefefe" });
-
-    expect(document.documentElement.style.getPropertyValue("--color-bg")).toBe("#010203");
-    expect(document.documentElement.style.getPropertyValue("--color-fg")).toBe("#fefefe");
+    for (const [key, cssVar] of Object.entries(themeVars)) {
+      expect(document.documentElement.style.getPropertyValue(cssVar)).toBe(custom[key as keyof typeof custom]);
+    }
+    expect(new Set(Object.keys(themeVars))).toEqual(new Set(Object.keys(defaultCustomTheme)));
 
     clearCustomThemeVars();
 
-    expect(document.documentElement.style.getPropertyValue("--color-bg")).toBe("");
-    expect(document.documentElement.style.getPropertyValue("--color-fg")).toBe("");
+    for (const cssVar of Object.values(themeVars)) {
+      expect(document.documentElement.style.getPropertyValue(cssVar)).toBe("");
+    }
   });
 
   it("reads stored custom themes and strips the name field", () => {

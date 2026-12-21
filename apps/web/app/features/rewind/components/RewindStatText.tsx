@@ -17,7 +17,7 @@ export default function RewindStatText(props: Props) {
             className="
               absolute inset-0
               -translate-x-2 translate-y-8
-              bg-(--color-primary)
+              bg-primary
               z-0
               h-0.5
             "

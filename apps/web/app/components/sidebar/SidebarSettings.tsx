@@ -40,7 +40,7 @@ export default function SidebarSettings({ size }: Props) {
       modal={<SettingsModal open={open} setOpen={setOpen} />}
     >
       <Settings2 size={size} />
-      {updateAvailable && <div className="h-1.5 w-1.5 rounded-full bg-(--color-info) absolute top-1 right-1" />}
+      {updateAvailable && <div className="h-1.5 w-1.5 rounded-full bg-info absolute top-1 right-1" />}
     </SidebarItem>
   );
 }

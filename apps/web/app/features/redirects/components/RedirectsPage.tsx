@@ -67,41 +67,39 @@ export function RedirectsPage() {
         <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-(--color-bg-tertiary) text-(--color-primary)">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bg-tertiary text-primary">
                 <ArrowLeftRight size={20} />
               </div>
               <h1>Redirects</h1>
             </div>
-            <p className="max-w-2xl text-(--color-fg-secondary)">
+            <p className="max-w-2xl text-fg-secondary">
               Incoming scrobbles that match a source are saved to the target track instead. Disable a rule to pause it
               without deleting it.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-sm text-(--color-fg-tertiary)">
-            <span className="h-2 w-2 rounded-full bg-(--color-success)" />
+          <div className="flex items-center gap-2 text-sm text-fg-tertiary">
+            <span className="h-2 w-2 rounded-full bg-success" />
             {activeCount} active {activeCount === 1 ? "rule" : "rules"}
           </div>
         </div>
 
         {!loading && !displayError && redirects.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 rounded-lg border border-(--color-bg-tertiary) bg-(--color-bg-secondary) p-1">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg-secondary p-1">
               {filters.map((item) => (
                 <button
                   key={item.key}
                   onClick={() => setFilter(item.key)}
                   className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    filter === item.key
-                      ? "bg-(--color-bg-tertiary) text-(--color-fg)"
-                      : "text-(--color-fg-secondary) hover:text-(--color-fg)"
+                    filter === item.key ? "bg-bg-tertiary text-fg" : "text-fg-secondary hover:text-fg"
                   }`}
                 >
                   {item.label}
-                  <span className="ml-1.5 text-xs text-(--color-fg-tertiary)">{item.count}</span>
+                  <span className="ml-1.5 text-xs text-fg-tertiary">{item.count}</span>
                 </button>
               ))}
             </div>
-            <span className="text-xs text-(--color-fg-tertiary)">
+            <span className="text-xs text-fg-tertiary">
               Showing {filtered.length} of {redirects.length}
             </span>
           </div>
@@ -117,17 +115,17 @@ export function RedirectsPage() {
 
         {!loading && displayError && (
           <Card className="p-5">
-            <p className="error">{displayError}</p>
+            <p className="text-error">{displayError}</p>
           </Card>
         )}
 
         {!loading && !displayError && redirects.length === 0 && (
           <Card className="flex flex-col items-center px-6 py-14 text-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-(--color-bg-tertiary) text-(--color-fg-tertiary)">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-bg-tertiary text-fg-tertiary">
               <ArrowLeftRight size={24} />
             </div>
             <h3 className="mb-2">No redirects yet</h3>
-            <p className="max-w-md text-sm text-(--color-fg-secondary)">
+            <p className="max-w-md text-sm text-fg-secondary">
               Merge a track with “Redirect future scrobbles” enabled and the old title will start routing to the kept
               track.
             </p>
@@ -135,7 +133,7 @@ export function RedirectsPage() {
         )}
 
         {!loading && !displayError && redirects.length > 0 && filtered.length === 0 && (
-          <Card className="p-6 text-center text-sm text-(--color-fg-secondary)">
+          <Card className="p-6 text-center text-sm text-fg-secondary">
             No {filter === "active" ? "active" : "paused"} redirects.
           </Card>
         )}

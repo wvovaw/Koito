@@ -36,7 +36,7 @@ export default function ListensTable({
   const [actionsOpenId, setActionsOpenId] = useState<number | null>(null);
   const imgColSizeClasses = "py-3 min-w-10 sm:min-w-12";
   const imgSize = 40;
-  const timeColClasses = "text-(--color-fg-tertiary) pr-2 sm:pr-4 sm:text-sm";
+  const timeColClasses = "text-fg-tertiary pr-2 sm:pr-4 sm:text-sm";
 
   useEffect(() => {
     if (pendingDeleteId === null) return;
@@ -58,7 +58,7 @@ export default function ListensTable({
       {onMerge && (
         <button
           onClick={() => onMerge(item.track)}
-          className="text-(--color-fg-tertiary) hover:text-(--color-fg) inline-flex items-center justify-center min-h-6 min-w-6"
+          className="text-fg-tertiary hover:text-fg inline-flex items-center justify-center min-h-6 min-w-6"
           aria-label="Merge track"
           title="Merge this track"
           hidden={!user}
@@ -68,7 +68,7 @@ export default function ListensTable({
       )}
       <button
         onClick={() => handleDeleteClick(item)}
-        className="text-(--color-fg-tertiary) hover:text-(--color-error) inline-flex items-center justify-center min-h-6 min-w-6"
+        className="text-fg-tertiary hover:text-error inline-flex items-center justify-center min-h-6 min-w-6"
         aria-label={pendingDeleteId === item.id ? "Confirm delete" : "Delete"}
         title={pendingDeleteId === item.id ? "Click again to delete this listen" : "Delete this listen"}
         hidden={!user}
@@ -82,7 +82,7 @@ export default function ListensTable({
     <table className={`table border-collapse w-full ${className}`}>
       <tbody>
         {showNP && npData && (
-          <tr className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
+          <tr className="group border-b border-border relative last:border-b-0">
             <td className={imgColSizeClasses}>
               <Link to={`/track/${npData.track.id}`}>
                 <Image src={npData.track.image.small} size={imgSize} alt={npData.track.title} lazy />
@@ -96,21 +96,21 @@ export default function ListensTable({
                     {" — "}
                   </>
                 )}
-                <Link className="hover:text-(--color-fg-secondary)" to={`/track/${npData.track.id}`}>
+                <Link className="hover:text-fg-secondary" to={`/track/${npData.track.id}`}>
                   {npData.track.title}
                 </Link>
               </div>
             </td>
             <td className={timeColClasses}>
               <div className="flex items-center justify-end gap-2 text-end">
-                <div className="h-1.5 w-1.5 rounded-full bg-(--color-primary)" />
+                <div className="h-1.5 w-1.5 rounded-full bg-primary" />
                 {"Now Playing"}
               </div>
             </td>
           </tr>
         )}
         {listens.map((item) => (
-          <tr key={item.id} className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
+          <tr key={item.id} className="group border-b border-border relative last:border-b-0">
             <td className={imgColSizeClasses}>
               <Link to={`/track/${item.track.id}`}>
                 <Image src={item.track.image.small} size={imgSize} alt={item.track.title} />
@@ -124,7 +124,7 @@ export default function ListensTable({
                     {" — "}
                   </>
                 )}
-                <Link className="hover:text-(--color-fg-secondary)" to={`/track/${item.track.id}`}>
+                <Link className="hover:text-fg-secondary" to={`/track/${item.track.id}`}>
                   {item.track.title}
                 </Link>
               </div>
@@ -147,7 +147,7 @@ export default function ListensTable({
               )}
               <button
                 type="button"
-                className="sm:hidden inline-flex h-8 w-8 items-center justify-center align-middle text-(--color-fg-tertiary) hover:text-(--color-fg)"
+                className="sm:hidden inline-flex h-8 w-8 items-center justify-center align-middle text-fg-tertiary hover:text-fg"
                 aria-label="More actions"
                 aria-expanded={actionsOpenId === item.id}
                 onClick={() => setActionsOpenId((prev) => (prev === item.id ? null : item.id))}

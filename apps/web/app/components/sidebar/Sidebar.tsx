@@ -27,13 +27,13 @@ export default function Sidebar() {
             border-b
             sm:border-b-0
             sm:border-r
-            border-(--color-bg-tertiary)
+            border-border
             pt-2
             sm:py-10
             sm:px-3
             px-4
-            bg-(--color-bg)
-            text-(--color-fg-secondary)
+            bg-bg
+            text-fg-secondary
         "
     >
       <div className="flex gap-4 sm:flex-col">

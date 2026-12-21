@@ -48,14 +48,14 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
         <input
           type="datetime-local"
           aria-label="Listen time"
-          className="w-full mx-auto fg bg rounded p-2"
+          className="w-full mx-auto text-fg bg-bg rounded p-2"
           value={formatForDatetimeLocal(ts)}
           onChange={(e) => setTS(new Date(e.target.value))}
         />
         <AsyncButton loading={submitMutation.isPending} onClick={submit}>
           Submit
         </AsyncButton>
-        <p className="error">{error}</p>
+        <p className="text-error">{error}</p>
       </div>
     </Modal>
   );

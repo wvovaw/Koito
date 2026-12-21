@@ -16,7 +16,7 @@ export function AlbumPage() {
   const period = "all_time";
 
   if (isPending) return <p>Loading...</p>;
-  if (isError) return <p className="error">Failed to load album: {error.message}</p>;
+  if (isError) return <p className="text-error">Failed to load album: {error.message}</p>;
 
   return (
     <MediaLayout

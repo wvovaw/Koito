@@ -14,7 +14,7 @@ export default function SearchResultSelectorItem(props: Props) {
   return (
     <button
       type="button"
-      className="px-3 py-4 flex gap-3 items-center hover:text-(--color-fg-secondary) rounded-(--border-radius) hover:cursor-pointer w-full"
+      className="px-3 py-4 flex gap-3 items-center hover:text-fg-secondary rounded-base hover:cursor-pointer w-full"
       style={{
         border: props.active ? "1px solid var(--color-fg-tertiary)" : "",
       }}
@@ -27,7 +27,7 @@ export default function SearchResultSelectorItem(props: Props) {
           {props.subtext ? (
             <>
               <br />
-              <span className="color-fg-secondary">{props.subtext}</span>
+              <span className="text-fg-secondary">{props.subtext}</span>
             </>
           ) : (
             ""

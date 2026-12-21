@@ -42,7 +42,7 @@ export default function UpdateMbzID({ type, id }: Props) {
           type="text"
           aria-label="MusicBrainz ID"
           placeholder="Update MusicBrainz ID"
-          className="mx-auto fg bg rounded-md p-3 flex-grow"
+          className="mx-auto text-fg bg-bg rounded-md p-3 flex-grow"
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -50,8 +50,8 @@ export default function UpdateMbzID({ type, id }: Props) {
           Submit
         </AsyncButton>
       </div>
-      {err && <p className="error">{err}</p>}
-      {success && <p className="success">{success}</p>}
+      {err && <p className="text-error">{err}</p>}
+      {success && <p className="text-success">{success}</p>}
     </div>
   );
 }

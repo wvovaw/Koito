@@ -1681,3 +1681,27 @@
 - Тесты: `TopItemList.test.tsx`, `TopItemsCard.test.tsx`, `TopTracks.test.tsx`.
   Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 68 файлов /
   342 теста; oxlint 0 errors / 21 warning.
+
+
+### T91 — единый источник токенов и чистка классов
+
+- В `app/app.css` добавлен `@theme inline reference`, маппящий Tailwind-цвета на
+  канонические CSS-переменные темы (`--color-bg/fg/primary/error/...`), `--color-border`
+  на `--color-border` (`:root` → `var(--color-bg-tertiary)`), `rounded-base` на
+  `--border-radius`. Arbitrary `text-(--color-*)`, `bg-(--color-*)`, `border-(--color-*)`,
+  `stroke-*`, `outline-*` и legacy helper-классы переведены на Tailwind-токены
+  (`text-fg*`, `bg-bg*`, `border-border`, `rounded-base`, `text-error`, ...).
+- `themeVars` в `shared/styles/vars.css.ts` типизирован `satisfies Record<keyof Theme,
+  string>`, `applyCustomThemeVars` использует тот же маппинг; тест проверяет синхронность
+  ключей и применение/очистку переменных.
+- Удалён legacy `.border` из `app/themes.css`, перебивавший Tailwind-утилиты; рамки
+  переведены на `border border-border`/`border-*`. Исправлены неопределённые классы:
+  `fg` → `text-fg`, `text-color-fg-secondary` → `text-fg-secondary`, `animate-fade` →
+  `animate-fade-in`, `w-(100%-3)` → `w-[calc(100%-0.75rem)]`; удалены пустые маркеры
+  `image`/`rewind-top-item-image`; `border-1` оставлен (валиден в Tailwind 4.3).
+  Helper-классы из `app/themes.css` удалены, сам файл оставлен для T92; vanilla-extract
+  не трогался.
+- Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 68 файлов /
+  342 теста; oxlint 0 errors / 21 warning. Визуально через headless Chromium на mock API
+  проверены Home, artist/album/track, top albums, listens, redirects, world-map, rewind,
+  Settings/Appearance, Search и мобильная ширина 390px — явных регрессий не найдено.

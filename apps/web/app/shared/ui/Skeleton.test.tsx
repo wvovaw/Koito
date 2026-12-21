@@ -9,12 +9,12 @@ describe("Skeleton", () => {
 
     const skeleton = screen.getByTestId("skeleton");
     expect(skeleton).toHaveAttribute("aria-hidden", "true");
-    expect(skeleton).toHaveClass("animate-pulse", "rounded-(--border-radius)", "bg-secondary", "h-4", "w-10");
+    expect(skeleton).toHaveClass("animate-pulse", "rounded-base", "bg-bg-secondary", "h-4", "w-10");
     expect(skeleton).toHaveStyle({ width: "40px" });
 
     rerender(<Skeleton data-testid="skeleton" tone="base" />);
     const baseSkeleton = screen.getByTestId("skeleton");
-    expect(baseSkeleton).toHaveClass("bg");
-    expect(baseSkeleton).not.toHaveClass("bg-secondary");
+    expect(baseSkeleton).toHaveClass("bg-bg");
+    expect(baseSkeleton).not.toHaveClass("bg-bg-secondary");
   });
 });

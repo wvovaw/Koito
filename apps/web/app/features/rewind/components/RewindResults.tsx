@@ -32,7 +32,7 @@ export function RewindResults({
         </button>
       </div>
       {isPending && <p>Loading...</p>}
-      {isError && <p className="error">Failed to load summary: {errorMessage}</p>}
+      {isError && <p className="text-error">Failed to load summary: {errorMessage}</p>}
       {stats && <Rewind stats={stats} includeTime={showTime} />}
     </div>
   );

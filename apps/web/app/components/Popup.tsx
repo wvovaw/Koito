@@ -43,7 +43,7 @@ export default function Popup({ inner, position, space, extraClasses, children }
                     absolute
                     ${positionClasses}
                     ${extraClasses ?? ""}
-                    bg-(--color-bg) color-fg border-1 border-(--color-bg-tertiary)
+                    bg-bg text-fg border-1 border-border
                     px-3 py-2 rounded-lg
                     transition-opacity duration-100
                     ${isVisible ? "opacity-100" : "opacity-0 pointer-events-none"}

@@ -50,7 +50,7 @@ export default function TopItemList({
         return (
           <div key={`${type}-${itemData.id}`} style={{ fontSize: 12 }} className="mb-0.5">
             <ItemCard ranked={ranked} rank={item.rank} item={itemData} type={type} />
-            {separators && index !== items.length - 1 && <div className="border-b border-(--color-bg-tertiary) mt-2" />}
+            {separators && index !== items.length - 1 && <div className="border-b border-border mt-2" />}
           </div>
         );
       })}
@@ -58,7 +58,7 @@ export default function TopItemList({
         <div className="flex items-center w-full mt-2">
           <Link
             to={slug}
-            className="text-[13px] sm:text-[15px] inline-block w-fit mx-auto text-(--color-fg-secondary) hover:text-(--color-fg) hover:cursor-pointer"
+            className="text-[13px] sm:text-[15px] inline-block w-fit mx-auto text-fg-secondary hover:text-fg hover:cursor-pointer"
           >
             SEE MORE →
           </Link>
@@ -95,7 +95,7 @@ function ItemCard({ item, type, rank, ranked }: { item: Item; type: TopKind; ran
         <tr>
           {ranked && (
             <td className="w-8 pr-3">
-              <div className={`text-end ${rank === 1 ? "color-primary" : "color-fg-tertiary"}`}>
+              <div className={`text-end ${rank === 1 ? "text-primary" : "text-fg-tertiary"}`}>
                 {rank.toString().padStart(2, "0")}
               </div>
             </td>
@@ -113,7 +113,7 @@ function ItemCard({ item, type, rank, ranked }: { item: Item; type: TopKind; ran
             />
           </td>
           <td className="w-[75px]">
-            <div className="color-fg-secondary text-end">{formatPlays(item.listen_count)}</div>
+            <div className="text-fg-secondary text-end">{formatPlays(item.listen_count)}</div>
           </td>
         </tr>
       </tbody>

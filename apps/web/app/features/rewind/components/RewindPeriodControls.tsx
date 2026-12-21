@@ -65,9 +65,9 @@ export function RewindPeriodControls({
                 return (
                   <button
                     key={m}
-                    className={`px-12 py-2 rounded-(--border-radius)
-                      ${isSelected ? "card" : "border-1 border-(--color-bg)"}
-                      ${unavailable ? "color-fg-tertiary" : "hover:bg-(--color-bg-secondary)"}
+                    className={`px-12 py-2 rounded-base
+                      ${isSelected ? "card" : "border-1 border-bg"}
+                      ${unavailable ? "text-fg-tertiary" : "hover:bg-bg-secondary"}
                     `}
                     onClick={() => onSelectMonth(i + 1)}
                     disabled={unavailable || isSelected}
@@ -89,8 +89,8 @@ export function RewindPeriodControls({
             ).map((y) => (
               <button
                 key={y}
-                className={`px-10 py-2 rounded-(--border-radius) hover:bg-(--color-bg-secondary)
-                  ${y === year && !month ? "card" : "border-1 border-(--color-bg)"}
+                className={`px-10 py-2 rounded-base hover:bg-bg-secondary
+                  ${y === year && !month ? "card" : "border-1 border-bg"}
                 `}
                 onClick={() => onSelectYear(y)}
                 disabled={(!month || month === 0) && y === year}

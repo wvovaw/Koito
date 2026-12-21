@@ -99,7 +99,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
     return (
       <div className="w-full max-w-[550px]">
         <CardHeader>{header}</CardHeader>
-        <p className="error">Error: {error.message}</p>
+        <p className="text-error">Error: {error.message}</p>
       </div>
     );
   }
@@ -157,7 +157,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
               <div
                 key={`${col}-${label}`}
                 style={{ gridColumn: col + 2, gridRow: 1 }}
-                className="whitespace-nowrap text-[10px] leading-none text-(--color-fg-secondary)"
+                className="whitespace-nowrap text-[10px] leading-none text-fg-secondary"
               >
                 {label}
               </div>
@@ -182,14 +182,14 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
               setHoverIdx(null);
             }}
             onMouseLeave={() => setHoverIdx(null)}
-            className={`grid w-full ${CELL_GAP} focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-(--color-fg-tertiary)`}
+            className={`grid w-full ${CELL_GAP} focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-fg-tertiary`}
             style={{
               gridTemplateColumns: `auto repeat(${weeksCount}, minmax(0, 1fr))`,
             }}
           >
             {DAY_LABELS.map((label, i) => (
               <div key={i} aria-hidden="true" style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
-                <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-(--color-fg-secondary)">
+                <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-fg-secondary">
                   {label}
                 </span>
               </div>
@@ -229,7 +229,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
             <div
               id={tooltipId}
               role="tooltip"
-              className="absolute z-50 pointer-events-none whitespace-nowrap rounded-lg border border-(--color-bg-tertiary) bg-(--color-bg) px-3 py-2 text-center text-[13px] color-fg"
+              className="absolute z-50 pointer-events-none whitespace-nowrap rounded-lg border border-border bg-bg px-3 py-2 text-center text-[13px] text-fg"
               style={{
                 left: tooltipPos.x,
                 top: tooltipPos.y,
@@ -241,10 +241,10 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
           )}
         </div>
         <div className="flex justify-around w-full">
-          <div className="text-[11px] color-fg-secondary">
-            Streak · <span className="text-(--color-primary)">{data.streak}</span>
+          <div className="text-[11px] text-fg-secondary">
+            Streak · <span className="text-primary">{data.streak}</span>
           </div>
-          <div className="flex items-center gap-2 text-[11px] color-fg-secondary">
+          <div className="flex items-center gap-2 text-[11px] text-fg-secondary">
             <div>Less</div>
             <div className="grid grid-cols-5 gap-1">
               {legendSteps.map((opacity, i) => (
@@ -297,7 +297,7 @@ function ActivityGridSkeleton() {
           >
             {DAY_LABELS.map((label, i) => (
               <div key={i} style={{ gridColumn: 1, gridRow: i + 1 }} className="relative w-5 sm:w-6">
-                <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-(--color-fg-secondary)">
+                <span className="absolute right-1 top-1/2 -translate-y-1/2 whitespace-nowrap text-[10px] sm:text-[11px] leading-none text-fg-secondary">
                   {label}
                 </span>
               </div>
@@ -309,21 +309,21 @@ function ActivityGridSkeleton() {
                   gridColumn: Math.floor(i / 7) + 2,
                   gridRow: (i % 7) + 1,
                 }}
-                className={`w-full aspect-square ${CELL_RADIUS} bg animate-pulse`}
+                className={`w-full aspect-square ${CELL_RADIUS} bg-bg animate-pulse`}
               />
             ))}
           </div>
         </div>
         <div className="flex justify-around w-full">
-          <div className="w-16 h-3 bg animate-pulse rounded-(--border-radius)" />
+          <div className="w-16 h-3 bg-bg animate-pulse rounded-base" />
           <div className="flex items-center gap-2">
-            <div className="w-8 h-3 bg animate-pulse rounded-(--border-radius)" />
+            <div className="w-8 h-3 bg-bg animate-pulse rounded-base" />
             <div className="grid grid-cols-5 gap-1">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg animate-pulse`} />
+                <div key={i} className={`w-[8px] sm:w-[9px] h-[8px] sm:h-[9px] ${CELL_RADIUS} bg-bg animate-pulse`} />
               ))}
             </div>
-            <div className="w-8 h-3 bg animate-pulse rounded-(--border-radius)" />
+            <div className="w-8 h-3 bg-bg animate-pulse rounded-base" />
           </div>
         </div>
       </div>

@@ -21,10 +21,10 @@ export default function AlbumDisplay({ album, size }: Props) {
         </Link>
       </div>
       <div className="flex flex-col items-start" style={{ width: size }}>
-        <Link to={albumPath} className="hover:text-(--color-fg-secondary)">
+        <Link to={albumPath} className="hover:text-fg-secondary">
           <h4>{album.title}</h4>
         </Link>
-        <p className="color-fg-secondary">{formatPlays(album.listen_count)}</p>
+        <p className="text-fg-secondary">{formatPlays(album.listen_count)}</p>
       </div>
     </div>
   );

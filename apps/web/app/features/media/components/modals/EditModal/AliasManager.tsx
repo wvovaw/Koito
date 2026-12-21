@@ -48,7 +48,7 @@ export default function AliasManager({ type, id }: Props) {
   const loading = primaryMutation.isPending || createMutation.isPending || deleteMutation.isPending;
 
   if (isError) {
-    return <p className="error">Error: {error.message}</p>;
+    return <p className="text-error">Error: {error.message}</p>;
   }
   if (isPending) {
     return <p>Loading...</p>;
@@ -81,7 +81,7 @@ export default function AliasManager({ type, id }: Props) {
       <div className="flex flex-col gap-4">
         {displayData.map((v) => (
           <div className="flex gap-2" key={v.alias}>
-            <div className="bg p-3 rounded-md flex-grow">
+            <div className="bg-bg p-3 rounded-md flex-grow">
               {v.alias} (source: {v.source})
             </div>
             <AsyncButton loading={loading} onClick={() => handleSetPrimary(v.alias)} disabled={v.is_primary}>
@@ -103,7 +103,7 @@ export default function AliasManager({ type, id }: Props) {
             type="text"
             aria-label="New alias"
             placeholder="Add a new alias"
-            className="mx-auto fg bg rounded-md p-3 flex-grow"
+            className="mx-auto text-fg bg-bg rounded-md p-3 flex-grow"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
@@ -111,7 +111,7 @@ export default function AliasManager({ type, id }: Props) {
             Submit
           </AsyncButton>
         </div>
-        {err && <p className="error">{err}</p>}
+        {err && <p className="text-error">{err}</p>}
       </div>
     </div>
   );

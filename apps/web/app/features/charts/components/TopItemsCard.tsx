@@ -45,7 +45,7 @@ function TopItemsCard({ kind, period, onPeriodChange }: Props & { kind: TopCardK
     return (
       <div className="w-full">
         <TopHeader title={header} period={period} onPeriodChange={onPeriodChange} to={chartLink} />
-        <p className="error">Error: {error.message}</p>
+        <p className="text-error">Error: {error.message}</p>
       </div>
     );
   }
@@ -106,10 +106,10 @@ function TopItemsCard({ kind, period, onPeriodChange }: Props & { kind: TopCardK
                 <ArtistLinks
                   artists={first.artists?.length ? [first.artists[0]] : [{ id: 0, name: "Unknown Artist" }]}
                 />
-                <div className="color-fg-secondary">{firstListenText}</div>
+                <div className="text-fg-secondary">{firstListenText}</div>
               </div>
             ) : (
-              <div className="color-fg-secondary">{firstListenText}</div>
+              <div className="text-fg-secondary">{firstListenText}</div>
             )}
           </div>
         </div>

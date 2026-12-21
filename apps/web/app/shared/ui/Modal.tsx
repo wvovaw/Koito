@@ -118,7 +118,7 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
         aria-modal="true"
         aria-label={ariaLabel}
         tabIndex={-1}
-        className={`border bg-secondary rounded-(--border-radius) p-6 w-full relative max-h-4/5 overflow-y-auto transition-all duration-100 ${
+        className={`border border-border bg-bg-secondary rounded-base p-6 w-full relative max-h-4/5 overflow-y-auto transition-all duration-100 ${
           isClosing ? "animate-fade-out-scale" : "animate-fade-in-scale"
         }`}
         style={{ maxWidth: maxW ?? 600, height: h ?? "" }}
@@ -128,7 +128,7 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="absolute text-xl top-1 right-2 sm:top-3 sm:right-4 text-(--color-fg-tertiary) hover:text-(--color-fg) hover:cursor-pointer"
+          className="absolute text-xl top-1 right-2 sm:top-3 sm:right-4 text-fg-tertiary hover:text-fg hover:cursor-pointer"
         >
           ×
         </button>

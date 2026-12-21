@@ -37,9 +37,9 @@ export default function CountryArtistsSection({
         value={search}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder="Search artists"
-        className="px-3 py-2 rounded border border-(--color-bg-tertiary) bg-(--color-bg) w-full sm:w-80"
+        className="px-3 py-2 rounded border border-border bg-bg w-full sm:w-80"
       />
-      {errorMessage !== null && <p className="error">Error: {errorMessage}</p>}
+      {errorMessage !== null && <p className="text-error">Error: {errorMessage}</p>}
       {artistsData && (
         <div className="flex flex-col gap-5 w-full">
           <Pagination

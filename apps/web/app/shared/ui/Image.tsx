@@ -9,7 +9,7 @@ interface Props {
 }
 
 export default function ActivityGrid(props: Props) {
-  const classes = "image rounded-(--border-radius) border " + props.className;
+  const classes = "rounded-base border border-border " + props.className;
   return (
     <>
       <img

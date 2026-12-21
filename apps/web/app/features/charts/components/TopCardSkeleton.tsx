@@ -18,7 +18,7 @@ export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeleton
       </CardHeader>
       <Card className="w-full animate-pulse">
         <div
-          className="relative bg w-full aspect-square"
+          className="relative bg-bg w-full aspect-square"
           style={{
             borderRadius: "var(--border-radius) var(--border-radius) 0 0",
             maskImage: "linear-gradient(to bottom, black, transparent)",
@@ -26,15 +26,15 @@ export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeleton
           }}
         >
           <div className="absolute bottom-10 left-5 flex flex-col gap-2">
-            <div className="h-7 w-48 bg animate-pulse rounded-(--border-radius)" />
-            <div className="h-4 w-32 bg animate-pulse rounded-(--border-radius)" />
-            <div className="h-3 w-16 bg animate-pulse rounded-(--border-radius)" />
+            <div className="h-7 w-48 bg-bg animate-pulse rounded-base" />
+            <div className="h-4 w-32 bg-bg animate-pulse rounded-base" />
+            <div className="h-3 w-16 bg-bg animate-pulse rounded-base" />
           </div>
         </div>
         <div className="flex flex-col items-start">
           {Array.from({ length: numItems - 1 }).map((_, i) => (
             <div className="px-6 pb-6" key={i}>
-              <MediaItemSkeleton bgColor="bg" size="md" subtitle meta />
+              <MediaItemSkeleton tone="base" size="md" subtitle meta />
             </div>
           ))}
         </div>

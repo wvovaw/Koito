@@ -18,7 +18,7 @@ interface Props {
 
 export default function SidebarItem({ externalLink, space, keyHint, name, to, children, modal, onClick, icon }: Props) {
   const classes =
-    "hover:cursor-pointer hover:bg-(--color-bg-tertiary) hover:text-(--color-fg) transition duration-100 rounded-md p-2 inline-block";
+    "hover:cursor-pointer hover:bg-bg-tertiary hover:text-fg transition duration-100 rounded-md p-2 inline-block";
 
   const popupInner = keyHint ? (
     <div className="flex items-center gap-2">
@@ -26,9 +26,7 @@ export default function SidebarItem({ externalLink, space, keyHint, name, to, ch
       {icon ? (
         <div>{keyHint}</div>
       ) : (
-        <kbd className="px-1 text-sm rounded bg-(--color-bg-tertiary) text-(--color-fg) border border-[var(--color-fg)]">
-          {keyHint}
-        </kbd>
+        <kbd className="px-1 text-sm rounded bg-bg-tertiary text-fg border border-fg">{keyHint}</kbd>
       )}
     </div>
   ) : (

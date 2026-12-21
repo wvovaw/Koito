@@ -4,7 +4,7 @@ import pkg from "../../package.json";
 
 export default function Footer() {
   return (
-    <footer className="mx-auto py-10 pt-20 color-fg-tertiary text-sm">
+    <footer className="mx-auto py-10 pt-20 text-fg-tertiary text-sm">
       <ul className="flex flex-col items-center justify-around">
         <li>Koito {import.meta.env.VITE_KOITO_VERSION || pkg.version}</li>
         <li>

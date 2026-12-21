@@ -20,8 +20,8 @@ interface Props {
   selectorMode?: boolean;
 }
 
-const ITEM_CLASSES = "flex flex-col items-start bg rounded w-full";
-const CARD_CLASSES = "border bg-secondary rounded-(--border-radius) p-4 w-full";
+const ITEM_CLASSES = "flex flex-col items-start bg-bg rounded w-full";
+const CARD_CLASSES = "border border-border bg-bg-secondary rounded-base p-4 w-full";
 const ALBUM_GRID_CLASSES = "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2";
 const TRACK_GRID_CLASSES = "grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2 md:grid-cols-3";
 const HEADING_CLASSES = "mt-4 mb-2";

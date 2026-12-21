@@ -106,7 +106,7 @@ export default function ArtistManager({ type, id }: Props) {
   }, []);
 
   if (isError) {
-    return <p className="error">Error: {error.message}</p>;
+    return <p className="text-error">Error: {error.message}</p>;
   }
   if (isPending) {
     return <p>Loading...</p>;
@@ -139,7 +139,7 @@ export default function ArtistManager({ type, id }: Props) {
       <div className="flex flex-col gap-4">
         {displayData.map((v) => (
           <div className="flex gap-2" key={v.name}>
-            <div className="bg p-3 rounded-md flex-grow">{v.name}</div>
+            <div className="bg-bg p-3 rounded-md flex-grow">{v.name}</div>
             <AsyncButton loading={loading} onClick={() => handleSetPrimary(v)} disabled={v.is_primary}>
               Set Primary
             </AsyncButton>
@@ -175,7 +175,7 @@ export default function ArtistManager({ type, id }: Props) {
             </AsyncButton>
           </div>
         )}
-        {err && <p className="error">{err}</p>}
+        {err && <p className="text-error">{err}</p>}
       </div>
     </div>
   );

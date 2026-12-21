@@ -23,7 +23,7 @@ export default function AllTimeStats() {
       <>
         <div>
           <h3>{header}</h3>
-          <p className="error">Error: {error.message}</p>
+          <p className="text-error">Error: {error.message}</p>
         </div>
       </>
     );

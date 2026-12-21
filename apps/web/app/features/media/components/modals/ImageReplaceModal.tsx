@@ -56,7 +56,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
           autoFocus
           aria-label="Image URL"
           placeholder={`Enter image URL, or drag-and-drop a local file`}
-          className="w-full mx-auto fg bg rounded p-2"
+          className="w-full mx-auto text-fg bg-bg rounded p-2"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -102,7 +102,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
         ) : (
           ""
         )}
-        <p className="error">{error}</p>
+        <p className="text-error">{error}</p>
       </div>
     </Modal>
   );

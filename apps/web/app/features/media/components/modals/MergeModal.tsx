@@ -120,7 +120,7 @@ export default function MergeModal(props: Props) {
         <div className="flex flex-col items-center">
           {mergeWarning ? (
             <>
-              <div className="warning text-center max-w-md">{mergeWarning}</div>
+              <div className="text-warning text-center max-w-md">{mergeWarning}</div>
               <AsyncButton onClick={finishMerge}>Continue</AsyncButton>
             </>
           ) : (
@@ -144,7 +144,7 @@ export default function MergeModal(props: Props) {
               </AsyncButton>
             </div>
           )}
-          {error && <div className="error">{error}</div>}
+          {error && <div className="text-error">{error}</div>}
           {props.type.toLowerCase() === "track" && (
             <div className="flex items-center gap-2 mt-3">
               <input

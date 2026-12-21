@@ -1,3 +1,5 @@
+import type { Theme } from "./themes.css";
+
 export const themeVars = {
   bg: "--color-bg",
   bgSecondary: "--color-bg-secondary",
@@ -13,4 +15,4 @@ export const themeVars = {
   warning: "--color-warning",
   info: "--color-info",
   success: "--color-success",
-};
+} as const satisfies Record<keyof Theme, string>;

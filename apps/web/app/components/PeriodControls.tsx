@@ -106,7 +106,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
             aria-label="Year"
             value={year ?? ""}
             onChange={(e) => handleSetYear(e.target.value)}
-            className="px-2 py-1 rounded border border-gray-400"
+            className="px-2 py-1 rounded border border-border"
           >
             <option value="">Year</option>
             {yearOptions.map((y) => (
@@ -119,7 +119,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
             aria-label="Month"
             value={month ?? ""}
             onChange={(e) => handleSetMonth(e.target.value)}
-            className="px-2 py-1 rounded border border-gray-400"
+            className="px-2 py-1 rounded border border-border"
           >
             <option value="">Month</option>
             {monthOptions.map((m) => (
@@ -132,7 +132,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
             aria-label="Week"
             value={week ?? ""}
             onChange={(e) => handleSetWeek(e.target.value)}
-            className="px-2 py-1 rounded border border-gray-400"
+            className="px-2 py-1 rounded border border-border"
           >
             <option value="">Week</option>
             {weekOptions.map((w) => (
@@ -143,7 +143,7 @@ export default function PeriodControls({ defaultPeriod, resetParams = NO_RESET_P
           </select>
         </div>
       </div>
-      <p className="mt-2 text-sm text-color-fg-secondary">{dateRange}</p>
+      <p className="mt-2 text-sm text-fg-secondary">{dateRange}</p>
     </>
   );
 }

@@ -17,15 +17,15 @@ export default function SettingsModal({ open, setOpen }: Props) {
   const { user, updateAvailable } = useAppContext();
 
   const triggerClasses =
-    "px-1 sm:px-4 py-2 w-full hover-bg-secondary " +
-    "rounded-md text-start border-(--color-border) " +
-    "data-[state=active]:bg-[var(--color-bg-secondary)] data-[state=active]:border";
+    "px-1 sm:px-4 py-2 w-full hover:bg-bg-secondary " +
+    "rounded-md text-start border-border " +
+    "data-[state=active]:bg-bg-secondary data-[state=active]:border";
   const contentClasses = "w-full px-2 mt-8 sm:mt-4 sm:px-10 overflow-y-auto sm:mx-3";
 
   return (
     <Modal h={700} isOpen={open} onClose={() => setOpen(false)} maxW={1000}>
       <Tabs defaultValue="Appearance" orientation="vertical" className="flex flex-col sm:flex-row h-full">
-        <TabsList className="flex flex-col gap-1 mx-auto w-17/20 sm:max-w-1/4 rounded-md bg p-2 border">
+        <TabsList className="flex flex-col gap-1 mx-auto w-17/20 sm:max-w-1/4 rounded-md bg-bg p-2 border border-border">
           <TabsTrigger className={triggerClasses} value="Appearance">
             Appearance
           </TabsTrigger>
@@ -43,7 +43,7 @@ export default function SettingsModal({ open, setOpen }: Props) {
             </>
           )}
           <TabsTrigger className={`${triggerClasses} inline-flex items-center gap-2`} value="About">
-            About {updateAvailable && <div className="h-1.5 w-1.5 rounded-full bg-(--color-info)" />}
+            About {updateAvailable && <div className="h-1.5 w-1.5 rounded-full bg-info" />}
           </TabsTrigger>
         </TabsList>
 

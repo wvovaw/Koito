@@ -40,7 +40,7 @@ export default function SetVariousArtists({ id }: Props) {
   });
 
   if (isError) {
-    return <p className="error">Error: {error.message}</p>;
+    return <p className="text-error">Error: {error.message}</p>;
   }
   if (isPending) {
     return <p>Loading...</p>;
@@ -64,8 +64,8 @@ export default function SetVariousArtists({ id }: Props) {
           <option value="true">True</option>
           <option value="false">False</option>
         </select>
-        {err && <p className="error">{err}</p>}
-        {success && <p className="success">{success}</p>}
+        {err && <p className="text-error">{err}</p>}
+        {success && <p className="text-success">{success}</p>}
       </div>
     </div>
   );

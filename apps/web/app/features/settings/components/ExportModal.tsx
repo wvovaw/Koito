@@ -34,7 +34,7 @@ export default function ExportModal() {
       <AsyncButton loading={exportMutation.isPending} onClick={handleExport}>
         Export Data
       </AsyncButton>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="text-error">{error}</p>}
     </div>
   );
 }

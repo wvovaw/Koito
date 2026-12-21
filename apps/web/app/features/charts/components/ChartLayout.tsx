@@ -51,12 +51,12 @@ export function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayo
       <title>{pgTitle}</title>
       <meta property="og:title" content={pgTitle} />
       <meta name="description" content={pgTitle} />
-      <div className="w-(100%-3) sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
+      <div className="w-[calc(100%-0.75rem)] sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
         <h1>{title}</h1>
         <PeriodControls defaultPeriod="day" />
         <div className="mt-10 sm:mt-20 flex mx-auto justify-between">
           {isPending && <p>Loading...</p>}
-          {isError && <p className="error">Error: {error.message}</p>}
+          {isError && <p className="text-error">Error: {error.message}</p>}
           {data &&
             render({
               data,
