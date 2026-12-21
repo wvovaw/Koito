@@ -1271,3 +1271,19 @@
   обновлены проверки импорта и handler-тест экспорта. Миграции и API-контракт не менялись.
 - Проверки: `make check` и `go test -race` по application/sqlite/handlers зелёные;
   Vitest 37 файлов / 205 тестов.
+
+
+### T67 — устранение N+1 в summary/списках/топах
+
+- Устранены N+1: `AnalyticsService.GenerateSummary` (было 30+ запросов, стало
+  фиксированные 16 через батчевые `GetArtistStats`/`GetAlbumStats`/`GetTrackStats`),
+  `GetListensPaginated` (3 запроса через JOIN image и батч артистов),
+  `GetTopAlbumsPaginated`/`AlbumsWithoutImages` (2), `GetTopTracksPaginated`/`SearchTracks`
+  (2), `SearchAlbums` (2), `GetExportPage` (5), `ArtistsWithoutImages` +
+  `FetchMissingArtistImages` (3 запроса на страницу backfill), `PruneOrphanedImages`
+  (батчевый `ImagesWithAssociations`). `ListTrackRedirects` и раньше был одним запросом.
+- Добавлен считающий `database/sql`-драйвер поверх `modernc.org/sqlite` и
+  `internal/db/sqlite/query_count_test.go`: табличные тесты для списков/топов/поиска/
+  экспорта (`N=1` и `N=5`), summary (16 запросов), image backfill (3), associations (1).
+- Проверки: `make check` (golangci-lint 0 issues) и `go test -race` по
+  sqlite/application/handlers/engine зелёные; Vitest 37 файлов / 205 тестов.

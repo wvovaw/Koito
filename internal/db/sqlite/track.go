@@ -549,18 +549,21 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetTopTracksPaginated: rows: %w", err)
 	}
-	// Close before the per-track artist sub-queries so a single connection is free.
+	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetTopTracksPaginated: close rows: %w", err)
 	}
 
+	trackIDs := make([]int32, 0, len(tracks))
 	for i := range tracks {
-		// N+1 Query (acceptable if volume is low, otherwise consider batching)
-		artists, err := s.artistsForTrack(ctx, tracks[i].Item.ID)
-		if err != nil {
-			return nil, err
-		}
-		tracks[i].Item.Artists = artists
+		trackIDs = append(trackIDs, tracks[i].Item.ID)
+	}
+	artistsByTrack, err := s.artistsForTracks(ctx, trackIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range tracks {
+		tracks[i].Item.Artists = artistsByTrack[tracks[i].Item.ID]
 	}
 
 	return &db.PaginatedResponse[db.RankedItem[*models.Track]]{
@@ -727,17 +730,22 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) (out []*models.Trac
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("SearchTracks: rows: %w", err)
 	}
-	// Close before the per-track artist sub-queries so a single connection is free.
+	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("SearchTracks: close rows: %w", err)
 	}
 
-	for _, c := range sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8) {
-		artists, err := s.artistsForTrack(ctx, c.track.ID)
-		if err != nil {
-			return nil, err
-		}
-		c.track.Artists = artists
+	top := sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8)
+	trackIDs := make([]int32, 0, len(top))
+	for _, c := range top {
+		trackIDs = append(trackIDs, c.track.ID)
+	}
+	artistsByTrack, err := s.artistsForTracks(ctx, trackIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range top {
+		c.track.Artists = artistsByTrack[c.track.ID]
 		out = append(out, c.track)
 	}
 	return out, nil

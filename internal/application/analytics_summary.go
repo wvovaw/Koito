@@ -34,17 +34,18 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 	}
 	summary.TopArtists = topArtists.Items
 	// replace ListenCount and TimeListened with stats from timeframe
-	for i, artist := range summary.TopArtists {
-		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{ArtistID: artist.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		summary.TopArtists[i].Item.TimeListened = timelistened
-		summary.TopArtists[i].Item.ListenCount = listens
+	artistIDs := make([]int32, len(summary.TopArtists))
+	for i := range summary.TopArtists {
+		artistIDs[i] = summary.TopArtists[i].Item.ID
+	}
+	artistStats, err := s.Repository.GetArtistStats(ctx, timeframe, artistIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GenerateSummary: %w", err)
+	}
+	for i := range summary.TopArtists {
+		stats := artistStats[summary.TopArtists[i].Item.ID]
+		summary.TopArtists[i].Item.TimeListened = stats.TimeListened
+		summary.TopArtists[i].Item.ListenCount = stats.ListenCount
 	}
 
 	topAlbums, err := s.Repository.GetTopAlbumsPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
@@ -53,17 +54,18 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 	}
 	summary.TopAlbums = topAlbums.Items
 	// replace ListenCount and TimeListened with stats from timeframe
-	for i, album := range summary.TopAlbums {
-		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{AlbumID: album.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		summary.TopAlbums[i].Item.TimeListened = timelistened
-		summary.TopAlbums[i].Item.ListenCount = listens
+	albumIDs := make([]int32, len(summary.TopAlbums))
+	for i := range summary.TopAlbums {
+		albumIDs[i] = summary.TopAlbums[i].Item.ID
+	}
+	albumStats, err := s.Repository.GetAlbumStats(ctx, timeframe, albumIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GenerateSummary: %w", err)
+	}
+	for i := range summary.TopAlbums {
+		stats := albumStats[summary.TopAlbums[i].Item.ID]
+		summary.TopAlbums[i].Item.TimeListened = stats.TimeListened
+		summary.TopAlbums[i].Item.ListenCount = stats.ListenCount
 	}
 
 	topTracks, err := s.Repository.GetTopTracksPaginated(ctx, db.GetItemsOpts{Page: 1, Limit: 5, Timeframe: timeframe})
@@ -72,17 +74,18 @@ func (s *AnalyticsService) GenerateSummary(ctx context.Context, timeframe db.Tim
 	}
 	summary.TopTracks = topTracks.Items
 	// replace ListenCount and TimeListened with stats from timeframe
-	for i, track := range summary.TopTracks {
-		timelistened, err := s.Repository.CountTimeListenedToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		listens, err := s.Repository.CountListensToItem(ctx, db.TimeListenedOpts{TrackID: track.Item.ID, Timeframe: timeframe})
-		if err != nil {
-			return nil, fmt.Errorf("GenerateSummary: %w", err)
-		}
-		summary.TopTracks[i].Item.TimeListened = timelistened
-		summary.TopTracks[i].Item.ListenCount = listens
+	trackIDs := make([]int32, len(summary.TopTracks))
+	for i := range summary.TopTracks {
+		trackIDs[i] = summary.TopTracks[i].Item.ID
+	}
+	trackStats, err := s.Repository.GetTrackStats(ctx, timeframe, trackIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GenerateSummary: %w", err)
+	}
+	for i := range summary.TopTracks {
+		stats := trackStats[summary.TopTracks[i].Item.ID]
+		summary.TopTracks[i].Item.TimeListened = stats.TimeListened
+		summary.TopTracks[i].Item.ListenCount = stats.ListenCount
 	}
 
 	t1, t2 := db.TimeframeToTimeRange(timeframe)

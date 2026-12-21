@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -75,14 +73,14 @@ func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) e
 }
 
 // listenRow is an intermediate scan target used to decouple the main rows
-// query from the per-row artistsForTrack sub-query. With MaxOpenConns(1),
-// both the count query and the artistsForTrack call would deadlock if
-// executed while the outer *sql.Rows is still holding the only connection.
+// query from the batched artist lookup. With MaxOpenConns(1), the artist query
+// cannot run while the outer *sql.Rows is still holding the only connection.
 type listenRow struct {
 	id         int32
 	listenedAt int64
 	trackID    int32
 	title      string
+	image      sql.NullString
 }
 
 func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) (resp *db.PaginatedResponse[*models.Listen], err error) {
@@ -120,33 +118,36 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		return nil, fmt.Errorf("GetListensPaginated: count: %w", countErr)
 	}
 
-	// Open and fully drain the main rows query, then close before any
-	// sub-queries so the connection is free for artistsForTrack.
+	// Open and fully drain the main rows query, then close before the batched
+	// artist query so the connection is free on single-connection pools.
 	var rows *sql.Rows
 	switch {
 	case opts.TrackID > 0:
 		rows, err = s.conn(ctx).QueryContext(ctx, `
-			SELECT l.id, l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title, rel.image
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
+			JOIN releases rel ON t.release_id = rel.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.id = ?
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
 			t1.Unix(), t2.Unix(), opts.TrackID, opts.Limit, offset,
 		)
 	case opts.AlbumID > 0:
 		rows, err = s.conn(ctx).QueryContext(ctx, `
-			SELECT l.id, l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title, rel.image
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
+			JOIN releases rel ON t.release_id = rel.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
 			t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset,
 		)
 	case opts.ArtistID > 0:
 		rows, err = s.conn(ctx).QueryContext(ctx, `
-			SELECT l.id, l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title, rel.image
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
+			JOIN releases rel ON t.release_id = rel.id
 			JOIN artist_tracks at2 ON t.id = at2.track_id
 			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
@@ -154,9 +155,10 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		)
 	default:
 		rows, err = s.conn(ctx).QueryContext(ctx, `
-			SELECT l.id, l.listened_at, l.track_id, t.title
+			SELECT l.id, l.listened_at, l.track_id, t.title, rel.image
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
+			JOIN releases rel ON t.release_id = rel.id
 			WHERE l.listened_at BETWEEN ? AND ?
 			ORDER BY l.listened_at DESC LIMIT ? OFFSET ?`,
 			t1.Unix(), t2.Unix(), opts.Limit, offset,
@@ -170,7 +172,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	var raw []listenRow
 	for rows.Next() {
 		var r listenRow
-		if err := rows.Scan(&r.id, &r.listenedAt, &r.trackID, &r.title); err != nil {
+		if err := rows.Scan(&r.id, &r.listenedAt, &r.trackID, &r.title, &r.image); err != nil {
 			return nil, fmt.Errorf("GetListensPaginated: scan: %w", err)
 		}
 		raw = append(raw, r)
@@ -178,9 +180,18 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetListensPaginated: rows: %w", err)
 	}
-	// Explicitly close before calling artistsForTrack so the connection is free.
+	// Explicitly close before querying artists so the connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetListensPaginated: close rows: %w", err)
+	}
+
+	trackIDs := make([]int32, 0, len(raw))
+	for _, r := range raw {
+		trackIDs = append(trackIDs, r.trackID)
+	}
+	artistsByTrack, err := s.artistsForTracks(ctx, trackIDs)
+	if err != nil {
+		return nil, err
 	}
 
 	listens := make([]*models.Listen, 0, len(raw))
@@ -189,19 +200,12 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 			ID:   r.id,
 			Time: time.Unix(r.listenedAt, 0).UTC(),
 			Track: models.SimpleTrack{
-				ID:    r.trackID,
-				Title: r.title,
+				ID:      r.trackID,
+				Title:   r.title,
+				Artists: artistsByTrack[r.trackID],
+				Image:   models.BuildImageList(parseNullableUUID(r.image)),
 			},
 		}
-		l.Track.Artists, err = s.artistsForTrack(ctx, r.trackID)
-		if err != nil {
-			return nil, err
-		}
-		imgid, err := s.imageForTrack(ctx, l.Track.ID)
-		if err != nil {
-			return nil, err
-		}
-		l.Track.Image = models.BuildImageList(imgid)
 		listens = append(listens, l)
 	}
 
@@ -212,25 +216,6 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 		HasNextPage:  int64(offset+len(listens)) < count,
 		CurrentPage:  int32(opts.Page),
 	}, nil
-}
-
-func (s *Sqlite) imageForTrack(ctx context.Context, trackId int32) (*uuid.UUID, error) {
-	row := s.conn(ctx).QueryRowContext(ctx, `
-		SELECT r.image
-		FROM releases r
-		JOIN tracks t ON r.id = t.release_id
-		WHERE t.id = ? AND r.image IS NOT NULL`,
-		trackId,
-	)
-	var imageid *uuid.UUID
-	err := row.Scan(&imageid)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("imageForTrack: %w", err)
-	}
-	return imageid, nil
 }
 
 func (s *Sqlite) GetFirstListenUnix(ctx context.Context) (int64, error) {

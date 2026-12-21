@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path"
+	"strings"
 	"sync/atomic"
 
 	"github.com/google/uuid"
@@ -169,6 +170,32 @@ func (s *Sqlite) Close(_ context.Context) {
 	_ = s.db.Close()
 }
 
+// placeholders returns n comma-separated "?" placeholders for IN clauses.
+func placeholders(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}
+
+func int32Args(ids []int32) []any {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	return args
+}
+
+func uniqueInt32(ids []int32) []int32 {
+	seen := make(map[int32]struct{}, len(ids))
+	out := make([]int32, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out
+}
+
 // artistsForTrack fetches artists for a track as []models.SimpleArtist,
 // replacing the PG get_artists_for_track() function.
 func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) (artists []models.SimpleArtist, err error) {
@@ -195,6 +222,41 @@ func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) (artists []
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("artistsForTrack: rows: %w", err)
+	}
+	return artists, nil
+}
+
+// artistsForTracks fetches artists for multiple tracks in one query, keyed by
+// track id and ordered like artistsForTrack.
+func (s *Sqlite) artistsForTracks(ctx context.Context, trackIDs []int32) (artists map[int32][]models.SimpleArtist, err error) {
+	if len(trackIDs) == 0 {
+		return map[int32][]models.SimpleArtist{}, nil
+	}
+	ids := uniqueInt32(trackIDs)
+	query := `
+		SELECT at2.track_id, a.id, awn.name, at2.is_primary
+		FROM artist_tracks at2
+		JOIN artists_with_name awn ON awn.id = at2.artist_id
+		JOIN artists a ON a.id = at2.artist_id
+		WHERE at2.track_id IN (` + placeholders(len(ids)) + `)
+		ORDER BY at2.track_id, at2.is_primary DESC, awn.name`
+	rows, err := s.conn(ctx).QueryContext(ctx, query, int32Args(ids)...)
+	if err != nil {
+		return nil, fmt.Errorf("artistsForTracks: %w", err)
+	}
+	defer closeRows(&err, rows, "artistsForTracks")
+	artists = make(map[int32][]models.SimpleArtist)
+	for rows.Next() {
+		var trackID int32
+		var a models.SimpleArtist
+		var isPrimary int
+		if err := rows.Scan(&trackID, &a.ID, &a.Name, &isPrimary); err != nil {
+			return nil, fmt.Errorf("artistsForTracks: scan: %w", err)
+		}
+		artists[trackID] = append(artists[trackID], a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("artistsForTracks: rows: %w", err)
 	}
 	return artists, nil
 }
@@ -229,72 +291,127 @@ func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) (artist
 	return artists, nil
 }
 
-// artistsWithAliasesForTrack fetches fully-detailed artists (with aliases) for a track.
-// Used for export.
-func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) (artists []models.ArtistWithFullAliases, err error) {
-	rows, err := s.conn(ctx).QueryContext(ctx, `
-		SELECT a.id, awn.name, a.musicbrainz_id, a.image, a.image_source
-		FROM artist_tracks at2
-		JOIN artists_with_name awn ON awn.id = at2.artist_id
-		JOIN artists a ON a.id = at2.artist_id
-		WHERE at2.track_id = ?
-		ORDER BY at2.is_primary DESC, awn.name`,
-		trackID,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("artistsWithAliasesForTrack: %w", err)
+// artistsForReleases fetches artists for multiple releases in one query,
+// keyed by release id and ordered like artistsForRelease.
+func (s *Sqlite) artistsForReleases(ctx context.Context, releaseIDs []int32) (artists map[int32][]models.SimpleArtist, err error) {
+	if len(releaseIDs) == 0 {
+		return map[int32][]models.SimpleArtist{}, nil
 	}
-	defer closeRows(&err, rows, "artistsWithAliasesForTrack")
-
+	ids := uniqueInt32(releaseIDs)
+	query := `
+		SELECT ar.release_id, a.id, awn.name, ar.is_primary
+		FROM artist_releases ar
+		JOIN artists_with_name awn ON awn.id = ar.artist_id
+		JOIN artists a ON a.id = ar.artist_id
+		WHERE ar.release_id IN (` + placeholders(len(ids)) + `)
+		ORDER BY ar.release_id, ar.is_primary DESC, awn.name`
+	rows, err := s.conn(ctx).QueryContext(ctx, query, int32Args(ids)...)
+	if err != nil {
+		return nil, fmt.Errorf("artistsForReleases: %w", err)
+	}
+	defer closeRows(&err, rows, "artistsForReleases")
+	artists = make(map[int32][]models.SimpleArtist)
 	for rows.Next() {
-		var a models.ArtistWithFullAliases
-		var mbzID, image, imageSrc sql.NullString
-		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &imageSrc); err != nil {
-			return nil, fmt.Errorf("artistsWithAliasesForTrack: scan: %w", err)
+		var releaseID int32
+		var a models.SimpleArtist
+		var isPrimary int
+		if err := rows.Scan(&releaseID, &a.ID, &a.Name, &isPrimary); err != nil {
+			return nil, fmt.Errorf("artistsForReleases: scan: %w", err)
 		}
-		a.MbzID = parseNullableUUID(mbzID)
-		a.Image = parseNullableUUID(image)
-		artists = append(artists, a)
+		artists[releaseID] = append(artists[releaseID], a)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("artistsWithAliasesForTrack: rows: %w", err)
-	}
-	// Close before the alias sub-queries so a single-connection pool cannot deadlock.
-	if err := rows.Close(); err != nil {
-		return nil, fmt.Errorf("artistsWithAliasesForTrack: close rows: %w", err)
-	}
-	for i := range artists {
-		aliases, err := s.getAliasesForEntity(ctx, "artist_aliases", "artist_id", artists[i].ID)
-		if err != nil {
-			return nil, fmt.Errorf("artistsWithAliasesForTrack: aliases: %w", err)
-		}
-		artists[i].Aliases = aliases
+		return nil, fmt.Errorf("artistsForReleases: rows: %w", err)
 	}
 	return artists, nil
 }
 
-// getAliasesForEntity fetches all aliases for an entity from the given alias table.
-func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, id int32) (aliases []models.Alias, err error) {
-	rows, err := s.conn(ctx).QueryContext(ctx,
-		`SELECT alias, source, is_primary FROM `+table+` WHERE `+idCol+` = ?`, id)
-	if err != nil {
-		return nil, fmt.Errorf("getAliasesForEntity: %w", err)
+// aliasesForEntities fetches aliases for multiple entities in one query from
+// the given alias table. table and idCol are compile-time constants supplied by
+// this package, never user input.
+func (s *Sqlite) aliasesForEntities(ctx context.Context, table, idCol string, ids []int32) (aliases map[int32][]models.Alias, err error) {
+	if len(ids) == 0 {
+		return map[int32][]models.Alias{}, nil
 	}
-	defer closeRows(&err, rows, "getAliasesForEntity")
+	ids = uniqueInt32(ids)
+	query := `SELECT ` + idCol + `, alias, source, is_primary FROM ` + table +
+		` WHERE ` + idCol + ` IN (` + placeholders(len(ids)) + `) ORDER BY ` + idCol + `, rowid`
+	rows, err := s.conn(ctx).QueryContext(ctx, query, int32Args(ids)...)
+	if err != nil {
+		return nil, fmt.Errorf("aliasesForEntities: %w", err)
+	}
+	defer closeRows(&err, rows, "aliasesForEntities")
+	aliases = make(map[int32][]models.Alias)
 	for rows.Next() {
+		var id int32
 		var a models.Alias
 		var isPrimary int
-		if err := rows.Scan(&a.Alias, &a.Source, &isPrimary); err != nil {
-			return nil, fmt.Errorf("getAliasesForEntity: scan: %w", err)
+		if err := rows.Scan(&id, &a.Alias, &a.Source, &isPrimary); err != nil {
+			return nil, fmt.Errorf("aliasesForEntities: scan: %w", err)
 		}
 		a.ID = id
 		a.Primary = isPrimary == 1
-		aliases = append(aliases, a)
+		aliases[id] = append(aliases[id], a)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("getAliasesForEntity: rows: %w", err)
+		return nil, fmt.Errorf("aliasesForEntities: rows: %w", err)
 	}
 	return aliases, nil
+}
+
+// artistsWithAliasesForTracks fetches fully-detailed artists (with aliases) for
+// multiple tracks in two queries. Used for export.
+func (s *Sqlite) artistsWithAliasesForTracks(ctx context.Context, trackIDs []int32) (artists map[int32][]models.ArtistWithFullAliases, err error) {
+	if len(trackIDs) == 0 {
+		return map[int32][]models.ArtistWithFullAliases{}, nil
+	}
+	ids := uniqueInt32(trackIDs)
+	query := `
+		SELECT at2.track_id, a.id, awn.name, a.musicbrainz_id, a.image, a.image_source
+		FROM artist_tracks at2
+		JOIN artists_with_name awn ON awn.id = at2.artist_id
+		JOIN artists a ON a.id = at2.artist_id
+		WHERE at2.track_id IN (` + placeholders(len(ids)) + `)
+		ORDER BY at2.track_id, at2.is_primary DESC, awn.name`
+	rows, err := s.conn(ctx).QueryContext(ctx, query, int32Args(ids)...)
+	if err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTracks: %w", err)
+	}
+	defer closeRows(&err, rows, "artistsWithAliasesForTracks")
+
+	artists = make(map[int32][]models.ArtistWithFullAliases)
+	var artistIDs []int32
+	for rows.Next() {
+		var trackID int32
+		var a models.ArtistWithFullAliases
+		var mbzID, image, imageSrc sql.NullString
+		if err := rows.Scan(&trackID, &a.ID, &a.Name, &mbzID, &image, &imageSrc); err != nil {
+			return nil, fmt.Errorf("artistsWithAliasesForTracks: scan: %w", err)
+		}
+		a.MbzID = parseNullableUUID(mbzID)
+		a.Image = parseNullableUUID(image)
+		artists[trackID] = append(artists[trackID], a)
+		artistIDs = append(artistIDs, a.ID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTracks: rows: %w", err)
+	}
+	// Close before the alias query so a single-connection pool cannot deadlock.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTracks: close rows: %w", err)
+	}
+
+	aliases, err := s.aliasesForEntities(ctx, "artist_aliases", "artist_id", artistIDs)
+	if err != nil {
+		return nil, fmt.Errorf("artistsWithAliasesForTracks: aliases: %w", err)
+	}
+	for trackID, list := range artists {
+		for i := range list {
+			list[i].Aliases = aliases[list[i].ID]
+		}
+		artists[trackID] = list
+	}
+	return artists, nil
 }
 
 // tzOffset returns the UTC offset in seconds for a time.Location.

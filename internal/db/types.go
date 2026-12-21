@@ -37,6 +37,11 @@ type PaginatedResponse[T any] struct {
 	CurrentPage  int32 `json:"current_page"`
 }
 
+type ItemStats struct {
+	ListenCount  int64
+	TimeListened int64
+}
+
 type RankedItem[T any] struct {
 	Item T     `json:"item"`
 	Rank int64 `json:"rank"`

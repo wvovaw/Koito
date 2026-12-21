@@ -492,19 +492,21 @@ func (s *Sqlite) GetTopAlbumsPaginated(ctx context.Context, opts db.GetItemsOpts
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetTopAlbumsPaginated: rows: %w", err)
 	}
-	// Close before the per-album artist sub-queries so a single connection is free.
+	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetTopAlbumsPaginated: close rows: %w", err)
 	}
 
+	releaseIDs := make([]int32, 0, len(albums))
 	for i := range albums {
-		// Fetch artists for the release (Note: This is still an N+1 query.
-		// If performance allows in the future, consider batching this or using JSON_GROUP_ARRAY in SQL).
-		artists, err := s.artistsForRelease(ctx, albums[i].Item.ID)
-		if err != nil {
-			return nil, err
-		}
-		albums[i].Item.Artists = artists
+		releaseIDs = append(releaseIDs, albums[i].Item.ID)
+	}
+	artistsByRelease, err := s.artistsForReleases(ctx, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range albums {
+		albums[i].Item.Artists = artistsByRelease[albums[i].Item.ID]
 	}
 
 	return &db.PaginatedResponse[db.RankedItem[*models.Album]]{
@@ -545,17 +547,22 @@ func (s *Sqlite) AlbumsWithoutImages(ctx context.Context, from int32) (albums []
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("AlbumsWithoutImages: rows: %w", err)
 	}
-	// Close before the per-album artist sub-queries so a single connection is free.
+	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("AlbumsWithoutImages: close rows: %w", err)
+	}
+	releaseIDs := make([]int32, 0, len(raw))
+	for _, r := range raw {
+		releaseIDs = append(releaseIDs, r.album.ID)
+	}
+	artistsByRelease, err := s.artistsForReleases(ctx, releaseIDs)
+	if err != nil {
+		return nil, err
 	}
 	for _, r := range raw {
 		a := r.album
 		a.VariousArtists = r.variousArtists == 1
-		a.Artists, err = s.artistsForRelease(ctx, a.ID)
-		if err != nil {
-			return nil, err
-		}
+		a.Artists = artistsByRelease[a.ID]
 		albums = append(albums, &a)
 	}
 	return albums, nil

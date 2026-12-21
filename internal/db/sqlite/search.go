@@ -125,19 +125,23 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) (out []*models.Albu
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("SearchAlbums: rows: %w", err)
 	}
-	// Close before the per-album artist sub-queries so a single connection is free.
+	// Close before the batched artist query so a single connection is free.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("SearchAlbums: close rows: %w", err)
 	}
 
 	top := sliceTopN(candidates, func(c candidate) float64 { return c.score }, 8)
+	releaseIDs := make([]int32, 0, len(top))
+	for _, c := range top {
+		releaseIDs = append(releaseIDs, c.album.ID)
+	}
+	artistsByRelease, err := s.artistsForReleases(ctx, releaseIDs)
+	if err != nil {
+		return nil, err
+	}
 	out = make([]*models.Album, 0, len(top))
 	for _, c := range top {
-		artists, err := s.artistsForRelease(ctx, c.album.ID)
-		if err != nil {
-			return nil, err
-		}
-		c.album.Artists = artists
+		c.album.Artists = artistsByRelease[c.album.ID]
 		out = append(out, c.album)
 	}
 	return out, nil

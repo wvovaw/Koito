@@ -47,8 +47,6 @@ type fakeImageServiceRepo struct {
 
 	artistsWithoutFn func(from int32) ([]*models.Artist, error)
 	albumsWithoutFn  func(from int32) ([]*models.Album, error)
-	aliases          map[int32][]models.Alias
-	aliasesErr       error
 }
 
 func (r *fakeImageServiceRepo) GetArtist(context.Context, db.GetArtistOpts) (*models.Artist, error) {
@@ -97,6 +95,27 @@ func (r *fakeImageServiceRepo) ImageHasAssociation(_ context.Context, image uuid
 	return r.associations[image], nil
 }
 
+func (r *fakeImageServiceRepo) ImagesWithAssociations(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.associationCalls == nil {
+		r.associationCalls = map[uuid.UUID]int{}
+	}
+	for _, id := range ids {
+		r.associationCalls[id]++
+	}
+	if r.associationErr != nil {
+		return nil, r.associationErr
+	}
+	out := make(map[uuid.UUID]bool)
+	for _, id := range ids {
+		if r.associations[id] {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
 func (r *fakeImageServiceRepo) GetUserUploadedImageIDs(context.Context) ([]uuid.UUID, error) {
 	return r.uploadedIDs, r.uploadedErr
 }
@@ -113,10 +132,6 @@ func (r *fakeImageServiceRepo) AlbumsWithoutImages(_ context.Context, from int32
 		return nil, nil
 	}
 	return r.albumsWithoutFn(from)
-}
-
-func (r *fakeImageServiceRepo) GetAllArtistAliases(_ context.Context, id int32) ([]models.Alias, error) {
-	return r.aliases[id], r.aliasesErr
 }
 
 type fakeImageServiceProvider struct {
@@ -685,11 +700,10 @@ func TestFetchMissingArtistImages(t *testing.T) {
 	t.Run("updates missing artist image", func(t *testing.T) {
 		var calls int
 		repo := &fakeImageServiceRepo{
-			aliases: map[int32][]models.Alias{3: {{Alias: "Alias One"}, {Alias: "Alias Two"}}},
 			artistsWithoutFn: func(from int32) ([]*models.Artist, error) {
 				calls++
 				if calls == 1 {
-					return []*models.Artist{{ID: 3, Name: "Artist"}}, nil
+					return []*models.Artist{{ID: 3, Name: "Artist", Aliases: []string{"Alias One", "Alias Two"}}}, nil
 				}
 				return nil, nil
 			},
@@ -704,10 +718,9 @@ func TestFetchMissingArtistImages(t *testing.T) {
 		assert.NotEqual(t, uuid.Nil, repo.updateArts[0].Image)
 	})
 
-	t.Run("alias error falls back to artist name and provider error skips update", func(t *testing.T) {
+	t.Run("missing aliases fall back to artist name and provider error skips update", func(t *testing.T) {
 		var calls int
 		repo := &fakeImageServiceRepo{
-			aliasesErr: errors.New("aliases failed"),
 			artistsWithoutFn: func(from int32) ([]*models.Artist, error) {
 				calls++
 				if calls == 1 {

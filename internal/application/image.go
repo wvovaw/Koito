@@ -247,20 +247,32 @@ func defaultSVG(size ports.ImageSize) []byte {
 
 // PruneOrphanedImages finds cached images not associated with any album or artist and deletes them.
 func (s *ImageService) PruneOrphanedImages(ctx context.Context) error {
-	memo := make(map[uuid.UUID]bool)
-
+	var cachedIDs []uuid.UUID
+	seen := make(map[uuid.UUID]struct{})
+	var uniqueIDs []uuid.UUID
 	err := s.ImageCache.ForEachCachedImageID(func(imageID uuid.UUID) {
-		exists, seen := memo[imageID]
-		if !seen {
-			exists, _ = s.Repository.ImageHasAssociation(ctx, imageID)
-			memo[imageID] = exists
-		}
-		if !exists {
-			_ = s.ImageCache.DeleteImage(imageID)
+		cachedIDs = append(cachedIDs, imageID)
+		if _, ok := seen[imageID]; !ok {
+			seen[imageID] = struct{}{}
+			uniqueIDs = append(uniqueIDs, imageID)
 		}
 	})
 	if err != nil {
 		return fmt.Errorf("PruneOrphanedImages: %w", err)
+	}
+	if len(uniqueIDs) == 0 {
+		return nil
+	}
+	associated, err := s.Repository.ImagesWithAssociations(ctx, uniqueIDs)
+	if err != nil {
+		// Preserve previous behavior: an association lookup failure treated every
+		// image as orphaned instead of failing the prune.
+		associated = nil
+	}
+	for _, imageID := range cachedIDs {
+		if !associated[imageID] {
+			_ = s.ImageCache.DeleteImage(imageID)
+		}
 	}
 	return nil
 }
@@ -281,10 +293,8 @@ func (s *ImageService) FetchMissingArtistImages(ctx context.Context) error {
 		}
 		for _, artist := range artists {
 			from = artist.ID
-			var aliases []string
-			if aliasrow, err := s.Repository.GetAllArtistAliases(ctx, artist.ID); err == nil {
-				aliases = utils.FlattenAliases(aliasrow)
-			} else {
+			aliases := artist.Aliases
+			if len(aliases) == 0 {
 				aliases = []string{artist.Name}
 			}
 			imgUrl, imgErr := s.ImageProvider.GetArtistImage(ctx, ports.ArtistImageOpts{Aliases: aliases})

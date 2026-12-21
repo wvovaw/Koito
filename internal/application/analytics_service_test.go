@@ -28,12 +28,16 @@ type fakeAnalyticsRepository struct {
 	topTracksErr   error
 	topTracksOpts  *db.GetItemsOpts
 
-	itemTimeListened     int64
-	itemTimeListenedErr  error
-	itemListens          int64
-	itemListensErr       error
-	itemTimeListenedOpts []db.TimeListenedOpts
-	itemListensOpts      []db.TimeListenedOpts
+	artistStats    map[int32]db.ItemStats
+	artistStatsErr error
+	artistStatsIDs []int32
+	albumStats     map[int32]db.ItemStats
+	albumStatsErr  error
+	albumStatsIDs  []int32
+	trackStats     map[int32]db.ItemStats
+	trackStatsErr  error
+	trackStatsIDs  []int32
+	statsTimeframe *db.Timeframe
 
 	countTimeListened    int64
 	countTimeListenedErr error
@@ -130,14 +134,22 @@ func (r *fakeAnalyticsRepository) GetTopTracksPaginated(_ context.Context, opts 
 	return r.topTracks, r.topTracksErr
 }
 
-func (r *fakeAnalyticsRepository) CountTimeListenedToItem(_ context.Context, opts db.TimeListenedOpts) (int64, error) {
-	r.itemTimeListenedOpts = append(r.itemTimeListenedOpts, opts)
-	return r.itemTimeListened, r.itemTimeListenedErr
+func (r *fakeAnalyticsRepository) GetArtistStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
+	r.statsTimeframe = &tf
+	r.artistStatsIDs = append([]int32(nil), ids...)
+	return r.artistStats, r.artistStatsErr
 }
 
-func (r *fakeAnalyticsRepository) CountListensToItem(_ context.Context, opts db.TimeListenedOpts) (int64, error) {
-	r.itemListensOpts = append(r.itemListensOpts, opts)
-	return r.itemListens, r.itemListensErr
+func (r *fakeAnalyticsRepository) GetAlbumStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
+	r.statsTimeframe = &tf
+	r.albumStatsIDs = append([]int32(nil), ids...)
+	return r.albumStats, r.albumStatsErr
+}
+
+func (r *fakeAnalyticsRepository) GetTrackStats(_ context.Context, tf db.Timeframe, ids []int32) (map[int32]db.ItemStats, error) {
+	r.statsTimeframe = &tf
+	r.trackStatsIDs = append([]int32(nil), ids...)
+	return r.trackStats, r.trackStatsErr
 }
 
 func (r *fakeAnalyticsRepository) CountTimeListened(_ context.Context, tf db.Timeframe) (int64, error) {
@@ -446,8 +458,9 @@ func TestAnalyticsServiceSummary(t *testing.T) {
 		topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{Items: []db.RankedItem[*models.Track]{
 			{Item: &models.Track{ID: 3, ListenCount: 99, TimeListened: 999}, Rank: 1},
 		}},
-		itemTimeListened:  120,
-		itemListens:       3,
+		artistStats:       map[int32]db.ItemStats{1: {ListenCount: 3, TimeListened: 120}},
+		albumStats:        map[int32]db.ItemStats{2: {ListenCount: 3, TimeListened: 120}},
+		trackStats:        map[int32]db.ItemStats{3: {ListenCount: 3, TimeListened: 120}},
 		countTimeListened: 300,
 		countListens:      10,
 		countTracks:       4,
@@ -482,11 +495,11 @@ func TestAnalyticsServiceSummary(t *testing.T) {
 	assert.Equal(t, 5, repo.topArtistsOpts.Limit)
 	assert.Equal(t, 5, repo.topAlbumsOpts.Limit)
 	assert.Equal(t, 5, repo.topTracksOpts.Limit)
-	require.Len(t, repo.itemTimeListenedOpts, 3)
-	assert.Equal(t, int32(1), repo.itemTimeListenedOpts[0].ArtistID)
-	assert.Equal(t, int32(2), repo.itemTimeListenedOpts[1].AlbumID)
-	assert.Equal(t, int32(3), repo.itemTimeListenedOpts[2].TrackID)
-	assert.Equal(t, tf, repo.itemTimeListenedOpts[0].Timeframe)
+	assert.Equal(t, []int32{1}, repo.artistStatsIDs)
+	assert.Equal(t, []int32{2}, repo.albumStatsIDs)
+	assert.Equal(t, []int32{3}, repo.trackStatsIDs)
+	require.NotNil(t, repo.statsTimeframe)
+	assert.Equal(t, tf, *repo.statsTimeframe)
 
 	t.Run("zero-day timeframe uses one day", func(t *testing.T) {
 		zeroRepo := &fakeAnalyticsRepository{
@@ -520,37 +533,19 @@ func TestAnalyticsServiceSummary(t *testing.T) {
 				topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
 					Items: []db.RankedItem[*models.Artist]{{Item: &models.Artist{ID: 1}}},
 				},
-				itemTimeListenedErr: wantErr,
-			},
-			{
-				topArtists: &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
-					Items: []db.RankedItem[*models.Artist]{{Item: &models.Artist{ID: 1}}},
-				},
-				itemListensErr: wantErr,
+				artistStatsErr: wantErr,
 			},
 			{
 				topAlbums: &db.PaginatedResponse[db.RankedItem[*models.Album]]{
 					Items: []db.RankedItem[*models.Album]{{Item: &models.Album{ID: 2}}},
 				},
-				itemTimeListenedErr: wantErr,
-			},
-			{
-				topAlbums: &db.PaginatedResponse[db.RankedItem[*models.Album]]{
-					Items: []db.RankedItem[*models.Album]{{Item: &models.Album{ID: 2}}},
-				},
-				itemListensErr: wantErr,
+				albumStatsErr: wantErr,
 			},
 			{
 				topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{
 					Items: []db.RankedItem[*models.Track]{{Item: &models.Track{ID: 3}}},
 				},
-				itemTimeListenedErr: wantErr,
-			},
-			{
-				topTracks: &db.PaginatedResponse[db.RankedItem[*models.Track]]{
-					Items: []db.RankedItem[*models.Track]{{Item: &models.Track{ID: 3}}},
-				},
-				itemListensErr: wantErr,
+				trackStatsErr: wantErr,
 			},
 			{countTimeListenedErr: wantErr},
 			{countListensErr: wantErr},

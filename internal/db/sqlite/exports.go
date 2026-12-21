@@ -60,10 +60,29 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("GetExportPage: rows: %w", err)
 	}
-	// Close before the per-item alias/artist sub-queries so a single-connection
+	// Close before the batched alias/artist queries so a single-connection
 	// pool cannot deadlock.
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("GetExportPage: close rows: %w", err)
+	}
+
+	trackIDs := make([]int32, 0, len(raw))
+	releaseIDs := make([]int32, 0, len(raw))
+	for i := range raw {
+		trackIDs = append(trackIDs, raw[i].item.TrackID)
+		releaseIDs = append(releaseIDs, raw[i].item.ReleaseID)
+	}
+	trackAliasesByID, err := s.aliasesForEntities(ctx, "track_aliases", "track_id", trackIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GetExportPage: track aliases: %w", err)
+	}
+	releaseAliasesByID, err := s.aliasesForEntities(ctx, "release_aliases", "release_id", releaseIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GetExportPage: release aliases: %w", err)
+	}
+	artistsByTrack, err := s.artistsWithAliasesForTracks(ctx, trackIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GetExportPage: artists: %w", err)
 	}
 
 	items = make([]*db.ExportItem, 0, len(raw))
@@ -81,23 +100,9 @@ func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) (
 		item.ReleaseImageSource = r.releaseImageSrc.String
 		item.VariousArtists = r.variousArtists == 1
 
-		trackAliases, err := s.getAliasesForEntity(ctx, "track_aliases", "track_id", item.TrackID)
-		if err != nil {
-			return nil, fmt.Errorf("GetExportPage: track aliases: %w", err)
-		}
-		item.TrackAliases = trackAliases
-
-		releaseAliases, err := s.getAliasesForEntity(ctx, "release_aliases", "release_id", item.ReleaseID)
-		if err != nil {
-			return nil, fmt.Errorf("GetExportPage: release aliases: %w", err)
-		}
-		item.ReleaseAliases = releaseAliases
-
-		artists, err := s.artistsWithAliasesForTrack(ctx, item.TrackID)
-		if err != nil {
-			return nil, fmt.Errorf("GetExportPage: artists: %w", err)
-		}
-		item.Artists = artists
+		item.TrackAliases = trackAliasesByID[item.TrackID]
+		item.ReleaseAliases = releaseAliasesByID[item.ReleaseID]
+		item.Artists = artistsByTrack[item.TrackID]
 
 		items = append(items, &item)
 	}

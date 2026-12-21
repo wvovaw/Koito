@@ -90,6 +90,9 @@ type ListenStore interface {
 	CountListensToItem(ctx context.Context, opts TimeListenedOpts) (int64, error)
 	CountTimeListened(ctx context.Context, timeframe Timeframe) (int64, error)
 	CountTimeListenedToItem(ctx context.Context, opts TimeListenedOpts) (int64, error)
+	GetArtistStats(ctx context.Context, timeframe Timeframe, ids []int32) (map[int32]ItemStats, error)
+	GetAlbumStats(ctx context.Context, timeframe Timeframe, ids []int32) (map[int32]ItemStats, error)
+	GetTrackStats(ctx context.Context, timeframe Timeframe, ids []int32) (map[int32]ItemStats, error)
 	GetFirstListenUnix(ctx context.Context) (int64, error)
 	GetActiveDays(ctx context.Context, tz *time.Location) (int, error)
 	GetListenStreak(ctx context.Context, opts ListenActivityOpts) (int, error)
@@ -117,6 +120,7 @@ type UserStore interface {
 
 type ImageStore interface {
 	ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool, error)
+	ImagesWithAssociations(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 	GetImageSource(ctx context.Context, image uuid.UUID) (string, error)
 	GetUserUploadedImageIDs(ctx context.Context) ([]uuid.UUID, error)
 }

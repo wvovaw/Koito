@@ -481,6 +481,23 @@ func (s *Sqlite) ArtistsWithoutImages(ctx context.Context, from int32) (artists 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("ArtistsWithoutImages: rows: %w", err)
 	}
+	// Close before the batched alias query so a single connection is free.
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("ArtistsWithoutImages: close rows: %w", err)
+	}
+	ids := make([]int32, 0, len(artists))
+	for _, a := range artists {
+		ids = append(ids, a.ID)
+	}
+	aliases, err := s.aliasesForEntities(ctx, "artist_aliases", "artist_id", ids)
+	if err != nil {
+		return nil, fmt.Errorf("ArtistsWithoutImages: aliases: %w", err)
+	}
+	for _, a := range artists {
+		for _, alias := range aliases[a.ID] {
+			a.Aliases = append(a.Aliases, alias.Alias)
+		}
+	}
 	return artists, nil
 }
 

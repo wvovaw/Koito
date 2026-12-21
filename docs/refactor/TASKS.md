@@ -219,7 +219,7 @@
   `QueryRowContext`, аудит `rows.Err`/закрытия `rows` по sqlite; тесты. depends: T63.
 - [x] **T66** · `M3` · BE — single-user alignment (`D01`): убрать/задокументировать противоречия
   `user_id`, без multi-user изоляции; тесты ownership/export. depends: T65.
-- [ ] **T67** · `M3` · BE — устранить N+1 в summary/списках/топах батчевыми запросами; тесты
+- [x] **T67** · `M3` · BE — устранить N+1 в summary/списках/топах батчевыми запросами; тесты
   фиксированного числа запросов. depends: T65.
 - [ ] **T68** · `M3` · BE — `GetActiveDays` с учётом `tz`, проверка `rows.Err`; тесты на фиксированных
   датах/зонах. depends: T65.
