@@ -6,10 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"io/fs"
 	"net/http"
@@ -20,10 +16,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/h2non/bimg"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/gabehf/koito/internal/httpclient"
+	"github.com/gabehf/koito/internal/imageproc"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/models"
 )
@@ -41,14 +37,13 @@ const (
 	ImageCacheDir = "image_cache"
 
 	maxImageBytes       int64 = images.MaxImageBytes
-	maxImageDimension         = 8192
-	maxImagePixels      int64 = 25_000_000
 	downloadHTTPTimeout       = 30 * time.Second
 )
 
 type Cache struct {
 	configDir string
 	client    *httpclient.Client
+	processor imageproc.ImageProcessor
 }
 
 func New(configDir string) *Cache {
@@ -64,6 +59,7 @@ func NewWithUserAgent(configDir, userAgent string) *Cache {
 			MaxBodyBytes:  maxImageBytes,
 			CheckRedirect: images.SafeRedirect,
 		}),
+		processor: imageproc.PureGo{},
 	}
 }
 
@@ -122,7 +118,7 @@ func (c *Cache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) 
 		return fmt.Errorf("DownloadImage: URL does not point to an image, content type: %s", contentType)
 	}
 
-	err = c.compressAndSaveImage(imgid, ImageSizeSource, resp.Body)
+	err = c.compressAndSaveImage(ctx, imgid, ImageSizeSource, resp.Body)
 	if err != nil {
 		return fmt.Errorf("DownloadImage: %w", err)
 	}
@@ -131,7 +127,7 @@ func (c *Cache) DownloadImage(ctx context.Context, imgid uuid.UUID, url string) 
 
 // SaveImage saves the image at source quality to the cache.
 func (c *Cache) SaveImage(imgid uuid.UUID, image io.Reader) error {
-	return c.compressAndSaveImage(imgid, ImageSizeSource, image)
+	return c.compressAndSaveImage(context.Background(), imgid, ImageSizeSource, image)
 }
 
 type ImageInfo struct {
@@ -165,7 +161,7 @@ func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 
 		resizeKey := imgid.String() + "/" + imageSize.String()
 		_, err, _ = resizeGroup.Do(resizeKey, func() (any, error) {
-			return nil, c.compressAndSaveImage(imgid, imageSize, bytes.NewReader(imageBuf))
+			return nil, c.compressAndSaveImage(context.Background(), imgid, imageSize, bytes.NewReader(imageBuf))
 		})
 		if err != nil {
 			return nil, fmt.Errorf("GetImage: failed to cache source file in desired size: %w", err)
@@ -191,8 +187,8 @@ func ParseImageSize(s string) (ImageSize, error) {
 	}
 }
 
-func (c *Cache) compressAndSaveImage(imgid uuid.UUID, size ImageSize, image io.Reader) error {
-	compressed, err := compressImage(size, image)
+func (c *Cache) compressAndSaveImage(ctx context.Context, imgid uuid.UUID, size ImageSize, image io.Reader) error {
+	compressed, err := compressImageWith(ctx, c.processor, size, image)
 	if err != nil {
 		return fmt.Errorf("CompressAndSaveImage: %w", err)
 	}
@@ -235,68 +231,14 @@ func readAllLimited(r io.Reader, limit int64) ([]byte, error) {
 	return httpclient.ReadLimited(r, limit)
 }
 
-func imageDimensions(data []byte) (int, int, error) {
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err == nil {
-		return cfg.Width, cfg.Height, nil
-	}
-	size, bimgErr := bimg.Size(data)
-	if bimgErr != nil {
-		return 0, 0, fmt.Errorf("decode config: %w", err)
-	}
-	return size.Width, size.Height, nil
-}
-
-func checkImageDimensions(width, height int) error {
-	if width <= 0 || height <= 0 {
-		return fmt.Errorf("invalid image dimensions %dx%d", width, height)
-	}
-	if width > maxImageDimension || height > maxImageDimension {
-		return fmt.Errorf("image dimensions %dx%d exceed limit %d", width, height, maxImageDimension)
-	}
-	if pixels := int64(width) * int64(height); pixels > maxImagePixels {
-		return fmt.Errorf("image pixels %d exceed limit %d", pixels, maxImagePixels)
-	}
-	return nil
-}
-
 func compressImage(size ImageSize, data io.Reader) (io.Reader, error) {
-	imgBytes, err := readAllLimited(data, maxImageBytes)
-	if err != nil {
-		return nil, fmt.Errorf("compressImage: %w", err)
-	}
-	px := size.Width()
-	if px == 0 {
-		return nil, fmt.Errorf("compressImage: invalid image size %q", size)
-	}
-	width, height, err := imageDimensions(imgBytes)
-	if err != nil {
-		return nil, fmt.Errorf("compressImage: %w", err)
-	}
-	if err := checkImageDimensions(width, height); err != nil {
-		return nil, fmt.Errorf("compressImage: %w", err)
-	}
-	if size == ImageSizeSource {
-		tmpx := min(width, height)
-		px = min(tmpx, ImageSizeSource.Width())
-	}
+	return compressImageWith(context.Background(), imageproc.PureGo{}, size, data)
+}
 
-	quality := 85
-	if size == ImageSizeSource {
-		quality = 100
-	}
-
-	// Resize with bimg
-	imgBytes, err = bimg.NewImage(imgBytes).Process(bimg.Options{
-		Width:         px,
-		Height:        px,
-		Crop:          true,
-		Quality:       quality,
-		StripMetadata: true,
-		Type:          bimg.WEBP,
-	})
+func compressImageWith(ctx context.Context, processor imageproc.ImageProcessor, size ImageSize, data io.Reader) (io.Reader, error) {
+	imgBytes, err := processor.Process(ctx, data, imageproc.Size(size))
 	if err != nil {
-		return nil, fmt.Errorf("compressImage: bimg.NewImage: %w", err)
+		return nil, fmt.Errorf("compressImage: %w", err)
 	}
 	if len(imgBytes) == 0 {
 		return nil, errors.New("compressImage: failed to compress image")

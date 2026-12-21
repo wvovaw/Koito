@@ -366,7 +366,7 @@ coverage и документация закрыты; `make check` зелёный
   depends: T122.
 - [x] **T124** · `M5` · BE — решение по WebP (`D07`): проверить зрелый pure-Go WebP-энкодер или перейти
   на JPEG/PNG; зафиксировать выбор/отказ в `docs/refactor/PLAN.md`/decision-заметке. depends: T123.
-- [ ] **T125** · `M5` · BE/FE — реализовать выбранный процессор; если формат изменился — обновить
+- [x] **T125** · `M5` · BE/FE — реализовать выбранный процессор; если формат изменился — обновить
   `.webp` в `internal/catalog/images.go`, MIME/путь кэша, миграцию/перегенерацию `source.webp`,
   `Content-Type`/фронт; тесты. depends: T124.
 - [ ] **T126** · `M5` · INFRA — убрать `bimg` из `go.mod` (`go mod tidy`), CGO-флаги/`build/cgo` из

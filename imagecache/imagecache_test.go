@@ -309,34 +309,6 @@ func pngHeaderWithDimensions(width, height uint32) []byte {
 	return buf.Bytes()
 }
 
-func TestCheckImageDimensions(t *testing.T) {
-	tests := []struct {
-		name    string
-		width   int
-		height  int
-		wantErr string
-	}{
-		{name: "small", width: 1, height: 1},
-		{name: "max dimension", width: maxImageDimension, height: 1},
-		{name: "square at pixel limit", width: 5000, height: 5000},
-		{name: "width over dimension", width: maxImageDimension + 1, height: 1, wantErr: "dimensions"},
-		{name: "height over dimension", width: 1, height: maxImageDimension + 1, wantErr: "dimensions"},
-		{name: "pixels over limit", width: 5001, height: 5001, wantErr: "pixels"},
-		{name: "zero width", width: 0, height: 10, wantErr: "invalid image dimensions"},
-		{name: "negative height", width: 10, height: -1, wantErr: "invalid image dimensions"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := checkImageDimensions(tt.width, tt.height)
-			if tt.wantErr == "" {
-				require.NoError(t, err)
-				return
-			}
-			require.ErrorContains(t, err, tt.wantErr)
-		})
-	}
-}
-
 func TestCompressImageRejectsOversizedDimensions(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -344,7 +316,7 @@ func TestCompressImageRejectsOversizedDimensions(t *testing.T) {
 		height  uint32
 		wantErr string
 	}{
-		{name: "dimension", width: maxImageDimension + 1, height: 1, wantErr: "exceed limit"},
+		{name: "dimension", width: 8192 + 1, height: 1, wantErr: "exceed limit"},
 		{name: "pixels", width: 5001, height: 5001, wantErr: "exceed limit"},
 	}
 	for _, tt := range tests {

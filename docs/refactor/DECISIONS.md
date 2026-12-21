@@ -2306,3 +2306,20 @@
   меняются; старые `source.webp` читаются `x/image/webp`, миграция кэша не нужна.
   Проверки: `make check`, `go test`/`-race` deepteams/webp и imageproc (CGO и
   `CGO_ENABLED=0`) зелёные.
+
+
+### T125 — интеграция pure-Go imageproc в imagecache
+
+- `imagecache` переведён с `bimg`/libvips на `internal/imageproc.PureGo`: `Cache`
+  хранит `imageproc.ImageProcessor`, `DownloadImage` пробрасывает ctx, `SaveImage`/
+  `GetImage` используют `context.Background()`; удалены bimg-импорт и дублирующие
+  `imageDimensions`/`checkImageDimensions`. Формат/URL/MIME/путь кэша не менялись
+  (`*.webp`, `image/webp`, старые `source.webp` читаются без миграции).
+- Тесты: `decodeWebP` через `golang.org/x/image/webp`, обрезанный JPEG теперь ошибка,
+  добавлена ленивая генерация `128x128.webp` из старого libvips `source.webp`;
+  удалён тест удалённого дубля. Отчёт `docs/refactor/T125-imagecache-pure-go.md`.
+- Метрики (CGO_ENABLED=0): 64/128/300/640/1000/source — 15.62/17.23/20.95/35.45/56.53/
+  96.46ms, WebP 2114/4962/9270/26404/33502/148914B, пиковый RSS процесса 45.8 MB против
+  103.0 MB bimg (~2.2× ниже). Проверки: `CGO_ENABLED=0 go test ./imagecache
+  ./internal/imageproc`, `-race`, `make check` зелёные; Vitest 499 тестов. bimg остаётся
+  только в go.mod/исторических docs до T126.
