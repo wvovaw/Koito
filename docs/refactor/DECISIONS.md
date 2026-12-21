@@ -1536,3 +1536,17 @@
 - Тесты: `Combobox`, `useAverageGradient`, `ComboBox`, `MergeComboBox`, дополнен
   `color.test.ts`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
   Vitest 46 файлов / 226 тестов.
+
+
+### T82 — миграция rewind в features/rewind
+
+- Создан `app/features/rewind`: `api/{keys,queries}.ts`, `model/period.ts` (parseParams,
+  месяцы, заголовок, доступность периодов), `components/{Rewind,RewindPage,
+  RewindPeriodControls,RewindResults,RewindStatText,RewindTopItem}.tsx`, `index.ts`.
+  `RewindPage` разбита на state/query/навигацию и `RewindPeriodControls`/`RewindResults`;
+  `routes/RewindPage.tsx` — тонкая композиция. URL-контракт `?year=&month`, query-ключ
+  `["summary", year, month]`, default-параметры и UI-тексты сохранены.
+- Тесты: `model/period.test.ts` (parseParams/format/доступность периодов),
+  `RewindPeriodControls.test.tsx`, сохранён `routes/RewindPage.test.tsx`.
+  Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 48 файлов /
+  232 теста; oxlint 0 errors / 27 warnings.

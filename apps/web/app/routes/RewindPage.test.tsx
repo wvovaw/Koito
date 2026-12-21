@@ -9,7 +9,7 @@ import { AppProvider } from "~/shared/providers/AppProvider";
 import { rewindStatsFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";
 import { renderWithProviders } from "../../test/render";
-import RewindPage, { parseParams } from "./RewindPage";
+import RewindPage from "./RewindPage";
 
 function fixDate(date: Date) {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -18,37 +18,6 @@ function fixDate(date: Date) {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe("parseParams", () => {
-  it.each([
-    { name: "June", now: new Date(2026, 5, 15, 12), expected: { month: 5, year: 2026 } },
-    { name: "January", now: new Date(2026, 0, 15, 12), expected: { month: 0, year: 2025 } },
-  ])("defaults to the previous month in $name", ({ now, expected }) => {
-    fixDate(now);
-
-    expect(parseParams(new URLSearchParams())).toEqual(expected);
-  });
-
-  it("parses explicit year and month", () => {
-    expect(parseParams(new URLSearchParams("year=2025&month=3"))).toEqual({ year: 2025, month: 3 });
-  });
-
-  it("parses year without month", () => {
-    expect(parseParams(new URLSearchParams("year=2025"))).toEqual({ year: 2025 });
-  });
-
-  it.each([
-    { month: 1, expectedYear: 2026 },
-    { month: 5, expectedYear: 2026 },
-    { month: 6, expectedYear: 2026 },
-    { month: 7, expectedYear: 2025 },
-    { month: 12, expectedYear: 2025 },
-  ])("infers year $expectedYear for month=$month without year", ({ month, expectedYear }) => {
-    fixDate(new Date(2026, 5, 15, 12));
-
-    expect(parseParams(new URLSearchParams(`month=${month}`))).toEqual({ year: expectedYear, month });
-  });
 });
 
 function renderRewind(initialEntry: string) {

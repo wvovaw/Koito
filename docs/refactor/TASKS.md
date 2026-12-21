@@ -255,7 +255,7 @@
   `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton` + тесты. depends: T79.
 - [x] **T81** · `M3` · FE — UI-примитивы batch 2: `Combobox` (обёртка downshift), `useAverageGradient`
   + тесты; заменить дублирующие обёртки. depends: T79.
-- [ ] **T82** · `M3` · FE — мигрировать `rewind` в `features/rewind` (+ декомпозиция/тесты). depends: T79, T80.
+- [x] **T82** · `M3` · FE — мигрировать `rewind` в `features/rewind` (+ декомпозиция/тесты). depends: T79, T80.
 - [ ] **T83** · `M3` · FE — мигрировать `world-map` в `features/world-map`. depends: T79, T80.
 - [ ] **T84** · `M3` · FE — мигрировать `charts` (+ `listens`? только charts) и унифицировать
   `AlbumChart`/`ArtistChart`/`TrackChart` через конфигурируемый компонент. depends: T79, T80.

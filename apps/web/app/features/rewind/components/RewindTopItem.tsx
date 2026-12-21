@@ -28,8 +28,6 @@ export function RewindTopItem<
 
   const titlesizeclass = getLabel(top.item).length > 28 ? "text-xl lg:text-2xl" : "text-2xl lg:text-4xl";
 
-  // const titlesizeclass = true ? "text-xl lg:text-2xl" : "text-2xl lg:text-4xl";
-
   return (
     <div className="flex flex-col sm:flex-row gap-5">
       <div className="rewind-top-item-image min-w-[210px]">
