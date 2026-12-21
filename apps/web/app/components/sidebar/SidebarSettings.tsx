@@ -1,9 +1,9 @@
 import { Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { SettingsModal } from "~/features/settings";
 import { useAppContext } from "~/shared/providers/AppProvider";
 
-import SettingsModal from "../modals/SettingsModal";
 import SidebarItem from "./SidebarItem";
 
 interface Props {

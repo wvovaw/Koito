@@ -1,9 +1,10 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
+import { ThemeProvider } from "~/features/theme";
+
 import { AppProvider } from "./AppProvider";
 import { createQueryClient } from "./queryClient";
-import { ThemeProvider } from "./ThemeProvider";
 
 interface AppProvidersProps {
   children: ReactNode;

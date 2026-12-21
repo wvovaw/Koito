@@ -1,9 +1,9 @@
 import { createContext, useEffect, useState, useCallback, type ReactNode } from "react";
 
+import { useAppContext } from "~/shared/providers/AppProvider";
 import { type Theme, themes } from "~/shared/styles/themes.css";
-import { themeVars } from "~/shared/styles/vars.css";
 
-import { useAppContext } from "./AppProvider";
+import { applyCustomThemeVars, clearCustomThemeVars, getStoredCustomTheme, resolveInitialTheme } from "../model/theme";
 
 interface ThemeContextValue {
   themeName: string;
@@ -16,49 +16,11 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-function toKebabCase(str: string) {
-  return str.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
-}
-
-function applyCustomThemeVars(theme: Theme) {
-  const root = document.documentElement;
-  for (const [key, value] of Object.entries(theme)) {
-    if (key === "name") continue;
-    root.style.setProperty(`--color-${toKebabCase(key)}`, value);
-  }
-}
-
-function clearCustomThemeVars() {
-  for (const cssVar of Object.values(themeVars)) {
-    document.documentElement.style.removeProperty(cssVar);
-  }
-}
-
-function getStoredCustomTheme(): Theme | undefined {
-  const themeStr = localStorage.getItem("custom-theme");
-  if (!themeStr) return undefined;
-  try {
-    const parsed = JSON.parse(themeStr);
-    const { name: _name, ...theme } = parsed;
-    return theme as Theme;
-  } catch {
-    return undefined;
-  }
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  let defaultTheme = useAppContext().defaultTheme;
-  let initialTheme = localStorage.getItem("theme") ?? defaultTheme;
-  //keep a saved custom theme on reload instead of falling back to the default
-  const hasCustomTheme = initialTheme === "custom" && getStoredCustomTheme() !== undefined;
-  const [themeName, setThemeName] = useState(themes[initialTheme] || hasCustomTheme ? initialTheme : defaultTheme);
-  const [currentTheme, setCurrentTheme] = useState<Theme>(() => {
-    if (initialTheme === "custom") {
-      const customTheme = getStoredCustomTheme();
-      return customTheme || themes[defaultTheme];
-    }
-    return themes[initialTheme] || themes[defaultTheme];
-  });
+  const { defaultTheme } = useAppContext();
+  const [initial] = useState(() => resolveInitialTheme(defaultTheme, localStorage.getItem("theme")));
+  const [themeName, setThemeName] = useState(initial.themeName);
+  const [currentTheme, setCurrentTheme] = useState<Theme>(initial.theme);
 
   const setTheme = (newThemeName: string) => {
     setThemeName(newThemeName);
@@ -96,10 +58,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setCurrentTheme(customTheme);
   }, []);
 
-  const getCustomTheme = (): Theme | undefined => {
-    return getStoredCustomTheme();
-  };
-
   useEffect(() => {
     const root = document.documentElement;
 
@@ -122,7 +80,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setTheme,
         resetTheme,
         setCustomTheme,
-        getCustomTheme,
+        getCustomTheme: getStoredCustomTheme,
       }}
     >
       {children}

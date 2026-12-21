@@ -1647,3 +1647,20 @@
 - Тесты: перенесены/расширены `LoginForm`/`ApiKeysModal`, добавлены `Account`,
   `AccountPage`, `model/forms`, `api/queries`. Проверки: `make check`, typecheck/test/
   lint/fmt/build зелёные; Vitest 65 файлов / 323 теста.
+
+
+### T89 — миграция theme/settings, ThemeHelper dev-only
+
+- Создан `app/features/theme`: `model/theme.ts` (default custom theme, сериализация/
+  парсинг, CSS-переменные, чтение сохранённой темы, resolveInitialTheme),
+  `providers/ThemeProvider.tsx`, `hooks/useTheme.ts`, `components/{ThemeSwitcher,
+  ThemeOption}.tsx`, `dev/ThemeHelper.tsx`, `index.ts`; создан `app/features/settings`:
+  `components/{SettingsModal,About,ExportModal}.tsx` + тесты. Импорты обновлены, старые
+  файлы удалены. `SettingsModal` использует shared `Modal`, `ThemeSwitcher` —
+  `AsyncButton`/`SubHeader`.
+- Маршрут `/theme-helper` регистрируется в `app/routes.ts` только при
+  `import.meta.env.DEV`; `routes/ThemeHelper.tsx` — тонкая dev-обёртка; production
+  build не содержит ThemeHelper/theme-helper, dev routes его видит.
+- Тесты: перенесены `SettingsModal`/`ExportModal`, добавлен `features/theme/model/
+  theme.test.ts` (4 теста). Проверки: `make check`, typecheck/test/lint/fmt/build
+  зелёные; Vitest 66 файлов / 327 тестов.

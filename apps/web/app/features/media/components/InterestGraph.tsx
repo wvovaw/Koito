@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart } from "recharts";
 
-import { useTheme } from "~/shared/hooks/useTheme";
+import { useTheme } from "~/features/theme";
 import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
 import { Skeleton } from "~/shared/ui/Skeleton";

@@ -267,7 +267,7 @@
   результат/навигацию. depends: T79, T80.
 - [x] **T88** · `M3` · FE — мигрировать `auth/account/apikeys` (+ confirm-механизмы), вынести формы/
   мутации в feature. depends: T79, T80.
-- [ ] **T89** · `M3` · FE — мигрировать `theme/settings`, убрать `ThemeHelper` из прод-маршрута/
+- [x] **T89** · `M3` · FE — мигрировать `theme/settings`, убрать `ThemeHelper` из прод-маршрута/
   оставить dev-only. depends: T79, T80.
 - [ ] **T90** · `M3` · FE — дедупликация Top-компонентов (`TopAlbumsCard`/`TopArtistsCard`/`TopTracks`/
   `TopItemList`) после миграций. depends: T84–T89.

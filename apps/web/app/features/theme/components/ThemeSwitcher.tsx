@@ -1,42 +1,22 @@
 import { useState } from "react";
 
-import { useTheme } from "~/shared/hooks/useTheme";
 import themes from "~/shared/styles/themes.css";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
 
+import { useTheme } from "../hooks/useTheme";
+import { defaultCustomTheme, parseCustomTheme, serializeCustomTheme } from "../model/theme";
 import ThemeOption from "./ThemeOption";
 
 export function ThemeSwitcher() {
-  const { setTheme } = useTheme();
-  const initialTheme = {
-    bg: "#1e1816",
-    bgSecondary: "#2f2623",
-    bgTertiary: "#453733",
-    fg: "#f8f3ec",
-    fgSecondary: "#d6ccc2",
-    fgTertiary: "#b4a89c",
-    primary: "#f5a97f",
-    primaryDim: "#d88b65",
-    accent: "#f9db6d",
-    accentDim: "#d9bc55",
-    error: "#e26c6a",
-    warning: "#f5b851",
-    success: "#8fc48f",
-    info: "#87b8dd",
-  };
-
-  const { setCustomTheme, getCustomTheme, resetTheme } = useTheme();
-  const [custom, setCustom] = useState(JSON.stringify(getCustomTheme() ?? initialTheme, null, "  "));
+  const { setTheme, setCustomTheme, getCustomTheme, resetTheme } = useTheme();
+  const [custom, setCustom] = useState(() => serializeCustomTheme(getCustomTheme() ?? defaultCustomTheme));
 
   const handleCustomTheme = () => {
-    try {
-      const themeData = JSON.parse(custom);
-      setCustomTheme(themeData);
-      setCustom(JSON.stringify(themeData, null, "  "));
-    } catch {
-      // Keep the textarea content when the custom theme JSON is invalid.
-    }
+    const themeData = parseCustomTheme(custom);
+    if (!themeData) return;
+    setCustomTheme(themeData);
+    setCustom(serializeCustomTheme(themeData));
   };
 
   return (

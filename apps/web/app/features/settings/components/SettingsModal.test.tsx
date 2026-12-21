@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { AppProviders } from "~/shared/providers/AppProviders";
 import { themes } from "~/shared/styles/themes.css";
 
-import { server } from "../../../test/mocks/server";
-import { createTestQueryClient } from "../../../test/render";
+import { server } from "../../../../test/mocks/server";
+import { createTestQueryClient } from "../../../../test/render";
 import SettingsModal from "./SettingsModal";
 
 function SettingsHarness() {

@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import ArtistAlbums from "~/features/media/components/ArtistAlbums";
 import InterestGraph from "~/features/media/components/InterestGraph";
+import { ThemeProvider } from "~/features/theme";
 import { AppProvider } from "~/shared/providers/AppProvider";
-import { ThemeProvider } from "~/shared/providers/ThemeProvider";
 
 import { topAlbumsFixture, topArtistsFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";

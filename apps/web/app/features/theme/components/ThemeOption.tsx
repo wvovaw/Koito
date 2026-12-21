@@ -3,7 +3,7 @@ import type { Theme } from "~/shared/styles/themes.css";
 interface Props {
   theme: Theme;
   themeName: string;
-  setTheme: Function;
+  setTheme: (theme: string) => void;
 }
 
 const capitalizeFirstLetter = (s: string) => {
