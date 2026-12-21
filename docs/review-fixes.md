@@ -216,8 +216,13 @@
   валидный YAML. Особенности: `make tools` требует
   git и сеть (клонирует golangci-lint с GitHub) и при изменении `.custom-gcl.yml`/плагина
   пересобирает custom-бинарник; повторный запуск без изменений использует hash-кэш.
-- [ ] **R14** — финальная проверка linter-решения комментариев (oxlint + golangci-lint),
+- [x] **R14** — финальная проверка linter-решения комментариев (oxlint + golangci-lint),
   обновить трекер/decision-доки, push/CI PR #18.
+  Ответ: `pnpm --filter @koito/web lint` (0 errors/0 warnings) и `make go.lint` (custom
+  `golangci-lint` с модулем `tools/commentlint`, 0 issues) проверяют запрет комментариев;
+  probe-файлы подтвердили ошибки на обычных комментариях и прохождение директив/
+  сгенерированных файлов. `make tools` собирает custom-бинарник (хэш-кэш), CI PR #18
+  зелёный (Go/Web pass). `docs/decisions.md` обновлён; `docs/architecture.md` не трогался.
 
 ## Ответы на вопросы ревью (будут заполнены в R03/R07)
 
