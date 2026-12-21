@@ -1,129 +1,72 @@
-# Тесты и coverage
+# Тесты и проверки
 
-Актуальные команды для локальной проверки и CI. Все проверки read-only, исходники меняют
-только явные fix-цели (`make fix`).
+`make check` — единая read-only проверка локально и в CI. Исходники меняют только явные fix-цели (`make fix`, `make *.fix`); `make doctor` проверяет окружение, `make setup` ставит зависимости, tools в `./bin` и git hooks.
 
 ## Быстрый старт
 
 ```bash
 make setup
-make check   # Go + web тесты с coverage-порогами + fmt + API drift
+make check
 ```
 
-Веб-проверки по отдельности:
+Цели по частям:
 
 ```bash
-make web.typecheck       # react-router typegen + tsc
-make web.lint            # oxlint, включая запрет комментариев в TS/TSX/JS/JSX
-make web.fmt.check       # oxfmt --check
-make web.test            # vitest run, без coverage (быстро)
-make web.test.coverage   # vitest run --coverage + проверка порогов
-make web.check           # typecheck + lint (incl. TS/JS comments) + test:coverage
+make go.check             # go.vet + go.lint + go.commentlint.test + go.test
+make go.test              # go test; сужение: GO_PKG=./internal/application, GO_RUN=TestName
+make web.check            # web.typecheck + web.lint + web.test.coverage
+make web.test             # vitest run без coverage
+make web.typecheck        # react-router typegen + tsc
+make web.lint             # oxlint: импорты, комментарии, fetch/console
+make web.fmt.check        # oxfmt --check
+make api.check            # drift Go + TS типов относительно api/openapi.yaml
 ```
 
-Прямые pnpm-эквиваленты — в `apps/web/package.json`: `dev`, `test`, `test:watch`,
-`test:coverage`, `typecheck`, `lint`, `fmt:check`, `build`. Отдельного Node-сервера (`start`)
-нет: Go-сервер раздаёт собранный `apps/web/build/client`.
+`make check` = `go.check` + `web.check` + `fmt.check` + `api.check`: Go vet, golangci-lint (включая commentlint-плагин), тесты плагина и Go-тесты; web typecheck, oxlint (включая `koito/no-comments`), Vitest с coverage-порогами; форматирование Go/web; drift сгенерированных OpenAPI-файлов. Сборка (`go build`, `make web.build`) в `make check` не входит — её отдельно запускает CI.
 
-Go-проверки: `make go.check` (vet, lint, plugin tests, test), `make go.test` (можно сузить через
-`GO_PKG=./pkg` / `GO_RUN=TestName`).
+`make go.lint`/`make go.fmt.check` требуют custom `./bin/golangci-lint`: его собирает `make tools` (`golangci-lint custom` по `.custom-gcl.yml`, module-плагин `tools/commentlint`; нужны Go, git и сеть). `make web.deps` ставит пакеты workspace (web + docs).
 
-## Линтер и запрет сырого fetch
+### Где лежат тесты
 
-`apps/web/oxlint.config.ts` запрещает глобальный `fetch` (включая `globalThis.fetch`,
-`window.fetch` и `self.fetch`) через `eslint/no-restricted-globals`. В приложении
-используйте `shared/api/client.ts` и операции фич. Исключения: сам клиент
-(`app/shared/api/client.ts`), тесты (`*.test.*`, `*.spec.*`) и тестовая инфраструктура
-(`test/**`).
+- **Go**: `*_test.go` рядом с пакетом. Unit-тесты сервисов используют fake-порты (`internal/application`, `ports`); HTTP-контракты — `engine/openapi_contract*_test.go`, `engine/handlers/*_contract_test.go`; интеграционные сценарии — `engine/integration_*_test.go` и тесты `internal/db/sqlite` на in-memory SQLite; fuzz-цели `Fuzz*` (например, `imagecache`, `internal/images`, `internal/transport/http/query`, `internal/utils`); benchmarks — `*_benchmark_test.go`, `internal/db/sqlite/sqlite_load_test.go`; arch-тесты перечислены в [`architecture.md`](architecture.md).
+- **Web**: Vitest + jsdom + Testing Library; тесты лежат рядом с кодом (`app/**/*.test.{ts,tsx}`), общий setup — `apps/web/test/setup.ts`, рендер — `test/render.tsx`, интеграционные сценарии — `test/integration/`, HTTP мокается через MSW (`test/mocks/server.ts`, `test/mocks/handlers.ts`). Конфиг — `apps/web/vitest.config.ts`.
 
-## Запрет комментариев
+## Coverage и ratchet
 
-Поясняющие комментарии в исходниках запрещены (R08); допускаются только обязательные
-директивы инструментов/фреймворков и генерируемые маркеры. Для Go проверка встроена в
-`make go.lint` (и `make check`), для web — в `make web.lint`. CSS и SQL пока не линтятся
-(R15):
+Покрытие считается по `apps/web/app/**/*.{ts,tsx}` без исключений из `vitest.config.ts`; `perFile` выключен. Пороги — нижняя граница, а не цель; понижать их без обоснования в PR нельзя.
 
-```bash
-make go.lint             # golangci-lint, включая module-plugin nocomments (Go)
-make web.lint            # oxlint, включая koito/no-comments (TS/TSX/JS/JSX)
-```
+| Метрика    | Порог |
+| ---------- | ----- |
+| statements | 95    |
+| branches   | 88    |
+| functions  | 94    |
+| lines      | 96    |
 
-- **Go** — локальный module-plugin golangci-lint `tools/commentlint` (линтер `nocomments`,
-  `type: module` в `.golangci.yml`). Custom-бинарник `./bin/golangci-lint` собирается
-  `make tools` через `.custom-gcl.yml`: `golangci-lint custom` клонирует свой репозиторий
-  с GitHub, добавляет локальный модуль плагина через `replace` и пересобирает бинарник
-  (нужны Go, git и сеть). Анализатор обходит AST комментариев всех `*.go`, кроме
-  `*.gen.go` (включая `internal/api/openapi/openapi.gen.go`). Разрешены `//go:...`,
-  `// +build`, `//nolint`, `//line `, `//export ` и
-  `// Code generated ... DO NOT EDIT.`. Unit-тесты плагина — `make go.commentlint.test`
-  (`cd tools/commentlint && go test ./...`).
-- **Web TS/TSX/JS/JSX** — локальный JS-плагин oxlint
-  `apps/web/oxlint-plugin-no-comments.mjs` (правило `koito/no-comments`, уровень `error`),
-  подключённый через `jsPlugins` в `apps/web/oxlint.config.ts` и входящий в `make web.lint`
-  (и `make check`/CI). Правило через `context.sourceCode.getAllComments()` сообщает о любом
-  комментарии (`//`, `/* */`, trailing и JSX `{/* */}`) в файлах, которые линтует oxlint;
-  `ignorePatterns` исключают `build`, `.react-router`, `node_modules`, `public` и
-  `app/shared/api/generated`. Разрешены директивы `@ts-check`, `@ts-ignore`,
-  `@ts-expect-error`, `@ts-nocheck`, `/// <reference ...>`, `oxlint-disable*`,
-  `eslint-disable*`, `@vitest-environment`, `c8 ignore*` и shebang. Строковые литералы,
-  шаблоны и JSX-текст комментариями не считаются.
-- **CSS/SQL**: пока не линтятся — отдельный скрипт и цели проверки CSS/SQL удалены в R15.
-  Правило политики остаётся: в CSS комментариев быть не должно, в SQL разрешены только
-  `-- +goose ...`.
-- Генерируемые файлы, `docs`/markdown и инфраструктурные комментарии Makefile, Dockerfile,
-  CI/YAML не проверяются.
+Отчёты пишутся в `apps/web/coverage/` (каталог в `.gitignore`): `index.html` и `coverage-summary.json`.
 
-## Coverage web
+Обновление baseline:
 
-Конфигурация — `apps/web/vitest.config.ts` (провайдер `v8`, отчёты `text`, `html`,
-`json-summary`). `make web.test.coverage` проверяет пороги и при падении завершается
-ненулевым кодом. Отчёты пишутся в `apps/web/coverage/` (каталог в `.gitignore`):
-`index.html` для просмотра и `coverage-summary.json` для машинных метрик.
+1. Запусти `make web.test.coverage`.
+2. Возьми фактические значения из вывода или `apps/web/coverage/coverage-summary.json`.
+3. Подними `test.coverage.thresholds` в `apps/web/vitest.config.ts` до факта, округлённого вниз с небольшим запасом.
+4. Обнови таблицу порогов в этом файле.
+5. Повтори `make web.test.coverage` и `make check`.
 
-Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
+При изменении `include`/`exclude` пересчитай baseline и опиши причину в PR.
 
-| Метрика    | Порог (`thresholds`) | Факт       |
-| ---------- | -------------------- | ---------- |
-| statements | 95                   | 95.17%     |
-| branches   | 88                   | 88.16%     |
-| functions  | 94                   | 94.12%     |
-| lines      | 96                   | 96.12%     |
+## Политика комментариев
 
-Покрытие считается по `app/**/*.{ts,tsx}` без `entry.client.tsx`, `routes.ts`,
-`app/data/**`, `app/shared/styles/**`, `app/components/icons/**`, `*.d.ts` и тестовых
-файлов. `perFile` намеренно не включён: метрика общая, чтобы не требовать тестов
-на чисто презентационные файлы.
+Обычные комментарии в коде запрещены; допускаются только обязательные директивы инструментов/фреймворков и генерируемые маркеры.
 
-### Ratchet: как обновлять baseline
+- **Go**: линтер `nocomments` из module-плагина `tools/commentlint`, подключён в `.golangci.yml`; проверяется в `make go.lint` и `make check`, тесты плагина — `make go.commentlint.test`. Пропускаются `*.gen.go`; разрешены `//go:`, `// +build`, `//nolint`, `//line`, `//export` и `// Code generated ... DO NOT EDIT.`.
+- **Web TS/TSX/JS/JSX**: правило `koito/no-comments` (`apps/web/oxlint-plugin-no-comments.mjs`) в `apps/web/oxlint.config.ts`, проверяется в `make web.lint`/`make check`; генерируемый `app/shared/api/generated` исключён.
+- CSS и SQL линтером пока не проверяются.
 
-Пороги — нижняя граница, а не целевое значение: их можно повышать при росте покрытия, но
-нельзя снижать, чтобы скрыть регрессию.
+## CI-артефакты
 
-1. Запустите `make web.test.coverage`.
-2. Возьмите фактические значения из вывода или `apps/web/coverage/coverage-summary.json`.
-3. Поднимите `test.coverage.thresholds` в `apps/web/vitest.config.ts` до округлённого вниз
-   факта (например, факт 95.4% → порог 95), оставляя небольшой запас на рефакторинг.
-4. Обновите таблицу baseline в этом файле и комментарий в `vitest.config.ts`.
-5. Повторите `make web.test.coverage` и `make check`.
+`.github/workflows/ci.yml` разделён на job'ы **Go** и **Web**: оба делают checkout, ставят зависимости/инструменты, проверяют API drift (`make api.check.go` / `make api.check.ts`), линт, формат, тесты и собирают приложение. Coverage-артефакты загружаются всегда (`if: always()`):
 
-Если изменился `include`/`exclude` (появились новые исключённые или покрываемые области),
-пересчитайте baseline и опишите причину в PR. Снижать существующий порог допустимо только
-с явным обоснованием в PR.
+- `web-coverage` — `apps/web/coverage/` после `make web.test.coverage` (пороги блокируют job);
+- `go-coverage` — `coverage.out` после `make go.test` с `-coverprofile`.
 
-## CI
-
-`.github/workflows/ci.yml`:
-
-- job **Web** запускает `make web.test.coverage`, поэтому пороги блокируют PR; отчёт
-  загружается артефактом `web-coverage` из `apps/web/coverage/` (`if: always()`).
-  В `coverage.reportOnFailure: true`, поэтому отчёт появляется и при падении порогов/тестов.
-- job **Go** запускает `make go.test` с `-coverprofile=coverage.out` и загружает артефакт
-  `go-coverage`; собранный custom `bin/golangci-lint` кэшируется через `actions/cache`
-  по ключу из `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile` (при промахе
-  `make tools` пересобирает его).
-- Оба job также запускают проверку комментариев: Go — `make go.lint` (module-plugin
-  `nocomments`) и `make go.commentlint.test`, Web — `make web.lint` (TS/TSX/JS/JSX через
-  oxlint). CSS/SQL пока не линтятся (R15).
-
-Локальный `make check` и CI проверяют те же пороги; `make web.test` нужен только для
-быстрых прогонов без coverage.
+Custom `bin/golangci-lint` в CI кэшируется по ключу из `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile`; при промахе его пересобирает `make tools`.
