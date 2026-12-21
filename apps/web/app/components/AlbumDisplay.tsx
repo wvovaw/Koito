@@ -1,5 +1,6 @@
-import { type Album } from "api/api";
 import { Link } from "react-router";
+
+import type { Album } from "~/shared/api/client";
 
 import { formatPlays } from "~/utils/utils";
 

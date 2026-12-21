@@ -1,10 +1,11 @@
+import type { RankedArtist } from "~/shared/api/client";
+
 import { formatPlays } from "~/utils/utils";
 
 import Image from "../primitives/Image";
 
-type Ranked<T> = {
+type Ranked<T> = Pick<RankedArtist, "rank"> & {
   item: T;
-  rank: number;
 };
 
 type TopItemProps<T> = {

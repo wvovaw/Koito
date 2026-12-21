@@ -1,7 +1,7 @@
-import type { ImageList } from "api/api";
-
 import { type ReactNode } from "react";
 import { Link } from "react-router";
+
+import type { ImageList } from "~/shared/api/client";
 
 import Image from "./Image";
 

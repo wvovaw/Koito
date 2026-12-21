@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { ImageList } from "~/shared/api/client";
+import type { ImageList, PaginatedAlbumsResponse } from "~/shared/api/client";
 
 import { averageColor, toRgba } from "~/utils/color";
 
@@ -34,12 +34,8 @@ function getFirstItemImage<T>(data: PaginatedData<T>): ImageList | undefined {
   return undefined;
 }
 
-interface PaginatedData<T> {
+interface PaginatedData<T> extends Omit<PaginatedAlbumsResponse, "items"> {
   items: T[];
-  total_record_count: number;
-  has_next_page: boolean;
-  current_page: number;
-  items_per_page: number;
 }
 
 interface ChartLayoutProps<T> {

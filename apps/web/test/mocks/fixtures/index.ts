@@ -3,16 +3,17 @@ import type {
   Artist,
   Config,
   ImageList,
-  Listen,
   ListenActivityResponse,
   NowPlaying,
-  PaginatedResponse,
-  Ranked,
+  PaginatedAlbumsResponse,
+  PaginatedArtistsResponse,
+  PaginatedListensResponse,
+  PaginatedTracksResponse,
   RewindStats,
   Stats,
   Track,
   User,
-} from "api/api";
+} from "~/shared/api/client";
 
 export const userFixture: User = {
   id: 1,
@@ -99,6 +100,7 @@ export const trackAlpha: Track = {
   listen_count: 25,
   image: image("track-20"),
   album_id: 10,
+  duration: 180,
   musicbrainz_id: "",
   time_listened: 6000,
   first_listen: 1704067200,
@@ -112,6 +114,7 @@ const trackBeta: Track = {
   listen_count: 15,
   image: image("track-21"),
   album_id: 11,
+  duration: 200,
   musicbrainz_id: "",
   time_listened: 3600,
   first_listen: 1704067200,
@@ -133,13 +136,13 @@ export const statsFixture: Stats = {
 
 export const listenActivityFixture: ListenActivityResponse = {
   activity: [
-    { start_time: new Date("2026-12-19T12:00:00.000Z"), listens: 5 },
-    { start_time: new Date("2026-12-18T12:00:00.000Z"), listens: 3 },
+    { start_time: "2026-12-19T12:00:00.000Z", listens: 5 },
+    { start_time: "2026-12-18T12:00:00.000Z", listens: 3 },
   ],
   streak: 17,
 };
 
-export const topArtistsFixture: PaginatedResponse<Ranked<Artist>> = {
+export const topArtistsFixture: PaginatedArtistsResponse = {
   items: [
     { item: artistAlpha, rank: 1 },
     { item: artistBeta, rank: 2 },
@@ -150,7 +153,7 @@ export const topArtistsFixture: PaginatedResponse<Ranked<Artist>> = {
   items_per_page: 5,
 };
 
-export const topAlbumsFixture: PaginatedResponse<Ranked<Album>> = {
+export const topAlbumsFixture: PaginatedAlbumsResponse = {
   items: [
     { item: albumAlpha, rank: 1 },
     { item: albumBeta, rank: 2 },
@@ -161,7 +164,7 @@ export const topAlbumsFixture: PaginatedResponse<Ranked<Album>> = {
   items_per_page: 5,
 };
 
-export const topTracksFixture: PaginatedResponse<Ranked<Track>> = {
+export const topTracksFixture: PaginatedTracksResponse = {
   items: [
     { item: trackAlpha, rank: 1 },
     { item: trackBeta, rank: 2 },
@@ -172,7 +175,7 @@ export const topTracksFixture: PaginatedResponse<Ranked<Track>> = {
   items_per_page: 10,
 };
 
-export const listensFixture: PaginatedResponse<Listen> = {
+export const listensFixture: PaginatedListensResponse = {
   items: [
     {
       id: 1001,
@@ -227,6 +230,7 @@ export const nowPlayingFixture: NowPlaying = {
     listen_count: 1,
     image: image("now-playing"),
     album_id: 997,
+    duration: 240,
     musicbrainz_id: "",
     time_listened: 180,
     first_listen: 1704067200,

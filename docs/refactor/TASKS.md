@@ -193,7 +193,7 @@
   depends: T55.
 - [x] **T58** · `M2` · FE — `clientLoader` → `queryClient.ensureQueryData`/`useQuery`; убрать
   `useEffect(fetch)`/ручной `setLoading`; мутации через `useMutation` + инвалидация. depends: T56, T57.
-- [ ] **T59** · `M2` · FE — удалить старый `api/api.ts`, ручные типы и `handleJson` после миграции;
+- [x] **T59** · `M2` · FE — удалить старый `api/api.ts`, ручные типы и `handleJson` после миграции;
   проверить пустой `grep fetch(` вне `shared/api`. depends: T58.
 - [ ] **T60** · `M2` · FE · тесты — тесты API-клиента/loader-ов и медиа-маршрутов
   (`/artist/:id`, `/album/:id`, `/track/:id`) на MSW. depends: T55, T58.

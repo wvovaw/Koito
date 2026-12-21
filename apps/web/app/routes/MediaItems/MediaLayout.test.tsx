@@ -1,6 +1,6 @@
-import type { ImageList } from "api/api";
-
 import { describe, expect, it, vi } from "vitest";
+
+import type { ImageList } from "~/shared/api/client";
 
 import { renderWithProviders } from "../../../test/render";
 import MediaLayout from "./MediaLayout";

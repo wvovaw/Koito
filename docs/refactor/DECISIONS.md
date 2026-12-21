@@ -1095,3 +1095,24 @@
   30 warnings; typecheck/fmt/build зелёные. Legacy `apps/web/api/*` остаётся до T59
   (type-only импорты в `MediaItem.tsx`/`AlbumDisplay.tsx` и старый `apiFetch` в
   `apps/web/api/client.ts`).
+
+
+### T59 — удаление legacy API-слоя
+
+- Удалены `apps/web/api/{api.ts,client.ts,api.test.ts,client.test.ts}` (старый god-file
+  `api.ts`, `apiFetch`/`handleJson`/`HttpError`, ручные типы и их legacy-тесты); каталог
+  `apps/web/api` удалён, `api/**` убран из `vitest.config.ts` (`include` и
+  `coverage.include`).
+- Оставшиеся импорты переведены на `~/shared/api/client` и generated-типы:
+  `MediaItem`/`AlbumDisplay`/`MediaLayout.test` (тип `ImageList`/`Artist`),
+  `ArtistLinks` (`SimpleArtist`), `TopItemList` (paginated-ветки без `unknown` и кастов),
+  `RewindTopItem` (`RankedArtist`), `ChartLayout` (`PaginatedAlbumsResponse`).
+  `test/mocks/fixtures/index.ts` переведён на доменные типы клиента (`duration` у
+  треков, строковые `start_time` в activity).
+- Grep: в production `apps/web/app` нет прямого `fetch(` вне `shared/api/client.ts`;
+  импортов `api/api`, `api/client`, `handleJson`, `apiFetch`, `HttpError` в `apps/web`
+  нет. Единственный прямой `fetch(` остался в `apps/web/test/infra.test.tsx` — это
+  инфраструктурный тест самого MSW.
+- Проверки: `make check` зелёный; Vitest 34 файла / 160 тестов (уменьшение из-за
+  удаления legacy-тестов `api/*`), oxlint 0 errors / 29 warnings; typecheck/fmt/build
+  зелёные.

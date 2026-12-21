@@ -13,14 +13,14 @@ export default defineConfig({
       jsdom: { url: "http://localhost:3000" },
     },
     setupFiles: ["./test/setup.ts"],
-    include: ["app/**/*.{test,spec}.{ts,tsx}", "api/**/*.{test,spec}.{ts,tsx}", "test/**/*.{test,spec}.{ts,tsx}"],
+    include: ["app/**/*.{test,spec}.{ts,tsx}", "test/**/*.{test,spec}.{ts,tsx}"],
     css: false,
     restoreMocks: true,
     clearMocks: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
-      include: ["app/**/*.{ts,tsx}", "api/**/*.ts"],
+      include: ["app/**/*.{ts,tsx}"],
       exclude: [
         "app/entry.client.tsx",
         "app/entry.server.tsx",

@@ -1,6 +1,13 @@
 import { Link } from "react-router";
 
-import type { Album, Artist, Track } from "~/shared/api/client";
+import type {
+  Album,
+  Artist,
+  PaginatedAlbumsResponse,
+  PaginatedArtistsResponse,
+  PaginatedTracksResponse,
+  Track,
+} from "~/shared/api/client";
 
 import { formatPlays } from "~/utils/utils";
 
@@ -8,13 +15,10 @@ import ArtistLinks from "./ArtistLinks";
 import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
 
 type Item = Album | Track | Artist;
+type TopListData = PaginatedAlbumsResponse | PaginatedArtistsResponse | PaginatedTracksResponse;
 
 interface Props {
-  // Accepts generated query payloads as well as legacy test fixtures until T59.
-  data: {
-    items: { item: unknown; rank: number }[];
-    has_next_page: boolean;
-  };
+  data: TopListData;
   slug: string;
   startIndex?: number;
   separators?: ConstrainBoolean;
@@ -37,7 +41,7 @@ export default function TopItemList({
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
       {items.map((item, index) => {
-        const itemData = item.item as Item;
+        const itemData: Item = item.item;
         return (
           <div key={`${type}-${itemData.id}`} style={{ fontSize: 12 }} className="mb-0.5">
             <ItemCard ranked={ranked} rank={item.rank} item={itemData} type={type} />

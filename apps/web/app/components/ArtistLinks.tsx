@@ -1,16 +1,8 @@
-import React from "react";
 import { Link } from "react-router";
 
-type Artist = {
-  id: number;
-  name: string;
-};
+import type { SimpleArtist } from "~/shared/api/client";
 
-type ArtistLinksProps = {
-  artists: Artist[];
-};
-
-const ArtistLinks: React.FC<ArtistLinksProps> = ({ artists }) => {
+export default function ArtistLinks({ artists }: { artists: SimpleArtist[] }) {
   return (
     <>
       {artists.map((artist, index) => (
@@ -23,6 +15,4 @@ const ArtistLinks: React.FC<ArtistLinksProps> = ({ artists }) => {
       ))}
     </>
   );
-};
-
-export default ArtistLinks;
+}
