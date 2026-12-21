@@ -364,7 +364,7 @@ coverage и документация закрыты; `make check` зелёный
 - [x] **T123** · `M5` · BE — PoC pure-Go `ImageProcessor` за интерфейсом: stdlib + `golang.org/x/image/webp`,
   `image.DecodeConfig`, ресайз/кроп `x/image/draw` или `imaging`/`bild`; сравнительные бенчмарки.
   depends: T122.
-- [ ] **T124** · `M5` · BE — решение по WebP (`D07`): проверить зрелый pure-Go WebP-энкодер или перейти
+- [x] **T124** · `M5` · BE — решение по WebP (`D07`): проверить зрелый pure-Go WebP-энкодер или перейти
   на JPEG/PNG; зафиксировать выбор/отказ в `docs/refactor/PLAN.md`/decision-заметке. depends: T123.
 - [ ] **T125** · `M5` · BE/FE — реализовать выбранный процессор; если формат изменился — обновить
   `.webp` в `internal/catalog/images.go`, MIME/путь кэша, миграцию/перегенерацию `source.webp`,
@@ -410,4 +410,4 @@ coverage и документация закрыты; `make check` зелёный
 - [x] **D04** — формы: решено в T99 — не вводить `react-hook-form`/`zod`; небольшие формы на локальном состоянии + типизированных валидаторах (`features/auth/model/forms.ts`).
 - [x] **D05** — публичные чтения при выключенном `LoginGate`: подтверждено осознанно (T09): модель сохраняется, предупреждение о приватности — в контракте.
 - [x] **D06** — API-ключи в БД: решено (T15) — в M1 ключи остаются как есть (совместимость list/UI); хеширование SHA-256 и одноразовый показ ключа — в T51 (M2). `Secure` cookie — `KOITO_COOKIE_SECURE=auto|true|false`, SameSite=Lax.
-- [ ] **D07** — формат изображений после libvips: WebP pure-Go vs JPEG/PNG; решить до T124.
+- [x] **D07** — формат изображений: решено в T124 — оставить WebP с pure-Go энкодером `github.com/deepteams/webp v1.2.9`; JPEG/PNG отклонены (`docs/refactor/D07-image-format-decision.md`).

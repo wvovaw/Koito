@@ -1,6 +1,7 @@
 // Package imageproc is a pure-Go proof of concept for image resizing and
 // encoding behind the ImageProcessor interface. It is not wired into
-// production yet (see docs/refactor/T123-image-processor-poc.md).
+// production yet (see docs/refactor/T123-image-processor-poc.md); D07 keeps
+// WebP via github.com/deepteams/webp (docs/refactor/D07-image-format-decision.md).
 package imageproc
 
 import (

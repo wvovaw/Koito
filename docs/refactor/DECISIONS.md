@@ -2291,3 +2291,18 @@
   (быстрее, но больше). Вывод: `deepteams/webp` — практичный кандидат для D07/T124.
 - Проверки: `make check`, `go test -race ./internal/imageproc ./imagecache`,
   `CGO_ENABLED=0 go test ./internal/imageproc` зелёные; Vitest 499 тестов.
+
+
+### T124 — решение D07: WebP + deepteams/webp
+
+- Оставить формат WebP с pure-Go энкодером `github.com/deepteams/webp v1.2.9`
+  (MIT/BSD-derived libwebp, без CGO, pinned; тесты/`-race`/fuzz зелёные; риск —
+  молодой проект, покрыт тестами Koito). Доказательства в
+  `docs/refactor/D07-image-format-decision.md`, обновлён `PLAN.md`: на 128+ PSNR/MAE
+  практически на уровне libvips (отклонение 0.2–0.6 дБ), на 640…source файлы меньше
+  на 12–26%, скорость на крупных паритетна; JPEG/PNG отклонены (потребовали бы
+  смены URL/MIME/кэша/OpenAPI/тестов, JPEG в 1.5–2.3× больше).
+- Формат/URL `/image/{uuid}/{size}.webp`, MIME `image/webp`, путь кэша и фронт не
+  меняются; старые `source.webp` читаются `x/image/webp`, миграция кэша не нужна.
+  Проверки: `make check`, `go test`/`-race` deepteams/webp и imageproc (CGO и
+  `CGO_ENABLED=0`) зелёные.
