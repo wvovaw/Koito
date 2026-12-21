@@ -1,0 +1,517 @@
+package engine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/getkin/kin-openapi/routers/legacy"
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/gabehf/koito/imagecache"
+	koitoopenapi "github.com/gabehf/koito/internal/api/openapi"
+	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/images"
+	"github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/memkv"
+	"github.com/gabehf/koito/internal/models"
+)
+
+type openAPIContractEnv struct {
+	t             *testing.T
+	httpRouter    http.Handler
+	openAPIRouter routers.Router
+	store         *sqlite.Sqlite
+	apiKey        *models.ApiKey
+	apiKeyToken   string
+	artist        *models.Artist
+	album         *models.Album
+	track         *models.Track
+}
+
+type failingContractStore struct {
+	*sqlite.Sqlite
+}
+
+func (f failingContractStore) GetArtist(context.Context, db.GetArtistOpts) (*models.Artist, error) {
+	return nil, errors.New("store unavailable")
+}
+
+func newOpenAPIContractRouter(t *testing.T) routers.Router {
+	t.Helper()
+	//nolint:staticcheck // T75 targets the generated GetSwagger entry point; GetSpec is its non-deprecated alias.
+	spec, err := koitoopenapi.GetSwagger()
+	require.NoError(t, err)
+	specRouter, err := legacy.NewRouter(spec)
+	require.NoError(t, err)
+	return specRouter
+}
+
+func newOpenAPIContractEnv(
+	t *testing.T,
+	specRouter routers.Router,
+	wrap func(*sqlite.Sqlite) applicationStore,
+) *openAPIContractEnv {
+	t.Helper()
+
+	store, err := sqlite.NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(context.Background()) })
+
+	cache := memkv.NewStore(10 * time.Minute)
+	t.Cleanup(cache.Close)
+
+	var appStore applicationStore = store
+	if wrap != nil {
+		appStore = wrap(store)
+	}
+	app := buildApplication(appStore, &mbz.MbzErrorCaller{}, &images.MockFinder{}, imagecache.New(t.TempDir()), cache)
+	ready := &atomic.Bool{}
+	mux := chi.NewRouter()
+	bindRoutes(mux, ready, app)
+
+	ctx := context.Background()
+	user, err := store.SaveUser(ctx, db.SaveUserOpts{
+		Username: "contract",
+		Password: "contract-pass-123",
+		Role:     models.UserRoleAdmin,
+	})
+	require.NoError(t, err)
+	apiKeyToken := "contract-api-key"
+	apiKey, err := store.SaveApiKey(ctx, db.SaveApiKeyOpts{
+		UserID: user.ID,
+		Key:    application.HashAPIKey(apiKeyToken),
+		Label:  "contract",
+	})
+	require.NoError(t, err)
+
+	artist, err := store.SaveArtist(ctx, db.SaveArtistOpts{
+		Name:          "Contract Artist",
+		Country:       "US",
+		CountrySource: db.InformationSourceMusicBrainz,
+	})
+	require.NoError(t, err)
+	album, err := store.SaveAlbum(ctx, db.SaveAlbumOpts{
+		Title:     "Contract Album",
+		ArtistIDs: []int32{artist.ID},
+	})
+	require.NoError(t, err)
+	track, err := store.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Contract Track",
+		AlbumID:   album.ID,
+		ArtistIDs: []int32{artist.ID},
+		Duration:  180,
+	})
+	require.NoError(t, err)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, listenedAt := range []time.Time{now.Add(-2 * time.Hour), now.Add(-26 * time.Hour)} {
+		require.NoError(t, store.SaveListen(ctx, db.SaveListenOpts{
+			TrackID: track.ID,
+			Time:    listenedAt,
+			UserID:  user.ID,
+			Client:  "contract",
+		}))
+	}
+
+	return &openAPIContractEnv{
+		t:             t,
+		httpRouter:    mux,
+		openAPIRouter: specRouter,
+		store:         store,
+		apiKey:        apiKey,
+		apiKeyToken:   apiKeyToken,
+		artist:        artist,
+		album:         album,
+		track:         track,
+	}
+}
+
+func (e *openAPIContractEnv) do(method, target, body string) *httptest.ResponseRecorder {
+	return e.doWithToken(method, target, body, e.apiKeyToken)
+}
+
+func (e *openAPIContractEnv) doAnonymous(method, target, body string) *httptest.ResponseRecorder {
+	return e.doWithToken(method, target, body, "")
+}
+
+func (e *openAPIContractEnv) doWithToken(method, target, body, token string) *httptest.ResponseRecorder {
+	e.t.Helper()
+
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req := httptest.NewRequest(method, target, reader)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Token "+token)
+	}
+
+	rec := httptest.NewRecorder()
+	e.httpRouter.ServeHTTP(rec, req)
+	e.validateResponse(req, rec)
+	return rec
+}
+
+func (e *openAPIContractEnv) validateResponse(req *http.Request, rec *httptest.ResponseRecorder) {
+	e.t.Helper()
+
+	route, pathParams, err := e.openAPIRouter.FindRoute(req)
+	require.NoError(e.t, err)
+	options := &openapi3filter.Options{IncludeResponseStatus: true, MultiError: true}
+	input := &openapi3filter.RequestValidationInput{
+		Request:     req,
+		PathParams:  pathParams,
+		QueryParams: req.URL.Query(),
+		Route:       route,
+		Options:     options,
+	}
+	err = openapi3filter.ValidateResponse(req.Context(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: input,
+		Status:                 rec.Code,
+		Header:                 rec.Header(),
+		Body:                   io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
+		Options:                options,
+	})
+	require.NoError(
+		e.t,
+		err,
+		"%s %s returned status %d with body %s",
+		req.Method,
+		req.URL.RequestURI(),
+		rec.Code,
+		rec.Body.String(),
+	)
+}
+
+func TestOpenAPIContractReads(t *testing.T) {
+	specRouter := newOpenAPIContractRouter(t)
+	env := newOpenAPIContractEnv(t, specRouter, nil)
+
+	tests := []struct {
+		name   string
+		target string
+	}{
+		{name: "config", target: "/apis/web/v1/config"},
+		{name: "current user", target: "/apis/web/v1/user"},
+		{name: "api keys", target: "/apis/web/v1/user/apikeys"},
+		{name: "artist nullable", target: fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID)},
+		{name: "artist aliases", target: fmt.Sprintf("/apis/web/v1/artist/%d/aliases", env.artist.ID)},
+		{name: "artist interest", target: fmt.Sprintf("/apis/web/v1/artist/%d/interest?buckets=2", env.artist.ID)},
+		{name: "album", target: fmt.Sprintf("/apis/web/v1/album/%d", env.album.ID)},
+		{name: "album artists", target: fmt.Sprintf("/apis/web/v1/album/%d/artists", env.album.ID)},
+		{name: "album aliases", target: fmt.Sprintf("/apis/web/v1/album/%d/aliases", env.album.ID)},
+		{name: "track nullable", target: fmt.Sprintf("/apis/web/v1/track/%d", env.track.ID)},
+		{name: "track artists", target: fmt.Sprintf("/apis/web/v1/track/%d/artists", env.track.ID)},
+		{name: "track aliases", target: fmt.Sprintf("/apis/web/v1/track/%d/aliases", env.track.ID)},
+		{name: "top artists", target: "/apis/web/v1/top/artists?limit=1&page=1&period=all_time"},
+		{name: "top albums", target: "/apis/web/v1/top/albums?limit=1&page=1&period=all_time"},
+		{name: "top tracks", target: "/apis/web/v1/top/tracks?limit=1&page=1&period=all_time"},
+		{name: "top tracks page two", target: "/apis/web/v1/top/tracks?limit=1&page=2&period=all_time"},
+		{name: "listens first page", target: "/apis/web/v1/listens?limit=1&page=1&period=all_time"},
+		{name: "listens second page", target: "/apis/web/v1/listens?limit=1&page=2&period=all_time"},
+		{name: "artist countries", target: "/apis/web/v1/artist-countries?period=all_time"},
+		{name: "artists by country", target: "/apis/web/v1/artist-countries/US/artists?limit=1&page=1&period=all_time"},
+		{name: "search", target: "/apis/web/v1/search?q=Contract"},
+		{name: "search empty arrays", target: "/apis/web/v1/search?q=does-not-exist"},
+		{name: "redirects empty array", target: "/apis/web/v1/redirects"},
+		{name: "listen activity", target: "/apis/web/v1/listen-activity?step=day&range=2&tz=UTC"},
+		{name: "first activity", target: "/apis/web/v1/first-activity"},
+		{name: "now playing idle", target: "/apis/web/v1/now-playing"},
+		{name: "stats", target: "/apis/web/v1/stats?period=all_time&tz=UTC"},
+		{name: "summary", target: "/apis/web/v1/summary?period=all_time&tz=UTC"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := env.do(http.MethodGet, tc.target, "")
+			require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		})
+	}
+}
+
+func TestOpenAPIContractPaginationAndNullable(t *testing.T) {
+	specRouter := newOpenAPIContractRouter(t)
+	env := newOpenAPIContractEnv(t, specRouter, nil)
+
+	t.Run("listens pagination metadata", func(t *testing.T) {
+		first := env.do(http.MethodGet, "/apis/web/v1/listens?limit=1&page=1&period=all_time", "")
+		require.Equal(t, http.StatusOK, first.Code, "body: %s", first.Body.String())
+		var page1 koitoopenapi.PaginatedListensResponse
+		require.NoError(t, json.Unmarshal(first.Body.Bytes(), &page1))
+		assert.Equal(t, int64(2), page1.TotalRecordCount)
+		assert.Equal(t, int32(1), page1.ItemsPerPage)
+		assert.Equal(t, int32(1), page1.CurrentPage)
+		assert.True(t, page1.HasNextPage)
+		require.Len(t, page1.Items, 1)
+
+		second := env.do(http.MethodGet, "/apis/web/v1/listens?limit=1&page=2&period=all_time", "")
+		require.Equal(t, http.StatusOK, second.Code, "body: %s", second.Body.String())
+		var page2 koitoopenapi.PaginatedListensResponse
+		require.NoError(t, json.Unmarshal(second.Body.Bytes(), &page2))
+		assert.Equal(t, int64(2), page2.TotalRecordCount)
+		assert.Equal(t, int32(1), page2.ItemsPerPage)
+		assert.Equal(t, int32(2), page2.CurrentPage)
+		assert.False(t, page2.HasNextPage)
+		require.Len(t, page2.Items, 1)
+	})
+
+	t.Run("nullable fields and empty collections", func(t *testing.T) {
+		artistRec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID), "")
+		require.Equal(t, http.StatusOK, artistRec.Code, "body: %s", artistRec.Body.String())
+		var artist koitoopenapi.Artist
+		require.NoError(t, json.Unmarshal(artistRec.Body.Bytes(), &artist))
+		assert.Nil(t, artist.MusicbrainzId)
+		assert.NotNil(t, artist.Aliases)
+
+		trackRec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/track/%d", env.track.ID), "")
+		require.Equal(t, http.StatusOK, trackRec.Code, "body: %s", trackRec.Body.String())
+		var track koitoopenapi.Track
+		require.NoError(t, json.Unmarshal(trackRec.Body.Bytes(), &track))
+		assert.Nil(t, track.MusicbrainzId)
+		assert.NotNil(t, track.Artists)
+
+		searchRec := env.do(http.MethodGet, "/apis/web/v1/search?q=does-not-exist", "")
+		require.Equal(t, http.StatusOK, searchRec.Code, "body: %s", searchRec.Body.String())
+		var search koitoopenapi.SearchResponse
+		require.NoError(t, json.Unmarshal(searchRec.Body.Bytes(), &search))
+		assert.NotNil(t, search.Artists)
+		assert.NotNil(t, search.Albums)
+		assert.NotNil(t, search.Tracks)
+		assert.Empty(t, search.Artists)
+		assert.Empty(t, search.Albums)
+		assert.Empty(t, search.Tracks)
+
+		redirectsRec := env.do(http.MethodGet, "/apis/web/v1/redirects", "")
+		require.Equal(t, http.StatusOK, redirectsRec.Code, "body: %s", redirectsRec.Body.String())
+		var redirects []koitoopenapi.TrackRedirect
+		require.NoError(t, json.Unmarshal(redirectsRec.Body.Bytes(), &redirects))
+		assert.NotNil(t, redirects)
+		assert.Empty(t, redirects)
+	})
+}
+
+func TestOpenAPIContractMutations(t *testing.T) {
+	specRouter := newOpenAPIContractRouter(t)
+
+	t.Run("create api key returns 201 json", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(http.MethodPost, "/apis/web/v1/user/apikeys", `{"label":"created-key"}`)
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.NotEmpty(t, body["key"])
+		assert.Equal(t, "created-key", body["label"])
+	})
+
+	t.Run("create artist alias returns 201 without body", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(
+			http.MethodPost,
+			fmt.Sprintf("/apis/web/v1/artist/%d/aliases", env.artist.ID),
+			`{"alias":"Contract Alias"}`,
+		)
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("submit listen returns 201 without body", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		body := fmt.Sprintf(
+			`{"track_id":%d,"unix":%d}`,
+			env.track.ID,
+			time.Now().Add(-3*time.Hour).Unix(),
+		)
+		rec := env.do(http.MethodPost, "/apis/web/v1/listens", body)
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("update api key label returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(
+			http.MethodPatch,
+			fmt.Sprintf("/apis/web/v1/user/apikeys/%d", env.apiKey.ID),
+			`{"label":"renamed"}`,
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("delete api key returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(
+			http.MethodDelete,
+			fmt.Sprintf("/apis/web/v1/user/apikeys/%d", env.apiKey.ID),
+			"",
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("delete artist returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(
+			http.MethodDelete,
+			fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID),
+			"",
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+
+	t.Run("delete listen returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		var listenID int32
+		require.NoError(t, env.store.QueryRow(`SELECT id FROM listens ORDER BY id LIMIT 1`).Scan(&listenID))
+		rec := env.do(
+			http.MethodDelete,
+			fmt.Sprintf("/apis/web/v1/listens/%d", listenID),
+			"",
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+	})
+}
+
+func TestOpenAPIContractErrors(t *testing.T) {
+	specRouter := newOpenAPIContractRouter(t)
+
+	t.Run("400 invalid path query and body", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		tests := []struct {
+			name   string
+			method string
+			target string
+			body   string
+		}{
+			{
+				name:   "invalid path id",
+				method: http.MethodGet,
+				target: "/apis/web/v1/artist/not-a-number",
+			},
+			{
+				name:   "invalid limit query",
+				method: http.MethodGet,
+				target: "/apis/web/v1/top/artists?limit=0",
+			},
+			{
+				name:   "invalid buckets query",
+				method: http.MethodGet,
+				target: fmt.Sprintf("/apis/web/v1/artist/%d/interest?buckets=0", env.artist.ID),
+			},
+			{
+				name:   "invalid json body",
+				method: http.MethodPost,
+				target: fmt.Sprintf("/apis/web/v1/artist/%d/aliases", env.artist.ID),
+				body:   "{broken",
+			},
+			{
+				name:   "missing required body field",
+				method: http.MethodPost,
+				target: fmt.Sprintf("/apis/web/v1/artist/%d/aliases", env.artist.ID),
+				body:   "{}",
+			},
+			{
+				name:   "invalid api key id",
+				method: http.MethodPatch,
+				target: "/apis/web/v1/user/apikeys/not-a-number",
+				body:   `{"label":"renamed"}`,
+			},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := env.do(tc.method, tc.target, tc.body)
+				require.Equal(t, http.StatusBadRequest, rec.Code, "body: %s", rec.Body.String())
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			})
+		}
+	})
+
+	t.Run("401 protected routes", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		tests := []struct {
+			name   string
+			method string
+			target string
+			body   string
+		}{
+			{name: "current user", method: http.MethodGet, target: "/apis/web/v1/user"},
+			{name: "api keys", method: http.MethodGet, target: "/apis/web/v1/user/apikeys"},
+			{name: "submit listen", method: http.MethodPost, target: "/apis/web/v1/listens", body: `{}`},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := env.doAnonymous(tc.method, tc.target, tc.body)
+				require.Equal(t, http.StatusUnauthorized, rec.Code, "body: %s", rec.Body.String())
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			})
+		}
+	})
+
+	t.Run("404 missing resources", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		tests := []struct {
+			name   string
+			method string
+			target string
+			body   string
+		}{
+			{name: "artist", method: http.MethodGet, target: "/apis/web/v1/artist/999999"},
+			{name: "album", method: http.MethodGet, target: "/apis/web/v1/album/999999"},
+			{name: "track", method: http.MethodGet, target: "/apis/web/v1/track/999999"},
+			{
+				name:   "update api key",
+				method: http.MethodPatch,
+				target: "/apis/web/v1/user/apikeys/999999",
+				body:   `{"label":"missing"}`,
+			},
+			{name: "delete api key", method: http.MethodDelete, target: "/apis/web/v1/user/apikeys/999999"},
+			{
+				name:   "update redirect",
+				method: http.MethodPatch,
+				target: "/apis/web/v1/redirects/999999",
+				body:   `{"enabled":false}`,
+			},
+			{name: "delete redirect", method: http.MethodDelete, target: "/apis/web/v1/redirects/999999"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := env.do(tc.method, tc.target, tc.body)
+				require.Equal(t, http.StatusNotFound, rec.Code, "body: %s", rec.Body.String())
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			})
+		}
+	})
+
+	t.Run("500 store failure", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, func(store *sqlite.Sqlite) applicationStore {
+			return failingContractStore{Sqlite: store}
+		})
+		rec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID), "")
+		require.Equal(t, http.StatusInternalServerError, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.NotContains(t, rec.Body.String(), "store unavailable")
+	})
+}

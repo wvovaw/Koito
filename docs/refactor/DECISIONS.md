@@ -1410,3 +1410,20 @@
   зависимости и обновил требуемые модулями `x/crypto`, `x/text`, `x/time`, `testify`.
 - Проверки: `make api.gen.go` без диффа, `go build ./...`, `go vet ./...`,
   `make check` и `make doctor` зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T75 — контрактные тесты kin-openapi
+
+- Добавлен `engine/openapi_contract_test.go`: встроенная спецификация через
+  `internal/api/openapi.GetSwagger()`, роутер `kin-openapi/routers/legacy` и проверка
+  реальных ответов `bindRoutes`/`httptest` через `openapi3filter.ValidateResponse`
+  (`IncludeResponseStatus: true`).
+- Покрыты успешные JSON-чтения (`config`, `user`, `user/apikeys`, artist/album/track,
+  aliases/artists/interest, `top/*`, listens, artist-countries, search, redirects,
+  listen-activity, first-activity, now-playing, stats/summary), пагинация/nullable,
+  пустые массивы, 201 (`POST /user/apikeys`, `POST /artist/{id}/aliases`,
+  `POST /listens`) и 204 (`PATCH/DELETE apikeys`, delete artist/listen), ошибки
+  400/401/404/500 без утечки текста ошибки.
+- Расхождений spec ↔ ответ в покрытых операциях нет; production-код и
+  `api/openapi.yaml` не менялись. Проверки: `make check` и `go test -race ./engine`
+  зелёные; Vitest 37 файлов / 205 тестов.
