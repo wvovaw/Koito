@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,7 +10,7 @@ import (
 )
 
 // insertAliasesTx inserts non-primary aliases within tx, skipping existing ones.
-func insertAliasesTx(ctx context.Context, tx *sql.Tx, table, idColumn string, id int32, aliases []string, source string) error {
+func insertAliasesTx(ctx context.Context, tx querier, table, idColumn string, id int32, aliases []string, source string) error {
 	aliases = append([]string(nil), aliases...)
 	utils.Unique(&aliases)
 	query := `INSERT OR IGNORE INTO ` + table + ` (` + idColumn + `, alias, source, is_primary) VALUES (?,?,?,0)`

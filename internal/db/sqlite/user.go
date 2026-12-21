@@ -55,7 +55,7 @@ func validateAndNormalizePassword(password string) (string, error) {
 func (s *Sqlite) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
 	var u models.User
 	var role string
-	err := s.db.QueryRowContext(ctx,
+	err := s.conn(ctx).QueryRowContext(ctx,
 		`SELECT id, username, role, password FROM users WHERE username = ?`,
 		strings.ToLower(username)).Scan(&u.ID, &u.Username, &role, &u.Password)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -70,7 +70,7 @@ func (s *Sqlite) GetUserByUsername(ctx context.Context, username string) (*model
 func (s *Sqlite) GetAdminUser(ctx context.Context) (*models.User, error) {
 	var u models.User
 	var role string
-	err := s.db.QueryRowContext(ctx,
+	err := s.conn(ctx).QueryRowContext(ctx,
 		`SELECT id, username, role, password FROM users WHERE role = 'admin' LIMIT 1`,
 	).Scan(&u.ID, &u.Username, &role, &u.Password)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -85,7 +85,7 @@ func (s *Sqlite) GetAdminUser(ctx context.Context) (*models.User, error) {
 func (s *Sqlite) GetUserByApiKey(ctx context.Context, key string) (*models.User, error) {
 	var u models.User
 	var role string
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT u.id, u.username, u.role, u.password
 		FROM users u JOIN api_keys ak ON u.id = ak.user_id
 		WHERE ak.key = ? LIMIT 1`, key).Scan(&u.ID, &u.Username, &role, &u.Password)
@@ -113,7 +113,7 @@ func (s *Sqlite) SaveUser(ctx context.Context, opts db.SaveUserOpts) (*models.Us
 	if err != nil {
 		return nil, fmt.Errorf("SaveUser: bcrypt: %w", err)
 	}
-	res, err := s.db.ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`INSERT INTO users (username, role, password) VALUES (?,?,?)`,
 		strings.ToLower(opts.Username), string(opts.Role), hash,
 	)
@@ -132,7 +132,7 @@ func (s *Sqlite) UpdateUser(ctx context.Context, opts db.UpdateUserOpts) error {
 	if opts.ID == 0 {
 		return errors.New("UpdateUser: user id is required")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("UpdateUser: BeginTx: %w", err)
 	}
@@ -178,7 +178,7 @@ func isUniqueConstraintError(err error) bool {
 
 func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*models.ApiKey, error) {
 	now := time.Now().Unix()
-	res, err := s.db.ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`INSERT INTO api_keys (key, user_id, created_at, label) VALUES (?,?,?,?)`,
 		opts.Key, opts.UserID, now, opts.Label,
 	)
@@ -196,7 +196,7 @@ func (s *Sqlite) SaveApiKey(ctx context.Context, opts db.SaveApiKeyOpts) (*model
 }
 
 func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.ApiKey, error) {
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT id, user_id, label, created_at FROM api_keys WHERE user_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetApiKeysByUserID: %w", err)
@@ -216,7 +216,7 @@ func (s *Sqlite) GetApiKeysByUserID(ctx context.Context, id int32) ([]models.Api
 }
 
 func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabelOpts) error {
-	res, err := s.db.ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`UPDATE api_keys SET label = ? WHERE id = ? AND user_id = ?`,
 		opts.Label, opts.ID, opts.UserID)
 	if err != nil {
@@ -233,7 +233,7 @@ func (s *Sqlite) UpdateApiKeyLabel(ctx context.Context, opts db.UpdateApiKeyLabe
 }
 
 func (s *Sqlite) DeleteApiKey(ctx context.Context, userID, id int32) error {
-	res, err := s.db.ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM api_keys WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
 		return fmt.Errorf("DeleteApiKey: %w", err)
@@ -250,7 +250,7 @@ func (s *Sqlite) DeleteApiKey(ctx context.Context, userID, id int32) error {
 
 func (s *Sqlite) CountUsers(ctx context.Context) (int64, error) {
 	var count int64
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
+	err := s.conn(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count)
 	return count, err
 }
 

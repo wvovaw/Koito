@@ -38,7 +38,7 @@ func sliceTopN[T any](candidates []T, scoreOf func(T) float64, n int) []T {
 }
 
 func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT a.id, awn.name, a.musicbrainz_id, a.image
 		FROM artist_aliases aa
 		JOIN artists_with_name awn ON aa.artist_id = awn.id
@@ -86,7 +86,7 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) ([]*models.Artist,
 }
 
 func (s *Sqlite) SearchAlbums(ctx context.Context, q string) ([]*models.Album, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT r.id, r.title, r.musicbrainz_id, r.image, r.various_artists
 		FROM release_aliases ra
 		JOIN releases_with_title r ON ra.release_id = r.id

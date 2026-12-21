@@ -62,7 +62,7 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 	args = append(args, utils.NormalizeName(opts.Album))
 	query += ` ORDER BY (r.source_album <> '') DESC, (r.source_artist <> '') DESC, r.id DESC LIMIT 1`
 
-	redirect, err := scanTrackRedirect(s.db.QueryRowContext(ctx, query, args...))
+	redirect, err := scanTrackRedirect(s.conn(ctx).QueryRowContext(ctx, query, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("FindTrackRedirect: %w", db.ErrNotFound)
 	}
@@ -73,7 +73,7 @@ func (s *Sqlite) FindTrackRedirect(ctx context.Context, opts db.FindTrackRedirec
 }
 
 func (s *Sqlite) ListTrackRedirects(ctx context.Context) ([]*models.TrackRedirect, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT r.id, r.display_artist, r.display_title, r.display_album,
 		       r.target_track_id, t.title, r.origin, r.enabled, r.created_at,
 		       COALESCE(a.name, ''), rel.image
@@ -109,7 +109,7 @@ func (s *Sqlite) SetTrackRedirectEnabled(ctx context.Context, id int32, enabled 
 	if id == 0 {
 		return errors.New("SetTrackRedirectEnabled: id missing")
 	}
-	res, err := s.db.ExecContext(ctx,
+	res, err := s.conn(ctx).ExecContext(ctx,
 		`UPDATE track_redirects SET enabled = ? WHERE id = ?`, boolToInt(enabled), id)
 	if err != nil {
 		return fmt.Errorf("SetTrackRedirectEnabled: %w", err)
@@ -128,7 +128,7 @@ func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
 	if id == 0 {
 		return errors.New("DeleteTrackRedirect: id missing")
 	}
-	res, err := s.db.ExecContext(ctx, `DELETE FROM track_redirects WHERE id = ?`, id)
+	res, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM track_redirects WHERE id = ?`, id)
 	if err != nil {
 		return fmt.Errorf("DeleteTrackRedirect: %w", err)
 	}
@@ -145,7 +145,7 @@ func (s *Sqlite) DeleteTrackRedirect(ctx context.Context, id int32) error {
 // retargetTrackRedirects keeps existing rules valid when their target track is
 // merged into another track. Updating target_track_id cannot violate the
 // source-signature unique key because those columns are unchanged.
-func retargetTrackRedirects(ctx context.Context, tx *sql.Tx, fromId, toId int32) error {
+func retargetTrackRedirects(ctx context.Context, tx querier, fromId, toId int32) error {
 	_, err := tx.ExecContext(ctx,
 		`UPDATE track_redirects SET target_track_id = ? WHERE target_track_id = ?`,
 		toId, fromId)
@@ -155,7 +155,7 @@ func retargetTrackRedirects(ctx context.Context, tx *sql.Tx, fromId, toId int32)
 // createTrackRedirectsForMerge snapshots the source track's titles and artist
 // names into redirects to the target. Album matching is deliberately left empty
 // so a track merge also catches future scrobbles from a different release.
-func createTrackRedirectsForMerge(ctx context.Context, tx *sql.Tx, fromId, toId int32) error {
+func createTrackRedirectsForMerge(ctx context.Context, tx querier, fromId, toId int32) error {
 	var targetExists int
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM tracks WHERE id = ?`, toId).Scan(&targetExists); err != nil {
@@ -205,7 +205,7 @@ func createTrackRedirectsForMerge(ctx context.Context, tx *sql.Tx, fromId, toId 
 	return nil
 }
 
-func mergeSourceTitles(ctx context.Context, tx *sql.Tx, trackId int32) ([]string, error) {
+func mergeSourceTitles(ctx context.Context, tx querier, trackId int32) ([]string, error) {
 	rows, err := tx.QueryContext(ctx,
 		`SELECT alias FROM track_aliases WHERE track_id = ? ORDER BY is_primary DESC, alias ASC`, trackId)
 	if err != nil {
@@ -234,7 +234,7 @@ func mergeSourceTitles(ctx context.Context, tx *sql.Tx, trackId int32) ([]string
 	return titles, rows.Err()
 }
 
-func mergeSourceArtists(ctx context.Context, tx *sql.Tx, trackId int32) ([]string, error) {
+func mergeSourceArtists(ctx context.Context, tx querier, trackId int32) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT awn.name
 		FROM artist_tracks at

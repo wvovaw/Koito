@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Sqlite) GetExportPage(ctx context.Context, opts db.GetExportPageOpts) ([]*db.ExportItem, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT l.listened_at, l.user_id, l.client,
 		       t.id AS track_id, t.musicbrainz_id AS track_mbid, t.duration,
 		       t.release_id,

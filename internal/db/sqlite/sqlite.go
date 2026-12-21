@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
@@ -19,7 +20,8 @@ import (
 const defaultItemsPerPage = 20
 
 type Sqlite struct {
-	db *sql.DB
+	db           *sql.DB
+	savepointSeq atomic.Uint64
 }
 
 func New(configDir string) (*Sqlite, error) {
@@ -127,7 +129,7 @@ func (s *Sqlite) Close(_ context.Context) {
 // artistsForTrack fetches artists for a track as []models.SimpleArtist,
 // replacing the PG get_artists_for_track() function.
 func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) ([]models.SimpleArtist, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, at2.is_primary
 		FROM artist_tracks at2
 		JOIN artists_with_name awn ON awn.id = at2.artist_id
@@ -155,7 +157,7 @@ func (s *Sqlite) artistsForTrack(ctx context.Context, trackID int32) ([]models.S
 // artistsForRelease fetches artists for a release as []models.SimpleArtist,
 // replacing the PG get_artists_for_release() function.
 func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) ([]models.SimpleArtist, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, ar.is_primary
 		FROM artist_releases ar
 		JOIN artists_with_name awn ON awn.id = ar.artist_id
@@ -183,7 +185,7 @@ func (s *Sqlite) artistsForRelease(ctx context.Context, releaseID int32) ([]mode
 // artistsWithAliasesForTrack fetches fully-detailed artists (with aliases) for a track.
 // Used for export.
 func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) ([]models.ArtistWithFullAliases, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, awn.name, a.musicbrainz_id, a.image, a.image_source
 		FROM artist_tracks at2
 		JOIN artists_with_name awn ON awn.id = at2.artist_id
@@ -218,7 +220,7 @@ func (s *Sqlite) artistsWithAliasesForTrack(ctx context.Context, trackID int32) 
 
 // getAliasesForEntity fetches all aliases for an entity from the given alias table.
 func (s *Sqlite) getAliasesForEntity(ctx context.Context, table, idCol string, id int32) ([]models.Alias, error) {
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT alias, source, is_primary FROM `+table+` WHERE `+idCol+` = ?`, id)
 	if err != nil {
 		return nil, err
@@ -263,7 +265,7 @@ func parseNullableUUID(s sql.NullString) *uuid.UUID {
 // cleanOrphanedEntries removes tracks with no listens, cleans artist_release
 // associations where the artist has no tracks in the release, and removes
 // artists with no tracks. Mirrors PG CleanOrphanedEntries + the orphan trigger.
-func cleanOrphanedEntries(ctx context.Context, tx *sql.Tx) error {
+func cleanOrphanedEntries(ctx context.Context, tx querier) error {
 	// delete tracks with no listens (e.g. the "from" track after a merge)
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM tracks WHERE id NOT IN (SELECT DISTINCT track_id FROM listens)`); err != nil {
@@ -290,7 +292,7 @@ func cleanOrphanedEntries(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *Sqlite) PurgeAllData(ctx context.Context) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("PurgeAllData: BeginTx: %w", err)
 	}

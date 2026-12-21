@@ -211,7 +211,7 @@
 
 ### Backend: репозитории, контракт, качество
 
-- [ ] **T63** · `M3` · BE — узкие repository-порты + `Querier`/`TxManager`/`UnitOfWork` и реализация
+- [x] **T63** · `M3` · BE — узкие repository-порты + `Querier`/`TxManager`/`UnitOfWork` и реализация
   в sqlite; тесты. depends: GATE M2.
 - [ ] **T64** · `M3` · BE — атомарные составные операции (save/merge/delete/import) через UnitOfWork,
   без вызовов пула внутри tx; тесты отката. depends: T63.

@@ -21,7 +21,10 @@ import (
 	"github.com/gabehf/koito/internal/memkv"
 )
 
-type stubDB struct{ db.DB }
+type stubDB struct {
+	db.DB
+	ports.TxManager
+}
 
 func TestBuildApplicationWiresGraph(t *testing.T) {
 	store := &stubDB{}
@@ -50,7 +53,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Equal(t, imageCacheAdapter, app.Catalog.ImageCache)
 	assert.Same(t, cache, app.Catalog.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.Catalog.Clock)
-	assert.IsType(t, ports.PassthroughTxManager{}, app.Catalog.TxManager)
+	assert.Same(t, store, app.Catalog.TxManager)
 	assert.NotNil(t, app.Catalog.BackfillState)
 
 	assert.Same(t, store, app.Stats.Repository)
@@ -64,13 +67,13 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 
 	assert.Same(t, store, app.Auth.Repository)
 	assert.IsType(t, ports.SystemClock{}, app.Auth.Clock)
-	assert.IsType(t, ports.PassthroughTxManager{}, app.Auth.TxManager)
+	assert.Same(t, store, app.Auth.TxManager)
 
 	assert.Same(t, store, app.Images.Repository)
 	assert.Equal(t, providerAdapter, app.Images.ImageProvider)
 	assert.Equal(t, imageCacheAdapter, app.Images.ImageCache)
 	assert.IsType(t, ports.SystemClock{}, app.Images.Clock)
-	assert.IsType(t, ports.PassthroughTxManager{}, app.Images.TxManager)
+	assert.Same(t, store, app.Images.TxManager)
 
 	assert.Same(t, store, app.ImportExport.Repository)
 	assert.Same(t, app.Catalog, app.ImportExport.Catalog)
@@ -79,7 +82,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Equal(t, imageCacheAdapter, app.ImportExport.ImageCache)
 	assert.Same(t, cache, app.ImportExport.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.ImportExport.Clock)
-	assert.IsType(t, ports.PassthroughTxManager{}, app.ImportExport.TxManager)
+	assert.Same(t, store, app.ImportExport.TxManager)
 	importBefore, importAfter := cfg.ImportWindow()
 	assert.Equal(t, application.ImportExportConfig{
 		ConfigDir:               cfg.ConfigDir(),

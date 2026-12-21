@@ -24,7 +24,7 @@ func (s *Sqlite) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
 	if opts.Client != "" {
 		client = opts.Client
 	}
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`INSERT OR IGNORE INTO listens (track_id, listened_at, user_id, client) VALUES (?,?,?,?)`,
 		opts.TrackID, opts.Time.Unix(), opts.UserID, client,
 	)
@@ -41,7 +41,7 @@ func (s *Sqlite) DeleteListen(ctx context.Context, userID int32, trackId int32, 
 	if trackId == 0 {
 		return errors.New("DeleteListen: required parameter 'trackId' missing")
 	}
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM listens WHERE track_id = ? AND listened_at = ? AND user_id = ?`,
 		trackId, listenedAt.Unix(), userID,
 	)
@@ -56,7 +56,7 @@ func (s *Sqlite) DeleteListenByID(ctx context.Context, userID int32, id int32) e
 	if id == 0 {
 		return errors.New("DeleteListenByID: required parameter 'id' missing")
 	}
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM listens WHERE id = ? AND user_id = ?`,
 		id, userID,
 	)
@@ -87,21 +87,21 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	var countErr error
 	switch {
 	case opts.TrackID > 0:
-		countErr = s.db.QueryRowContext(ctx,
+		countErr = s.conn(ctx).QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ? AND track_id = ?`,
 			t1.Unix(), t2.Unix(), opts.TrackID).Scan(&count)
 	case opts.AlbumID > 0:
-		countErr = s.db.QueryRowContext(ctx, `
+		countErr = s.conn(ctx).QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN tracks t ON l.track_id = t.id
 			WHERE l.listened_at BETWEEN ? AND ? AND t.release_id = ?`,
 			t1.Unix(), t2.Unix(), opts.AlbumID).Scan(&count)
 	case opts.ArtistID > 0:
-		countErr = s.db.QueryRowContext(ctx, `
+		countErr = s.conn(ctx).QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
 			WHERE l.listened_at BETWEEN ? AND ? AND at2.artist_id = ?`,
 			t1.Unix(), t2.Unix(), opts.ArtistID).Scan(&count)
 	default:
-		countErr = s.db.QueryRowContext(ctx,
+		countErr = s.conn(ctx).QueryRowContext(ctx,
 			`SELECT COUNT(*) FROM listens WHERE listened_at BETWEEN ? AND ?`,
 			t1.Unix(), t2.Unix()).Scan(&count)
 	}
@@ -115,7 +115,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 	var err error
 	switch {
 	case opts.TrackID > 0:
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.conn(ctx).QueryContext(ctx, `
 			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
@@ -124,7 +124,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 			t1.Unix(), t2.Unix(), opts.TrackID, opts.Limit, offset,
 		)
 	case opts.AlbumID > 0:
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.conn(ctx).QueryContext(ctx, `
 			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
@@ -133,7 +133,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 			t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset,
 		)
 	case opts.ArtistID > 0:
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.conn(ctx).QueryContext(ctx, `
 			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
@@ -143,7 +143,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 			t1.Unix(), t2.Unix(), opts.ArtistID, opts.Limit, offset,
 		)
 	default:
-		rows, err = s.db.QueryContext(ctx, `
+		rows, err = s.conn(ctx).QueryContext(ctx, `
 			SELECT l.id, l.listened_at, l.track_id, t.title
 			FROM listens l
 			JOIN tracks_with_title t ON l.track_id = t.id
@@ -205,7 +205,7 @@ func (s *Sqlite) GetListensPaginated(ctx context.Context, opts db.GetItemsOpts) 
 }
 
 func (s *Sqlite) imageForTrack(ctx context.Context, trackId int32) (*uuid.UUID, error) {
-	row := s.db.QueryRowContext(ctx, `
+	row := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT r.image
 		FROM releases r
 		JOIN tracks t ON r.id = t.release_id
@@ -224,7 +224,7 @@ func (s *Sqlite) imageForTrack(ctx context.Context, trackId int32) (*uuid.UUID, 
 }
 
 func (s *Sqlite) GetFirstListenUnix(ctx context.Context) (int64, error) {
-	row := s.db.QueryRow(`
+	row := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT listened_at FROM listens ORDER BY listened_at ASC LIMIT 1;`)
 	var unix int64
 	err := row.Scan(&unix)

@@ -1190,3 +1190,26 @@
   `ImageHasAssociation` удаляет файл; логирование перенесённой catalog-логики опущено
   из-за arch-запрета logger в application; `PassthroughTxManager` → T63/T64.
   Мультипарт с реальным `File` через сетевой слой в jsdom не проверяется (см. T60).
+
+
+## M3
+
+### T63 — repository-порты, Querier/TxManager/UnitOfWork
+
+- В `internal/application/ports/repositories.go` введены узкие repository-порты по
+  сущностям (`ArtistRepository`, `AlbumRepository`, `TrackRepository`,
+  `TrackRedirectRepository`, `ListenRepository`, `UserRepository`, `ImageRepository`,
+  `ExportRepository`, `DataRepository`); сервисные порты собраны из них,
+  `StatsRepository`/`ImportExportRepository` сужены до реально используемых методов.
+- `ports/tx.go`: `Querier`, `TxManager`, `UnitOfWork`, `Repositories`. В
+  `internal/db/sqlite/tx.go` реализованы активная транзакция через `context`,
+  `WithinTx` с commit/rollback/panic-rollback, вложенные транзакции через
+  `SAVEPOINT`, `UnitOfWork()`/`Repositories()`. SQLite-репозитории переведены на
+  `conn(ctx)`/`beginTx(ctx)` без обращений к пулу внутри tx.
+- Composition root (`engine/app.go`, `engine/engine.go`) передаёт sqlite
+  `TxManager` вместо `PassthroughTxManager`. Добавлены
+  `internal/db/sqlite/tx_test.go` и `ports_test.go` (commit/rollback/panic,
+  вложенные savepoint, откат метода, `UnitOfWork`, совместимость `*sql.DB`/`*sql.Tx`
+  с `Querier`).
+- Проверки: `make check` и `go test -race ./internal/db/sqlite/... ./internal/application/... ./engine/...`
+  зелёные; Vitest 37 файлов / 205 тестов.

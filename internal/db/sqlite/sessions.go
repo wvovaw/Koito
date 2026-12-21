@@ -19,7 +19,7 @@ func (s *Sqlite) SaveSession(ctx context.Context, userID int32, expiresAt time.T
 	if persistent {
 		persistentInt = 1
 	}
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`INSERT INTO sessions (id, user_id, created_at, expires_at, persistent) VALUES (?,?,?,?,?)`,
 		id.String(), userID, now, expiresAt.Unix(), persistentInt,
 	)
@@ -36,21 +36,21 @@ func (s *Sqlite) SaveSession(ctx context.Context, userID int32, expiresAt time.T
 }
 
 func (s *Sqlite) RefreshSession(ctx context.Context, sessionId uuid.UUID, expiresAt time.Time) error {
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`UPDATE sessions SET expires_at = ? WHERE id = ? AND persistent = 1`,
 		expiresAt.Unix(), sessionId.String())
 	return err
 }
 
 func (s *Sqlite) DeleteSession(ctx context.Context, sessionId uuid.UUID) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionId.String())
+	_, err := s.conn(ctx).ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionId.String())
 	return err
 }
 
 func (s *Sqlite) GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error) {
 	var u models.User
 	var role string
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT u.id, u.username, u.role, u.password
 		FROM users u JOIN sessions se ON u.id = se.user_id
 		WHERE se.id = ? AND se.expires_at > ?

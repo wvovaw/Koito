@@ -11,7 +11,7 @@ import (
 
 func (s *Sqlite) ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool, error) {
 	var exists int
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM artists WHERE image = ?
 			UNION ALL
@@ -25,7 +25,7 @@ func (s *Sqlite) ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool
 
 func (s *Sqlite) GetImageSource(ctx context.Context, image uuid.UUID) (string, error) {
 	var src sql.NullString
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT image_source FROM artists WHERE image = ?
 		UNION ALL
 		SELECT image_source FROM releases WHERE image = ?
@@ -56,7 +56,7 @@ func (s *Sqlite) GetUserUploadedImageIDs(ctx context.Context) ([]uuid.UUID, erro
 }
 
 func (s *Sqlite) collectUserUploadedImageIDs(ctx context.Context, query string) ([]uuid.UUID, error) {
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.conn(ctx).QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("GetUserUploadedImageIDs: %w", err)
 	}

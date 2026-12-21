@@ -56,7 +56,7 @@ func initLogger(getenv func(string) string, version string, w io.Writer) (*zerol
 	return l, ctx, nil
 }
 
-func connectDB(l *zerolog.Logger, configDir string) db.DB {
+func connectDB(l *zerolog.Logger, configDir string) *sqlite.Sqlite {
 	l.Debug().Msg("Engine: Initializing database connection")
 	l.Info().Msg("Engine: Using SQLite database driver")
 	s, err := sqlite.New(configDir)

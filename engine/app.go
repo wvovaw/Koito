@@ -16,16 +16,21 @@ import (
 	"github.com/gabehf/koito/internal/memkv"
 )
 
+type applicationStore interface {
+	db.DB
+	ports.TxManager
+}
+
 // buildApplication wires adapters and application services in the composition root.
 func buildApplication(
-	store db.DB,
+	store applicationStore,
 	mbzc mbz.MusicBrainzCaller,
 	imageProvider images.Provider,
 	imageCache *imagecache.Cache,
 	cache *memkv.InMemoryStore,
 ) *application.App {
 	clock := ports.SystemClock{}
-	txManager := ports.PassthroughTxManager{}
+	txManager := ports.TxManager(store)
 	provider := imageProviderAdapter{provider: imageProvider}
 	imageCachePort := imageCacheAdapter{cache: imageCache}
 	backfillState := application.NewArtistCountryBackfillState()

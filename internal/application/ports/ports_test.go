@@ -2,6 +2,7 @@ package ports_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -10,6 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/application/ports"
+)
+
+var (
+	_ ports.Querier = (*sql.DB)(nil)
+	_ ports.Querier = (*sql.Tx)(nil)
 )
 
 type fakeClock struct {

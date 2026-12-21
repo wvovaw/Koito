@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) ([]*models.Artist, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.id, a.musicbrainz_id, awn.name,
 			(SELECT COUNT(*) FROM listens l
 			 JOIN artist_tracks at2 ON l.track_id = at2.track_id
@@ -42,7 +42,7 @@ func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) ([]*mode
 // не определялась. Именно они стоят в очереди фоновой дозаправки.
 func (s *Sqlite) CountArtistsPendingCountry(ctx context.Context) (int64, error) {
 	var count int64
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM artists
 		WHERE musicbrainz_id IS NOT NULL AND country_source IS NULL`).Scan(&count)
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *Sqlite) CountArtistsPendingCountry(ctx context.Context) (int64, error) 
 
 func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timeframe) (counts []db.ArtistCountryCount, unknown int64, err error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT a.country, COUNT(DISTINCT at2.artist_id)
 		FROM listens l
 		JOIN artist_tracks at2 ON l.track_id = at2.track_id
@@ -136,7 +136,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 		JOIN artists_with_name awn ON awn.id = f.artist_id
 		ORDER BY f.rank, f.artist_id`
 
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.conn(ctx).QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("GetArtistsByCountryPaginated: %w", err)
 	}

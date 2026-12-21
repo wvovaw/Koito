@@ -17,7 +17,7 @@ import (
 func (s *Sqlite) GetTrack(ctx context.Context, opts db.GetTrackOpts) (*models.Track, error) {
 	if opts.MusicBrainzID != uuid.Nil {
 		var id int32
-		err := s.db.QueryRowContext(ctx,
+		err := s.conn(ctx).QueryRowContext(ctx,
 			`SELECT id FROM tracks WHERE musicbrainz_id = ? LIMIT 1`, opts.MusicBrainzID.String()).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, fmt.Errorf("GetTrack: by MbzID: %w", db.ErrNotFound)
@@ -43,7 +43,7 @@ func (s *Sqlite) GetTrack(ctx context.Context, opts db.GetTrackOpts) (*models.Tr
 func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, error) {
 	var track models.Track
 	var mbzID, image sql.NullString
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT t.id, t.musicbrainz_id, t.duration, t.release_id, t.title, r.image
 		FROM tracks_with_title t
 		JOIN releases r ON t.release_id = r.id
@@ -65,13 +65,13 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	track.Artists = artists
 
 	var listenCount int64
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM listens WHERE track_id = ?`, id).Scan(&listenCount); err != nil {
+	if err := s.conn(ctx).QueryRowContext(ctx, `SELECT COUNT(*) FROM listens WHERE track_id = ?`, id).Scan(&listenCount); err != nil {
 		return nil, fmt.Errorf("getTrackByID: listen count: %w", err)
 	}
 	track.ListenCount = listenCount
 
 	var timeListened int64
-	if err := s.db.QueryRowContext(ctx, `
+	if err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(t.duration), 0) FROM listens l JOIN tracks t ON l.track_id = t.id WHERE t.id = ?`,
 		id).Scan(&timeListened); err != nil {
 		return nil, fmt.Errorf("getTrackByID: time listened: %w", err)
@@ -79,7 +79,7 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	track.TimeListened = timeListened
 
 	var firstListenUnix int64
-	err = s.db.QueryRowContext(ctx,
+	err = s.conn(ctx).QueryRowContext(ctx,
 		`SELECT listened_at FROM listens WHERE track_id = ? ORDER BY listened_at ASC LIMIT 1`, id).
 		Scan(&firstListenUnix)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -88,7 +88,7 @@ func (s *Sqlite) getTrackByID(ctx context.Context, id int32) (*models.Track, err
 	track.FirstListen = firstListenUnix
 
 	var rank int64
-	if err := s.db.QueryRowContext(ctx, `
+	if err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT rank FROM (
 			SELECT track_id, RANK() OVER (ORDER BY COUNT(*) DESC) AS rank
 			FROM listens GROUP BY track_id
@@ -123,7 +123,7 @@ func (s *Sqlite) trackByTrackInfo(ctx context.Context, title string, releaseID i
 	args[2+len(artistIDs)] = len(artistIDs)
 
 	var id int32
-	return id, s.db.QueryRowContext(ctx, query, args...).Scan(&id)
+	return id, s.conn(ctx).QueryRowContext(ctx, query, args...).Scan(&id)
 }
 
 func (s *Sqlite) SaveTrack(ctx context.Context, opts db.SaveTrackOpts) (*models.Track, error) {
@@ -137,7 +137,7 @@ func (s *Sqlite) SaveTrack(ctx context.Context, opts db.SaveTrackOpts) (*models.
 		return nil, errors.New("SaveTrack: required parameter 'AlbumID' missing")
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("SaveTrack: BeginTx: %w", err)
 	}
@@ -207,7 +207,7 @@ func (s *Sqlite) SaveTrackAliases(ctx context.Context, id int32, aliases []strin
 	if id == 0 {
 		return errors.New("SaveTrackAliases: track id not specified")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("SaveTrackAliases: BeginTx: %w", err)
 	}
@@ -233,7 +233,7 @@ func (s *Sqlite) SaveTrackAliases(ctx context.Context, id int32, aliases []strin
 }
 
 func (s *Sqlite) AddArtistsToTrack(ctx context.Context, opts db.AddArtistsToTrackOpts) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("AddArtistsToTrack: BeginTx: %w", err)
 	}
@@ -252,7 +252,7 @@ func (s *Sqlite) UpdateTrack(ctx context.Context, opts db.UpdateTrackOpts) error
 	if opts.ID == 0 {
 		return errors.New("UpdateTrack: track id not specified")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("UpdateTrack: BeginTx: %w", err)
 	}
@@ -315,7 +315,7 @@ func (s *Sqlite) UpdateTrack(ctx context.Context, opts db.UpdateTrackOpts) error
 }
 
 func (s *Sqlite) DeleteTrack(ctx context.Context, id int32) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("DeleteTrack: BeginTx: %w", err)
 	}
@@ -331,14 +331,14 @@ func (s *Sqlite) DeleteTrack(ctx context.Context, id int32) error {
 }
 
 func (s *Sqlite) DeleteTrackAlias(ctx context.Context, id int32, alias string) error {
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.conn(ctx).ExecContext(ctx,
 		`DELETE FROM track_aliases WHERE track_id = ? AND alias = ? AND is_primary = 0`,
 		id, alias)
 	return err
 }
 
 func (s *Sqlite) GetAllTrackAliases(ctx context.Context, id int32) ([]models.Alias, error) {
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.conn(ctx).QueryContext(ctx,
 		`SELECT alias, source, is_primary FROM track_aliases WHERE track_id = ?`, id)
 	if err != nil {
 		return nil, fmt.Errorf("GetAllTrackAliases: %w", err)
@@ -362,7 +362,7 @@ func (s *Sqlite) SetPrimaryTrackAlias(ctx context.Context, id int32, alias strin
 	if id == 0 {
 		return errors.New("SetPrimaryTrackAlias: track id not specified")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("SetPrimaryTrackAlias: BeginTx: %w", err)
 	}
@@ -410,7 +410,7 @@ func (s *Sqlite) SetPrimaryTrackAlias(ctx context.Context, id int32, alias strin
 }
 
 func (s *Sqlite) GetTracksWithNoDurationButHaveMbzID(ctx context.Context, from int32) ([]*models.Track, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT id, musicbrainz_id, duration, release_id, title
 		FROM tracks_with_title
 		WHERE duration = 0 AND musicbrainz_id IS NOT NULL AND id > ?
@@ -467,7 +467,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset)
+		rows, err = s.conn(ctx).QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.AlbumID, opts.Limit, offset)
 
 	case opts.ArtistID > 0:
 		query := `
@@ -492,7 +492,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.ArtistID, opts.Limit, offset)
+		rows, err = s.conn(ctx).QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.ArtistID, opts.Limit, offset)
 
 	default:
 		query := `
@@ -516,7 +516,7 @@ func (s *Sqlite) GetTopTracksPaginated(ctx context.Context, opts db.GetItemsOpts
 			JOIN releases rls ON twt.release_id = rls.id
 			ORDER BY r.rank, r.track_id`
 
-		rows, err = s.db.QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.Limit, offset)
+		rows, err = s.conn(ctx).QueryContext(ctx, query, t1.Unix(), t2.Unix(), opts.Limit, offset)
 	}
 
 	if err != nil {
@@ -575,7 +575,7 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 	if fromId == toId {
 		return 0, errors.New("MergeTracks: source and target tracks must differ")
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("MergeTracks: BeginTx: %w", err)
 	}
@@ -649,7 +649,7 @@ func (s *Sqlite) MergeTracks(ctx context.Context, fromId, toId int32, createRedi
 func (s *Sqlite) CountTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
 	var count int64
-	err := s.db.QueryRowContext(ctx,
+	err := s.conn(ctx).QueryRowContext(ctx,
 		`SELECT COUNT(DISTINCT track_id) FROM listens WHERE listened_at BETWEEN ? AND ?`,
 		t1.Unix(), t2.Unix()).Scan(&count)
 	return count, err
@@ -658,7 +658,7 @@ func (s *Sqlite) CountTracks(ctx context.Context, timeframe db.Timeframe) (int64
 func (s *Sqlite) CountNewTracks(ctx context.Context, timeframe db.Timeframe) (int64, error) {
 	t1, t2 := db.TimeframeToTimeRange(timeframe)
 	var count int64
-	err := s.db.QueryRowContext(ctx, `
+	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM (
 			SELECT track_id FROM listens
 			GROUP BY track_id
@@ -669,7 +669,7 @@ func (s *Sqlite) CountNewTracks(ctx context.Context, timeframe db.Timeframe) (in
 }
 
 func (s *Sqlite) SearchTracks(ctx context.Context, q string) ([]*models.Track, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.conn(ctx).QueryContext(ctx, `
 		SELECT DISTINCT t.id, t.title, t.musicbrainz_id, t.release_id, r.image
 		FROM track_aliases ta
 		JOIN tracks_with_title t ON ta.track_id = t.id
