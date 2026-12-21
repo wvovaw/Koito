@@ -284,7 +284,7 @@
   depends: T90.
 - [x] **T95** · `M3` · FE — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen
   (`Route.ComponentProps`, `+types`). depends: T90.
-- [ ] **T96** · `M3` · FE — включить `noUnusedLocals`/`noUnusedParameters` и исправить ошибки.
+- [x] **T96** · `M3` · FE — включить `noUnusedLocals`/`noUnusedParameters` и исправить ошибки.
   depends: T95.
 - [ ] **T97** · `M3` · FE — исправить oxlint-предупреждения по эффектам/зависимостям/`set-state-in-effect`/
   purity/refs/context/memo. depends: T95.

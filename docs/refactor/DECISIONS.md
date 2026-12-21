@@ -1770,3 +1770,12 @@
 - Добавлены тесты type guards/невалидных period/custom theme; `Artist.test` переведён
   на `createRoutesStub`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
   Vitest 72 файла / 349 тестов; oxlint 0 errors / 21 warning.
+
+
+### T96 — noUnusedLocals/noUnusedParameters
+
+- В `apps/web/tsconfig.json` включены `noUnusedLocals: true` и
+  `noUnusedParameters: true`. Ошибок unused не возникло (удалять код не потребовалось);
+  флаги проверены временным файлом с TS6133 (удалён). Проверки: `make check`,
+  typecheck/test/lint/fmt/build зелёные; Vitest 72 файла / 349 тестов; oxlint 0 errors /
+  21 warning (T97/T98 не трогались).
