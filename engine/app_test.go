@@ -24,10 +24,20 @@ import (
 type stubDB struct {
 	db.DB
 	ports.TxManager
+	uow ports.UnitOfWork
+}
+
+func (s *stubDB) UnitOfWork() ports.UnitOfWork { return s.uow }
+
+type stubUnitOfWork struct{}
+
+func (stubUnitOfWork) WithinTx(ctx context.Context, fn func(context.Context, ports.Repositories) error) error {
+	return fn(ctx, ports.Repositories{})
 }
 
 func TestBuildApplicationWiresGraph(t *testing.T) {
-	store := &stubDB{}
+	uow := &stubUnitOfWork{}
+	store := &stubDB{uow: uow}
 	mbzc := &mbz.MbzErrorCaller{}
 	provider := &images.MockFinder{}
 	imageCache := imagecache.New(t.TempDir())
@@ -54,6 +64,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Same(t, cache, app.Catalog.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.Catalog.Clock)
 	assert.Same(t, store, app.Catalog.TxManager)
+	assert.Same(t, uow, app.Catalog.UnitOfWork)
 	assert.NotNil(t, app.Catalog.BackfillState)
 
 	assert.Same(t, store, app.Stats.Repository)
@@ -83,6 +94,7 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Same(t, cache, app.ImportExport.Cache)
 	assert.IsType(t, ports.SystemClock{}, app.ImportExport.Clock)
 	assert.Same(t, store, app.ImportExport.TxManager)
+	assert.Same(t, uow, app.ImportExport.UnitOfWork)
 	importBefore, importAfter := cfg.ImportWindow()
 	assert.Equal(t, application.ImportExportConfig{
 		ConfigDir:               cfg.ConfigDir(),

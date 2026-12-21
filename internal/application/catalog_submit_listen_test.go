@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 )
 
@@ -1031,4 +1033,57 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
     )`, artist2MbzID)
 	require.NoError(t, err)
 	assert.True(t, exists, "expected artist to have correct musicbrainz id")
+}
+
+type failSaveListenCatalogRepo struct {
+	*sqlite.Sqlite
+	err error
+}
+
+func (r *failSaveListenCatalogRepo) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
+	if r.err != nil {
+		return r.err
+	}
+	return r.Sqlite.SaveListen(ctx, opts)
+}
+
+func TestSubmitListenRollsBackOnFailure(t *testing.T) {
+	store := newTestDB()
+	t.Cleanup(func() { store.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	wantErr := errors.New("listen save failed")
+	repo := &failSaveListenCatalogRepo{Sqlite: store, err: wantErr}
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  repo,
+		MusicBrainz: &mbz.MbzErrorCaller{},
+	})
+
+	err := svc.SubmitListen(ctx, application.SubmitListenOpts{
+		Artist:         "Rollback Artist",
+		TrackTitle:     "Rollback Track",
+		ReleaseTitle:   "Rollback Album",
+		Duration:       180,
+		Time:           time.Unix(1700000000, 0),
+		UserID:         1,
+		SkipCacheImage: true,
+	})
+	require.ErrorIs(t, err, wantErr)
+
+	for _, query := range []string{
+		`SELECT COUNT(*) FROM artists`,
+		`SELECT COUNT(*) FROM artist_aliases`,
+		`SELECT COUNT(*) FROM releases`,
+		`SELECT COUNT(*) FROM release_aliases`,
+		`SELECT COUNT(*) FROM tracks`,
+		`SELECT COUNT(*) FROM track_aliases`,
+		`SELECT COUNT(*) FROM artist_tracks`,
+		`SELECT COUNT(*) FROM artist_releases`,
+		`SELECT COUNT(*) FROM listens`,
+	} {
+		count, err := store.Count(query)
+		require.NoError(t, err)
+		assert.Zero(t, count, query)
+	}
 }

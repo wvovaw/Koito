@@ -58,6 +58,12 @@ func (s *CatalogService) setNowPlaying(opts SubmitListenOpts, trackID int32, dur
 }
 
 func (s *CatalogService) SubmitListen(ctx context.Context, opts SubmitListenOpts) error {
+	return withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.submitListen(ctx, opts)
+	})
+}
+
+func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts) error {
 	if opts.Artist == "" || opts.TrackTitle == "" {
 		return errors.New("track name and artist are required")
 	}

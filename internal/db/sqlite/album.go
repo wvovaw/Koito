@@ -561,7 +561,7 @@ func (s *Sqlite) MergeAlbums(ctx context.Context, fromId, toId int32, replaceIma
 	defer func() { _ = tx.Rollback() }()
 
 	// fetch artists from fromId before moving tracks (for re-association)
-	fromArtists, err := s.artistsForRelease(ctx, fromId)
+	fromArtists, err := s.artistsForRelease(withTx(ctx, tx), fromId)
 	if err != nil {
 		return fmt.Errorf("MergeAlbums: fetch from artists: %w", err)
 	}

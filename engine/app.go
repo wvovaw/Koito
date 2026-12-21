@@ -19,6 +19,7 @@ import (
 type applicationStore interface {
 	db.DB
 	ports.TxManager
+	UnitOfWork() ports.UnitOfWork
 }
 
 // buildApplication wires adapters and application services in the composition root.
@@ -31,6 +32,7 @@ func buildApplication(
 ) *application.App {
 	clock := ports.SystemClock{}
 	txManager := ports.TxManager(store)
+	uow := store.UnitOfWork()
 	provider := imageProviderAdapter{provider: imageProvider}
 	imageCachePort := imageCacheAdapter{cache: imageCache}
 	backfillState := application.NewArtistCountryBackfillState()
@@ -45,6 +47,7 @@ func buildApplication(
 			Cache:         cache,
 			Clock:         clock,
 			TxManager:     txManager,
+			UnitOfWork:    uow,
 			BackfillState: backfillState,
 		},
 		Stats: application.StatsDeps{
@@ -86,6 +89,7 @@ func buildApplication(
 			Cache:         cache,
 			Clock:         clock,
 			TxManager:     txManager,
+			UnitOfWork:    uow,
 		},
 	})
 }

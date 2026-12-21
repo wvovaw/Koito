@@ -18,6 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
 )
 
@@ -489,4 +491,65 @@ func TestImportDirectoryAggregatesErrorsAndRecoversPanic(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "panic")
 	})
+}
+
+type failNthSaveListenRepo struct {
+	*sqlite.Sqlite
+	calls  int
+	failAt int
+	err    error
+}
+
+func (r *failNthSaveListenRepo) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
+	r.calls++
+	if r.calls == r.failAt {
+		return r.err
+	}
+	return r.Sqlite.SaveListen(ctx, opts)
+}
+
+func TestImportKoitoFileRollsBackOnMidImportFailure(t *testing.T) {
+	configDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(configDir, "import"), 0o755))
+	store := newTestDB()
+	t.Cleanup(func() { store.Close(context.Background()) })
+
+	wantErr := errors.New("listen save failed")
+	repo := &failNthSaveListenRepo{Sqlite: store, failAt: 2, err: wantErr}
+	svc := newImportExportTestService(t, application.ImportExportConfig{ConfigDir: configDir}, nil, repo, nil)
+
+	data := `{"version":"1","user":"alice","listens":[` +
+		`{"listened_at":"1970-01-01T00:33:20Z","client":"web",` +
+		`"track":{"duration":1,"aliases":[{"alias":"T1","is_primary":true}]},` +
+		`"album":{"aliases":[{"alias":"A1","is_primary":true}]},` +
+		`"artists":[{"aliases":[{"alias":"Ar1","is_primary":true}]}]},` +
+		`{"listened_at":"1970-01-01T00:34:00Z","client":"web",` +
+		`"track":{"duration":1,"aliases":[{"alias":"T2","is_primary":true}]},` +
+		`"album":{"aliases":[{"alias":"A2","is_primary":true}]},` +
+		`"artists":[{"aliases":[{"alias":"Ar2","is_primary":true}]}]}` +
+		`]}`
+	writeImportFile(t, configDir, "koito_atomic.json", data)
+
+	err := svc.ImportKoitoFile(context.Background(), "koito_atomic.json")
+	require.ErrorIs(t, err, wantErr)
+	assert.Equal(t, 2, repo.calls)
+
+	for _, query := range []string{
+		`SELECT COUNT(*) FROM artists`,
+		`SELECT COUNT(*) FROM artist_aliases`,
+		`SELECT COUNT(*) FROM releases`,
+		`SELECT COUNT(*) FROM release_aliases`,
+		`SELECT COUNT(*) FROM tracks`,
+		`SELECT COUNT(*) FROM track_aliases`,
+		`SELECT COUNT(*) FROM artist_tracks`,
+		`SELECT COUNT(*) FROM artist_releases`,
+		`SELECT COUNT(*) FROM listens`,
+	} {
+		count, err := store.Count(query)
+		require.NoError(t, err)
+		assert.Zero(t, count, query)
+	}
+
+	_, statErr := os.Stat(filepath.Join(configDir, "import", "koito_atomic.json"))
+	assert.NoError(t, statErr, "failed import must leave the source file in place")
 }

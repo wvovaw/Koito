@@ -393,125 +393,131 @@ func (s *ImportExportService) ImportKoitoFile(ctx context.Context, filename stri
 		return fmt.Errorf("ImportKoitoFile: unupported version: %s", data.Version)
 	}
 
-	for i := range data.Listens {
-		if !s.inImportTimeWindow(data.Listens[i].ListenedAt) {
-			continue
-		}
-		// use this for save/get mbid for all artist/album/track
-		var mbid uuid.UUID
-
-		artistIds := make([]int32, 0)
-		for _, ia := range data.Listens[i].Artists {
-			mbid = uuid.Nil
-			if ia.MBID != nil {
-				mbid = *ia.MBID
+	err = withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		for i := range data.Listens {
+			if !s.inImportTimeWindow(data.Listens[i].ListenedAt) {
+				continue
 			}
-			artist, err := s.Repository.GetArtist(ctx, db.GetArtistOpts{
+			// use this for save/get mbid for all artist/album/track
+			var mbid uuid.UUID
+
+			artistIds := make([]int32, 0)
+			for _, ia := range data.Listens[i].Artists {
+				mbid = uuid.Nil
+				if ia.MBID != nil {
+					mbid = *ia.MBID
+				}
+				artist, err := s.Repository.GetArtist(ctx, db.GetArtistOpts{
+					MusicBrainzID: mbid,
+					Name:          getPrimaryAliasFromAliasSlice(ia.Aliases),
+				})
+				if errors.Is(err, db.ErrNotFound) {
+					var imgid = uuid.Nil
+					// not a perfect way to check if the image url is an actual source vs manual upload but
+					// im like 99% sure it will work perfectly
+					if strings.HasPrefix(ia.ImageUrl, "http") {
+						imgid = uuid.New()
+					}
+					// save artist
+					artist, err := s.Repository.SaveArtist(ctx, db.SaveArtistOpts{
+						Name:          getPrimaryAliasFromAliasSlice(ia.Aliases),
+						Image:         imgid,
+						ImageSrc:      ia.ImageUrl,
+						MusicBrainzID: mbid,
+						Aliases:       utils.FlattenAliases(ia.Aliases),
+					})
+					if err != nil {
+						return fmt.Errorf("ImportKoitoFile: %w", err)
+					}
+					artistIds = append(artistIds, artist.ID)
+				} else if err != nil {
+					return fmt.Errorf("ImportKoitoFile: %w", err)
+				} else {
+					artistIds = append(artistIds, artist.ID)
+				}
+			}
+			// call associate album
+			albumId := int32(0)
+			mbid = uuid.Nil
+			if data.Listens[i].Album.MBID != nil {
+				mbid = *data.Listens[i].Album.MBID
+			}
+			album, err := s.Repository.GetAlbum(ctx, db.GetAlbumOpts{
 				MusicBrainzID: mbid,
-				Name:          getPrimaryAliasFromAliasSlice(ia.Aliases),
+				Title:         getPrimaryAliasFromAliasSlice(data.Listens[i].Album.Aliases),
+				ArtistID:      artistIds[0],
 			})
 			if errors.Is(err, db.ErrNotFound) {
 				var imgid = uuid.Nil
 				// not a perfect way to check if the image url is an actual source vs manual upload but
 				// im like 99% sure it will work perfectly
-				if strings.HasPrefix(ia.ImageUrl, "http") {
+				if strings.HasPrefix(data.Listens[i].Album.ImageUrl, "http") {
 					imgid = uuid.New()
 				}
-				// save artist
-				artist, err := s.Repository.SaveArtist(ctx, db.SaveArtistOpts{
-					Name:          getPrimaryAliasFromAliasSlice(ia.Aliases),
-					Image:         imgid,
-					ImageSrc:      ia.ImageUrl,
-					MusicBrainzID: mbid,
-					Aliases:       utils.FlattenAliases(ia.Aliases),
+				// save album
+				album, err = s.Repository.SaveAlbum(ctx, db.SaveAlbumOpts{
+					Title:          getPrimaryAliasFromAliasSlice(data.Listens[i].Album.Aliases),
+					Image:          imgid,
+					ImageSrc:       data.Listens[i].Album.ImageUrl,
+					MusicBrainzID:  mbid,
+					Aliases:        utils.FlattenAliases(data.Listens[i].Album.Aliases),
+					ArtistIDs:      artistIds,
+					VariousArtists: data.Listens[i].Album.VariousArtists,
 				})
 				if err != nil {
 					return fmt.Errorf("ImportKoitoFile: %w", err)
 				}
-				artistIds = append(artistIds, artist.ID)
+				albumId = album.ID
 			} else if err != nil {
 				return fmt.Errorf("ImportKoitoFile: %w", err)
 			} else {
-				artistIds = append(artistIds, artist.ID)
+				albumId = album.ID
 			}
-		}
-		// call associate album
-		albumId := int32(0)
-		mbid = uuid.Nil
-		if data.Listens[i].Album.MBID != nil {
-			mbid = *data.Listens[i].Album.MBID
-		}
-		album, err := s.Repository.GetAlbum(ctx, db.GetAlbumOpts{
-			MusicBrainzID: mbid,
-			Title:         getPrimaryAliasFromAliasSlice(data.Listens[i].Album.Aliases),
-			ArtistID:      artistIds[0],
-		})
-		if errors.Is(err, db.ErrNotFound) {
-			var imgid = uuid.Nil
-			// not a perfect way to check if the image url is an actual source vs manual upload but
-			// im like 99% sure it will work perfectly
-			if strings.HasPrefix(data.Listens[i].Album.ImageUrl, "http") {
-				imgid = uuid.New()
+
+			// call associate track
+			mbid = uuid.Nil
+			if data.Listens[i].Track.MBID != nil {
+				mbid = *data.Listens[i].Track.MBID
 			}
-			// save album
-			album, err = s.Repository.SaveAlbum(ctx, db.SaveAlbumOpts{
-				Title:          getPrimaryAliasFromAliasSlice(data.Listens[i].Album.Aliases),
-				Image:          imgid,
-				ImageSrc:       data.Listens[i].Album.ImageUrl,
-				MusicBrainzID:  mbid,
-				Aliases:        utils.FlattenAliases(data.Listens[i].Album.Aliases),
-				ArtistIDs:      artistIds,
-				VariousArtists: data.Listens[i].Album.VariousArtists,
+			track, err := s.Repository.GetTrack(ctx, db.GetTrackOpts{
+				MusicBrainzID: mbid,
+				Title:         getPrimaryAliasFromAliasSlice(data.Listens[i].Track.Aliases),
+				ReleaseID:     albumId,
+				ArtistIDs:     artistIds,
+			})
+			if errors.Is(err, db.ErrNotFound) {
+				// save track
+				track, err = s.Repository.SaveTrack(ctx, db.SaveTrackOpts{
+					Title:          getPrimaryAliasFromAliasSlice(data.Listens[i].Track.Aliases),
+					RecordingMbzID: mbid,
+					Duration:       int32(data.Listens[i].Track.Duration),
+					ArtistIDs:      artistIds,
+					AlbumID:        albumId,
+					Aliases:        utils.FlattenAliases(data.Listens[i].Track.Aliases),
+					AliasSource:    "Import",
+				})
+				if err != nil {
+					return fmt.Errorf("ImportKoitoFile: %w", err)
+				}
+			} else if err != nil {
+				return fmt.Errorf("ImportKoitoFile: %w", err)
+			}
+
+			// save listen
+			err = s.Repository.SaveListen(ctx, db.SaveListenOpts{
+				TrackID: track.ID,
+				Time:    data.Listens[i].ListenedAt,
+				Client:  data.Listens[i].Client,
+				UserID:  1,
 			})
 			if err != nil {
 				return fmt.Errorf("ImportKoitoFile: %w", err)
 			}
-			albumId = album.ID
-		} else if err != nil {
-			return fmt.Errorf("ImportKoitoFile: %w", err)
-		} else {
-			albumId = album.ID
 		}
-
-		// call associate track
-		mbid = uuid.Nil
-		if data.Listens[i].Track.MBID != nil {
-			mbid = *data.Listens[i].Track.MBID
-		}
-		track, err := s.Repository.GetTrack(ctx, db.GetTrackOpts{
-			MusicBrainzID: mbid,
-			Title:         getPrimaryAliasFromAliasSlice(data.Listens[i].Track.Aliases),
-			ReleaseID:     albumId,
-			ArtistIDs:     artistIds,
-		})
-		if errors.Is(err, db.ErrNotFound) {
-			// save track
-			track, err = s.Repository.SaveTrack(ctx, db.SaveTrackOpts{
-				Title:          getPrimaryAliasFromAliasSlice(data.Listens[i].Track.Aliases),
-				RecordingMbzID: mbid,
-				Duration:       int32(data.Listens[i].Track.Duration),
-				ArtistIDs:      artistIds,
-				AlbumID:        albumId,
-				Aliases:        utils.FlattenAliases(data.Listens[i].Track.Aliases),
-				AliasSource:    "Import",
-			})
-			if err != nil {
-				return fmt.Errorf("ImportKoitoFile: %w", err)
-			}
-		} else if err != nil {
-			return fmt.Errorf("ImportKoitoFile: %w", err)
-		}
-
-		// save listen
-		err = s.Repository.SaveListen(ctx, db.SaveListenOpts{
-			TrackID: track.ID,
-			Time:    data.Listens[i].ListenedAt,
-			Client:  data.Listens[i].Client,
-			UserID:  1,
-		})
-		if err != nil {
-			return fmt.Errorf("ImportKoitoFile: %w", err)
-		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 
 	return s.finishImport(filename)

@@ -9,7 +9,9 @@ import (
 )
 
 func (s *CatalogService) MergeArtists(ctx context.Context, fromID, toID int32, replaceImage bool) error {
-	if err := s.Repository.MergeArtists(ctx, fromID, toID, replaceImage); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.MergeArtists(ctx, fromID, toID, replaceImage)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()
@@ -17,7 +19,9 @@ func (s *CatalogService) MergeArtists(ctx context.Context, fromID, toID int32, r
 }
 
 func (s *CatalogService) MergeAlbums(ctx context.Context, fromID, toID int32, replaceImage bool) error {
-	if err := s.Repository.MergeAlbums(ctx, fromID, toID, replaceImage); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.MergeAlbums(ctx, fromID, toID, replaceImage)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()
@@ -25,8 +29,12 @@ func (s *CatalogService) MergeAlbums(ctx context.Context, fromID, toID int32, re
 }
 
 func (s *CatalogService) MergeTracks(ctx context.Context, fromID, toID int32, createRedirect bool) (int64, error) {
-	conflicts, err := s.Repository.MergeTracks(ctx, fromID, toID, createRedirect)
-	if err != nil {
+	var conflicts int64
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		var err error
+		conflicts, err = s.Repository.MergeTracks(ctx, fromID, toID, createRedirect)
+		return err
+	}); err != nil {
 		return 0, err
 	}
 	s.invalidateStats()
@@ -50,7 +58,9 @@ func (s *CatalogService) DeleteListenByID(ctx context.Context, userID, id int32)
 }
 
 func (s *CatalogService) PurgeAllData(ctx context.Context) error {
-	if err := s.Repository.PurgeAllData(ctx); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.PurgeAllData(ctx)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()
@@ -58,7 +68,9 @@ func (s *CatalogService) PurgeAllData(ctx context.Context) error {
 }
 
 func (s *CatalogService) DeleteArtist(ctx context.Context, id int32) error {
-	if err := s.Repository.DeleteArtist(ctx, id); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.DeleteArtist(ctx, id)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()
@@ -74,7 +86,9 @@ func (s *CatalogService) DeleteArtistAlias(ctx context.Context, id int32, alias 
 }
 
 func (s *CatalogService) DeleteAlbum(ctx context.Context, id int32) error {
-	if err := s.Repository.DeleteAlbum(ctx, id); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.DeleteAlbum(ctx, id)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()
@@ -90,7 +104,9 @@ func (s *CatalogService) DeleteAlbumAlias(ctx context.Context, id int32, alias s
 }
 
 func (s *CatalogService) DeleteTrack(ctx context.Context, id int32) error {
-	if err := s.Repository.DeleteTrack(ctx, id); err != nil {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.DeleteTrack(ctx, id)
+	}); err != nil {
 		return err
 	}
 	s.invalidateStats()

@@ -39,6 +39,7 @@ type ImportExportDeps struct {
 	Cache         ports.Cache
 	Clock         ports.Clock
 	TxManager     ports.TxManager
+	UnitOfWork    ports.UnitOfWork
 }
 
 type ImportExportService struct {
@@ -51,6 +52,7 @@ type ImportExportService struct {
 	Cache         ports.Cache
 	Clock         ports.Clock
 	TxManager     ports.TxManager
+	UnitOfWork    ports.UnitOfWork
 	sleep         func(time.Duration)
 }
 
@@ -58,6 +60,12 @@ func NewImportExportService(deps ImportExportDeps) *ImportExportService {
 	clock := deps.Clock
 	if clock == nil {
 		clock = ports.SystemClock{}
+	}
+	uow := deps.UnitOfWork
+	if uow == nil {
+		if provider, ok := deps.Repository.(interface{ UnitOfWork() ports.UnitOfWork }); ok {
+			uow = provider.UnitOfWork()
+		}
 	}
 	return &ImportExportService{
 		Repository:    deps.Repository,
@@ -69,6 +77,7 @@ func NewImportExportService(deps ImportExportDeps) *ImportExportService {
 		Cache:         deps.Cache,
 		Clock:         clock,
 		TxManager:     deps.TxManager,
+		UnitOfWork:    uow,
 		sleep:         time.Sleep,
 	}
 }

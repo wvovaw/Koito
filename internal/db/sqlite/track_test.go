@@ -195,3 +195,29 @@ func TestSaveTrackAliasFailureRollsBack(t *testing.T) {
 		album.ID, artistOne.ID).Scan(&count))
 	assert.Equal(t, 1, count)
 }
+
+func TestDeleteTrackRollsBackOnFailure(t *testing.T) {
+	s := newTrackTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	require.NoError(t, s.Exec(
+		`CREATE TRIGGER fail_delete_artist BEFORE DELETE ON artists BEGIN SELECT RAISE(ABORT, 'delete boom'); END`))
+
+	err := s.DeleteTrack(ctx, 1)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "delete boom")
+
+	for query, want := range map[string]int{
+		`SELECT COUNT(*) FROM artists`:         2,
+		`SELECT COUNT(*) FROM releases`:        1,
+		`SELECT COUNT(*) FROM tracks`:          1,
+		`SELECT COUNT(*) FROM artist_tracks`:   1,
+		`SELECT COUNT(*) FROM artist_releases`: 1,
+		`SELECT COUNT(*) FROM listens`:         1,
+	} {
+		count, err := s.Count(query)
+		require.NoError(t, err)
+		assert.Equal(t, want, count, query)
+	}
+}

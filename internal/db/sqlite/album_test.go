@@ -83,3 +83,87 @@ func TestSaveAlbumAliasFailureRollsBack(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, count)
 }
+
+func TestMergeAlbumsNoDeadlockOnSingleConn(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'test', x'00')`))
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Merge Artist"})
+	require.NoError(t, err)
+	from, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "From", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	to, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "To", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Track",
+		AlbumID:   from.ID,
+		ArtistIDs: []int32{artist.ID},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+		TrackID: track.ID,
+		Time:    time.Unix(100, 0),
+		UserID:  1,
+	}))
+
+	require.NoError(t, s.MergeAlbums(ctx, from.ID, to.ID, false))
+
+	var releaseID int32
+	require.NoError(t, s.QueryRow(`SELECT release_id FROM tracks WHERE id = ?`, track.ID).Scan(&releaseID))
+	assert.Equal(t, to.ID, releaseID)
+	exists, err := s.RowExists(`SELECT EXISTS (SELECT 1 FROM releases WHERE id = ?)`, from.ID)
+	require.NoError(t, err)
+	assert.False(t, exists)
+}
+
+func TestMergeAlbumsRollsBackOnMidOperationFailure(t *testing.T) {
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'test', x'00')`))
+	artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Merge Artist"})
+	require.NoError(t, err)
+	from, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "From", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	to, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "To", ArtistIDs: []int32{artist.ID}})
+	require.NoError(t, err)
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Track",
+		AlbumID:   from.ID,
+		ArtistIDs: []int32{artist.ID},
+	})
+	require.NoError(t, err)
+	orphan, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title:     "Orphan",
+		AlbumID:   from.ID,
+		ArtistIDs: []int32{artist.ID},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+		TrackID: track.ID,
+		Time:    time.Unix(100, 0),
+		UserID:  1,
+	}))
+	require.NoError(t, s.Exec(
+		`CREATE TRIGGER fail_merge BEFORE DELETE ON tracks BEGIN SELECT RAISE(ABORT, 'merge boom'); END`))
+
+	err = s.MergeAlbums(ctx, from.ID, to.ID, false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "merge boom")
+
+	exists, err := s.RowExists(`SELECT EXISTS (SELECT 1 FROM releases WHERE id = ?)`, from.ID)
+	require.NoError(t, err)
+	assert.True(t, exists, "source album must still exist after rollback")
+	for _, id := range []int32{track.ID, orphan.ID} {
+		var releaseID int32
+		require.NoError(t, s.QueryRow(`SELECT release_id FROM tracks WHERE id = ?`, id).Scan(&releaseID))
+		assert.Equal(t, from.ID, releaseID, "track %d must stay on source album", id)
+	}
+}

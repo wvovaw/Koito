@@ -1213,3 +1213,21 @@
   с `Querier`).
 - Проверки: `make check` и `go test -race ./internal/db/sqlite/... ./internal/application/... ./engine/...`
   зелёные; Vitest 37 файлов / 205 тестов.
+
+
+### T64 — атомарные составные операции через UnitOfWork
+
+- В `CatalogService` через `withinTx`/UnitOfWork переведены: `SubmitListen` (создание
+  артистов/альбома/трека, связей, обновление длительности и сохранение listen),
+  `MergeArtists`/`MergeAlbums`/`MergeTracks`, `DeleteArtist`/`DeleteAlbum`/`DeleteTrack`,
+  `PurgeAllData`. В `ImportExportService.ImportKoitoFile` весь импорт listen-записей
+  выполняется одной транзакцией, файл переносится в `import_complete` только после
+  commit.
+- В sqlite `MergeAlbums` читает `artistsForRelease` через активную транзакцию, без
+  обращений к пулу внутри tx.
+- Тесты отката/атомарности: `TestSubmitListenRollsBackOnFailure`,
+  `TestImportKoitoFileRollsBackOnMidImportFailure`,
+  `TestMergeAlbumsRollsBackOnMidOperationFailure`,
+  `TestMergeAlbumsNoDeadlockOnSingleConn`, `TestDeleteTrackRollsBackOnFailure`.
+- Проверки: `make check` и `go test -race` по `internal/application`,
+  `internal/db/sqlite`, `engine` зелёные; Vitest 37 файлов / 205 тестов.

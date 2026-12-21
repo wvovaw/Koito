@@ -21,6 +21,7 @@ type CatalogDeps struct {
 	Cache         ports.Cache
 	Clock         ports.Clock
 	TxManager     ports.TxManager
+	UnitOfWork    ports.UnitOfWork
 	BackfillState *ArtistCountryBackfillState
 }
 
@@ -32,6 +33,7 @@ type CatalogService struct {
 	Cache         ports.Cache
 	Clock         ports.Clock
 	TxManager     ports.TxManager
+	UnitOfWork    ports.UnitOfWork
 	BackfillState *ArtistCountryBackfillState
 }
 
@@ -39,6 +41,12 @@ func NewCatalogService(deps CatalogDeps) *CatalogService {
 	state := deps.BackfillState
 	if state == nil {
 		state = NewArtistCountryBackfillState()
+	}
+	uow := deps.UnitOfWork
+	if uow == nil {
+		if provider, ok := deps.Repository.(interface{ UnitOfWork() ports.UnitOfWork }); ok {
+			uow = provider.UnitOfWork()
+		}
 	}
 	return &CatalogService{
 		Repository:    deps.Repository,
@@ -48,6 +56,7 @@ func NewCatalogService(deps CatalogDeps) *CatalogService {
 		Cache:         deps.Cache,
 		Clock:         deps.Clock,
 		TxManager:     deps.TxManager,
+		UnitOfWork:    uow,
 		BackfillState: state,
 	}
 }
