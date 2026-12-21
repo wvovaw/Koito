@@ -23,10 +23,6 @@ services:
     restart: unless-stopped
 ```
 
-:::note
-Koito uses SQLite for all new installations as of `v0.2.1`. If you are running a version older than that, you will need to set `KOITO_SQLITE_ENABLED=true`.
-:::
-
 ### How do I get the Subsonic params?
 
 The easiest way to get your Subsonic parameters to open your browser and sign into Navidrome, then press F12 to get to

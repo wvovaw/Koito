@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -89,29 +90,11 @@ func GetArtistsForTrackHandler(svc *application.AnalyticsService) http.HandlerFu
 
 // GetTrackInterestHandler retrieves interest data for a given track.
 func GetTrackInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
-		ctx := r.Context()
-		l := logger.FromContext(ctx)
-
-		trackID, err := parseIDParam(r, "id", "invalid track id")
+	return interestHandler("track", func(ctx context.Context, id int32, buckets int) ([]dto.InterestBucket, error) {
+		interest, err := svc.GetTrackInterest(ctx, id, buckets)
 		if err != nil {
-			l.Debug().AnErr("error", err).Msg("GetTrackInterestHandler: Invalid track id")
-			return err
+			return nil, err
 		}
-
-		buckets, err := parseBuckets(r)
-		if err != nil {
-			l.Debug().Msg("GetTrackInterestHandler: Invalid buckets parameter")
-			return err
-		}
-
-		interest, err := svc.GetTrackInterest(ctx, trackID, buckets)
-		if err != nil {
-			l.Err(err).Msg("GetTrackInterestHandler: Failed to query interest")
-			return httperr.Internal("failed to retrieve interest")
-		}
-
-		httperr.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
-		return nil
+		return dto.MapInterestBuckets(interest), nil
 	})
 }

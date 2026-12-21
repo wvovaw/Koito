@@ -24,18 +24,6 @@ func ConfigDir() string {
 	return globalConfig.configDir
 }
 
-func SqliteEnabled() bool {
-	lock.RLock()
-	defer lock.RUnlock()
-	return globalConfig.sqliteEnabled
-}
-
-func DatabaseUrl() string {
-	lock.RLock()
-	defer lock.RUnlock()
-	return globalConfig.databaseUrl
-}
-
 func MusicBrainzUrl() string {
 	lock.RLock()
 	defer lock.RUnlock()
@@ -142,18 +130,6 @@ func SkipImport() bool {
 	lock.RLock()
 	defer lock.RUnlock()
 	return globalConfig.skipImport
-}
-
-func AllowedHosts() []string {
-	lock.RLock()
-	defer lock.RUnlock()
-	return globalConfig.allowedHosts
-}
-
-func AllowAllHosts() bool {
-	lock.RLock()
-	defer lock.RUnlock()
-	return globalConfig.allowAllHosts
 }
 
 func AllowedOrigins() []string {

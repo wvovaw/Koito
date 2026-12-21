@@ -24,6 +24,7 @@ import (
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/images"
+	"github.com/gabehf/koito/internal/lbz"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
@@ -131,13 +132,13 @@ func lbzResponseError(t *testing.T, rec *httptest.ResponseRecorder) string {
 	return resp.Error
 }
 
-func lbzPayload(artist, track string) LbzSubmitListenPayload {
-	return LbzSubmitListenPayload{
-		TrackMeta: LbzTrackMeta{ArtistName: artist, TrackName: track},
+func lbzPayload(artist, track string) lbz.SubmitListenPayload {
+	return lbz.SubmitListenPayload{
+		TrackMeta: lbz.TrackMeta{ArtistName: artist, TrackName: track},
 	}
 }
 
-func lbzBody(t *testing.T, req LbzSubmitListenRequest) string {
+func lbzBody(t *testing.T, req lbz.SubmitListenRequest) string {
 	t.Helper()
 	b, err := json.Marshal(req)
 	require.NoError(t, err)
@@ -179,9 +180,9 @@ func TestLbzSubmitListenUnauthorized(t *testing.T) {
 
 	store, _ := newLbzTestStore(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeSingle,
-		Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeSingle,
+		Payload:    []lbz.SubmitListenPayload{lbzPayload("Artist", "Track")},
 	})
 
 	rec := doLbzSubmitRequest(h, body, nil)
@@ -197,7 +198,7 @@ func TestLbzSubmitListenValidation(t *testing.T) {
 	useLbzRelay(t, true, relay.server.URL, "relay-token")
 
 	valid := lbzPayload("Artist", "Track")
-	tooMany := make([]LbzSubmitListenPayload, maxListensPerRequest+1)
+	tooMany := make([]lbz.SubmitListenPayload, maxListensPerRequest+1)
 	for i := range tooMany {
 		tooMany[i] = lbzPayload("Artist", "Track")
 	}
@@ -212,36 +213,36 @@ func TestLbzSubmitListenValidation(t *testing.T) {
 		{name: "empty payload", body: `{"listen_type":"single","payload":[]}`},
 		{
 			name: "too many payloads",
-			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypeImport, Payload: tooMany}),
+			body: lbzBody(t, lbz.SubmitListenRequest{ListenType: lbz.ListenTypeImport, Payload: tooMany}),
 		},
 		{
 			name: "single with two payloads",
-			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypeSingle, Payload: []LbzSubmitListenPayload{valid, valid}}),
+			body: lbzBody(t, lbz.SubmitListenRequest{ListenType: lbz.ListenTypeSingle, Payload: []lbz.SubmitListenPayload{valid, valid}}),
 		},
 		{
 			name: "playing_now with two payloads",
-			body: lbzBody(t, LbzSubmitListenRequest{ListenType: ListenTypePlayingNow, Payload: []LbzSubmitListenPayload{valid, valid}}),
+			body: lbzBody(t, lbz.SubmitListenRequest{ListenType: lbz.ListenTypePlayingNow, Payload: []lbz.SubmitListenPayload{valid, valid}}),
 		},
 		{
 			name: "missing listen type with two payloads",
-			body: lbzBody(t, LbzSubmitListenRequest{Payload: []LbzSubmitListenPayload{valid, valid}}),
+			body: lbzBody(t, lbz.SubmitListenRequest{Payload: []lbz.SubmitListenPayload{valid, valid}}),
 		},
 		{
 			name: "unknown listen type with two payloads",
-			body: lbzBody(t, LbzSubmitListenRequest{ListenType: "bogus", Payload: []LbzSubmitListenPayload{valid, valid}}),
+			body: lbzBody(t, lbz.SubmitListenRequest{ListenType: "bogus", Payload: []lbz.SubmitListenPayload{valid, valid}}),
 		},
 		{
 			name: "missing artist name",
-			body: lbzBody(t, LbzSubmitListenRequest{
-				ListenType: ListenTypeSingle,
-				Payload:    []LbzSubmitListenPayload{{TrackMeta: LbzTrackMeta{TrackName: "Track"}}},
+			body: lbzBody(t, lbz.SubmitListenRequest{
+				ListenType: lbz.ListenTypeSingle,
+				Payload:    []lbz.SubmitListenPayload{{TrackMeta: lbz.TrackMeta{TrackName: "Track"}}},
 			}),
 		},
 		{
 			name: "missing track name",
-			body: lbzBody(t, LbzSubmitListenRequest{
-				ListenType: ListenTypeSingle,
-				Payload:    []LbzSubmitListenPayload{{TrackMeta: LbzTrackMeta{ArtistName: "Artist"}}},
+			body: lbzBody(t, lbz.SubmitListenRequest{
+				ListenType: lbz.ListenTypeSingle,
+				Payload:    []lbz.SubmitListenPayload{{TrackMeta: lbz.TrackMeta{ArtistName: "Artist"}}},
 			}),
 		},
 	}
@@ -267,11 +268,11 @@ func TestLbzSubmitListenPartialBatchNotSaved(t *testing.T) {
 
 	store, user := newLbzTestStore(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeImport,
-		Payload: []LbzSubmitListenPayload{
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeImport,
+		Payload: []lbz.SubmitListenPayload{
 			lbzPayload("First Artist", "First Track"),
-			{TrackMeta: LbzTrackMeta{ArtistName: "Second Artist"}},
+			{TrackMeta: lbz.TrackMeta{ArtistName: "Second Artist"}},
 		},
 	})
 
@@ -286,7 +287,7 @@ func TestLbzSubmitListenDefaultsToSingle(t *testing.T) {
 
 	cases := []struct {
 		name       string
-		listenType LbzListenType
+		listenType lbz.ListenType
 	}{
 		{name: "missing listen type", listenType: ""},
 		{name: "unknown listen type", listenType: "bogus"},
@@ -295,9 +296,9 @@ func TestLbzSubmitListenDefaultsToSingle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			store, user := newLbzTestStore(t)
 			h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-			body := lbzBody(t, LbzSubmitListenRequest{
+			body := lbzBody(t, lbz.SubmitListenRequest{
 				ListenType: tc.listenType,
-				Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+				Payload:    []lbz.SubmitListenPayload{lbzPayload("Artist", "Track")},
 			})
 
 			rec := doLbzSubmitRequest(h, body, user)
@@ -314,13 +315,13 @@ func TestLbzSubmitListenIgnoresInvalidUUIDs(t *testing.T) {
 
 	store, user := newLbzTestStore(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeSingle,
-		Payload: []LbzSubmitListenPayload{{
-			TrackMeta: LbzTrackMeta{
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeSingle,
+		Payload: []lbz.SubmitListenPayload{{
+			TrackMeta: lbz.TrackMeta{
 				ArtistName: "Artist",
 				TrackName:  "Track",
-				AdditionalInfo: LbzAdditionalInfo{
+				AdditionalInfo: lbz.AdditionalInfo{
 					ArtistMBIDs:      []string{"not-a-uuid"},
 					RecordingMBID:    "not-a-uuid",
 					ReleaseMBID:      "not-a-uuid",
@@ -341,9 +342,9 @@ func TestLbzSubmitListenDoesNotRelayErrors(t *testing.T) {
 	relay := newRelayRecorder(t)
 	useLbzRelay(t, true, relay.server.URL, "relay-token")
 
-	validBody := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeSingle,
-		Payload:    []LbzSubmitListenPayload{lbzPayload("Artist", "Track")},
+	validBody := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeSingle,
+		Payload:    []lbz.SubmitListenPayload{lbzPayload("Artist", "Track")},
 	})
 
 	t.Run("invalid json", func(t *testing.T) {
@@ -365,11 +366,11 @@ func TestLbzSubmitListenDoesNotRelayErrors(t *testing.T) {
 	t.Run("partial batch", func(t *testing.T) {
 		store, user := newLbzTestStore(t)
 		h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-		body := lbzBody(t, LbzSubmitListenRequest{
-			ListenType: ListenTypeImport,
-			Payload: []LbzSubmitListenPayload{
+		body := lbzBody(t, lbz.SubmitListenRequest{
+			ListenType: lbz.ListenTypeImport,
+			Payload: []lbz.SubmitListenPayload{
 				lbzPayload("First Artist", "First Track"),
-				{TrackMeta: LbzTrackMeta{ArtistName: "Second Artist"}},
+				{TrackMeta: lbz.TrackMeta{ArtistName: "Second Artist"}},
 			},
 		})
 		rec := doLbzSubmitRequest(h, body, user)
@@ -396,9 +397,9 @@ func TestLbzSubmitListenRelaysSuccessfulSubmission(t *testing.T) {
 
 	store, user := newLbzTestStore(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeSingle,
-		Payload:    []LbzSubmitListenPayload{lbzPayload("Relay Artist", "Relay Track")},
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeSingle,
+		Payload:    []lbz.SubmitListenPayload{lbzPayload("Relay Artist", "Relay Track")},
 	})
 
 	rec := doLbzSubmitRequest(h, body, user)
@@ -427,9 +428,9 @@ func TestLbzSubmitListenRelaysPlayingNow(t *testing.T) {
 	store, user := newLbzTestStore(t)
 	cache := newLbzTestCache(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, cache)
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypePlayingNow,
-		Payload:    []LbzSubmitListenPayload{lbzPayload("Now Artist", "Now Track")},
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypePlayingNow,
+		Payload:    []lbz.SubmitListenPayload{lbzPayload("Now Artist", "Now Track")},
 	})
 
 	rec := doLbzSubmitRequest(h, body, user)
@@ -476,9 +477,9 @@ func TestLbzSubmitListenLimitsConcurrentRelays(t *testing.T) {
 	store, user := newLbzTestStore(t)
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, &images.MockFinder{}, newLbzTestCache(t))
 	send := func(i int) {
-		body := lbzBody(t, LbzSubmitListenRequest{
-			ListenType: ListenTypeSingle,
-			Payload:    []LbzSubmitListenPayload{lbzPayload(fmt.Sprintf("Artist %d", i), fmt.Sprintf("Track %d", i))},
+		body := lbzBody(t, lbz.SubmitListenRequest{
+			ListenType: lbz.ListenTypeSingle,
+			Payload:    []lbz.SubmitListenPayload{lbzPayload(fmt.Sprintf("Artist %d", i), fmt.Sprintf("Track %d", i))},
 		})
 		rec := doLbzSubmitRequest(h, body, user)
 		require.Equal(t, http.StatusOK, rec.Code)
@@ -532,9 +533,9 @@ func TestLbzSubmitListenUsesImageProvider(t *testing.T) {
 	store, user := newLbzTestStore(t)
 	provider := &countingImageProvider{}
 	h := newLbzSubmitListenHandler(store, &mbz.MbzMockCaller{}, provider, newLbzTestCache(t))
-	body := lbzBody(t, LbzSubmitListenRequest{
-		ListenType: ListenTypeSingle,
-		Payload:    []LbzSubmitListenPayload{lbzPayload("Provider Artist", "Provider Track")},
+	body := lbzBody(t, lbz.SubmitListenRequest{
+		ListenType: lbz.ListenTypeSingle,
+		Payload:    []lbz.SubmitListenPayload{lbzPayload("Provider Artist", "Provider Track")},
 	})
 
 	rec := doLbzSubmitRequest(h, body, user)

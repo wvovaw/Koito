@@ -18,11 +18,9 @@ const (
 const (
 	// BASE_URL_ENV                  = "KOITO_BASE_URL"
 	DATABASE_URL_ENV               = "KOITO_DATABASE_URL"
-	SQLITE_ENABLED                 = "KOITO_SQLITE_ENABLED"
 	BIND_ADDR_ENV                  = "KOITO_BIND_ADDR"
 	LISTEN_PORT_ENV                = "KOITO_LISTEN_PORT"
 	ENABLE_STRUCTURED_LOGGING_ENV  = "KOITO_ENABLE_STRUCTURED_LOGGING"
-	ENABLE_FULL_IMAGE_CACHE_ENV    = "KOITO_ENABLE_FULL_IMAGE_CACHE"
 	LOG_LEVEL_ENV                  = "KOITO_LOG_LEVEL"
 	MUSICBRAINZ_URL_ENV            = "KOITO_MUSICBRAINZ_URL"
 	MUSICBRAINZ_RATE_LIMIT_ENV     = "KOITO_MUSICBRAINZ_RATE_LIMIT"
@@ -40,7 +38,6 @@ const (
 	SUBSONIC_PARAMS_ENV            = "KOITO_SUBSONIC_PARAMS"
 	LASTFM_API_KEY_ENV             = "KOITO_LASTFM_API_KEY"
 	SKIP_IMPORT_ENV                = "KOITO_SKIP_IMPORT"
-	ALLOWED_HOSTS_ENV              = "KOITO_ALLOWED_HOSTS"
 	CORS_ORIGINS_ENV               = "KOITO_CORS_ALLOWED_ORIGINS"
 	DISABLE_RATE_LIMIT_ENV         = "KOITO_DISABLE_RATE_LIMIT"
 	THROTTLE_IMPORTS_MS            = "KOITO_THROTTLE_IMPORTS_MS"
@@ -66,8 +63,6 @@ type config struct {
 	listenPort int
 	configDir  string
 	// baseUrl              string
-	sqliteEnabled          bool
-	databaseUrl            string
 	musicBrainzUrl         string
 	musicBrainzRateLimit   int
 	logLevel               int
@@ -87,8 +82,6 @@ type config struct {
 	subsonicEnabled        bool
 	skipImport             bool
 	fetchImageDuringImport bool
-	allowedHosts           []string
-	allowAllHosts          bool
 	allowedOrigins         []string
 	disableRateLimit       bool
 	importThrottleMs       int
@@ -123,11 +116,7 @@ func Load(getenv func(string) string, version string) error {
 func loadConfig(getenv func(string) string, version string) (*config, error) {
 	cfg := new(config)
 
-	cfg.sqliteEnabled = strings.ToLower(getenv(SQLITE_ENABLED)) == "true"
-
-	cfg.databaseUrl = getenv(DATABASE_URL_ENV)
-
-	if cfg.databaseUrl != "" {
+	if getenv(DATABASE_URL_ENV) != "" {
 		return nil, fmt.Errorf(`loadConfig: %s must not be set! If you are still using PostgreSQL on any version v0.1.X, `+
 			`you **must** upgrade to v0.2.1 before any future upgrades so that your data can be migrated to SQLite `+
 			`(see the release notes for v0.2.1)`, DATABASE_URL_ENV)
@@ -206,10 +195,6 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 	if cfg.configDir == "" {
 		cfg.configDir = "/etc/koito"
 	}
-
-	rawHosts := getenv(ALLOWED_HOSTS_ENV)
-	cfg.allowedHosts = strings.Split(rawHosts, ",")
-	cfg.allowAllHosts = cfg.allowedHosts[0] == "*"
 
 	rawCors := getenv(CORS_ORIGINS_ENV)
 	cfg.allowedOrigins = strings.Split(rawCors, ",")

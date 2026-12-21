@@ -2108,3 +2108,19 @@
   handlers/engine зелёные; Vitest 471 тест. Замечание: private/loopback IP dialer не
   блокируется (нужны локальный Subsonic/httptest), защита — схема/host/credentials/
   redirects.
+
+
+### T114 — удаление мёртвого кода и дедупликация backend
+
+- `internal/summary/image.go` уже отсутствовал (пакет удалён в T50). В LBZ handler
+  удалены устаревшие type/const-алиасы (используется `internal/lbz` напрямую).
+- SQLite aliases/counts дедуплицированы: `Save*Aliases`/`GetAll*Aliases`/`Delete*Alias`/
+  `SetPrimary*Alias` сведены к helper'ам `aliases.go`, counts/`Get*Stats` — к общим
+  timeframe/item/query helper'ам в `counts.go`. Три interest-handler'а сведены к
+  `interestHandler` (`engine/handlers/get_interest.go`).
+- Удалены `KOITO_SQLITE_ENABLED`/`sqliteEnabled`, `KOITO_ALLOWED_HOSTS`/`AllowedHosts`/
+  `AllowAllHosts`, неиспользуемые `DatabaseUrl`/`ENABLE_FULL_IMAGE_CACHE_ENV` и
+  startup-предупреждения; обновлены docs configuration/installation/navidrome, добавлены
+  cfg-тесты на игнорирование удалённых флагов и запрет `KOITO_DATABASE_URL`.
+- Проверки: `make check` и `go test -race` по cfg/sqlite/handlers/engine зелёные;
+  Vitest 97 файлов / 471 тест; oxlint 0/0.

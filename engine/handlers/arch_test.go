@@ -45,6 +45,7 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 		"get_artist.go",
 		"get_album.go",
 		"get_track.go",
+		"get_interest.go",
 		"now_playing.go",
 		"search.go",
 		"auth.go",

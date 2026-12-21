@@ -173,28 +173,7 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 }
 
 func (s *Sqlite) SaveArtistAliases(ctx context.Context, id int32, aliases []string, source string) error {
-	if id == 0 {
-		return errors.New("SaveArtistAliases: artist id not specified")
-	}
-	tx, err := s.beginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("SaveArtistAliases: BeginTx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if err := requireRow(ctx, tx, "artists", id, "SaveArtistAliases"); err != nil {
-		return err
-	}
-	existing, err := collectAliasesTx(ctx, tx, "artist_aliases", "artist_id", id)
-	if err != nil {
-		return fmt.Errorf("SaveArtistAliases: fetch existing: %w", err)
-	}
-	aliases = append(aliases, existing...)
-
-	if err := insertAliasesTx(ctx, tx, "artist_aliases", "artist_id", id, aliases, source); err != nil {
-		return fmt.Errorf("SaveArtistAliases: %w", err)
-	}
-	return tx.Commit()
+	return s.saveAliases(ctx, "SaveArtistAliases", artistAliasSpec, id, aliases, source)
 }
 
 func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) error {
@@ -259,70 +238,15 @@ func (s *Sqlite) DeleteArtist(ctx context.Context, id int32) error {
 }
 
 func (s *Sqlite) DeleteArtistAlias(ctx context.Context, id int32, alias string) error {
-	res, err := s.conn(ctx).ExecContext(ctx,
-		`DELETE FROM artist_aliases WHERE artist_id = ? AND alias = ? AND is_primary = 0`,
-		id, alias)
-	if err != nil {
-		return fmt.Errorf("DeleteArtistAlias: %w", err)
-	}
-	return requireRowAffected(res, "DeleteArtistAlias")
+	return s.deleteAlias(ctx, "DeleteArtistAlias", artistAliasSpec, id, alias)
 }
 
-func (s *Sqlite) GetAllArtistAliases(ctx context.Context, id int32) (aliases []models.Alias, err error) {
-	rows, err := s.conn(ctx).QueryContext(ctx,
-		`SELECT alias, source, is_primary FROM artist_aliases WHERE artist_id = ?`, id)
-	if err != nil {
-		return nil, fmt.Errorf("GetAllArtistAliases: %w", err)
-	}
-	defer closeRows(&err, rows, "GetAllArtistAliases")
-	for rows.Next() {
-		var a models.Alias
-		var isPrimary int
-		if err := rows.Scan(&a.Alias, &a.Source, &isPrimary); err != nil {
-			return nil, fmt.Errorf("GetAllArtistAliases: scan: %w", err)
-		}
-		a.ID = id
-		a.Primary = isPrimary == 1
-		aliases = append(aliases, a)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("GetAllArtistAliases: rows: %w", err)
-	}
-	return aliases, nil
+func (s *Sqlite) GetAllArtistAliases(ctx context.Context, id int32) ([]models.Alias, error) {
+	return s.allAliases(ctx, "GetAllArtistAliases", artistAliasSpec, id)
 }
 
 func (s *Sqlite) SetPrimaryArtistAlias(ctx context.Context, id int32, alias string) error {
-	if id == 0 {
-		return errors.New("SetPrimaryArtistAlias: artist id not specified")
-	}
-	tx, err := s.beginTx(ctx)
-	if err != nil {
-		return fmt.Errorf("SetPrimaryArtistAlias: BeginTx: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	primary, exists, err := findPrimaryAliasTx(ctx, tx, "artist_aliases", "artist_id", id, alias)
-	if err != nil {
-		return fmt.Errorf("SetPrimaryArtistAlias: fetch: %w", err)
-	}
-	if primary == alias {
-		return nil
-	}
-	if !exists {
-		return fmt.Errorf("SetPrimaryArtistAlias: alias does not exist: %w", db.ErrNotFound)
-	}
-
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE artist_aliases SET is_primary = 1 WHERE artist_id = ? AND alias = ?`, id, alias); err != nil {
-		return fmt.Errorf("SetPrimaryArtistAlias: set new: %w", err)
-	}
-	if primary != "" {
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE artist_aliases SET is_primary = 0 WHERE artist_id = ? AND alias = ?`, id, primary); err != nil {
-			return fmt.Errorf("SetPrimaryArtistAlias: clear old: %w", err)
-		}
-	}
-	return tx.Commit()
+	return s.setPrimaryAlias(ctx, "SetPrimaryArtistAlias", artistAliasSpec, id, alias)
 }
 
 func (s *Sqlite) GetArtistsForAlbum(ctx context.Context, id int32) (artists []*models.Artist, err error) {
@@ -579,33 +503,6 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 		}
 	}
 	return tx.Commit()
-}
-
-func (s *Sqlite) CountArtists(ctx context.Context, timeframe db.Timeframe) (int64, error) {
-	t1, t2 := db.TimeframeToTimeRange(timeframe)
-	var count int64
-	err := s.conn(ctx).QueryRowContext(ctx, `
-		SELECT COUNT(DISTINCT at2.artist_id)
-		FROM listens l JOIN artist_tracks at2 ON l.track_id = at2.track_id
-		WHERE l.listened_at BETWEEN ? AND ?`,
-		t1.Unix(), t2.Unix()).Scan(&count)
-	return count, err
-}
-
-func (s *Sqlite) CountNewArtists(ctx context.Context, timeframe db.Timeframe) (int64, error) {
-	t1, t2 := db.TimeframeToTimeRange(timeframe)
-	var count int64
-	err := s.conn(ctx).QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM (
-			SELECT at2.artist_id
-			FROM listens l
-			JOIN tracks t ON l.track_id = t.id
-			JOIN artist_tracks at2 ON t.id = at2.track_id
-			GROUP BY at2.artist_id
-			HAVING MIN(l.listened_at) BETWEEN ? AND ?
-		)`,
-		t1.Unix(), t2.Unix()).Scan(&count)
-	return count, err
 }
 
 func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage bool) error {

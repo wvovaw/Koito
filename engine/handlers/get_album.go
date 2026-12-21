@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -89,29 +90,11 @@ func GetArtistsForAlbumHandler(svc *application.AnalyticsService) http.HandlerFu
 
 // GetAlbumInterestHandler retrieves interest data for a given album.
 func GetAlbumInterestHandler(svc *application.AnalyticsService) http.HandlerFunc {
-	return middleware.ErrorHandler(func(w http.ResponseWriter, r *http.Request) error {
-		ctx := r.Context()
-		l := logger.FromContext(ctx)
-
-		albumID, err := parseIDParam(r, "id", "invalid album id")
+	return interestHandler("album", func(ctx context.Context, id int32, buckets int) ([]dto.InterestBucket, error) {
+		interest, err := svc.GetAlbumInterest(ctx, id, buckets)
 		if err != nil {
-			l.Debug().AnErr("error", err).Msg("GetAlbumInterestHandler: Invalid album id")
-			return err
+			return nil, err
 		}
-
-		buckets, err := parseBuckets(r)
-		if err != nil {
-			l.Debug().Msg("GetAlbumInterestHandler: Invalid buckets parameter")
-			return err
-		}
-
-		interest, err := svc.GetAlbumInterest(ctx, albumID, buckets)
-		if err != nil {
-			l.Err(err).Msg("GetAlbumInterestHandler: Failed to query interest")
-			return httperr.Internal("failed to retrieve interest")
-		}
-
-		httperr.WriteJSON(w, http.StatusOK, dto.MapInterestBuckets(interest))
-		return nil
+		return dto.MapInterestBuckets(interest), nil
 	})
 }

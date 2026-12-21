@@ -54,3 +54,29 @@ func TestConfigDirGetterSetter(t *testing.T) {
 	SetConfigDir(dir)
 	assert.Equal(t, dir, ConfigDir())
 }
+
+func TestLoadConfigIgnoresRemovedFlags(t *testing.T) {
+	cfg, err := loadConfig(func(key string) string {
+		switch key {
+		case "KOITO_SQLITE_ENABLED":
+			return "true"
+		case "KOITO_ALLOWED_HOSTS":
+			return "*"
+		default:
+			return ""
+		}
+	}, "test")
+	require.NoError(t, err)
+	assert.Equal(t, defaultListenPort, cfg.listenPort)
+	assert.Equal(t, defaultMusicBrainzUrl, cfg.musicBrainzUrl)
+}
+
+func TestLoadConfigRejectsDatabaseURL(t *testing.T) {
+	_, err := loadConfig(func(key string) string {
+		if key == DATABASE_URL_ENV {
+			return "postgres://localhost/koito"
+		}
+		return ""
+	}, "test")
+	require.ErrorContains(t, err, DATABASE_URL_ENV)
+}

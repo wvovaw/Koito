@@ -159,13 +159,6 @@ If the environment variable is defined without **and** with the suffix at the sa
 Environment variables below this notice are deprecated, and will not work with current versions of Koito.
 :::
 
-##### KOITO_SQLITE_ENABLED
-
-- Deprecated as of: `v0.2.1`
-- Deprecated because: SQLite is the only supported database as of `v0.2.1`.
-- Default: `false` (will always be enabled in `v0.2.0` onwards)
-- Description: Enables SQLite instead of PostgreSQL as the database engine. Automatically migrates data from PostgreSQL if `KOITO_DATABASE_URL` is also set on versions `v0.1.8` to `v0.1.10`.
-
 ##### KOITO_DATABASE_URL
 
 - Deprecated as of: `v0.2.1`

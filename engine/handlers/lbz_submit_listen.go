@@ -21,22 +21,6 @@ import (
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
-type (
-	LbzListenType          = lbz.ListenType
-	LbzSubmitListenRequest = lbz.SubmitListenRequest
-	LbzSubmitListenPayload = lbz.SubmitListenPayload
-	LbzTrackMeta           = lbz.TrackMeta
-	LbzArtist              = lbz.Artist
-	LbzMBIDMapping         = lbz.MBIDMapping
-	LbzAdditionalInfo      = lbz.AdditionalInfo
-)
-
-const (
-	ListenTypeSingle     = lbz.ListenTypeSingle
-	ListenTypePlayingNow = lbz.ListenTypePlayingNow
-	ListenTypeImport     = lbz.ListenTypeImport
-)
-
 const (
 	maxListensPerRequest   = 1000
 	maxConcurrentLbzRelays = 4
@@ -54,11 +38,11 @@ var (
 	lbzInternalBody = []byte(`{"status": "internal server error"}`)
 )
 
-func validateLbzRequest(req *LbzSubmitListenRequest) string {
+func validateLbzRequest(req *lbz.SubmitListenRequest) string {
 	switch req.ListenType {
-	case ListenTypeSingle, ListenTypePlayingNow, ListenTypeImport:
+	case lbz.ListenTypeSingle, lbz.ListenTypePlayingNow, lbz.ListenTypeImport:
 	default:
-		req.ListenType = ListenTypeSingle
+		req.ListenType = lbz.ListenTypeSingle
 	}
 	if len(req.Payload) < 1 {
 		return "payload is nil"
@@ -66,7 +50,7 @@ func validateLbzRequest(req *LbzSubmitListenRequest) string {
 	if len(req.Payload) > maxListensPerRequest {
 		return "payload exceeds max listens per request"
 	}
-	if len(req.Payload) != 1 && req.ListenType != ListenTypeImport {
+	if len(req.Payload) != 1 && req.ListenType != lbz.ListenTypeImport {
 		return "payload must only contain one listen for non-import requests"
 	}
 	for _, payload := range req.Payload {
@@ -83,7 +67,7 @@ func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.Respons
 
 		l.Debug().Msg("LbzSubmitListenHandler: Received request to submit listens")
 
-		var req LbzSubmitListenRequest
+		var req lbz.SubmitListenRequest
 		requestBytes, err := io.ReadAll(r.Body)
 		if err != nil {
 			l.Err(err).Msg("LbzSubmitListenHandler: Failed to read request body")
@@ -111,8 +95,8 @@ func LbzSubmitListenHandler(svc *application.CatalogService) func(w http.Respons
 		for _, payload := range req.Payload {
 			opts := application.ToSubmitListenOpts(payload, time.Now(), cfg.ArtistSeparators())
 			opts.UserID = u.ID
-			opts.IsNowPlaying = req.ListenType == ListenTypePlayingNow
-			opts.SkipSaveListen = req.ListenType == ListenTypePlayingNow
+			opts.IsNowPlaying = req.ListenType == lbz.ListenTypePlayingNow
+			opts.SkipSaveListen = req.ListenType == lbz.ListenTypePlayingNow
 
 			_, err, shared := sfGroup.Do(buildCaolescingKey(payload), func() (interface{}, error) {
 				return 0, svc.SubmitListen(r.Context(), opts)
@@ -211,7 +195,7 @@ func doLbzRelayWithClient(ctx context.Context, requestBytes []byte, l *zerolog.L
 		Msg("doLbzRelay: Non-2XX response from ListenBrainz relay")
 }
 
-func buildCaolescingKey(p LbzSubmitListenPayload) string {
+func buildCaolescingKey(p lbz.SubmitListenPayload) string {
 	// the key not including the listen_type introduces the very rare possibility of a playing_now
 	// request taking precedence over a single, meaning that a listen will not be logged when it
 	// should, however that would require a playing_now request to fire a few seconds before a 'single'

@@ -114,10 +114,6 @@ func Run(
 		}
 	}
 
-	if cfg.SqliteEnabled() {
-		l.Info().Msg("Engine: The environment variable " + cfg.SQLITE_ENABLED + " is no longer needed and can be removed.")
-	}
-
 	store := connectDB(l, cfg.ConfigDir())
 	defer store.Close(ctx)
 
@@ -201,10 +197,6 @@ func Run(
 	}
 
 	l.Debug().Msg("Engine: Setting up HTTP server")
-
-	if len(cfg.AllowedHosts()) != 1 || cfg.AllowedHosts()[0] != "" {
-		l.Info().Msg("Engine: The environment variable " + cfg.ALLOWED_HOSTS_ENV + " is no longer used and can be removed.")
-	}
 
 	imageCache := imagecache.NewWithUserAgent(cfg.ConfigDir(), cfg.UserAgent())
 	cache := memkv.NewStore(10 * time.Minute)
