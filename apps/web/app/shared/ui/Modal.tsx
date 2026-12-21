@@ -20,22 +20,23 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 
 export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "center" }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
-  const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
 
-  // Show/hide logic
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    setIsClosing(!isOpen);
+  }
+
+  const shouldRender = isOpen || isClosing;
+
   useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
+    if (!isClosing) return;
+    const timeout = setTimeout(() => {
       setIsClosing(false);
-    } else if (shouldRender) {
-      setIsClosing(true);
-      const timeout = setTimeout(() => {
-        setShouldRender(false);
-      }, 100); // Match fade-out duration
-      return () => clearTimeout(timeout);
-    }
-  }, [isOpen, shouldRender]);
+    }, 100); // Match fade-out duration
+    return () => clearTimeout(timeout);
+  }, [isClosing]);
 
   // Move focus into the modal while open and restore it when closed.
   useEffect(() => {

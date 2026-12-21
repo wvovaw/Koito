@@ -1779,3 +1779,18 @@
   флаги проверены временным файлом с TS6133 (удалён). Проверки: `make check`,
   typecheck/test/lint/fmt/build зелёные; Vitest 72 файла / 349 тестов; oxlint 0 errors /
   21 warning (T97/T98 не трогались).
+
+
+### T97 — эффекты, purity и context в oxlint
+
+- Исправлено 11 предупреждений (21 → 10, остались только `no-array-index-key` для
+  T98): `PeriodSelector` — чтение кэша в эффекте с `[disableCache, setter]` и ref-защитой;
+  `Modal` — render-phase синхронизация фаз открытия/закрытия, таймер снимает
+  `isClosing`; `Popup` — ленивое начальное состояние из `matchMedia`; `AddListenModal`
+  — lazy `useState(() => new Date())`; `RewindPeriodControls`/`period.ts` — стабильный
+  `now` и чистые хелперы; `ActivityGrid` — мемоизация cells/allCells и зависимости
+  эффекта; `WorldMapPage` — render-phase синхронизация search с URL вместо эффекта;
+  `ThemeProvider` — `useCallback`/`useMemo` для value.
+- Добавлен/обновлён `PeriodSelector.test.tsx`, тесты `period`. Проверки:
+  `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 73 файла / 351 тест;
+  oxlint 0 errors / 10 warnings.

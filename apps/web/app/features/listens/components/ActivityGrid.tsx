@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { formatPlays } from "~/shared/lib/utils";
 import CardHeader from "~/shared/ui/CardHeader";
@@ -68,8 +68,11 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
   const [now] = useState(() => new Date());
 
   const firstDay = getActivityFirstDay(navigator.language);
-  const allCells = buildActivityCells(data?.activity ?? [], now, firstDay);
-  const cells = getVisibleActivityCells(allCells, containerWidth);
+  const allCells = useMemo(
+    () => buildActivityCells(data?.activity ?? [], now, firstDay),
+    [data?.activity, now, firstDay],
+  );
+  const cells = useMemo(() => getVisibleActivityCells(allCells, containerWidth), [allCells, containerWidth]);
 
   const maxListens = cells.reduce((max, c) => Math.max(max, c.listens), 0);
   const safeShownIdx =
@@ -77,7 +80,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
   const shownCell = safeShownIdx !== null ? cells[safeShownIdx] : undefined;
 
   useLayoutEffect(() => {
-    if (safeShownIdx === null) return;
+    if (safeShownIdx === null || safeShownIdx >= cells.length) return;
     const wrap = gridWrapRef.current;
     const cellEl = wrap?.querySelector<HTMLElement>(`[data-activity-index="${safeShownIdx}"]`);
     if (!wrap || !cellEl) return;
@@ -91,7 +94,7 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
       y: below ? cellEl.offsetTop + cellEl.offsetHeight : cellEl.offsetTop,
       below,
     });
-  }, [safeShownIdx, cells.length, containerWidth]);
+  }, [safeShownIdx, cells]);
 
   if (isPending) {
     return <ActivityGridSkeleton />;

@@ -40,14 +40,19 @@ export function formatRewindTitle(year: number, month?: number): string {
 }
 
 // monthIndex is 0-indexed (array index), matching JS Date convention
-export function isFutureMonth(monthIndex: number, year: number): boolean {
-  return new Date(year, monthIndex + 1) > new Date();
+export function isFutureMonth(monthIndex: number, year: number, now: Date): boolean {
+  return new Date(year, monthIndex + 1) > now;
 }
 
 export function isBeforeFirstActivity(monthIndex: number, year: number, firstActivity?: Date): boolean {
   return !!firstActivity && new Date(year, monthIndex + 1) < firstActivity;
 }
 
-export function isUnavailableMonth(monthIndex: number, year: number, firstActivity?: Date): boolean {
-  return isFutureMonth(monthIndex, year) || isBeforeFirstActivity(monthIndex, year, firstActivity);
+export function isUnavailableMonth(
+  monthIndex: number,
+  year: number,
+  firstActivity: Date | undefined,
+  now: Date,
+): boolean {
+  return isFutureMonth(monthIndex, year, now) || isBeforeFirstActivity(monthIndex, year, firstActivity);
 }

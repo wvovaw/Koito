@@ -10,7 +10,9 @@ interface Props {
 
 export default function Popup({ inner, position, space, extraClasses, children }: PropsWithChildren<Props>) {
   const [isVisible, setIsVisible] = useState(false);
-  const [showPopup, setShowPopup] = useState(true);
+  const [showPopup, setShowPopup] = useState(
+    () => typeof window === "undefined" || window.matchMedia("(min-width: 640px)").matches,
+  );
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 640px)");
@@ -18,8 +20,6 @@ export default function Popup({ inner, position, space, extraClasses, children }
     const handleChange = (e: MediaQueryListEvent) => {
       setShowPopup(e.matches);
     };
-
-    setShowPopup(mediaQuery.matches);
 
     mediaQuery.addEventListener("change", handleChange);
     return () => mediaQuery.removeEventListener("change", handleChange);

@@ -36,17 +36,19 @@ export function WorldMapPage() {
   const qParam = currentParams.get("q") ?? "";
   const currentPage = getCurrentPage(currentParams);
 
-  const [search, setSearch] = useState(qParam);
+  const syncKey = `${selectedCountry ?? ""}\u0000${qParam}`;
+  const [searchState, setSearchState] = useState({ key: syncKey, value: qParam });
+  if (searchState.key !== syncKey) {
+    setSearchState({ key: syncKey, value: qParam });
+  }
+  const search = searchState.value;
+  const setSearch = (value: string) => setSearchState((state) => ({ ...state, value }));
 
   const mapQuery = useQuery(artistCountriesQueryOptions(timeframeQuery));
   const mapData = mapQuery.data ?? null;
 
   const artistsQuery = useQuery(countryArtistsQueryOptions(selectedCountry, timeframeQuery, qParam, currentPage));
   const artistsData = selectedCountry ? (artistsQuery.data ?? null) : null;
-
-  useEffect(() => {
-    setSearch(qParam);
-  }, [qParam, selectedCountry]);
 
   useEffect(() => {
     if (!selectedCountry || search === qParam) return;

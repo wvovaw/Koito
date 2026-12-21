@@ -51,11 +51,11 @@ describe("formatRewindTitle", () => {
 
 describe("rewind period availability", () => {
   it("marks future months and next years as future", () => {
-    fixDate(new Date(2026, 5, 15, 12));
+    const now = new Date(2026, 5, 15, 12);
 
-    expect(isFutureMonth(4, 2026)).toBe(false);
-    expect(isFutureMonth(5, 2026)).toBe(true);
-    expect(isFutureMonth(0, 2027)).toBe(true);
+    expect(isFutureMonth(4, 2026, now)).toBe(false);
+    expect(isFutureMonth(5, 2026, now)).toBe(true);
+    expect(isFutureMonth(0, 2027, now)).toBe(true);
   });
 
   it("checks months against the first activity date", () => {
@@ -67,11 +67,11 @@ describe("rewind period availability", () => {
   });
 
   it("combines future and first-activity limits", () => {
-    fixDate(new Date(2026, 5, 15, 12));
+    const now = new Date(2026, 5, 15, 12);
     const firstActivity = new Date(2024, 0, 1, 12);
 
-    expect(isUnavailableMonth(0, 2023, firstActivity)).toBe(true);
-    expect(isUnavailableMonth(4, 2026, firstActivity)).toBe(false);
-    expect(isUnavailableMonth(5, 2026, firstActivity)).toBe(true);
+    expect(isUnavailableMonth(0, 2023, firstActivity, now)).toBe(true);
+    expect(isUnavailableMonth(4, 2026, firstActivity, now)).toBe(false);
+    expect(isUnavailableMonth(5, 2026, firstActivity, now)).toBe(true);
   });
 });

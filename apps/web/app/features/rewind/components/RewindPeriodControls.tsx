@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
 
 import { MONTHS, isFutureMonth, isUnavailableMonth } from "../model/period";
 
@@ -29,6 +30,8 @@ export function RewindPeriodControls({
   onSelectYear,
   onShowTimeChange,
 }: Props) {
+  const [now] = useState(() => new Date());
+
   return (
     <div className="flex flex-col items-start gap-4">
       <div className="flex flex-col items-center gap-4 mt-4 sm:mt-14 w-[250px] mx-auto">
@@ -41,8 +44,7 @@ export function RewindPeriodControls({
                 onClick={onPreviousYear}
                 className="p-2 disabled:opacity-0"
                 disabled={
-                  new Date(year - 1, month || 0) > new Date() ||
-                  (firstActivity && year - 1 < firstActivity.getFullYear())
+                  new Date(year - 1, month || 0) > now || (firstActivity && year - 1 < firstActivity.getFullYear())
                 }
               >
                 <ChevronLeft size={20} />
@@ -53,7 +55,7 @@ export function RewindPeriodControls({
                 aria-label="Next year"
                 onClick={onNextYear}
                 className="p-2 disabled:opacity-0"
-                disabled={isFutureMonth(0, year + 1)}
+                disabled={isFutureMonth(0, year + 1, now)}
               >
                 <ChevronRight size={20} />
               </button>
@@ -61,7 +63,7 @@ export function RewindPeriodControls({
             <div className="grid grid-cols-2 gap-2">
               {MONTHS.map((m, i) => {
                 const isSelected = month !== undefined && i === month - 1 && paramsYear === year;
-                const unavailable = isUnavailableMonth(i, year, firstActivity);
+                const unavailable = isUnavailableMonth(i, year, firstActivity, now);
                 return (
                   <button
                     key={m}
@@ -83,7 +85,7 @@ export function RewindPeriodControls({
           <div className="grid grid-cols-2 gap-2">
             {Array.from(
               {
-                length: new Date().getFullYear() - firstActivity.getFullYear(),
+                length: now.getFullYear() - firstActivity.getFullYear(),
               },
               (_, index) => firstActivity.getFullYear() + index,
             ).map((y) => (

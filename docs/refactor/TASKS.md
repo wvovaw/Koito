@@ -286,7 +286,7 @@
   (`Route.ComponentProps`, `+types`). depends: T90.
 - [x] **T96** · `M3` · FE — включить `noUnusedLocals`/`noUnusedParameters` и исправить ошибки.
   depends: T95.
-- [ ] **T97** · `M3` · FE — исправить oxlint-предупреждения по эффектам/зависимостям/`set-state-in-effect`/
+- [x] **T97** · `M3` · FE — исправить oxlint-предупреждения по эффектам/зависимостям/`set-state-in-effect`/
   purity/refs/context/memo. depends: T95.
 - [ ] **T98** · `M3` · FE — исправить `no-array-index-key`, перевести Tech debt правила в `error`,
   добавить правила границ импортов/`no-explicit-any`/`no-console` (по доступности oxlint/TS).

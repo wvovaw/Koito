@@ -19,7 +19,7 @@ const formatForDatetimeLocal = (d: Date) => {
 };
 
 export default function AddListenModal({ open, setOpen, trackid }: Props) {
-  const [ts, setTS] = useState<Date>(new Date());
+  const [ts, setTS] = useState<Date>(() => new Date());
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
 

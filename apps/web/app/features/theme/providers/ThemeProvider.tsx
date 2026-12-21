@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useAppContext } from "~/shared/providers/AppProvider";
 import { type Theme, themes } from "~/shared/styles/themes";
@@ -22,33 +22,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeName, setThemeName] = useState(initial.themeName);
   const [currentTheme, setCurrentTheme] = useState<Theme>(initial.theme);
 
-  const setTheme = (newThemeName: string) => {
-    setThemeName(newThemeName);
-    if (newThemeName === "custom") {
-      const customTheme = getStoredCustomTheme();
-      if (customTheme) {
-        setCurrentTheme(customTheme);
-      } else {
-        // Fallback to default theme if no custom theme found
-        setThemeName(defaultTheme);
-        setCurrentTheme(themes[defaultTheme]);
+  const setTheme = useCallback(
+    (newThemeName: string) => {
+      if (newThemeName === "custom") {
+        const customTheme = getStoredCustomTheme();
+        if (customTheme) {
+          setThemeName("custom");
+          setCurrentTheme(customTheme);
+        } else {
+          setThemeName(defaultTheme);
+          setCurrentTheme(themes[defaultTheme]);
+        }
+        return;
       }
-    } else {
       const foundTheme = themes[newThemeName];
       if (foundTheme) {
         localStorage.setItem("theme", newThemeName);
+        setThemeName(newThemeName);
         setCurrentTheme(foundTheme);
       } else {
-        setTheme(defaultTheme);
+        setThemeName(defaultTheme);
+        localStorage.setItem("theme", defaultTheme);
+        setCurrentTheme(themes[defaultTheme]);
       }
-    }
-  };
+    },
+    [defaultTheme],
+  );
 
-  const resetTheme = () => {
+  const resetTheme = useCallback(() => {
     setThemeName(defaultTheme);
     localStorage.removeItem("theme");
     setCurrentTheme(themes[defaultTheme]);
-  };
+  }, [defaultTheme]);
 
   const setCustomTheme = useCallback((customTheme: Theme) => {
     localStorage.setItem("custom-theme", JSON.stringify(customTheme));
@@ -72,20 +77,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [themeName, currentTheme]);
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        themeName,
-        theme: currentTheme,
-        setTheme,
-        resetTheme,
-        setCustomTheme,
-        getCustomTheme: getStoredCustomTheme,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      themeName,
+      theme: currentTheme,
+      setTheme,
+      resetTheme,
+      setCustomTheme,
+      getCustomTheme: getStoredCustomTheme,
+    }),
+    [themeName, currentTheme, setTheme, resetTheme, setCustomTheme],
   );
+
+  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
 }
 
 export { ThemeContext };

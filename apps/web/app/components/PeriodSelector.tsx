@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { Card } from "~/shared/ui/Card";
 
@@ -28,14 +28,16 @@ export default function PeriodSelector({ setter, current, disableCache = false, 
     }
   };
 
+  const cacheLoaded = useRef(false);
+
   useEffect(() => {
-    if (!disableCache) {
-      const cached = localStorage.getItem("period_selection_" + window.location.pathname.split("/")[1]);
-      if (cached) {
-        setter(cached);
-      }
+    if (disableCache || cacheLoaded.current) return;
+    cacheLoaded.current = true;
+    const cached = localStorage.getItem("period_selection_" + window.location.pathname.split("/")[1]);
+    if (cached) {
+      setter(cached);
     }
-  }, []);
+  }, [disableCache, setter]);
 
   if (compact) {
     return (
