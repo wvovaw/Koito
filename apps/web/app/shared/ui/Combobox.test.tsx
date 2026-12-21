@@ -135,4 +135,39 @@ describe("Combobox", () => {
     await user.click(await screen.findByRole("option", { name: "Custom two" }));
     expect(onSelectedItemChange).toHaveBeenCalledWith("two");
   });
+
+  it("uses primitive items by default, forwards input classes, and handles absent callbacks", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Combobox
+        items={["Alpha", "Beta"]}
+        ariaLabel="Primitive picker"
+        placeholder="Search items"
+        autoFocus
+        className="wrapper"
+        inputClassName="input"
+        menuClassName="menu"
+      />,
+    );
+
+    const input = screen.getByRole("combobox", { name: "Primitive picker" });
+    expect(input).toHaveAttribute("placeholder", "Search items");
+    expect(input).toHaveFocus();
+    expect(input).toHaveClass("input");
+    expect(input.closest(".wrapper")).not.toBeNull();
+    expect(screen.getByRole("listbox")).toHaveClass("menu", "hidden");
+
+    await user.type(input, "Al");
+    const option = await screen.findByRole("option", { name: "Alpha" });
+    expect(screen.getByRole("listbox")).not.toHaveClass("hidden");
+
+    await user.click(option);
+    expect(input).toHaveValue("Alpha");
+
+    await user.clear(input);
+    expect(input).toHaveValue("");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("listbox")).toHaveClass("hidden"));
+  });
 });

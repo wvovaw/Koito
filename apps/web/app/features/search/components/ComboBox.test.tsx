@@ -44,4 +44,39 @@ describe("ComboBox", () => {
     expect(onSelection).toHaveBeenCalledWith(artistAlpha);
     expect(input).toHaveValue("Fixture Artist Alpha");
   });
+
+  it("selects and labels albums and tracks with their specific item keys", async () => {
+    const onSelection = vi.fn();
+    server.use(
+      http.get("*/apis/web/v1/search", () =>
+        HttpResponse.json({ artists: [], albums: [searchResponseFixture.albums?.[0]], tracks: [] }),
+      ),
+    );
+
+    const { unmount } = renderWithProviders(
+      <ComboBox onSelection={onSelection} filterFunction={(r) => ({ ...r, artists: [], tracks: [] })} />,
+    );
+    const user = userEvent.setup();
+    const albumInput = screen.getByRole("combobox", { name: "Add an artist" });
+    await user.type(albumInput, "album");
+    await user.click(await screen.findByRole("option", { name: "Fixture Album Alpha" }));
+    expect(onSelection).toHaveBeenCalledWith(searchResponseFixture.albums?.[0]);
+    expect(albumInput).toHaveValue("Fixture Album Alpha");
+    unmount();
+
+    onSelection.mockClear();
+    server.use(
+      http.get("*/apis/web/v1/search", () =>
+        HttpResponse.json({ artists: [], albums: [], tracks: [searchResponseFixture.tracks?.[0]] }),
+      ),
+    );
+    renderWithProviders(
+      <ComboBox onSelection={onSelection} filterFunction={(r) => ({ ...r, artists: [], albums: [] })} />,
+    );
+    const trackInput = screen.getByRole("combobox", { name: "Add an artist" });
+    await user.type(trackInput, "track");
+    await user.click(await screen.findByRole("option", { name: "Fixture Track Alpha" }));
+    expect(onSelection).toHaveBeenCalledWith(searchResponseFixture.tracks?.[0]);
+    expect(trackInput).toHaveValue("Fixture Track Alpha");
+  });
 });

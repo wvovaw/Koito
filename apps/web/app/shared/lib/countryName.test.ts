@@ -30,5 +30,6 @@ describe("countryName", () => {
     expect(countryName("xq")).toBe("XQ");
     expect(() => countryName("not-a-code")).not.toThrow();
     expect(countryName("not-a-code")).toBe("NOT-A-CODE");
+    expect(countryName("")).toBe("");
   });
 });

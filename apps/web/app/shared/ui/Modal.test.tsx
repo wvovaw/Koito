@@ -84,15 +84,46 @@ describe("Modal", () => {
     const onClose = vi.fn();
 
     render(
-      <Modal isOpen onClose={onClose} ariaLabel="Outside click modal">
-        <button type="button">Inside</button>
-      </Modal>,
+      <>
+        <Modal isOpen onClose={onClose} ariaLabel="Outside click modal">
+          <button type="button">Inside</button>
+        </Modal>
+        <div data-modal-layer data-testid="modal-layer" />
+      </>,
     );
 
     fireEvent.mouseDown(screen.getByRole("button", { name: "Inside" }));
     expect(onClose).not.toHaveBeenCalled();
 
+    fireEvent.mouseDown(screen.getByTestId("modal-layer"));
+    expect(onClose).not.toHaveBeenCalled();
+
     fireEvent.mouseDown(document.body);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves focus into the trap when the dialog itself is focused and supports top alignment sizing", async () => {
+    const user = userEvent.setup();
+    render(
+      <Modal isOpen onClose={vi.fn()} ariaLabel="Sized modal" align="top" maxW={420} h={320}>
+        <button type="button">First action</button>
+        <button type="button">Last action</button>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Sized modal" });
+    expect(dialog).toHaveStyle({ maxWidth: "420px", height: "320px" });
+    expect(dialog.parentElement).toHaveClass("items-start");
+
+    const firstAction = screen.getByRole("button", { name: "First action" });
+    dialog.focus();
+    expect(dialog).toHaveFocus();
+
+    await user.tab();
+    expect(firstAction).toHaveFocus();
+
+    dialog.focus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
   });
 });

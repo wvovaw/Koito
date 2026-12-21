@@ -149,6 +149,12 @@ describe("getDateRange", () => {
       now: NOW,
       expected: "December 30, 2024 – January 5, 2025",
     },
+    {
+      name: "selected month taking precedence over a week",
+      params: { period: "day", year: "2024", month: "2", week: "10" },
+      now: NOW,
+      expected: "February 1, 2024 – February 29, 2024",
+    },
   ];
 
   it.each(cases)("formats $name without mutating now", ({ params, now, expected }) => {

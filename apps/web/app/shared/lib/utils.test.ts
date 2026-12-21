@@ -16,6 +16,7 @@ describe("timeSince", () => {
 
   it.each([
     { name: "just now", seconds: 0, expected: "just now" },
+    { name: "a future timestamp", seconds: -30, expected: "just now" },
     { name: "one second", seconds: 1, expected: "1 second ago" },
     { name: "seconds", seconds: 30, expected: "30 seconds ago" },
     { name: "one minute", seconds: 60, expected: "1 minute ago" },

@@ -36,4 +36,40 @@ describe("ErrorBoundary", () => {
     expect(await screen.findByText(/fixture key/)).toBeInTheDocument();
     expect(screen.queryByText(/No QueryClient set/)).not.toBeInTheDocument();
   });
+
+  it("renders the dedicated 404 message for route not-found responses", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => <div>Unreachable</div>,
+        loader: () => {
+          throw new Response("missing", { status: 404, statusText: "Not Found" });
+        },
+        ErrorBoundary,
+      },
+    ]);
+
+    render(<Stub initialEntries={["/"]} />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "404" })).toBeInTheDocument();
+    expect(screen.getByText("The requested page could not be found.")).toBeInTheDocument();
+  });
+
+  it("uses the route status text and fallback details for other route error responses", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: () => <div>Unreachable</div>,
+        loader: () => {
+          throw new Response("failed", { status: 503, statusText: "Service unavailable" });
+        },
+        ErrorBoundary,
+      },
+    ]);
+
+    render(<Stub initialEntries={["/"]} />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Error" })).toBeInTheDocument();
+    expect(screen.getByText("Service unavailable")).toBeInTheDocument();
+  });
 });

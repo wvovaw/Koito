@@ -81,4 +81,48 @@ describe("useAverageGradient", () => {
     });
     expect(result.current).toBe("rgba(2,3,4,0.2)");
   });
+
+  it("returns the fallback while recalculating after an option change", async () => {
+    let resolveUpdated!: (color: [number, number, number]) => void;
+    vi.mocked(averageColor)
+      .mockResolvedValueOnce([10, 20, 30])
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveUpdated = resolve;
+          }),
+      );
+
+    const { result, rerender } = renderHook(({ alpha }) => useAverageGradient("/image/xs/3", { alpha }), {
+      initialProps: { alpha: 0.2 },
+    });
+
+    await waitFor(() => expect(result.current).toBe("rgba(10,20,30,0.2)"));
+
+    rerender({ alpha: 0.6 });
+    expect(result.current).toBe("var(--color-bg)");
+
+    await act(async () => {
+      resolveUpdated([5, 6, 7]);
+    });
+    await waitFor(() => expect(result.current).toBe("rgba(5,6,7,0.6)"));
+    expect(averageColor).toHaveBeenLastCalledWith("/image/xs/3", 1);
+  });
+
+  it("ignores results that resolve after unmount", async () => {
+    let resolveColor!: (color: [number, number, number]) => void;
+    vi.mocked(averageColor).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveColor = resolve;
+        }),
+    );
+
+    const { unmount } = renderHook(() => useAverageGradient("/image/xs/unmounted"));
+    unmount();
+
+    await act(async () => {
+      resolveColor([9, 9, 9]);
+    });
+  });
 });

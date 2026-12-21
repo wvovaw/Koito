@@ -1877,3 +1877,19 @@
 - Итого 80 тестовых файлов / 421 тест (+34). Проверки: `make check`, typecheck/test/
   lint/fmt/build зелёные. Замечание: `DeleteModal` не показывает ошибку мутации (тест
   фиксирует, что модалка остаётся открытой и кнопка разблокируется).
+
+
+### T103 — Vitest: компоненты/хуки с логикой
+
+- Добавлено 17 новых и расширено 12 тестовых файлов (+50 тестов): `Modal`
+  (focus trap/Shift+Tab/размеры/выравнивание), `ConfirmButton` (timeout/label/cleanup),
+  `Combobox` (items/placeholder/autoFocus/Escape), `useWindowWidth`,
+  `useAverageGradient` (смена опций/unmount), `tz` (cookie/SSR), `color`, `periods`,
+  `countryName`, `utils`, `worldMap` (валидная/невалидная топология), `useTheme`,
+  `ThemeProvider` (известные/неизвестные/custom темы/localStorage/CSS-переменные),
+  `AddListenModal`, `AllTimeStats`, `Popup`, sidebar (`/`/`\`, typing guard, cleanup),
+  `ErrorBoundary`, `About`, `SearchResults`, `CountryArtistsSection`, `MediaModals`,
+  `AlbumDisplay`, `TrackMergeModal`, `ComboBox`.
+- Coverage: statements 95.57%, branches 88.46%, functions 93.75%, lines 96.57%.
+  Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 97 файлов /
+  471 тест; oxlint 0 errors / 0 warnings.

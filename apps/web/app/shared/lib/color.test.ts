@@ -17,16 +17,27 @@ describe("averageColor", () => {
     await expect(averageColor("/image/xs/missing")).rejects.toThrow("image failed to load");
   });
 
-  it("rejects unexpected color formats", async () => {
-    vi.mocked(average).mockResolvedValueOnce("#ffffff");
+  it("forwards a custom sampling amount", async () => {
+    vi.mocked(average).mockResolvedValueOnce([1, 2, 3]);
 
-    await expect(averageColor("/image/xs/hex")).rejects.toThrow("Unexpected average color format");
+    await expect(averageColor("/image/xs/sampled", 0.25)).resolves.toEqual([1, 2, 3]);
+    expect(average).toHaveBeenCalledWith("/image/xs/sampled", { amount: 0.25 });
   });
+
+  it.each(["#ffffff", [1, 2], [1, 2, Number.NaN], [1, 2, 3, 4]])(
+    "rejects unexpected color formats (%j)",
+    async (unexpected) => {
+      vi.mocked(average).mockResolvedValueOnce(unexpected as never);
+
+      await expect(averageColor("/image/xs/invalid")).rejects.toThrow("Unexpected average color format");
+    },
+  );
 });
 
 describe("toRgba", () => {
   it("formats the gradient color used by media and chart layouts", () => {
     expect(toRgba([10, 20, 30])).toBe("rgba(10,20,30,0.2)");
+    expect(toRgba([10, 20, 30], 0.55)).toBe("rgba(10,20,30,0.55)");
   });
 });
 

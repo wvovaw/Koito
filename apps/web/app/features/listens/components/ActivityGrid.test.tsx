@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -49,5 +49,48 @@ describe("ActivityGrid", () => {
     renderWithProviders(<ActivityGrid />);
 
     expect(await screen.findByText(/Error:\s*boom/)).toBeInTheDocument();
+  });
+
+  it("shows tooltips on focus, hover, click and keyboard navigation, and clears them on blur/escape", async () => {
+    fixDate(new Date(2026, 11, 21, 12));
+    renderWithProviders(<ActivityGrid />);
+
+    const group = await screen.findByRole("group", { name: "Listening activity over the last 36 weeks" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    fireEvent.focus(group);
+    const initialTooltip = await screen.findByRole("tooltip");
+    expect(initialTooltip).toHaveTextContent(/plays?/);
+    const initialText = initialTooltip.textContent;
+
+    fireEvent.keyDown(group, { key: "Enter" });
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).not.toBe(initialText));
+
+    const cells = document.querySelectorAll<HTMLElement>("[data-activity-index]");
+    expect(cells.length).toBeGreaterThan(7);
+
+    fireEvent.click(cells[0]);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    fireEvent.keyDown(group, { key: "ArrowUp" });
+    fireEvent.click(cells[6]);
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    fireEvent.keyDown(group, { key: "ArrowRight" });
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.keyDown(group, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    fireEvent.mouseEnter(cells[1]);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.mouseLeave(group);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    fireEvent.focus(group);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.blur(group);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   });
 });

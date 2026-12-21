@@ -27,19 +27,43 @@ describe("ConfirmButton", () => {
     vi.useFakeTimers();
     try {
       const onClick = vi.fn();
-      render(<ConfirmButton onClick={onClick}>Delete</ConfirmButton>);
+      render(
+        <ConfirmButton onClick={onClick} confirmLabel="Really?" confirmTimeout={1500}>
+          Delete
+        </ConfirmButton>,
+      );
 
       const button = screen.getByRole("button", { name: "Delete" });
       fireEvent.click(button);
-      expect(screen.getByRole("button", { name: "Are you sure?" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Really?" })).toBeInTheDocument();
 
       act(() => {
-        vi.advanceTimersByTime(3000);
+        vi.advanceTimersByTime(1499);
+      });
+      expect(screen.getByRole("button", { name: "Really?" })).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
       });
 
       expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
       expect(onClick).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the pending confirmation timer on unmount", () => {
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<ConfirmButton onClick={vi.fn()}>Delete</ConfirmButton>);
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      expect(vi.getTimerCount()).toBe(1);
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
