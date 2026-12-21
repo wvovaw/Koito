@@ -26,6 +26,7 @@
 - версии пиннятся в Makefile — `golangci_lint_version`, `lefthook_version`, `oapi_codegen_version`, те же версии использует CI;
 - `go install pkg@version` не смотрит в наш `go.mod`, поэтому тулы не конфликтуют по общим зависимостям (`gobwas/glob` у lefthook против golangci-lint) и `go`-директива проекта не меняется.
 - OpenAPI: изменил `api/openapi.yaml` — запусти `make api.gen.go api.gen.ts` и закоммить сгенерированные файлы; read-only `make api.check` (входит в `make check` и CI) ловит drift.
+- Тесты и coverage: `make web.test` (без coverage), `make web.test.coverage` (Vitest + пороги), `make check` (включая web coverage-пороги и Go-тесты). Baseline, правила ratchet и описание CI-артефактов — в [`docs/testing.md`](docs/testing.md).
 
 
 ## Релиз

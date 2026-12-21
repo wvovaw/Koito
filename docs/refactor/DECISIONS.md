@@ -2193,3 +2193,17 @@
 - Тесты: `Sidebar`, `SidebarItem`, `LazyBoundary`, sidebar search/settings,
   MediaActions. Проверки: `make check`, typecheck/test (101 файл / 499 тестов)/lint (0/0)/
   fmt/build зелёные; визуально в браузере не проверялось (покрыто тестами).
+
+
+### T119 — coverage-пороги/ratchet, CI-артефакты и docs/testing
+
+- `vitest.config.ts`: thresholds statements 95, branches 88, functions 94, lines 96,
+  `reportOnFailure: true`; фактические 95.17/88.16/94.12/96.12%.
+- `Makefile`: `web.check` использует `web.test.coverage`, локальный `make check`
+  проверяет те же пороги; CI Web job уже запускает `make web.test.coverage` и
+  загружает `web-coverage` artifact (`if: always()`), Go artifact `go-coverage` на месте;
+  YAML проверен.
+- Добавлен `docs/testing.md` (команды, baseline/таблица порогов, исключения,
+  обновление ratchet, CI-артефакты), обновлены AGENTS.md/README/PR template/
+  `06-frontend-test-strategy.md`. Негативная проверка порогов (`--coverage.thresholds.*=100`)
+  дала exit 1; `make check` зелёный, Vitest 101 файл / 499 тестов.

@@ -66,7 +66,7 @@ See the [configuration reference](https://koito.io/reference/configuration/) in 
 
 ## Contributing
 
-There are currently some known issues that I am actively working on, in addition to adding new features. If you want to contribute (especially more and more robust testing) feel free to fork the repository and make a pull request with your changes.
+There are currently some known issues that I am actively working on, in addition to adding new features. If you want to contribute (especially more and more robust testing) feel free to fork the repository and make a pull request with your changes. Local checks and test commands (including coverage thresholds) are documented in [`docs/testing.md`](docs/testing.md); `make check` runs the same checks as CI.
 
 If you have any feature ideas, open a GitHub issue to let me know. I'm sorting through ideas to decide which data visualizations and customization options to add next.
 

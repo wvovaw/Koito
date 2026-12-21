@@ -18,7 +18,7 @@
 ## Quality Gates
 <!-- Run `make check` locally: it is read-only and mirrors the CI jobs below. -->
 - [ ] CI `Go` job is green (API drift, build, vet, golangci-lint, formatting, tests)
-- [ ] CI `Web` job is green (API drift, typecheck, oxlint, oxfmt, tests, build)
+- [ ] CI `Web` job is green (API drift, typecheck, oxlint, oxfmt, tests with coverage thresholds, build)
 - [ ] If `api/openapi.yaml` changed: ran `make api.gen.go api.gen.ts`, committed generated files, and `make api.check` is green
 - [ ] Any new lint warning is fixed instead of silenced
 

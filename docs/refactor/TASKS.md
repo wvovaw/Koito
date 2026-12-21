@@ -344,7 +344,7 @@
   оставшиеся `console.*`, поведение при `user === null`. depends: GATE M3.
 - [x] **T118** · `M4` · FE — производительность: code splitting тяжёлых страниц, анализ бандла,
   prefetch данных по hover/навигации при пользе; проверить ключевые страницы. depends: T93, T94.
-- [ ] **T119** · `M4` · FE · тесты/CI — coverage-пороги/ratchet, артефакты coverage в CI,
+- [x] **T119** · `M4` · FE · тесты/CI — coverage-пороги/ratchet, артефакты coverage в CI,
   документация тестов/команд. depends: T100–T103.
 - [ ] **T120** · `M4` · FE — ревизия `entry.server.tsx`, `@react-router/node`/`isbot`,
   `@react-router/serve`/`start`, `D03`; удалить/оставить осознанно, проверить SPA build.

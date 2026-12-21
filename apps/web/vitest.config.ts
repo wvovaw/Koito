@@ -18,6 +18,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
+      reportOnFailure: true,
       include: ["app/**/*.{ts,tsx}"],
       exclude: [
         "app/entry.client.tsx",
@@ -29,6 +30,13 @@ export default defineConfig({
         "**/*.d.ts",
         "**/*.test.{ts,tsx}",
       ],
+      // Ratchet: baseline 21.12.2026, raise with coverage, never lower (docs/testing.md).
+      thresholds: {
+        statements: 95,
+        branches: 88,
+        functions: 94,
+        lines: 96,
+      },
     },
   },
 });

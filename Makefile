@@ -94,7 +94,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 check: go.check web.check fmt.check api.check ## run every check
 go.check: go.vet go.lint go.test ## go: vet, lint, tests
-web.check: web.typecheck web.lint web.test ## web: typecheck, lint, tests
+web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint, tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
 
 go.vet: ## go vet
@@ -115,10 +115,10 @@ web.typecheck: ## react-router typegen + tsc
 web.lint: ## oxlint
 	$(PNPM) --filter $(WEB) lint
 
-web.test: ## vitest run
+web.test: ## vitest run (without coverage)
 	$(PNPM) --filter $(WEB) test
 
-web.test.coverage: ## vitest run with coverage
+web.test.coverage: ## vitest run with coverage thresholds (ratchet check)
 	$(PNPM) --filter $(WEB) test:coverage
 
 web.fmt.check: ## oxfmt check

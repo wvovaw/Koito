@@ -1,5 +1,9 @@
 # Стратегия фронтенд-тестов Koito: Vitest + Testing Library
 
+> Актуальные команды, пороги и правила обновления baseline — в [`docs/testing.md`](../testing.md).
+> Документ ниже — исходное исследование для планирования (19.12.2026); фактическая реализация
+> и пороги введены в T100–T103 и T119.
+
 > Исследование для планирования. Дата: 19.12.2026. Исходный код не менялся, зависимости не устанавливались, тесты не запускались.
 >
 > **Обозначения:**
@@ -562,6 +566,11 @@ web.test.coverage: ## vitest run с coverage (пороги проверяютс�
 ✅ Vitest поддерживает `v8` и `istanbul`; по умолчанию `v8`, пакет `@vitest/coverage-v8` ставится отдельно ([Vitest Coverage](https://vitest.dev/guide/coverage), [конфиг coverage](https://vitest.dev/config/coverage)). Пороги задаются в `test.coverage.thresholds` (`lines`, `functions`, `branches`, `statements`, опционально `perFile`); проверяются при запуске с coverage.
 
 💡 Практичная политика:
+
+> Реализовано в T119: глобальные пороги в `apps/web/vitest.config.ts` — statements 95,
+> branches 88, functions 94, lines 96 при факте 95.17 / 88.16 / 94.12 / 96.12 (101 файл /
+> 499 тестов). `make web.check` и CI (`make web.test.coverage`) проверяют пороги; порядок
+> обновления baseline — в [`docs/testing.md`](../testing.md).
 
 1. **Фаза 0–1**: coverage собирать (`test:coverage`), но пороги не блокируют (0 или не задавать) — нужно увидеть реальную базу.
 2. **Фаза 2**: включить глобальные пороги чуть ниже достигнутого уровня и постепенно поднимать («ratchet»). Ориентир для старта — например, `lines/functions/statements: 50`, `branches: 40` при исключении entry/static/styles/components/icons и тестовых файлов (💡 цифры — рекомендация, не факт; подстроить под фактический baseline).
