@@ -1893,3 +1893,23 @@
 - Coverage: statements 95.57%, branches 88.46%, functions 93.75%, lines 96.57%.
   Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 97 файлов /
   471 тест; oxlint 0 errors / 0 warnings.
+
+
+### T104 — sqlite catalog/listens/CRUD/merge/migrations тесты
+
+- Добавлены/расширены `migrations_test.go` (пошаговый upgrade 001→005 с данными,
+  идемпотентность `Up`, `DownTo`/повторный `Up` 005/004/003, откат упавшей миграции,
+  legacy-схема без UNIQUE по MBID, откат при дубликатах), `catalog_test.go` (чтения,
+  счётчики/ранги/картинки, Save/Update, алиасы/primary, связи, top-пагинация/фильтры/
+  timeframe, merge artists/albums/tracks с конфликтами/listen/`replaceImage`/rollback,
+  PurgeAllData + rollback, треки без длительности), `listen_test.go` (SaveListen
+  валидация/идемпотентность/FK, pagination/фильтры/сортировка/удаление), activity/
+  interest/counts/search/exports/constraints тесты (включая FK/UNIQUE/CHECK/каскады/
+  trigger курса экспорта).
+- Найден и исправлен баг `002_unique_mbid.sql`: пересборка родительских таблиц с
+  `PRAGMA foreign_keys=OFF` внутри транзакции (no-op) при upgrade с данными каскадно
+  удаляла tracks/listens. Заменено на `CREATE UNIQUE INDEX` по `musicbrainz_id` для
+  artists/releases/tracks с сохранением уникальности/NULL-семантики; обновлён
+  `TestNewMigrationError`.
+- Проверки: `make check`, `go test -race ./internal/db/sqlite/...` зелёные; покрытие
+  sqlite 84.2% statements; Vitest 471 тест. Коммит `810ecb7`.

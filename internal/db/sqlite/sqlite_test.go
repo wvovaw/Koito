@@ -68,7 +68,7 @@ func TestNewMigrationError(t *testing.T) {
 	dir := t.TempDir()
 	raw, err := sql.Open("sqlite", filepath.Join(dir, "koito.db"))
 	require.NoError(t, err)
-	_, err = raw.Exec(`CREATE TABLE tracks_new (id INTEGER)`)
+	_, err = raw.Exec(`CREATE TABLE track_redirects (id INTEGER)`)
 	require.NoError(t, err)
 	require.NoError(t, raw.Close())
 

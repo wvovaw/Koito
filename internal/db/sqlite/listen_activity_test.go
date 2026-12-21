@@ -48,6 +48,178 @@ func newListenActivityStore(t *testing.T, listens ...time.Time) *Sqlite {
 	return s
 }
 
+func TestGetListenActivity(t *testing.T) {
+	ctx := context.Background()
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'one', x'00')`))
+	artistA, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist A"})
+	require.NoError(t, err)
+	artistB, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist B"})
+	require.NoError(t, err)
+	albumA, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album A", ArtistIDs: []int32{artistA.ID}})
+	require.NoError(t, err)
+	albumB, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album B", ArtistIDs: []int32{artistB.ID}})
+	require.NoError(t, err)
+	track1, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Track 1", AlbumID: albumA.ID, ArtistIDs: []int32{artistA.ID}})
+	require.NoError(t, err)
+	track2, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Track 2", AlbumID: albumB.ID, ArtistIDs: []int32{artistB.ID}})
+	require.NoError(t, err)
+
+	utc := func(month time.Month, day, hour, minute int) time.Time {
+		return time.Date(2024, month, day, hour, minute, 0, 0, time.UTC)
+	}
+	for _, listen := range []struct {
+		track int32
+		at    time.Time
+	}{
+		{track1.ID, utc(6, 1, 0, 30)},
+		{track1.ID, utc(6, 1, 23, 30)},
+		{track2.ID, utc(6, 2, 0, 30)},
+		{track2.ID, utc(6, 2, 15, 0)},
+		{track1.ID, utc(7, 1, 0, 30)},
+	} {
+		require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+			TrackID: listen.track, Time: listen.at, UserID: 1,
+		}))
+	}
+
+	t.Run("month boundaries and UTC grouping", func(t *testing.T) {
+		got, err := s.GetListenActivity(ctx, db.ListenActivityOpts{
+			Year: 2024, Month: 6, Timezone: time.UTC,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []db.ListenActivityItem{
+			{Start: utc(6, 1, 0, 0), Listens: 2},
+			{Start: utc(6, 2, 0, 0), Listens: 2},
+		}, got)
+	})
+
+	t.Run("timezone changes day buckets", func(t *testing.T) {
+		tokyo := mustLoadLocation(t, "Asia/Tokyo")
+		got, err := s.GetListenActivity(ctx, db.ListenActivityOpts{
+			Year: 2024, Month: 6, Timezone: tokyo,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []db.ListenActivityItem{
+			{Start: time.Date(2024, 6, 1, 0, 0, 0, 0, tokyo), Listens: 1},
+			{Start: time.Date(2024, 6, 2, 0, 0, 0, 0, tokyo), Listens: 2},
+			{Start: time.Date(2024, 6, 3, 0, 0, 0, 0, tokyo), Listens: 1},
+		}, got)
+	})
+
+	t.Run("entity filters", func(t *testing.T) {
+		tests := []struct {
+			name  string
+			opts  db.ListenActivityOpts
+			day   int
+			count int64
+		}{
+			{name: "artist A", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, ArtistID: artistA.ID}, day: 1, count: 2},
+			{name: "artist B", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, ArtistID: artistB.ID}, day: 2, count: 2},
+			{name: "album A", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, AlbumID: albumA.ID}, day: 1, count: 2},
+			{name: "album B", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, AlbumID: albumB.ID}, day: 2, count: 2},
+			{name: "track 1", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, TrackID: track1.ID}, day: 1, count: 2},
+			{name: "track 2", opts: db.ListenActivityOpts{Year: 2024, Month: 6, Timezone: time.UTC, TrackID: track2.ID}, day: 2, count: 2},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := s.GetListenActivity(ctx, tt.opts)
+				require.NoError(t, err)
+				require.Equal(t, []db.ListenActivityItem{
+					{Start: utc(6, tt.day, 0, 0), Listens: tt.count},
+				}, got)
+			})
+		}
+	})
+
+	t.Run("empty month and validation error", func(t *testing.T) {
+		got, err := s.GetListenActivity(ctx, db.ListenActivityOpts{
+			Year: 2020, Month: 1, Timezone: time.UTC,
+		})
+		require.NoError(t, err)
+		assert.NotNil(t, got)
+		assert.Empty(t, got)
+
+		_, err = s.GetListenActivity(ctx, db.ListenActivityOpts{Month: 6, Timezone: time.UTC})
+		require.ErrorContains(t, err, "year must be specified with month")
+	})
+}
+
+func TestListenStreaks(t *testing.T) {
+	ctx := context.Background()
+	s, err := NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { s.Close(context.Background()) })
+
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'one', x'00')`))
+	artistA, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist A"})
+	require.NoError(t, err)
+	artistB, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist B"})
+	require.NoError(t, err)
+	albumA, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album A", ArtistIDs: []int32{artistA.ID}})
+	require.NoError(t, err)
+	albumB, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album B", ArtistIDs: []int32{artistB.ID}})
+	require.NoError(t, err)
+	track1, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Track 1", AlbumID: albumA.ID, ArtistIDs: []int32{artistA.ID}})
+	require.NoError(t, err)
+	track2, err := s.SaveTrack(ctx, db.SaveTrackOpts{Title: "Track 2", AlbumID: albumB.ID, ArtistIDs: []int32{artistB.ID}})
+	require.NoError(t, err)
+
+	now := time.Now().UTC()
+	day := func(offset int) time.Time {
+		t := now.AddDate(0, 0, offset)
+		return time.Date(t.Year(), t.Month(), t.Day(), 12, 0, 0, 0, time.UTC)
+	}
+	for _, offset := range []int{0, -1, -2, -10} {
+		require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+			TrackID: track1.ID, Time: day(offset), UserID: 1,
+		}))
+	}
+	for _, offset := range []int{-10, -11, -12, -13} {
+		require.NoError(t, s.SaveListen(ctx, db.SaveListenOpts{
+			TrackID: track2.ID, Time: day(offset), UserID: 1,
+		}))
+	}
+
+	tests := []struct {
+		name        string
+		opts        db.ListenActivityOpts
+		wantCurrent int
+		wantLongest int
+	}{
+		{name: "all", opts: db.ListenActivityOpts{Timezone: time.UTC}, wantCurrent: 3, wantLongest: 4},
+		{name: "track 1", opts: db.ListenActivityOpts{Timezone: time.UTC, TrackID: track1.ID}, wantCurrent: 3, wantLongest: 3},
+		{name: "track 2", opts: db.ListenActivityOpts{Timezone: time.UTC, TrackID: track2.ID}, wantCurrent: 0, wantLongest: 4},
+		{name: "artist A", opts: db.ListenActivityOpts{Timezone: time.UTC, ArtistID: artistA.ID}, wantCurrent: 3, wantLongest: 3},
+		{name: "album B", opts: db.ListenActivityOpts{Timezone: time.UTC, AlbumID: albumB.ID}, wantCurrent: 0, wantLongest: 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			current, err := s.GetListenStreak(ctx, tt.opts)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantCurrent, current)
+			longest, err := s.GetLongestListenStreak(ctx, tt.opts)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantLongest, longest)
+		})
+	}
+
+	t.Run("empty", func(t *testing.T) {
+		empty, err := NewInMemory()
+		require.NoError(t, err)
+		t.Cleanup(func() { empty.Close(context.Background()) })
+		current, err := empty.GetListenStreak(ctx, db.ListenActivityOpts{Timezone: time.UTC})
+		require.NoError(t, err)
+		assert.Zero(t, current)
+		longest, err := empty.GetLongestListenStreak(ctx, db.ListenActivityOpts{Timezone: time.UTC})
+		require.NoError(t, err)
+		assert.Zero(t, longest)
+	})
+}
+
 func TestGetActiveDays(t *testing.T) {
 	tokyo := mustLoadLocation(t, "Asia/Tokyo")
 	kolkata := mustLoadLocation(t, "Asia/Kolkata")
@@ -289,6 +461,15 @@ func (r *errRows) Next(dest []driver.Value) error {
 		return nil
 	}
 	return r.err
+}
+
+func TestGetActiveDaysNow(t *testing.T) {
+	s := newListenActivityStore(t, time.Now())
+	for _, tz := range []*time.Location{nil, time.UTC} {
+		got, err := s.GetActiveDays(context.Background(), tz)
+		require.NoError(t, err)
+		assert.Equal(t, 1, got)
+	}
 }
 
 func TestGetActiveDaysRowsErrClosesRows(t *testing.T) {
