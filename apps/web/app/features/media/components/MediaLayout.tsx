@@ -44,7 +44,6 @@ export default function MediaLayout(props: MediaLayoutProps) {
     void revalidate();
   }, [queryClient, revalidate]);
 
-  const title = `${props.title} - Koito`;
   const mobileTopMarginClass = user || props.musicbrainzId ? "mt-12" : "mt-4";
   const dropTarget = getMediaImageDropTarget(props.type, props.imgItemId);
 
@@ -59,9 +58,6 @@ export default function MediaLayout(props: MediaLayoutProps) {
         <LazyInterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
       </div>
       <ImageDropHandler itemType={dropTarget.itemType} id={dropTarget.id} onComplete={replaceImageCallback} />
-      <title>{title}</title>
-      <meta property="og:title" content={title} />
-      <meta name="description" content={title} />
       <div className={`relative z-10 mx-auto w-19/20 sm:w-auto sm:mx-10 sm:ml-10 ${mobileTopMarginClass} sm:mt-12`}>
         <div className="flex flex-col xl:flex-row gap-8 xl:gap-10 xl:items-start xl:justify-between sm:mb-6">
           <MediaHeader

@@ -17,42 +17,39 @@ function requireId(id: number | undefined): number {
   return id;
 }
 
+export async function fetchArtist(id: number): Promise<Artist> {
+  return unwrap(await apiClient.GET("/apis/web/v1/artist/{id}", { params: { path: { id } } }));
+}
+
 export function artistQueryOptions(id: number | undefined) {
   return queryOptions<Artist>({
     queryKey: mediaKeys.artist(id),
     enabled: id !== undefined,
-    queryFn: async () =>
-      unwrap(
-        await apiClient.GET("/apis/web/v1/artist/{id}", {
-          params: { path: { id: requireId(id) } },
-        }),
-      ),
+    queryFn: () => fetchArtist(requireId(id)),
   });
+}
+
+export async function fetchAlbum(id: number): Promise<Album> {
+  return unwrap(await apiClient.GET("/apis/web/v1/album/{id}", { params: { path: { id } } }));
 }
 
 export function albumQueryOptions(id: number | undefined) {
   return queryOptions<Album>({
     queryKey: mediaKeys.album(id),
     enabled: id !== undefined,
-    queryFn: async () =>
-      unwrap(
-        await apiClient.GET("/apis/web/v1/album/{id}", {
-          params: { path: { id: requireId(id) } },
-        }),
-      ),
+    queryFn: () => fetchAlbum(requireId(id)),
   });
+}
+
+export async function fetchTrack(id: number): Promise<Track> {
+  return unwrap(await apiClient.GET("/apis/web/v1/track/{id}", { params: { path: { id } } }));
 }
 
 export function trackQueryOptions(id: number | undefined) {
   return queryOptions<Track>({
     queryKey: mediaKeys.track(id),
     enabled: id !== undefined,
-    queryFn: async () =>
-      unwrap(
-        await apiClient.GET("/apis/web/v1/track/{id}", {
-          params: { path: { id: requireId(id) } },
-        }),
-      ),
+    queryFn: () => fetchTrack(requireId(id)),
   });
 }
 

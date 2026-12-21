@@ -18,8 +18,6 @@ interface ChartLayoutProps<T> {
 }
 
 export function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayoutProps<T>) {
-  const pgTitle = `${title} - Koito`;
-
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -48,9 +46,6 @@ export function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayo
         background: `linear-gradient(to bottom, ${bgColor}, transparent 600px)`,
       }}
     >
-      <title>{pgTitle}</title>
-      <meta property="og:title" content={pgTitle} />
-      <meta name="description" content={pgTitle} />
       <div className="w-[calc(100%-0.75rem)] sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
         <h1>{title}</h1>
         <PeriodControls defaultPeriod="day" />

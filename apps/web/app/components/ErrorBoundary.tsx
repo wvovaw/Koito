@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 
 import { ThemeProvider } from "~/features/theme";
 import { AppProviders } from "~/shared/providers/AppProviders";
+import { createQueryClient } from "~/shared/providers/queryClient";
 
 import Footer from "./Footer";
 import Sidebar from "./sidebar/Sidebar";
 
 export function ErrorBoundary() {
   const error = useRouteError();
+  const [queryClient] = useState(() => createQueryClient());
   let message = "Oops!";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
@@ -20,12 +23,9 @@ export function ErrorBoundary() {
     stack = error.stack;
   }
 
-  const title = `${message} - Koito`;
-
   return (
-    <AppProviders>
+    <AppProviders queryClient={queryClient}>
       <ThemeProvider>
-        <title>{title}</title>
         <Sidebar />
         <div className="flex">
           <div className="w-full flex flex-col">

@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
+import type { Track } from "~/shared/api/client";
+
 import { LastPlayed } from "~/features/listens";
 import { mergeTracks } from "~/shared/api/operations";
 
@@ -9,9 +11,9 @@ import { mediaPath, parseMediaId } from "../model/query";
 import { cleanTrackMergeResults } from "../model/selectors";
 import MediaLayout from "./MediaLayout";
 
-export function TrackPage() {
+export function TrackPage({ initialTrack }: { initialTrack?: Track } = {}) {
   const id = parseMediaId(useParams().id);
-  const trackQuery = useQuery(trackQueryOptions(id));
+  const trackQuery = useQuery({ ...trackQueryOptions(id), initialData: initialTrack });
   const track = trackQuery.data;
   const albumId = track?.album_id;
   const albumQuery = useQuery(albumQueryOptions(albumId));

@@ -13,3 +13,5 @@ export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
     },
   });
 }
+
+export const appQueryClient = createQueryClient();

@@ -76,9 +76,6 @@ export function RedirectsPage() {
 
   return (
     <main className="w-full min-h-screen">
-      <title>Redirects - Koito</title>
-      <meta property="og:title" content="Redirects - Koito" />
-      <meta name="description" content="Scrobble redirect rules in Koito" />
       <div className="mx-auto w-19/20 max-w-[1080px] pt-7 sm:pt-12 pb-16">
         <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>

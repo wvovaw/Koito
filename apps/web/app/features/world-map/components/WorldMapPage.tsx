@@ -23,8 +23,6 @@ import CountryArtistsSection from "./CountryArtistsSection";
 import LazyWorldMap from "./LazyWorldMap";
 
 export function WorldMapPage() {
-  const pgTitle = "World Map - Koito";
-
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -90,9 +88,6 @@ export function WorldMapPage() {
 
   return (
     <div className="w-full min-h-screen">
-      <title>{pgTitle}</title>
-      <meta property="og:title" content={pgTitle} />
-      <meta name="description" content={pgTitle} />
       <div className="w-[calc(100%-0.75rem)] sm:w-17/20 mx-auto ml-3 sm:ml-18 mt-6 sm:mt-12">
         <h1>World Map</h1>
         <PeriodControls defaultPeriod="all_time" resetParams={["country", "q"]} />

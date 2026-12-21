@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
+import type { Album } from "~/shared/api/client";
+
 import { TopTracks } from "~/features/charts";
 import { LastPlayed } from "~/features/listens";
 import { mergeAlbums } from "~/shared/api/operations";
@@ -10,9 +12,9 @@ import { mediaPath, parseMediaId } from "../model/query";
 import { cleanAlbumMergeResults } from "../model/selectors";
 import MediaLayout from "./MediaLayout";
 
-export function AlbumPage() {
+export function AlbumPage({ initialAlbum }: { initialAlbum?: Album } = {}) {
   const id = parseMediaId(useParams().id);
-  const { data: album, isPending, isError, error } = useQuery(albumQueryOptions(id));
+  const { data: album, isPending, isError, error } = useQuery({ ...albumQueryOptions(id), initialData: initialAlbum });
   const period = "all_time";
 
   if (isPending) return <p>Loading...</p>;

@@ -1,2 +1,2 @@
 export { RewindPage } from "./components/RewindPage";
-export { parseParams } from "./model/period";
+export { formatRewindTitle, parseParams } from "./model/period";

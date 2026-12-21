@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 
+import type { Artist } from "~/shared/api/client";
+
 import { TopTracks } from "~/features/charts";
 import { LastPlayed } from "~/features/listens";
 import { mergeArtists } from "~/shared/api/operations";
@@ -11,9 +13,14 @@ import { cleanArtistMergeResults } from "../model/selectors";
 import ArtistAlbums from "./ArtistAlbums";
 import MediaLayout from "./MediaLayout";
 
-export function ArtistPage() {
+export function ArtistPage({ initialArtist }: { initialArtist?: Artist } = {}) {
   const id = parseMediaId(useParams().id);
-  const { data: artist, isPending, isError, error } = useQuery(artistQueryOptions(id));
+  const {
+    data: artist,
+    isPending,
+    isError,
+    error,
+  } = useQuery({ ...artistQueryOptions(id), initialData: initialArtist });
   const period = "all_time";
 
   if (isPending) return <p>Loading...</p>;

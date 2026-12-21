@@ -3,10 +3,11 @@ import { useState } from "react";
 import AllTimeStats from "~/components/AllTimeStats";
 import { TopAlbumsCard, TopArtistsCard, TopTracks } from "~/features/charts";
 import { ActivityGrid, LastPlayed } from "~/features/listens";
+import { pageMeta } from "~/shared/lib/meta";
 
 import type { Route } from "./+types/Home";
 
-export const meta: Route.MetaFunction = () => [{ title: "Koito" }, { name: "description", content: "Koito" }];
+export const meta: Route.MetaFunction = ({ error }) => pageMeta("Koito", "Koito", error);
 
 export default function Home(_props: Route.ComponentProps) {
   const [artistsPeriod, setArtistsPeriod] = useState("week");

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { createRoutesStub, useLocation } from "react-router";
+import { Meta, createRoutesStub, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { TrackRedirect } from "~/shared/api/client";
@@ -11,6 +11,7 @@ import { AppProvider } from "~/shared/providers/AppProvider";
 
 import { server } from "../../test/mocks/server";
 import { renderWithProviders } from "../../test/render";
+import { meta as redirectsMeta } from "./RedirectsPage";
 
 const image = {
   xs: "/image/xs/1",
@@ -40,6 +41,7 @@ function RedirectsHost() {
   const location = useLocation();
   return (
     <>
+      <Meta />
       <RedirectsPage />
       <output data-testid="search">{location.search}</output>
     </>
@@ -47,7 +49,9 @@ function RedirectsHost() {
 }
 
 function renderRedirects(entry = "/redirects") {
-  const Stub = createRoutesStub([{ path: "/redirects", Component: RedirectsHost }]);
+  const Stub = createRoutesStub([
+    { path: "/redirects", Component: RedirectsHost, meta: (args) => redirectsMeta(args as never) },
+  ]);
   return renderWithProviders(
     <AppProvider>
       <Stub initialEntries={[entry]} />
@@ -60,16 +64,21 @@ function locationParams() {
 }
 
 describe("RedirectsPage", () => {
-  it("renders a description meta tag with name and the empty state", async () => {
+  it("renders the redirects title, description meta tag and empty state", async () => {
     server.use(http.get("*/apis/web/v1/redirects", () => HttpResponse.json([])));
     renderRedirects();
 
     expect(await screen.findByRole("heading", { name: "Redirects" })).toBeInTheDocument();
     expect(await screen.findByText("No redirects yet")).toBeInTheDocument();
 
+    expect(document.title).toBe("Redirects - Koito");
     const meta = document.querySelector('meta[name="description"]');
-    expect(meta).toHaveAttribute("content", "Scrobble redirect rules in Koito");
+    expect(meta).toHaveAttribute(
+      "content",
+      "Incoming scrobbles that match a source are saved to the target track instead. Disable a rule to pause it without deleting it.",
+    );
     expect(document.querySelector('meta[property="description"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:title"]')).toHaveAttribute("content", "Redirects - Koito");
   });
 
   it("uses the URL filter param as the source of truth for redirect filters", async () => {

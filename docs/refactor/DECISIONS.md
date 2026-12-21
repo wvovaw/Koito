@@ -2140,3 +2140,19 @@
   application 94.7%, imagecache 95.1%, images 87.9%, httpclient 86.2%, mbz 74.3%,
   utils 97.3%, queue 96.7%, cfg 99.0%, db 93.2%, query 96.7%, engine 50.9% (Run/
   startup вне тестов). Риск ручного SIGTERM `engine.Run` остаётся.
+
+
+### T116 — метаданные маршрутов через meta
+
+- Добавлен `shared/lib/meta.ts` (`pageMeta`: title, og:title, description, title ошибок
+  `404/Error/Oops! - Koito`). `export const meta: Route.MetaFunction` добавлен во все
+  маршруты: Home, media (данные из `clientLoader` через `appQueryClient`, initial data
+  в feature-страницы), charts, listens, rewind (динамический title из URL), world-map,
+  redirects (`Redirects - Koito` + исправленный description про scrobble-правила),
+  dev-only theme-helper (типизирован `MetaFunction`).
+- Убраны JSX `<title>/<meta>` из RedirectsPage/MediaLayout/ChartLayout/RewindPage/
+  WorldMapPage/ErrorBoundary; title ошибок перенесён в root meta. Root использует общий
+  `appQueryClient`, ErrorBoundary — отдельный свежий клиент.
+- Тесты: `routes/meta.test.ts` (статические/динамические meta, errors, media loader),
+  обновлён `RedirectsPage.test.tsx`. Проверки: `make check`, typecheck/test/lint (0/0)/
+  fmt/build зелёные; Vitest 98 файлов / 484 теста.

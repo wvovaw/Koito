@@ -45,13 +45,8 @@ export function RewindPage() {
     updateParams({ year: selectedYear.toString(), month: null });
   };
 
-  const pgTitle = `${stats?.title ?? "Rewind"} - Koito`;
-
   return (
     <div className="w-full min-h-screen">
-      <title>{pgTitle}</title>
-      <meta property="og:title" content={pgTitle} />
-      <meta name="description" content={pgTitle} />
       <div className="flex flex-col lg:flex-row items-center lg:items-start lg:mt-15 mt-5 gap-10 w-19/20 mx-auto px-5 md:px-10">
         <RewindPeriodControls
           year={year}

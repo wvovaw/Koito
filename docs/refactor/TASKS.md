@@ -338,7 +338,7 @@
 
 ### Frontend
 
-- [ ] **T116** · `M4` · FE — метаданные: `export const meta` во всех маршрутах, убрать JSX
+- [x] **T116** · `M4` · FE — метаданные: `export const meta` во всех маршрутах, убрать JSX
   `<title>/<meta>`, исправить description redirects. depends: GATE M3.
 - [ ] **T117** · `M4` · FE — обработка 401/403/обновления сессии, единый логгер/тосты, убрать
   оставшиеся `console.*`, поведение при `user === null`. depends: GATE M3.
