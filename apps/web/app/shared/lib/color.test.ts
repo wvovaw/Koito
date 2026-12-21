@@ -16,6 +16,12 @@ describe("averageColor", () => {
 
     await expect(averageColor("/image/xs/missing")).rejects.toThrow("image failed to load");
   });
+
+  it("rejects unexpected color formats", async () => {
+    vi.mocked(average).mockResolvedValueOnce("#ffffff");
+
+    await expect(averageColor("/image/xs/hex")).rejects.toThrow("Unexpected average color format");
+  });
 });
 
 describe("toRgba", () => {

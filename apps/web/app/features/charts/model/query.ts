@@ -1,4 +1,4 @@
-import type { Period } from "~/shared/api/client";
+import { isPeriod, type Period } from "~/shared/api/client";
 
 export interface ChartQuery {
   page: number;
@@ -22,7 +22,7 @@ export function normalizePage(value: string | null): number {
 export function parseChartQuery(params: URLSearchParams): ChartQuery {
   const query: ChartQuery = { page: normalizePage(params.get("page")) };
   const period = params.get("period");
-  if (period) query.period = period as Period;
+  if (isPeriod(period)) query.period = period;
   const numericKeys = ["limit", "year", "month", "week", "from", "to", "artist_id", "album_id", "track_id"] as const;
   for (const key of numericKeys) {
     const raw = params.get(key);

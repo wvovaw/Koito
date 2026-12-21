@@ -15,9 +15,27 @@ export interface MapCountry {
 export const MAP_VIEW_BOX = "0 0 960 500";
 
 const isoCodes: Record<string, string> = isoCodesData;
-const world = worldData as unknown as Topology<{
+
+type WorldTopology = Topology<{
   countries: GeometryCollection<{ name: string }>;
 }>;
+
+function isWorldTopology(value: unknown): value is WorldTopology {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "objects" in value &&
+    typeof value.objects === "object" &&
+    value.objects !== null &&
+    "countries" in value.objects
+  );
+}
+
+if (!isWorldTopology(worldData)) {
+  throw new Error("Invalid world-atlas topology");
+}
+
+const world: WorldTopology = worldData;
 
 let cachedCountries: MapCountry[] | undefined;
 

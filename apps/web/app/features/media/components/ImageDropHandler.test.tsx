@@ -49,7 +49,9 @@ describe("ImageDropHandler", () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
     expect(replaceImageMock).toHaveBeenCalledWith(itemType, id, expect.any(FormData));
     const formData = replaceImageMock.mock.calls[0][2];
-    const uploaded = formData.get("image") as File;
+    const uploaded = formData.get("image");
+    expect(uploaded).toBeInstanceOf(File);
+    if (!(uploaded instanceof File)) throw new Error("Expected uploaded file");
     expect(uploaded.name).toBe("cover.png");
     expect(uploaded.type).toBe("image/png");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

@@ -2,8 +2,20 @@ import { average } from "color.js";
 
 export type Rgb = [number, number, number];
 
+function isRgb(value: unknown): value is Rgb {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((channel) => typeof channel === "number" && Number.isFinite(channel))
+  );
+}
+
 export async function averageColor(src: string, amount = 1): Promise<Rgb> {
-  return (await average(src, { amount })) as Rgb;
+  const color = await average(src, { amount });
+  if (!isRgb(color)) {
+    throw new Error("Unexpected average color format");
+  }
+  return color;
 }
 
 export function toRgba([r, g, b]: Rgb, alpha = 0.2): string {

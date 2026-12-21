@@ -1752,3 +1752,21 @@
 - Тесты: `LazyWorldMap.test.tsx`, `LazyWorldMap.error.test.tsx`, дополнен
   `routes/WorldMapPage.test.tsx`. Проверки: `make check`, typecheck/test/lint/fmt/build
   зелёные; Vitest 72 файла / 347 тестов.
+
+
+### T95 — строгие типы и route typegen
+
+- `Function` заменены конкретными сигнатурами (`setOpen(open:boolean)`, `onClick()`,
+  `setter(value:string)`); `any` в `apps/web/app`/тестах удалён (кроме тестовых
+  описаний). Убраны лишние касты: DOM-проверки в `Modal`/Sidebar через `instanceof`/
+  `some`; `client.ts` (`isAbortError`/`extractErrorMessage`, type guard `isPeriod`);
+  `TopItemList`/`TopChart`/`TopItemsCard`/`TopTracks` и query-модели charts/world-map
+  через type guards/`isPeriod`; `theme.ts` (`isRecord`/`isTheme`), `color.ts` (`isRgb`),
+  `worldMap.ts` (type guard топологии); тесты. Оставлены только необходимые касты
+  generic `unwrap`/`fetchExternalJson` и `FormData` для multipart в operations.
+- Route-компоненты `Home`, MediaItems, Charts, Rewind/WorldMap/Redirects типизированы
+  через `./+types/*` и `Route.ComponentProps`, `Home.meta` — `Route.MetaFunction`;
+  `ThemeHelper` не тронут (typegen не генерирует для него `+types`).
+- Добавлены тесты type guards/невалидных period/custom theme; `Artist.test` переведён
+  на `createRoutesStub`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
+  Vitest 72 файла / 349 тестов; oxlint 0 errors / 21 warning.

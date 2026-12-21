@@ -1,11 +1,12 @@
 import { waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { createRoutesStub } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Artist as ArtistData } from "~/shared/api/client";
 
 import { server } from "../../../test/mocks/server";
-import { renderWithRouter } from "../../../test/render";
+import { renderWithProviders } from "../../../test/render";
 import Artist from "./Artist";
 
 const { layoutProps } = vi.hoisted(() => ({ layoutProps: vi.fn() }));
@@ -42,11 +43,9 @@ const artistFixture: ArtistData = {
 describe("Artist route", () => {
   it("renders without mutating aliases from query data", async () => {
     server.use(http.get("*/apis/web/v1/artist/1", () => HttpResponse.json(artistFixture)));
+    const Stub = createRoutesStub([{ path: "/artist/:id", Component: Artist }]);
 
-    renderWithRouter(Artist, {
-      path: "/artist/:id",
-      route: "/artist/1",
-    });
+    renderWithProviders(<Stub initialEntries={["/artist/1"]} />);
 
     await waitFor(() => expect(layoutProps).toHaveBeenCalled());
     expect(layoutProps.mock.calls.at(-1)?.[0]).toMatchObject({ title: "Fixture Artist" });

@@ -16,8 +16,8 @@ export default function SidebarSearch({ size }: Props) {
     const handleKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement;
       const isTyping =
-        active &&
-        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || (active as HTMLElement).isContentEditable);
+        active instanceof HTMLElement &&
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable);
 
       if (!isTyping && e.key === "/") {
         e.preventDefault();

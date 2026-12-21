@@ -1,5 +1,7 @@
 import { AlbumPage } from "~/features/media";
 
-export default function Album() {
+import type { Route } from "./+types/Album";
+
+export default function Album(_props: Route.ComponentProps) {
   return <AlbumPage />;
 }

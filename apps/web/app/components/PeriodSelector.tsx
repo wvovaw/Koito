@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { Card } from "~/shared/ui/Card";
 
 interface Props {
-  setter: Function;
+  setter: (value: string) => void;
   current: string;
   disableCache?: boolean;
   compact?: boolean;

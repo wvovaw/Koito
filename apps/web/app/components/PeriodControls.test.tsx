@@ -20,8 +20,8 @@ function TestPage() {
   );
 }
 
-function optionValues(select: HTMLElement): string[] {
-  return Array.from((select as HTMLSelectElement).options).map((option) => option.value);
+function optionValues(select: HTMLSelectElement): string[] {
+  return Array.from(select.options).map((option) => option.value);
 }
 
 describe("PeriodControls", () => {
@@ -39,7 +39,7 @@ describe("PeriodControls", () => {
       </AppProvider>,
     );
 
-    const yearSelect = await screen.findByRole("combobox", { name: "Year" });
+    const yearSelect = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Year" });
     expect(optionValues(yearSelect)).toEqual(["", `${currentYear}`, `${currentYear - 1}`, `${firstYear}`]);
 
     const user = userEvent.setup();

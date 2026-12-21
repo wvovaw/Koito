@@ -30,7 +30,7 @@ describe("media selectors", () => {
       albums: [...searchResponseFixture.albums, { ...albumAlpha, id: 999, title: "Removed Album" }],
     };
 
-    const result = cleanAlbumMergeResults(input as typeof searchResponseFixture, 10);
+    const result = cleanAlbumMergeResults(input, 10);
 
     expect(result.artists).toEqual([]);
     expect(result.tracks).toEqual([]);
@@ -44,7 +44,7 @@ describe("media selectors", () => {
       artists: [...searchResponseFixture.artists, { ...artistAlpha, id: 999, name: "Removed Artist" }],
     };
 
-    const result = cleanArtistMergeResults(input as typeof searchResponseFixture, 1);
+    const result = cleanArtistMergeResults(input, 1);
 
     expect(result.artists.map((artist) => artist.id)).toEqual([999]);
     expect(result.albums).toEqual([]);
@@ -58,7 +58,7 @@ describe("media selectors", () => {
       tracks: [...searchResponseFixture.tracks, { ...trackAlpha, id: 999, title: "Removed Track" }],
     };
 
-    const result = cleanTrackMergeResults(input as typeof searchResponseFixture, 20);
+    const result = cleanTrackMergeResults(input, 20);
 
     expect(result.tracks.map((track) => track.id)).toEqual([999]);
     expect(result.albums).toEqual([]);

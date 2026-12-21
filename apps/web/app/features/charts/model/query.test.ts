@@ -42,5 +42,6 @@ describe("chart query helpers", () => {
       page: 1,
       year: 0,
     });
+    expect(parseChartQuery(new URLSearchParams("period=bogus&page=2"))).toEqual({ page: 2 });
   });
 });

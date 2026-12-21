@@ -5,6 +5,7 @@ import {
   createClient,
   fetchExternalJson,
   getApiBaseUrl,
+  isPeriod,
   unwrap,
   type Artist,
   type Config,
@@ -31,6 +32,14 @@ function jsonResponse(payload: unknown, status = 200) {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("isPeriod", () => {
+  it("accepts only generated period values", () => {
+    expect(["day", "week", "month", "year", "all_time"].every(isPeriod)).toBe(true);
+    expect(isPeriod("bogus")).toBe(false);
+    expect(isPeriod(null)).toBe(false);
+  });
 });
 
 describe("getApiBaseUrl", () => {

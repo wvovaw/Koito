@@ -65,7 +65,7 @@ describe("Modal", () => {
     const dialog = await screen.findByRole("dialog", { name: "Test modal" });
     const firstAction = screen.getByRole("button", { name: "First action" });
     const closeButton = screen.getByRole("button", { name: "Close" });
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(dialog.contains(document.activeElement)).toBe(true);
     expect(firstAction).toHaveFocus();
 
     closeButton.focus();

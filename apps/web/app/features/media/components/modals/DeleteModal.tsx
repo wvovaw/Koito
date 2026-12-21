@@ -8,7 +8,7 @@ import SubHeader from "~/shared/ui/SubHeader";
 
 interface Props {
   open: boolean;
-  setOpen: Function;
+  setOpen: (open: boolean) => void;
   title: string;
   id: number;
   type: string;

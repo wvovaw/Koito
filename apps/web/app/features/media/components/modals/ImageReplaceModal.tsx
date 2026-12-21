@@ -12,7 +12,7 @@ interface Props {
   id: number;
   musicbrainzId?: string | null;
   open: boolean;
-  setOpen: Function;
+  setOpen: (open: boolean) => void;
 }
 
 export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOpen }: Props) {

@@ -133,7 +133,8 @@ describe("ApiKeysModal", () => {
 
     const row = screen.getByText("desktop").closest("div.flex");
     expect(row).not.toBeNull();
-    const deleteButton = within(row as HTMLElement).getByRole("button", { name: "Delete API key" });
+    if (!(row instanceof HTMLElement)) throw new Error("API key row not found");
+    const deleteButton = within(row).getByRole("button", { name: "Delete API key" });
 
     await user.click(deleteButton);
     expect(screen.getByText("Are you sure?")).toBeInTheDocument();

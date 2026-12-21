@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { themes } from "~/shared/styles/themes";
-import { themeVars } from "~/shared/styles/vars";
+import { themeKeys, themeVars } from "~/shared/styles/vars";
 
 import {
   applyCustomThemeVars,
@@ -22,16 +22,18 @@ describe("theme model", () => {
     expect(parseCustomTheme(serialized)).toEqual(defaultCustomTheme);
     expect(parseCustomTheme("{invalid")).toBeUndefined();
     expect(parseCustomTheme("null")).toBeUndefined();
+    expect(parseCustomTheme("{}")).toBeUndefined();
   });
 
   it("applies and clears every custom theme CSS variable", () => {
     const custom = { ...defaultCustomTheme, bg: "#010203", fg: "#fefefe" };
     applyCustomThemeVars(custom);
 
-    for (const [key, cssVar] of Object.entries(themeVars)) {
-      expect(document.documentElement.style.getPropertyValue(cssVar)).toBe(custom[key as keyof typeof custom]);
+    for (const key of themeKeys) {
+      expect(document.documentElement.style.getPropertyValue(themeVars[key])).toBe(custom[key]);
     }
-    expect(new Set(Object.keys(themeVars))).toEqual(new Set(Object.keys(defaultCustomTheme)));
+    expect(new Set(themeKeys)).toEqual(new Set(Object.keys(themeVars)));
+    expect(new Set(themeKeys)).toEqual(new Set(Object.keys(defaultCustomTheme)));
 
     clearCustomThemeVars();
 
@@ -45,8 +47,8 @@ describe("theme model", () => {
     for (const [name, theme] of Object.entries(themes)) {
       const block = new RegExp(`\\[data-theme="${name}"\\]\\s*\\{([^}]*)\\}`).exec(themesCss)?.[1];
       expect(block, name).toBeDefined();
-      for (const [key, cssVar] of Object.entries(themeVars)) {
-        expect(block).toContain(`${cssVar}: ${theme[key as keyof typeof theme].toLowerCase()};`);
+      for (const key of themeKeys) {
+        expect(block).toContain(`${themeVars[key]}: ${theme[key].toLowerCase()};`);
       }
     }
   });

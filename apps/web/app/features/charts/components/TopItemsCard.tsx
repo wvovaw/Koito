@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
-import type { Album, Artist, Period } from "~/shared/api/client";
-
+import { isPeriod, type Album, type Artist } from "~/shared/api/client";
 import { easedFadeGradient } from "~/shared/lib/color";
 import { formatPlays } from "~/shared/lib/utils";
 import ArtistLinks from "~/shared/ui/ArtistLinks";
@@ -31,7 +30,7 @@ function itemTitle(item: TopCardItem) {
 
 function TopItemsCard({ kind, period, onPeriodChange }: Props & { kind: TopCardKind }) {
   const numItems = 5;
-  const args = { limit: numItems, period: period as Period, page: 0 };
+  const args = { limit: numItems, period: isPeriod(period) ? period : undefined, page: 0 };
   const { isPending, isError, data, error } = useQuery(topCardQueryOptions(kind, args));
 
   const header = topConfig[kind].title;

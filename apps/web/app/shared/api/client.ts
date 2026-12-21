@@ -73,12 +73,7 @@ function serializeBody(body: unknown): BodyInit {
 }
 
 function isAbortError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "name" in error &&
-    (error as { name?: unknown }).name === "AbortError"
-  );
+  return typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
 }
 
 function networkError(cause: unknown, aborted: boolean): ApiError {
@@ -166,7 +161,7 @@ function extractErrorMessage(body: unknown): string | undefined {
     }
   }
   if (body !== null && typeof body === "object" && "error" in body) {
-    const message = (body as { error?: unknown }).error;
+    const message = body.error;
     if (typeof message === "string" && message.trim()) {
       return message.trim();
     }
@@ -220,6 +215,13 @@ export async function fetchExternalJson<T>(url: string, init?: RequestInit): Pro
 
 export type Schema = components["schemas"];
 export type Period = components["parameters"]["Period"];
+
+const PERIODS = ["day", "week", "month", "year", "all_time"] as const satisfies readonly Period[];
+
+export function isPeriod(value: string | null | undefined): value is Period {
+  return PERIODS.some((period) => period === value);
+}
+
 export type ErrorResponse = Schema["Error"];
 export type ImageList = Schema["ImageList"];
 export type User = Schema["User"];

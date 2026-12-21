@@ -4,11 +4,11 @@ import AllTimeStats from "~/components/AllTimeStats";
 import { TopAlbumsCard, TopArtistsCard, TopTracks } from "~/features/charts";
 import { ActivityGrid, LastPlayed } from "~/features/listens";
 
-export function meta() {
-  return [{ title: "Koito" }, { name: "description", content: "Koito" }];
-}
+import type { Route } from "./+types/Home";
 
-export default function Home() {
+export const meta: Route.MetaFunction = () => [{ title: "Koito" }, { name: "description", content: "Koito" }];
+
+export default function Home(_props: Route.ComponentProps) {
   const [artistsPeriod, setArtistsPeriod] = useState("week");
   const [albumsPeriod, setAlbumsPeriod] = useState("week");
   const [tracksPeriod, setTracksPeriod] = useState("week");

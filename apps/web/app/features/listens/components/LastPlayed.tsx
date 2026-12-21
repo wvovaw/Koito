@@ -30,8 +30,8 @@ export default function LastPlays(props: Props) {
   const args = {
     limit: props.limit,
     period: "all_time" as const,
-    artist_id: props.artistId as number | undefined,
-    album_id: props.albumId as number | undefined,
+    artist_id: props.artistId,
+    album_id: props.albumId,
     track_id: props.trackId,
     page: 0,
   };

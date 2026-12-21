@@ -1,5 +1,7 @@
 import { TrackPage } from "~/features/media";
 
-export default function Track() {
+import type { Route } from "./+types/Track";
+
+export default function Track(_props: Route.ComponentProps) {
   return <TrackPage />;
 }

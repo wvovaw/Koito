@@ -1,5 +1,7 @@
 import { TopChart } from "~/features/charts";
 
-export default function AlbumChart() {
+import type { Route } from "./+types/AlbumChart";
+
+export default function AlbumChart(_props: Route.ComponentProps) {
   return <TopChart kind="albums" />;
 }

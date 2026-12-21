@@ -78,7 +78,7 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
       } else if (!e.shiftKey && activeEl === lastEl) {
         e.preventDefault();
         firstEl.focus();
-      } else if (!focusable.includes(activeEl as HTMLElement)) {
+      } else if (!focusable.some((element) => element === activeEl)) {
         e.preventDefault();
         (e.shiftKey ? lastEl : firstEl).focus();
       }
@@ -91,11 +91,11 @@ export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel, align = "
   useEffect(() => {
     if (!isOpen) return;
     const handleClick = (e: MouseEvent) => {
-      const target = e.target as Element | null;
+      const target = e.target;
       if (
         modalRef.current &&
-        !modalRef.current.contains(e.target as Node) &&
-        !target?.closest?.("[data-modal-layer]")
+        !(target instanceof Node && modalRef.current.contains(target)) &&
+        !(target instanceof Element && target.closest("[data-modal-layer]"))
       ) {
         onClose();
       }

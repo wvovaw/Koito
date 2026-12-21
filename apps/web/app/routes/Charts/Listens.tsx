@@ -1,5 +1,7 @@
 import { ListensPage } from "~/features/listens";
 
-export default function Listens() {
+import type { Route } from "./+types/Listens";
+
+export default function Listens(_props: Route.ComponentProps) {
   return <ListensPage />;
 }

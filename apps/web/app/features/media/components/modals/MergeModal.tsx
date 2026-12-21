@@ -15,7 +15,7 @@ import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
 
 interface Props {
   open: boolean;
-  setOpen: Function;
+  setOpen: (open: boolean) => void;
   type: string;
   currentId: number;
   currentTitle: string;

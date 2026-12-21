@@ -1,4 +1,4 @@
-import type { Period } from "~/shared/api/client";
+import { isPeriod, type Period } from "~/shared/api/client";
 
 export type TimeframeQuery = {
   period?: Period;
@@ -12,7 +12,7 @@ export const TIMEFRAME_KEYS = ["period", "year", "month", "week"] as const;
 export function parseTimeframeQuery(params: URLSearchParams): TimeframeQuery {
   const query: TimeframeQuery = {};
   const period = params.get("period");
-  if (period) query.period = period as Period;
+  if (isPeriod(period)) query.period = period;
   for (const key of ["year", "month", "week"] as const) {
     const value = params.get(key);
     if (value) query[key] = Number(value);

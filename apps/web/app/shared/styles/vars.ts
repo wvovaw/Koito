@@ -1,5 +1,22 @@
 import type { Theme } from "./themes";
 
+export const themeKeys = [
+  "bg",
+  "bgSecondary",
+  "bgTertiary",
+  "fg",
+  "fgSecondary",
+  "fgTertiary",
+  "primary",
+  "primaryDim",
+  "accent",
+  "accentDim",
+  "error",
+  "warning",
+  "info",
+  "success",
+] as const satisfies readonly (keyof Theme)[];
+
 export const themeVars = {
   bg: "--color-bg",
   bgSecondary: "--color-bg-secondary",
@@ -15,4 +32,4 @@ export const themeVars = {
   warning: "--color-warning",
   info: "--color-info",
   success: "--color-success",
-} as const satisfies Record<keyof Theme, string>;
+} as const satisfies Record<(typeof themeKeys)[number], string>;

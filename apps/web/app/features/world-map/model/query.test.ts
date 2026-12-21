@@ -14,6 +14,7 @@ describe("world-map query helpers", () => {
     const params = new URLSearchParams("period=week&year=2026&month=&week=12&q=ada");
     expect(parseTimeframeQuery(params)).toEqual({ period: "week", year: 2026, week: 12 });
     expect(parseTimeframeQuery(new URLSearchParams(""))).toEqual({});
+    expect(parseTimeframeQuery(new URLSearchParams("period=bogus"))).toEqual({});
   });
 
   it("builds the timeframe query string in a stable order", () => {

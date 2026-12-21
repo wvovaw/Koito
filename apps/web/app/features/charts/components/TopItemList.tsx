@@ -2,27 +2,21 @@ import type { ReactNode } from "react";
 
 import { Link } from "react-router";
 
-import type {
-  Album,
-  Artist,
-  PaginatedAlbumsResponse,
-  PaginatedArtistsResponse,
-  PaginatedTracksResponse,
-  Track,
-} from "~/shared/api/client";
+import type { Album, Artist, RankedAlbum, RankedArtist, RankedTrack, Track } from "~/shared/api/client";
 
 import { formatPlays } from "~/shared/lib/utils";
 import ArtistLinks from "~/shared/ui/ArtistLinks";
 import MediaItem, { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 import { Skeleton } from "~/shared/ui/Skeleton";
 
+import type { PaginatedData } from "../model/selectors";
 import type { TopKind } from "../model/top";
 
 type Item = Album | Track | Artist;
-type TopListData = PaginatedAlbumsResponse | PaginatedArtistsResponse | PaginatedTracksResponse;
+type RankedItem = RankedAlbum | RankedArtist | RankedTrack;
 
 interface Props {
-  data: TopListData;
+  data: PaginatedData<RankedItem>;
   slug: string;
   startIndex?: number;
   separators?: ConstrainBoolean;
@@ -41,8 +35,7 @@ export default function TopItemList({
   ranked,
   showSeeMore,
 }: Props) {
-  const allItems: Array<{ item: Item; rank: number }> = data.items;
-  const items = startIndex ? allItems.slice(startIndex - 1) : allItems;
+  const items = startIndex ? data.items.slice(startIndex - 1) : data.items;
   return (
     <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
       {items.map((item, index) => {
@@ -68,25 +61,30 @@ export default function TopItemList({
   );
 }
 
+function isArtist(item: Item): item is Artist {
+  return "name" in item;
+}
+
+function isAlbum(item: Item): item is Album {
+  return "is_various_artists" in item;
+}
+
 function ItemCard({ item, type, rank, ranked }: { item: Item; type: TopKind; rank: number; ranked?: boolean }) {
   let title: string;
   let meta: ReactNode;
-  if (type === "artist") {
-    const artist = item as Artist;
-    title = artist.name;
+  if (isArtist(item)) {
+    title = item.name;
     meta = undefined;
-  } else if (type === "album") {
-    const album = item as Album;
-    title = album.title;
-    meta = album.is_various_artists ? (
+  } else if (isAlbum(item)) {
+    title = item.title;
+    meta = item.is_various_artists ? (
       "Various Artists"
     ) : (
-      <ArtistLinks artists={album.artists?.length ? [album.artists[0]] : []} />
+      <ArtistLinks artists={item.artists?.length ? [item.artists[0]] : []} />
     );
   } else {
-    const track = item as Track;
-    title = track.title;
-    meta = <ArtistLinks artists={track.artists} />;
+    title = item.title;
+    meta = <ArtistLinks artists={item.artists} />;
   }
 
   return (

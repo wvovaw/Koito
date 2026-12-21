@@ -1,11 +1,4 @@
-import type {
-  PaginatedAlbumsResponse,
-  PaginatedArtistsResponse,
-  PaginatedTracksResponse,
-  RankedAlbum,
-  RankedArtist,
-  RankedTrack,
-} from "~/shared/api/client";
+import type { RankedAlbum, RankedArtist, RankedTrack } from "~/shared/api/client";
 
 import { Pagination } from "~/shared/ui/Pagination";
 
@@ -37,7 +30,6 @@ const chartConfigs = {
 export type TopChartKind = keyof typeof chartConfigs;
 
 type ChartItem = RankedAlbum | RankedArtist | RankedTrack;
-type ChartListData = PaginatedAlbumsResponse | PaginatedArtistsResponse | PaginatedTracksResponse;
 
 export function TopChart({ kind }: { kind: TopChartKind }) {
   const config = chartConfigs[kind];
@@ -49,7 +41,7 @@ export function TopChart({ kind }: { kind: TopChartKind }) {
       render={({ data, page, onNext, onPrev }) => (
         <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
           <Pagination page={page} hasNextPage={data.has_next_page} onPrev={onPrev} onNext={onNext} />
-          <TopItemList ranked separators data={data as ChartListData} className="w-full" type={config.type} slug="" />
+          <TopItemList ranked separators data={data} className="w-full" type={config.type} slug="" />
           <Pagination page={page} hasNextPage={data.has_next_page} onPrev={onPrev} onNext={onNext} />
         </div>
       )}

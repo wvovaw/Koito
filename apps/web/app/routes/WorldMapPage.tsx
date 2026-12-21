@@ -1,5 +1,7 @@
 import { WorldMapPage } from "~/features/world-map";
 
-export default function WorldMapRoute() {
+import type { Route } from "./+types/WorldMapPage";
+
+export default function WorldMapRoute(_props: Route.ComponentProps) {
   return <WorldMapPage />;
 }

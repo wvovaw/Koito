@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { Period } from "~/shared/api/client";
+import { isPeriod } from "~/shared/api/client";
 
 import { topTracksQueryOptions } from "../api/queries";
 import { topConfig } from "../model/top";
@@ -20,7 +20,7 @@ interface Props {
 export function TopTracks(props: Props) {
   const args = {
     limit: props.limit,
-    period: props.period as Period,
+    period: isPeriod(props.period) ? props.period : undefined,
     artist_id: props.artistId,
     album_id: props.albumId,
     page: 0,

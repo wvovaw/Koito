@@ -1,5 +1,5 @@
 import { type Theme, themes } from "~/shared/styles/themes";
-import { themeVars } from "~/shared/styles/vars";
+import { themeKeys, themeVars } from "~/shared/styles/vars";
 
 export const defaultCustomTheme: Theme = {
   bg: "#1e1816",
@@ -22,10 +22,18 @@ export function serializeCustomTheme(theme: Theme): string {
   return JSON.stringify(theme, null, "  ");
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isTheme(value: unknown): value is Theme {
+  return isRecord(value) && themeKeys.every((key) => typeof value[key] === "string");
+}
+
 export function parseCustomTheme(value: string): Theme | undefined {
   try {
     const parsed: unknown = JSON.parse(value);
-    return parsed !== null && typeof parsed === "object" ? (parsed as Theme) : undefined;
+    return isTheme(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -33,7 +41,7 @@ export function parseCustomTheme(value: string): Theme | undefined {
 
 export function applyCustomThemeVars(theme: Theme) {
   const root = document.documentElement;
-  for (const key of Object.keys(themeVars) as Array<keyof Theme>) {
+  for (const key of themeKeys) {
     const value = theme[key];
     if (value) root.style.setProperty(themeVars[key], value);
   }
@@ -49,9 +57,10 @@ export function getStoredCustomTheme(): Theme | undefined {
   const themeStr = localStorage.getItem("custom-theme");
   if (!themeStr) return undefined;
   try {
-    const parsed = JSON.parse(themeStr);
+    const parsed: unknown = JSON.parse(themeStr);
+    if (!isRecord(parsed)) return undefined;
     const { name: _name, ...theme } = parsed;
-    return theme as Theme;
+    return isTheme(theme) ? theme : undefined;
   } catch {
     return undefined;
   }

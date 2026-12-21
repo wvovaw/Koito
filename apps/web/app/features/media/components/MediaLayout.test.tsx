@@ -5,14 +5,23 @@ import type { ImageList } from "~/shared/api/client";
 import { renderWithProviders } from "../../../../test/render";
 import MediaLayout from "./MediaLayout";
 
-const { dropProps, revalidate } = vi.hoisted(() => ({ dropProps: vi.fn(), revalidate: vi.fn() }));
+interface DropHandlerProps {
+  itemType: string;
+  id: number;
+  onComplete: () => void;
+}
+
+const { dropProps, revalidate } = vi.hoisted(() => ({
+  dropProps: vi.fn<(props: DropHandlerProps) => void>(),
+  revalidate: vi.fn(),
+}));
 
 vi.mock("react-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-router")>();
   return { ...actual, useRevalidator: () => ({ state: "idle", revalidate }) };
 });
 vi.mock("./ImageDropHandler", () => ({
-  default: (props: unknown) => {
+  default: (props: DropHandlerProps) => {
     dropProps(props);
     return null;
   },
@@ -21,7 +30,13 @@ vi.mock("~/features/listens/components/ActivityGrid", () => ({ default: () => nu
 vi.mock("./InterestGraph", () => ({ default: () => null }));
 vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
 
-const image = { xs: "xs.jpg", large: "large.jpg", xl: "xl.jpg" } as ImageList;
+const image: ImageList = {
+  xs: "xs.jpg",
+  small: "small.jpg",
+  medium: "medium.jpg",
+  large: "large.jpg",
+  xl: "xl.jpg",
+};
 
 function renderLayout(type: "Track" | "Album" | "Artist", id: number, imgItemId: number) {
   return renderWithProviders(
@@ -45,12 +60,9 @@ function renderLayout(type: "Track" | "Album" | "Artist", id: number, imgItemId:
   );
 }
 
-function lastDropProps() {
-  const props = dropProps.mock.calls.at(-1)?.[0] as {
-    itemType: string;
-    id: number;
-    onComplete: () => void;
-  };
+function lastDropProps(): DropHandlerProps {
+  const props = dropProps.mock.calls.at(-1)?.[0];
+  if (!props) throw new Error("ImageDropHandler was not rendered");
   return props;
 }
 

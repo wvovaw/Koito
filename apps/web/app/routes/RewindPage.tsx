@@ -1,5 +1,7 @@
 import { RewindPage } from "~/features/rewind";
 
-export default function RewindRoute() {
+import type { Route } from "./+types/RewindPage";
+
+export default function RewindRoute(_props: Route.ComponentProps) {
   return <RewindPage />;
 }

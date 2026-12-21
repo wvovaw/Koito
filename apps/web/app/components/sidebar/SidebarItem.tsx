@@ -6,7 +6,7 @@ import Popup from "../Popup";
 interface Props {
   name: string;
   to?: string;
-  onClick: Function;
+  onClick: () => void;
   children: React.ReactNode;
   modal: React.ReactNode;
   keyHint?: React.ReactNode;

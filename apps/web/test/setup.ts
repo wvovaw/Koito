@@ -32,12 +32,12 @@ if (!window.matchMedia) {
 }
 
 if (!globalThis.ResizeObserver) {
-  class ResizeObserverStub {
+  class ResizeObserverStub implements ResizeObserver {
     observe() {}
     unobserve() {}
     disconnect() {}
   }
-  globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+  globalThis.ResizeObserver = ResizeObserverStub;
 }
 
 // color.js тянет canvas/Image — в jsdom не работает.

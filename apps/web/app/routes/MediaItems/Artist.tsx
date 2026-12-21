@@ -1,5 +1,7 @@
 import { ArtistPage } from "~/features/media";
 
-export default function Artist() {
+import type { Route } from "./+types/Artist";
+
+export default function Artist(_props: Route.ComponentProps) {
   return <ArtistPage />;
 }

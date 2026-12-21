@@ -282,7 +282,7 @@
   (или route lazy) + fallback. depends: T90.
 - [x] **T94** · `M3` · FE — lazy-load `WorldMap`/world-atlas + проверить бандл/страницу.
   depends: T90.
-- [ ] **T95** · `M3` · FE — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen
+- [x] **T95** · `M3` · FE — типы: убрать `any`/`Function`/лишние `as`, использовать route typegen
   (`Route.ComponentProps`, `+types`). depends: T90.
 - [ ] **T96** · `M3` · FE — включить `noUnusedLocals`/`noUnusedParameters` и исправить ошибки.
   depends: T95.
