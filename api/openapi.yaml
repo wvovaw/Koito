@@ -32,10 +32,10 @@ paths:
 
         Serves cached WebP image sizes (`64x64.webp`, `128x128.webp`, `300x300.webp`,
         `640x640.webp`, `1000x1000.webp`) with `Cache-Control: public, max-age=2592000`.
-        When the requested image is missing and the source is unavailable or the size
-        cannot be parsed, a default SVG is served with status 200 and
-        `Cache-Control: no-store`. Invalid UUIDs and missing images return 404.
-        Error bodies are being normalized to `Error` JSON (T73).
+        When the requested image is missing and the source is unavailable, a default SVG
+        is served with status 200 and `Cache-Control: no-store`. Invalid UUIDs, invalid
+        filenames and missing images return 404. Error bodies are being normalized to
+        `Error` JSON (T73).
       security: []
       parameters:
         - name: image_id

@@ -376,10 +376,10 @@ coverage и документация закрыты; `make check` зелёный
   (`ldd`/`file`); убедиться, что Docker/CI/doctor работают без libvips. depends: T126.
 - [ ] **T128** · `M5` · BE · тесты — тесты `imagecache`/HTTP-выдачи изображений, регрессия старого
   кэша, визуальное/бенчмарк-сравнение с libvips. depends: T125, T127.
-- [ ] **T129** · `M5` · BE · решение — если PoC неприемлем: зафиксировать отказ от этапа, оставить
+- [x] **T129** · `M5` · BE · решение — не применимо: PoC принят (D07/T124), отказ от этапа не требуется; оставить
   libvips, закрыть T125–T127 как cancelled и отметить в PLAN/аудите. depends: T123/T124 (альтернативная ветка).
 
-**GATE M5**: [ ] `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0` build/tests/CI зелёные;
+**GATE M5**: [x] `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0` build/tests/CI зелёные;
 изображения/кэш согласованы; Docker/CI/doctor без libvips (или зафиксирован отказ от этапа).
 
 ---

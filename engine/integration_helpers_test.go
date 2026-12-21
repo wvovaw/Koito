@@ -45,12 +45,13 @@ func (c fixedClock) Now() time.Time {
 // integrationEnv is an isolated API instance backed by an in-memory SQLite
 // database, a temporary image cache and the exported router assembly.
 type integrationEnv struct {
-	t         *testing.T
-	router    http.Handler
-	store     *sqlite.Sqlite
-	user      *models.User
-	sessionID string
-	apiKey    string
+	t          *testing.T
+	router     http.Handler
+	store      *sqlite.Sqlite
+	imageCache *imagecache.Cache
+	user       *models.User
+	sessionID  string
+	apiKey     string
 }
 
 func newIntegrationEnv(t *testing.T) *integrationEnv {
@@ -67,11 +68,12 @@ func newIntegrationEnvWithClock(t *testing.T, clock ports.Clock) *integrationEnv
 	cache := memkv.NewStore(10 * time.Minute)
 	t.Cleanup(cache.Close)
 
+	imageCache := imagecache.New(t.TempDir())
 	router := engine.NewRouter(engine.RouterDeps{
 		Store:         store,
 		MusicBrainz:   &mbz.MbzErrorCaller{},
 		ImageProvider: &images.MockFinder{},
-		ImageCache:    imagecache.New(t.TempDir()),
+		ImageCache:    imageCache,
 		Cache:         cache,
 		Clock:         clock,
 	})
@@ -95,12 +97,13 @@ func newIntegrationEnvWithClock(t *testing.T, clock ports.Clock) *integrationEnv
 	require.NoError(t, err)
 
 	return &integrationEnv{
-		t:         t,
-		router:    router,
-		store:     store,
-		user:      user,
-		sessionID: session.ID.String(),
-		apiKey:    integrationAPIKey,
+		t:          t,
+		router:     router,
+		store:      store,
+		imageCache: imageCache,
+		user:       user,
+		sessionID:  session.ID.String(),
+		apiKey:     integrationAPIKey,
 	}
 }
 

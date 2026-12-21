@@ -701,6 +701,22 @@ func TestGetImageDownloadErrorServesDefaultSVG(t *testing.T) {
 			GetImage(context.Background(), id, "bogus.webp")
 		require.ErrorIs(t, err, application.ErrNotFound)
 	})
+
+	t.Run("invalid filename size skips cache lookup", func(t *testing.T) {
+		repo := &fakeImageServiceRepo{imageSources: map[uuid.UUID]string{id: "https://images.example/source.jpg"}}
+		cache := &fakeImageServiceCache{
+			parseSizeErr: errors.New("bad size"),
+			getImageFn: func(uuid.UUID, string) (*ports.ImageInfo, error) {
+				t.Fatal("cache must not be queried for an invalid size")
+				return nil, nil
+			},
+		}
+		_, err := newImageService(repo, &fakeImageServiceProvider{}, cache).
+			GetImage(context.Background(), id, "bogus.webp")
+		require.ErrorIs(t, err, application.ErrNotFound)
+		assert.Equal(t, 0, cache.getCalls)
+		assert.Equal(t, 0, cache.downloadCallCount())
+	})
 }
 
 func TestGetImageCoalescesConcurrentRedownloads(t *testing.T) {

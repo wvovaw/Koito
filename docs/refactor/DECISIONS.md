@@ -2350,3 +2350,41 @@
   Go job, `CGO_ENABLED=0` в Makefile `go.build`; отчёт
   `docs/refactor/T127-cgo-free-verification.md`. Проверки: `make check` зелёный;
   реальный GitHub Actions/multi-arch не запускались.
+
+
+### T128 — тесты imagecache/выдачи изображений и сравнение с libvips
+
+- `imagecache_legacy_test.go`: старый libvips `128x128.webp` отдаётся байт-в-байт
+  без перезаписи/source, ленивая генерация 5 размеров из старого `source.webp`
+  (VP8, неизменность источника, cache hit), битый/пустой legacy source → ошибка без
+  temp/desired файлов, восстановление, очистка temp, объединение конкурентных
+  lazy-resize. `imagecache_quality_test.go` + `testdata/` (PSNR/MAE/размер против
+  libvips/bimg для `yuu.jpg`). `integration_image_serving_test.go`: upload → `/image/
+  {uuid}/{size}.webp` (размеры/MIME/Cache-Control/Accept-Ranges/Last-Modified/
+  Content-Length), HEAD/If-Modified-Since 304/Range 206, 404 для невалидного UUID/
+  размера/изображения, 500 JSON для битого legacy source, SVG fallback.
+- Исправлены: `singleflight.Group` перенесён в поле `Cache`, `saveImage` пишет во
+  временный файл + `os.Rename` (без частичных cache hit), невалидный размер —
+  `ErrNotFound` до кэша/скачивания (обновлены OpenAPI/spec generation Go+TS).
+- Сравнение с libvips 8.19.0/bimg: PSNR pure↔libvips 29.59/35.41/39.47/45.60 дБ для
+  64/128/300/source, MAE 5.59/3.04/1.97/0.92; side-by-side 128/300 различий не
+  видно, паритет времени на 640…source. Отчёт `T128-imagecache-tests-and-comparison.md`.
+  Проверки: `CGO_ENABLED=0 make check`, `-race` по imagecache/application/imageproc/
+  engine/handlers зелёные; Vitest 101 файл / 499 тестов.
+
+### T129 — альтернативная ветка отказа от M5
+
+- Не применима: PoC принят (D07/T124), M5 выполнен с pure-Go WebP; закрываем как
+  not applicable, T125–T127 не cancelled.
+
+---
+
+## GATE M5
+
+- `go mod why github.com/h2non/bimg` пуст; `CGO_ENABLED=0 make check`, полный
+  `CGO_ENABLED=0 go test ./...`, статический stripped бинарник (`file`/`ldd`), Docker
+  build/smoke без libvips, `make doctor` ready — зелёные.
+- Формат WebP (`deepteams/webp`), URL/MIME/кэш/фронт согласованы; legacy `source.webp`
+  читается без миграции/лениво генерируется; контракт размеров/качества/EXIF/ошибок
+  покрыт characterization/legacy/quality/serving тестами. CI/Docker/Makefile/doctor/
+  docs/AGENTS без libvips/pkg-config/CGO.

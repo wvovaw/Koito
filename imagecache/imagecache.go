@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -41,9 +40,10 @@ const (
 )
 
 type Cache struct {
-	configDir string
-	client    *httpclient.Client
-	processor imageproc.ImageProcessor
+	configDir   string
+	client      *httpclient.Client
+	processor   imageproc.ImageProcessor
+	resizeGroup singleflight.Group
 }
 
 func New(configDir string) *Cache {
@@ -139,8 +139,6 @@ type ImageInfo struct {
 // image in the cache. If the image does not exist in the cache in either the desired or source sizes,
 // returns a fs.ErrNotExist error.
 func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
-	var resizeGroup singleflight.Group
-
 	imageSize, err := ParseImageSize(strings.Split(image, ".")[0])
 	if err != nil {
 		return nil, errors.New("GetImage: failed to parse image size")
@@ -160,7 +158,7 @@ func (c *Cache) GetImage(imgid uuid.UUID, image string) (*ImageInfo, error) {
 		}
 
 		resizeKey := imgid.String() + "/" + imageSize.String()
-		_, err, _ = resizeGroup.Do(resizeKey, func() (any, error) {
+		_, err, _ = c.resizeGroup.Do(resizeKey, func() (any, error) {
 			return nil, c.compressAndSaveImage(context.Background(), imgid, imageSize, bytes.NewReader(imageBuf))
 		})
 		if err != nil {
@@ -205,22 +203,37 @@ func (c *Cache) saveImage(imgid uuid.UUID, size ImageSize, data io.Reader) error
 	imagePath := c.BuildImagePath(imgid, size)
 
 	// Ensure the cache directory exists
-	err := os.MkdirAll(path.Dir(imagePath), 0744)
+	err := os.MkdirAll(filepath.Dir(imagePath), 0744)
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create full image cache directory: %w", err)
 	}
 
-	// Create a file in the cache directory
-	file, err := os.Create(imagePath)
+	// Write to a temp file and rename so readers never observe a partial image.
+	file, err := os.CreateTemp(filepath.Dir(imagePath), "."+string(size)+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("saveImage: failed to create image file: %w", err)
 	}
-	defer func() { _ = file.Close() }()
+	tmpPath := file.Name()
+	cleanup := func() {
+		_ = file.Close()
+		_ = os.Remove(tmpPath)
+	}
 
-	// Save the image to the file
-	_, err = io.Copy(file, data)
-	if err != nil {
+	if _, err := io.Copy(file, data); err != nil {
+		cleanup()
 		return fmt.Errorf("saveImage: failed to save image: %w", err)
+	}
+	if err := file.Chmod(0644); err != nil {
+		cleanup()
+		return fmt.Errorf("saveImage: failed to save image: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("saveImage: failed to save image: %w", err)
+	}
+	if err := os.Rename(tmpPath, imagePath); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("saveImage: failed to create image file: %w", err)
 	}
 
 	return nil

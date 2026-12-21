@@ -194,6 +194,9 @@ func parseOldImage(link string) *uuid.UUID {
 // GetImage returns the cached image, redownloading it from its source on a
 // cache miss and falling back to the default SVG when the download fails.
 func (s *ImageService) GetImage(ctx context.Context, imgid uuid.UUID, filename string) (*ImageServeResult, error) {
+	if _, err := s.ImageCache.ParseImageSize(filename); err != nil {
+		return nil, ErrNotFound
+	}
 	image, err := s.ImageCache.GetImage(imgid, filename)
 	if errors.Is(err, fs.ErrNotExist) {
 		return s.redownloadImage(ctx, imgid, filename)
