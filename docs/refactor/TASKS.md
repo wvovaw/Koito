@@ -265,7 +265,7 @@
   `ActivityOptsSelector`) и удалить неиспользуемые пропсы/файлы. depends: T79, T80.
 - [x] **T87** · `M3` · FE — мигрировать `search`, объединить `SearchModal` с `Modal`, типизировать
   результат/навигацию. depends: T79, T80.
-- [ ] **T88** · `M3` · FE — мигрировать `auth/account/apikeys` (+ confirm-механизмы), вынести формы/
+- [x] **T88** · `M3` · FE — мигрировать `auth/account/apikeys` (+ confirm-механизмы), вынести формы/
   мутации в feature. depends: T79, T80.
 - [ ] **T89** · `M3` · FE — мигрировать `theme/settings`, убрать `ThemeHelper` из прод-маршрута/
   оставить dev-only. depends: T79, T80.

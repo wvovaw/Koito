@@ -1,11 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Copy, Trash } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 
-import { apiClient, unwrap, type CreatedApiKey } from "~/shared/api/client";
+import type { CreatedApiKey } from "~/shared/api/client";
+
 import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { Button } from "~/shared/ui/Button";
 import { ConfirmButton } from "~/shared/ui/ConfirmButton";
 import SubHeader from "~/shared/ui/SubHeader";
+
+import { useCreateApiKey, useDeleteApiKey } from "../api/mutations";
+import { apiKeysQueryOptions } from "../api/queries";
+import { validateApiKeyLabel } from "../model/forms";
 
 type CopiedState = {
   x: number;
@@ -39,34 +45,10 @@ export default function ApiKeysModal() {
   const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState<CopiedState | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const queryClient = useQueryClient();
 
-  const { isPending, isError, data, error } = useQuery({
-    queryKey: ["api-keys"],
-    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/user/apikeys")),
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (label: string) => unwrap(await apiClient.POST("/apis/web/v1/user/apikeys", { body: { label } })),
-    onSuccess: (created) => {
-      setCreatedKey(created);
-      setInput("");
-      void queryClient.invalidateQueries({ queryKey: ["api-keys"] });
-    },
-    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: number) =>
-      unwrap(await apiClient.DELETE("/apis/web/v1/user/apikeys/{id}", { params: { path: { id } } })),
-    onSuccess: (_data, id) => {
-      if (createdKey?.id === id) {
-        setCreatedKey(null);
-      }
-      void queryClient.invalidateQueries({ queryKey: ["api-keys"] });
-    },
-    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
-  });
+  const { isPending, isError, data, error } = useQuery(apiKeysQueryOptions);
+  const createMutation = useCreateApiKey();
+  const deleteMutation = useDeleteApiKey();
 
   const loading = createMutation.isPending || deleteMutation.isPending;
   const displayData = data ?? [];
@@ -78,7 +60,7 @@ export default function ApiKeysModal() {
     return <p>Loading...</p>;
   }
 
-  const handleCopy = (e: React.MouseEvent<HTMLButtonElement>, text: string) => {
+  const handleCopy = (e: MouseEvent<HTMLButtonElement>, text: string) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
     } else {
@@ -103,16 +85,26 @@ export default function ApiKeysModal() {
 
   const handleCreateApiKey = () => {
     setError(undefined);
-    if (input === "") {
-      setError("a label must be provided");
+    const validationError = validateApiKeyLabel(input);
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    createMutation.mutate(input);
+    createMutation.mutate(input, {
+      onSuccess: (created) => {
+        setCreatedKey(created);
+        setInput("");
+      },
+      onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+    });
   };
 
   const handleDeleteApiKey = (id: number) => {
     setError(undefined);
-    deleteMutation.mutate(id);
+    deleteMutation.mutate(id, {
+      onSuccess: () => setCreatedKey((current) => (current?.id === id ? null : current)),
+      onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+    });
   };
 
   return (
@@ -124,14 +116,13 @@ export default function ApiKeysModal() {
             <p className="text-sm">Copy this API key now. It will not be shown again after you close this dialog.</p>
             <div className="flex gap-2 items-center">
               <code className="bg p-2 rounded-md flex-grow select-all break-all">{createdKey.key}</code>
-              <button
-                type="button"
+              <Button
                 aria-label="Copy new API key"
                 onClick={(e) => handleCopy(e, createdKey.key)}
-                className="large-button px-5 rounded-md"
+                className="px-5 rounded-md"
               >
                 <Copy size={16} />
-              </button>
+              </Button>
             </div>
           </div>
         )}

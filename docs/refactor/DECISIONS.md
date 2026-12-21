@@ -1631,3 +1631,19 @@
   `api/queries.test.ts`; тесты поиска перенесены из `operations.test.ts`.
   Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 61 файл /
   303 теста.
+
+
+### T88 — миграция auth/account/apikeys
+
+- Создан `app/features/auth`: `api/{keys,queries,mutations}.ts` (`useLogin`, `useLogout`,
+  `useUpdateUser`, `useCreateApiKey`, `useDeleteApiKey` с `reloadPage`/инвалидацией),
+  `model/forms.ts` (валидация login/account/apikey label), `components/{LoginForm,
+  Account,AccountPage,ApiKeysModal}.tsx`, `index.ts`. Старые файлы
+  `app/components/modals/...` удалены; `SettingsModal` импортирует auth-компоненты.
+- Формы/мутации вынесены в feature; сохранены редирект через `reloadPage`, ошибки/
+  loading/тексты, подтверждение пароля, одноразовый показ API-ключа и удаление через
+  `ConfirmButton` (очистка созданного ключа после удаления); кнопки на общих
+  `Button`/`AsyncButton`.
+- Тесты: перенесены/расширены `LoginForm`/`ApiKeysModal`, добавлены `Account`,
+  `AccountPage`, `model/forms`, `api/queries`. Проверки: `make check`, typecheck/test/
+  lint/fmt/build зелёные; Vitest 65 файлов / 323 теста.

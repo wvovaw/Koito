@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { apiClient, unwrap } from "~/shared/api/client";
-import { reloadPage } from "~/shared/lib/pageReload";
 import { useAppContext } from "~/shared/providers/AppProvider";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
+
+import { useLogout, useUpdateUser } from "../api/mutations";
+import { validateAccountUpdate } from "../model/forms";
 
 export default function Account() {
   const [username, setUsername] = useState("");
@@ -14,49 +14,41 @@ export default function Account() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const { user, setUsername: setCtxUsername } = useAppContext();
-  const queryClient = useQueryClient();
-
-  const logoutMutation = useMutation({
-    mutationFn: async () => unwrap(await apiClient.POST("/apis/web/v1/logout")),
-    onSuccess: () => reloadPage(),
-    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async (vars: { username: string; password: string }) =>
-      unwrap(
-        await apiClient.PATCH("/apis/web/v1/user", {
-          body: { username: vars.username, password: vars.password },
-        }),
-      ),
-    onSuccess: (_data, vars) => {
-      setSuccess("sucessfully updated user");
-      if (vars.username != "") {
-        setCtxUsername(vars.username);
-      }
-      setUsername("");
-      setPassword("");
-      setConfirmPw("");
-      void queryClient.invalidateQueries();
-    },
-    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
-  });
+  const logoutMutation = useLogout();
+  const updateMutation = useUpdateUser();
 
   const loading = logoutMutation.isPending || updateMutation.isPending;
 
   const logoutHandler = () => {
     setError("");
-    logoutMutation.mutate();
+    logoutMutation.mutate(undefined, {
+      onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+    });
   };
 
   const updateHandler = () => {
     setError("");
     setSuccess("");
-    if (password != "" && confirmPw === "") {
-      setError("confirm your new password before submitting");
+    const validationError = validateAccountUpdate(password, confirmPw);
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    updateMutation.mutate({ username, password });
+    updateMutation.mutate(
+      { username, password },
+      {
+        onSuccess: (_data, vars) => {
+          setSuccess("sucessfully updated user");
+          if (vars.username !== "") {
+            setCtxUsername(vars.username);
+          }
+          setUsername("");
+          setPassword("");
+          setConfirmPw("");
+        },
+        onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+      },
+    );
   };
 
   return (

@@ -1,12 +1,11 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@radix-ui/react-tabs";
 
+import { AccountPage, ApiKeysModal } from "~/features/auth";
 import { useAppContext } from "~/shared/providers/AppProvider";
 import { Modal } from "~/shared/ui/Modal";
 
 import { ThemeSwitcher } from "../themeSwitcher/ThemeSwitcher";
 import About from "./About";
-import AccountPage from "./AccountPage";
-import ApiKeysModal from "./ApiKeysModal";
 import ExportModal from "./ExportModal";
 
 interface Props {

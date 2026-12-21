@@ -1,39 +1,31 @@
-import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { apiClient, unwrap } from "~/shared/api/client";
-import { reloadPage } from "~/shared/lib/pageReload";
 import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
+
+import { useLogin } from "../api/mutations";
+import { validateLogin } from "../model/forms";
 
 export default function LoginForm() {
   const [error, setError] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-
-  const loginMutation = useMutation({
-    mutationFn: async (vars: { username: string; password: string; remember: boolean }) =>
-      unwrap(
-        await apiClient.POST("/apis/web/v1/login", {
-          body: {
-            username: vars.username,
-            password: vars.password,
-            remember_me: vars.remember,
-          },
-        }),
-      ),
-    onSuccess: () => reloadPage(),
-    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
-  });
+  const loginMutation = useLogin();
 
   const loginHandler = () => {
-    if (username && password) {
-      setError("");
-      loginMutation.mutate({ username, password, remember });
-    } else if (username || password) {
-      setError("username and password are required");
+    const validation = validateLogin(username, password);
+    if (!validation.submit) {
+      if (validation.error) {
+        setError(validation.error);
+      }
+      return;
     }
+    setError("");
+    loginMutation.mutate(
+      { username, password, remember },
+      { onError: (err) => setError(err instanceof Error ? err.message : String(err)) },
+    );
   };
 
   return (

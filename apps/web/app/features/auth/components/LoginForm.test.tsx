@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reloadPage } from "~/shared/lib/pageReload";
 
-import { server } from "../../../test/mocks/server";
-import { renderWithProviders } from "../../../test/render";
+import { server } from "../../../../test/mocks/server";
+import { renderWithProviders } from "../../../../test/render";
 import LoginForm from "./LoginForm";
 
 vi.mock("~/shared/lib/pageReload", () => ({
@@ -110,5 +110,28 @@ describe("LoginForm", () => {
 
     await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
     expect(bodies).toEqual([{ username: "admin", password: "secret", remember_me: true }]);
+  });
+
+  it("requires both fields and does not submit when they are empty", async () => {
+    let requests = 0;
+    server.use(
+      http.post("*/apis/web/v1/login", () => {
+        requests += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderWithProviders(<LoginForm />);
+
+    const submit = screen.getByRole("button", { name: "Login" });
+    await user.click(submit);
+    expect(screen.queryByText("username and password are required")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Username"), "admin");
+    await user.click(submit);
+    expect(await screen.findByText("username and password are required")).toBeInTheDocument();
+    expect(requests).toBe(0);
+    expect(reloadPage).not.toHaveBeenCalled();
   });
 });
