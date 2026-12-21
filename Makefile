@@ -6,8 +6,8 @@ endif
 .DEFAULT_GOAL := check
 
 .PHONY: help all clean build \
-	check go.check web.check fmt.check comments.check comments.check.go comments.check.web \
-	go.vet go.lint go.test go.fmt.check \
+	check go.check web.check fmt.check comments.check comments.check.web \
+	go.vet go.lint go.commentlint.test go.test go.fmt.check \
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
@@ -25,6 +25,9 @@ oapi_codegen_version ?= v2.8.2
 GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
 LEFTHOOK ?= $(BIN_DIR)/lefthook
 OAPI_CODEGEN ?= $(BIN_DIR)/oapi-codegen
+
+CUSTOM_GCL_SOURCES := .custom-gcl.yml tools/commentlint/go.mod tools/commentlint/go.sum $(filter-out %_test.go,$(wildcard tools/commentlint/*.go))
+CUSTOM_GCL_HASH := $(shell cat $(CUSTOM_GCL_SOURCES) 2>/dev/null | cksum | cut -d' ' -f1)
 
 # oapi-codegen embeds a deflate-compressed spec; the compressed bytes differ
 # between Go toolchains, so build it with the module's Go version for stable
@@ -63,7 +66,7 @@ doctor: ## check the local environment before working
 
 setup: deps tools hooks.install ## go modules, web packages, tools and git hooks
 deps: go.deps web.deps ## install go modules and web packages
-tools: ## install golangci-lint, lefthook and oapi-codegen into ./bin
+tools: ## install golangci-lint (custom, with commentlint plugin), lefthook and oapi-codegen into ./bin
 
 go.deps: ## download go modules
 	@go mod download
@@ -75,13 +78,24 @@ web.deps: ## pnpm install (whole workspace: web + docs)
 # shared dependency versions and the go directive stays untouched
 tools:
 	@mkdir -p $(BIN_DIR)
-	@GOBIN=$(BIN_DIR) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(golangci_lint_version)
+	@want='$(golangci_lint_version)-$(CUSTOM_GCL_HASH)'; \
+	if [ ! -x '$(GOLANGCI_LINT)' ] || [ "$$(cat '$(BIN_DIR)/.golangci-lint.hash' 2>/dev/null)" != "$$want" ]; then \
+		tmp=$$(mktemp -d); \
+		trap 'rm -rf "$$tmp"' EXIT; \
+		GOBIN="$$tmp" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(golangci_lint_version) && \
+		"$$tmp/golangci-lint" custom --version $(golangci_lint_version) --destination '$(BIN_DIR)' && \
+		printf '%s' "$$want" > '$(BIN_DIR)/.golangci-lint.hash'; \
+	else \
+		echo "golangci-lint $(golangci_lint_version) custom build up to date"; \
+	fi
 	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
 	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
 
 tools.check:
 	@command -v $(GOLANGCI_LINT) >/dev/null || { \
 		echo "golangci-lint not found: run 'make tools'"; exit 1; }
+	@$(GOLANGCI_LINT) --version 2>/dev/null | grep -q 'custom-gcl' || { \
+		echo "golangci-lint is not the custom build with commentlint plugin: run 'make tools'"; exit 1; }
 
 hooks.install: ## install lefthook git hooks
 	@test -x $(LEFTHOOK) || { echo "lefthook not found: run 'make tools'"; exit 1; }
@@ -90,13 +104,11 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
-check: comments.check go.check web.check fmt.check api.check ## run every check
-comments.check: comments.check.go comments.check.web ## go + CSS/SQL: reject non-directive comments
-comments.check.go: ## go: reject non-directive comments
-	go test -count=1 ./internal/commentpolicy
+check: go.check web.check fmt.check api.check ## run every check
+comments.check: comments.check.web ## CSS/SQL: reject non-directive comments (Go: go.lint)
 comments.check.web: ## CSS/SQL: reject non-directive comments
 	node scripts/check-comments.mjs
-go.check: comments.check.go go.vet go.lint go.test ## go: comments, vet, lint, tests
+go.check: go.vet go.lint go.commentlint.test go.test ## go: vet, lint (incl. comments), plugin tests, tests
 web.check: comments.check.web web.typecheck web.lint web.test.coverage ## web: CSS/SQL comments, typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
 
@@ -105,6 +117,9 @@ go.vet: ## go vet
 
 go.lint: tools.check ## golangci-lint run
 	$(GOLANGCI_LINT) run
+
+go.commentlint.test: ## test commentlint golangci-lint plugin
+	cd tools/commentlint && go test $(GO_TEST_FLAGS) ./...
 
 go.test: ## go test (GO_PKG=./pkg, GO_RUN=TestName)
 	go test $(GO_TEST_FLAGS) $(if $(strip $(GO_RUN)),-run '$(GO_RUN)') $(GO_PKG)

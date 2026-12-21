@@ -74,7 +74,11 @@ fi
 for tool in golangci-lint lefthook oapi-codegen; do
 	if [ -x "bin/$tool" ]; then
 		version=$(bin/"$tool" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
-		ok tools "$tool ${version:-?}"
+		if [ "$tool" = golangci-lint ] && ! bin/golangci-lint --version 2>/dev/null | grep -q 'custom-gcl'; then
+			fail tools "bin/golangci-lint has no commentlint plugin; run 'make tools'"
+		else
+			ok tools "$tool ${version:-?}"
+		fi
 	else
 		fail tools "bin/$tool missing; run 'make tools'"
 	fi

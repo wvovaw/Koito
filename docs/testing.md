@@ -25,7 +25,7 @@ make web.check           # CSS/SQL comments + typecheck + lint + test:coverage
 `test:coverage`, `typecheck`, `lint`, `fmt:check`, `build`. Отдельного Node-сервера (`start`)
 нет: Go-сервер раздаёт собранный `apps/web/build/client`.
 
-Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можно сузить через
+Go-проверки: `make go.check` (vet, lint, plugin tests, test), `make go.test` (можно сузить через
 `GO_PKG=./pkg` / `GO_RUN=TestName`).
 
 ## Линтер и запрет сырого fetch
@@ -39,18 +39,24 @@ Go-проверки: `make go.check` (vet, lint, test), `make go.test` (можн
 ## Запрет комментариев
 
 Поясняющие комментарии в исходниках запрещены (R08); допускаются только обязательные
-директивы инструментов/фреймворков и генерируемые маркеры. Проверка входит в `make check`
-и запускается отдельно:
+директивы инструментов/фреймворков и генерируемые маркеры. Для Go проверка встроена в
+`make go.lint` (и `make check`), для web — в `make web.lint`; CSS/SQL проверяются отдельно:
 
 ```bash
-make comments.check       # Go + CSS/SQL
-make comments.check.go    # только Go
-make comments.check.web   # только CSS/SQL (TS/JS проверяет make web.lint)
+make go.lint             # golangci-lint, включая module-plugin nocomments (Go)
+make comments.check      # только CSS/SQL (алиас comments.check.web)
+make comments.check.web  # только CSS/SQL (TS/JS проверяет make web.lint)
 ```
 
-- **Go** (`internal/commentpolicy/commentpolicy_test.go`): `go/parser` разбирает все `*.go`,
-  кроме `internal/api/openapi/openapi.gen.go`. Разрешены `//go:...`, `// +build`,
-  `//nolint`, `//line `, `//export ` и `// Code generated ... DO NOT EDIT.`.
+- **Go** — локальный module-plugin golangci-lint `tools/commentlint` (линтер `nocomments`,
+  `type: module` в `.golangci.yml`). Custom-бинарник `./bin/golangci-lint` собирается
+  `make tools` через `.custom-gcl.yml`: `golangci-lint custom` клонирует свой репозиторий
+  с GitHub, добавляет локальный модуль плагина через `replace` и пересобирает бинарник
+  (нужны Go, git и сеть). Анализатор обходит AST комментариев всех `*.go`, кроме
+  `*.gen.go` (включая `internal/api/openapi/openapi.gen.go`). Разрешены `//go:...`,
+  `// +build`, `//nolint`, `//line `, `//export ` и
+  `// Code generated ... DO NOT EDIT.`. Unit-тесты плагина — `make go.commentlint.test`
+  (`cd tools/commentlint && go test ./...`).
 - **Web TS/TSX/JS/JSX** — локальный JS-плагин oxlint
   `apps/web/oxlint-plugin-no-comments.mjs` (правило `koito/no-comments`, уровень `error`),
   подключённый через `jsPlugins` в `apps/web/oxlint.config.ts` и входящий в `make web.lint`
@@ -113,9 +119,12 @@ Baseline на 21.12.2026 (Vitest: 101 файл / 499 тестов):
   загружается артефактом `web-coverage` из `apps/web/coverage/` (`if: always()`).
   В `coverage.reportOnFailure: true`, поэтому отчёт появляется и при падении порогов/тестов.
 - job **Go** запускает `make go.test` с `-coverprofile=coverage.out` и загружает артефакт
-  `go-coverage`.
-- Оба job также запускают проверку комментариев: Go — `make comments.check.go`, Web —
-  `make web.lint` (TS/TSX/JS/JSX через oxlint) и `make comments.check.web` (CSS/SQL).
+  `go-coverage`; собранный custom `bin/golangci-lint` кэшируется через `actions/cache`
+  по ключу из `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile` (при промахе
+  `make tools` пересобирает его).
+- Оба job также запускают проверку комментариев: Go — `make go.lint` (module-plugin
+  `nocomments`) и `make go.commentlint.test`, Web — `make web.lint` (TS/TSX/JS/JSX через
+  oxlint) и `make comments.check.web` (CSS/SQL).
 
 Локальный `make check` и CI проверяют те же пороги; `make web.test` нужен только для
 быстрых прогонов без coverage.

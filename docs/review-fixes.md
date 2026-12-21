@@ -183,10 +183,39 @@
   508 тестов), `fmt:check`, `build` и `CGO_ENABLED=0 make check` (golangci-lint 0 issues,
   Go-тесты, комментарии Go/CSS/SQL, coverage 95.84/88.94/94.25/96.85, fmt, api.check) —
   зелёные; `ci.yml` — валидный YAML.
-- [ ] **R13** — перенести запрет комментариев для Go с теста `internal/commentpolicy` на
+- [x] **R13** — перенести запрет комментариев для Go с теста `internal/commentpolicy` на
   кастомный module-plugin golangci-lint (`golangci-lint custom` + `.custom-gcl.yml` +
   локальный модуль плагина), включить линтер в `.golangci.yml`, обновить `make tools`/CI/доки
   и удалить дублирующий тест.
+  Ответ: добавлен локальный Go-модуль `tools/commentlint` (`github.com/gabehf/koito/tools/commentlint`)
+  с плагином `nocomments` (`register.Plugin("nocomments", New)`, `LinterPlugin`,
+  `analysis.Analyzer`, `LoadModeSyntax`); анализатор репортит любые комментарии в AST, кроме
+  allow-list (`//go:...`, `// +build`, `//nolint`, `//line `, `//export `,
+  `// Code generated ... DO NOT EDIT.`), и пропускает файлы `*.gen.go` (включая
+  `internal/api/openapi/openapi.gen.go`). В `.custom-gcl.yml` — `version: v2.16.0`,
+  `name: golangci-lint`, `destination: ./bin`, локальный `path: ./tools/commentlint`;
+  в `.golangci.yml` добавлены `linters.enable: nocomments` и
+  `linters.settings.custom.nocomments` (`type: module`, `description`). `make tools`
+  ставит базовый `golangci-lint` во временный `GOBIN`, запускает `golangci-lint custom
+  --version ... --destination ./bin` и кэширует сборку по `cksum` `.custom-gcl.yml` и
+  исходников плагина в `bin/.golangci-lint.hash`; `tools.check` проверяет, что бинарник
+  собран как `custom-gcl`; `scripts/doctor.sh` — что у `bin/golangci-lint` есть плагин.
+  Удалены `internal/commentpolicy/commentpolicy_test.go` и цель `comments.check.go`;
+  `comments.check` оставлен алиасом `comments.check.web` (CSS/SQL), Go-комментарии теперь
+  проверяются в `make go.lint` (`go.check`/`make check`/CI), добавлена цель
+  `make go.commentlint.test` (`cd tools/commentlint && go test ./...`) в `go.check` и CI;
+  CI кэширует `bin/golangci-lint` + `.golangci-lint.hash` через `actions/cache` по ключу из
+  `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile`, шаг `Check comments` удалён,
+  добавлен `Test commentlint plugin`. Probe-файлом проверено: обычный комментарий даёт
+  `comment is not allowed ... (nocomments)` (exit 1), директивы и `*.gen.go` — `0 issues`
+  (exit 0); probe удалены. Проверено: `make tools` (custom-сборка и повторный запуск из
+  кэша), `go vet ./...`, `make go.lint` (0 issues), `make go.commentlint.test` (включая
+  `-race`), `make go.fmt.check`, `make comments.check`, `make check` и
+  `CGO_ENABLED=0 make check` (Go-тесты, web 102 файла / 508 тестов, coverage
+  95.84/88.94/94.25/96.85), `scripts/doctor.sh` — exit 0; `.github/workflows/ci.yml` —
+  валидный YAML. Особенности: `make tools` требует
+  git и сеть (клонирует golangci-lint с GitHub) и при изменении `.custom-gcl.yml`/плагина
+  пересобирает custom-бинарник; повторный запуск без изменений использует hash-кэш.
 - [ ] **R14** — финальная проверка linter-решения комментариев (oxlint + golangci-lint),
   обновить трекер/decision-доки, push/CI PR #18.
 

@@ -1,0 +1,6 @@
+version: v2.16.0
+name: golangci-lint
+destination: ./bin
+plugins:
+  - module: github.com/gabehf/koito/tools/commentlint
+    path: ./tools/commentlint

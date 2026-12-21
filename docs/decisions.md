@@ -222,23 +222,25 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
 - Сборка/инфра: SPA `build/client` + gzip; Go-сервер раздаёт статику; Docker multi-stage
   `node → golang → debian-slim` без apt/libvips; статический stripped бинарник через
   `go build -tags netgo,osusergo` без явного `CGO_ENABLED=0` (нет cgo-зависимостей);
-  `make tools` ставит `golangci-lint` v2.16.0, `lefthook` v2.3.3, `oapi-codegen` v2.8.2
+  `make tools` ставит custom `golangci-lint` v2.16.0 с module-плагином `commentlint`
+  (`.custom-gcl.yml`, `tools/commentlint`), `lefthook` v2.3.3, `oapi-codegen` v2.8.2
   (с `GOTOOLCHAIN` из `go.mod`).
 
-### Запрет комментариев в исходниках (R08–R12)
+### Запрет комментариев в исходниках (R08–R13)
 
 - В исходниках запрещены поясняющие комментарии; допускаются только обязательные
-  директивы инструментов/фреймворков и генерируемые маркеры. Проверка — `make comments.check`
-  (входит в `make check`): Go-тест `internal/commentpolicy` парсит `*.go` через `go/parser`
-  (исключён `internal/api/openapi/openapi.gen.go`); web TS/TSX/JS/JSX проверяет локальный
-  JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (правило `koito/no-comments`,
-  `jsPlugins`, входит в `make web.lint`); `scripts/check-comments.mjs` оставлен только для
-  CSS и SQL-миграций, т.к. oxlint их не разбирает.
+  директивы инструментов/фреймворков и генерируемые маркеры. Проверка — `make check`:
+  Go проверяет локальный module-plugin golangci-lint `tools/commentlint` (линтер
+  `nocomments`, `type: module` в `.golangci.yml`, входит в `make go.lint`; анализатор
+  пропускает `*.gen.go`, включая `internal/api/openapi/openapi.gen.go`); web TS/TSX/JS/JSX
+  проверяет локальный JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (правило
+  `koito/no-comments`, `jsPlugins`, входит в `make web.lint`); `scripts/check-comments.mjs`
+  оставлен только для CSS и SQL-миграций, т.к. oxlint их не разбирает.
 - Allow-list: Go — `//go:...`, `// +build`, `//nolint`, `//line`, `//export`,
   `// Code generated ... DO NOT EDIT.`; TS/JS — `@ts-check`/`@ts-ignore`/`@ts-expect-error`/
   `@ts-nocheck`, `/// <reference`, `oxlint-disable*`/`eslint-disable*`,
   `@vitest-environment`, `c8 ignore*`, shebang; SQL — только `-- +goose ...`; CSS — ничего.
-- Генерируемые файлы (`openapi.gen.go`, `apps/web/app/shared/api/generated/**`,
+- Генерируемые файлы (`*.gen.go`, `apps/web/app/shared/api/generated/**`,
   `.react-router`) и инфраструктурные/доковые файлы (Makefile, Dockerfile, CI/YAML,
   markdown) вне области проверки. Детали и CI — в [`docs/testing.md`](testing.md).
 
@@ -356,10 +358,10 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   удалены после переноса нужного в [`docs/architecture.md`](architecture.md) и этот документ.
   `docs/testing.md` сохранён.
 
-## 8. Итоги review fixes (R01–R11, ветка `refactor/review-fixes`)
+## 8. Итоги review fixes (R01–R13, ветка `refactor/review-fixes`)
 
 Дата фиксации: 2026-12-22. Ветка `refactor/review-fixes` от `refactor/m6`; трекер —
-[`docs/review-fixes.md`](review-fixes.md). Все пункты R01–R11 закрыты:
+[`docs/review-fixes.md`](review-fixes.md). Все пункты R01–R13 закрыты:
 
 - **R01 (миграции):** исходная `002_unique_mbid.sql` восстановлена из `main`; миграции
   выполняются на отдельном соединении с `foreign_keys=OFF` (`migrateDBWithForeignKeysOff`),
@@ -385,8 +387,8 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   `logger.ts`) и `no-restricted-properties` для `globalThis/window/self.console`.
 - **R08–R09 (комментарии):** необязательные комментарии удалены из Go/frontend/CSS/SQL
   (сохранены только обязательные директивы и маркеры); политика и allow-list описаны в
-  разделе 3 и [`docs/testing.md`](testing.md); `make comments.check` (`comments.check.go` +
-  `comments.check.web`) входит в `make check`, CI и проверяет исходники автоматически.
+  разделе 3 и [`docs/testing.md`](testing.md); проверка входит в `make check` и CI
+  (`make go.lint`/`make web.lint` для Go/web и `comments.check.web` для CSS/SQL).
 - **R12 (комментарии web в oxlint):** запрет комментариев для TS/TSX/JS/JSX перенесён на
   локальный JS-плагин oxlint `apps/web/oxlint-plugin-no-comments.mjs` (`jsPlugins`,
   правило `koito/no-comments` в `apps/web/oxlint.config.ts`, входит в `make web.lint`);
@@ -410,12 +412,22 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   таймауты `findByText` 5000 мс и теста 10 000 мс, после чего 12/12 полных прогонов web
   прошли. PR #18 (`refactor/review-fixes`) на head `0e87cf1` (R10) имел зелёные Go/Web;
   коммит R11 не пушился — push и финальный CI выполняет ведущий.
+- **R13 (комментарии Go в golangci-lint):** запрет комментариев для Go перенесён с
+  `internal/commentpolicy` на локальный module-plugin golangci-lint `tools/commentlint`
+  (линтер `nocomments`, `type: module` в `.golangci.yml`, allow-list директив и пропуск
+  `*.gen.go`). Custom-бинарник `bin/golangci-lint` собирается `make tools` через
+  `.custom-gcl.yml` и `golangci-lint custom` (клонирует golangci-lint с GitHub; нужны Go,
+  git и сеть; Makefile кэширует сборку по hash плагина, CI — через `actions/cache`).
+  Тест `internal/commentpolicy` и `comments.check.go` удалены, `make go.lint`/`make check`/
+  CI запускают плагин, `make go.commentlint.test` — unit-тесты плагина; `comments.check`
+  оставлен алиасом CSS/SQL. Проверено probe-файлом (обычный комментарий — ошибка,
+  директивы/generated — проходят), `make check` и `CGO_ENABLED=0 make check` — exit 0.
 
 ## 9. Документы
 
 - [`docs/architecture.md`](architecture.md) — архитектурная карта «после» и таблица «было / стало».
 - [`docs/testing.md`](testing.md) — команды тестов/coverage, baseline, ratchet и CI-артефакты.
-- [`docs/review-fixes.md`](review-fixes.md) — трекер review fixes R01–R11.
+- [`docs/review-fixes.md`](review-fixes.md) — трекер review fixes R01–R13.
 - [`api/openapi.yaml`](../api/openapi.yaml) — source of truth HTTP-контракта.
 - [`README.md`](../README.md), [`AGENTS.md`](../AGENTS.md), [`.github/pull_request_template.md`](../.github/pull_request_template.md)
   — входные инструкции и quality gates.

@@ -11,6 +11,7 @@ linters:
     - errorlint
     - misspell
     - nilerr
+    - nocomments
     - unconvert
     - whitespace
   exclusions:
@@ -20,6 +21,10 @@ linters:
           - bodyclose
           - errcheck
   settings:
+    custom:
+      nocomments:
+        type: module
+        description: rejects non-directive comments in Go sources
     misspell:
       locale: US
 
