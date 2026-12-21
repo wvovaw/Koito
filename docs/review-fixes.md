@@ -30,10 +30,16 @@
   `655256d`; итоговые stops — `be92c4e`). В `worldMap.ts` комментарий про SSR удалён:
   приложение SPA-only (`ssr: false`), а модульный кэш делает функцию не строго чистой;
   поведение не менялось.
-- [ ] **R04** — `root.tsx`/`AppProviders`: `ThemeProvider` включить в единую композицию
+- [x] **R04** — `root.tsx`/`AppProviders`: `ThemeProvider` включить в единую композицию
   глобальных провайдеров, `root.tsx` оставить тонким (лейаут/роутинг); проверить
   специальные экспорты `Layout` и `ErrorBoundary` (используются ли React Router),
   убрать лишние реэкспорты/поправить импорты с сохранением поведения.
+  Ответ: `AppProviders` перенесён в `app/providers/AppProviders.tsx` и теперь
+  композирует `QueryClientProvider` (с опциональным `queryClient`) → `ToastProvider`
+  → `AppProvider` → `ThemeProvider`; из `root.tsx`, `ErrorBoundary`, `test/render.tsx`
+  и тестов убраны ручные обёртки `ThemeProvider`. `Layout` и `ErrorBoundary` в
+  `root.tsx` — специальные экспорты root route React Router 7, они используются
+  фреймворком и оставлены; подробности ниже.
 - [ ] **R05** — `shared/styles/themes.ts` ↔ `themes.css`: убрать дублирование цветов,
   сделать единый источник истины для тем (с сохранением начальной темы до hydration и
   кастомных тем), обновить тесты.
@@ -67,4 +73,43 @@
   в `4c2aa97`, в R03 удалён. Фронтенд работает в SPA-режиме (`ssr: false`, D03),
   SSR-контракта нет; к тому же модульный кэш `cachedCountries` не делает функцию строго
   чистой. Поведение `getMapCountries` не менялось, отдельный тест не нужен.
+- `AppProvider.tsx:32` / `root.tsx:72` (R04) — `AppProvider` даёт данные приложения
+  (`user`, `defaultTheme`, `firstActivity`, ...), а `AppProviders` — единая точка
+  композиции глобальных провайдеров. Раньше `ThemeProvider` стоял в `root.tsx`, потому
+  что `shared` не может импортировать `features` (`oxlint.config.ts`,
+  `no-restricted-imports` для `app/shared/**`), а `ThemeProvider` живёт в
+  `features/theme`. В R04 `AppProviders` перенесён на верхний уровень
+  `app/providers/AppProviders.tsx` и включил `ThemeProvider` в композицию:
+  `QueryClientProvider` → `ToastProvider` → `AppProvider` → `ThemeProvider`.
+  Возможность передать `queryClient` сохранена. `root.tsx` теперь отвечает только за
+  HTML-shell (`Layout`), `meta`/`links`, `AppProviders` + вёрстку
+  (`Sidebar`/`Outlet`/`Footer`), `HydrateFallback` и `ErrorBoundary`. Тест
+  `AppProviders.test.tsx` проверяет и переданный `queryClient`, и наличие theme context.
+- `root.tsx:30` (`Layout`, R04) — `Layout` не импортируется в исходниках, но это не
+  мёртвый код, а специальный root-only экспорт route module в React Router framework
+  mode: в установленном `react-router@7.18.8` тип `RouteModule.Layout?: LayoutComponent`
+  (`node_modules/react-router/dist/development/data-DNyB6ouY.d.ts`) описан как
+  «Optional, root-only `<Route Layout>` component to wrap the root content in...
+  document shell shared by the Component, HydrateFallback, and ErrorBoundary».
+  В рантайме `getRouteComponents`
+  (`node_modules/react-router/dist/development/chunk-RDDDY3DX.mjs:9162-9171`) при
+  `route.id === "root" && routeModule.Layout` оборачивает `Component`,
+  `ErrorBoundary` и `HydrateFallback` в `routeModule.Layout`; без экспорта React Router
+  использует свой fallback `<html>` shell (`BoundaryShell`). `@react-router/dev` также
+  перечисляет `"Layout"` в `CLIENT_ROUTE_EXPORTS`
+  (`node_modules/@react-router/dev/dist/vite.js`). Экспорт оставлен; тест
+  `app/root.test.tsx` фиксирует наличие `Layout` и `ErrorBoundary` в root module и
+  HTML-shell у `Layout`.
+- `root.tsx:89` (`ErrorBoundary`, R04) — строка `export { ErrorBoundary } from
+  "./components/ErrorBoundary"` — не лишний реэкспорт для тестов, а специальный экспорт
+  root route. React Router определяет его статически (`hasErrorBoundary:
+  sourceExports.includes("ErrorBoundary")` в
+  `node_modules/@react-router/dev/dist/vite.js`) и без него отрендерит
+  `RemixRootDefaultErrorBoundary` вместо нашего UI. `test/integration/errorBoundary.test.tsx`
+  импортирует компонент напрямую через `createRoutesStub`, поэтому проверяет компонент,
+  но не факт подключения root route; теперь это покрывает `app/root.test.tsx`.
+  Компонент оставлен в `app/components/ErrorBoundary.tsx`: перенос в `shared/ui`
+  нарушил бы lint-границу (`shared` не может импортировать `features/theme`). Сам
+  компонент теперь использует общий `AppProviders` без ручной обёртки `ThemeProvider`.
+  Реэкспорт из `root.tsx` удалять нельзя.
 - Логирование — ...

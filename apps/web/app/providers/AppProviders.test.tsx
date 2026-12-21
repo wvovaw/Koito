@@ -2,10 +2,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { useTheme } from "~/features/theme";
 import { ApiError } from "~/shared/api/client";
+import { createQueryClient } from "~/shared/providers/queryClient";
 
 import { AppProviders } from "./AppProviders";
-import { createQueryClient } from "./queryClient";
+
+function ThemeProbe() {
+  const { themeName } = useTheme();
+  return <span data-testid="theme-name">{themeName}</span>;
+}
 
 describe("createQueryClient", () => {
   it("returns a fresh client with centralized query defaults", () => {
@@ -61,5 +67,15 @@ describe("AppProviders", () => {
     );
 
     expect(await screen.findByText("same client")).toBeInTheDocument();
+  });
+
+  it("provides theme context to descendants", async () => {
+    render(
+      <AppProviders>
+        <ThemeProbe />
+      </AppProviders>,
+    );
+
+    expect(await screen.findByTestId("theme-name")).toHaveTextContent("yuu");
   });
 });

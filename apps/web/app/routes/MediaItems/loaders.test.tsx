@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Artist as ArtistData } from "~/shared/api/client";
 
-import { AppProviders } from "~/shared/providers/AppProviders";
+import { AppProviders } from "~/providers/AppProviders";
 
 import { albumAlpha, artistAlpha, trackAlpha } from "../../../test/mocks/fixtures";
 import { server } from "../../../test/mocks/server";

@@ -1,9 +1,10 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
-import { AppProvider } from "./AppProvider";
-import { createQueryClient } from "./queryClient";
-import { ToastProvider } from "./ToastProvider";
+import { ThemeProvider } from "~/features/theme";
+import { AppProvider } from "~/shared/providers/AppProvider";
+import { createQueryClient } from "~/shared/providers/queryClient";
+import { ToastProvider } from "~/shared/providers/ToastProvider";
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -17,7 +18,9 @@ export function AppProviders({ children, queryClient }: AppProvidersProps) {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <AppProvider>{children}</AppProvider>
+        <AppProvider>
+          <ThemeProvider>{children}</ThemeProvider>
+        </AppProvider>
       </ToastProvider>
     </QueryClientProvider>
   );

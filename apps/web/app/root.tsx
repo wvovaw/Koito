@@ -5,10 +5,9 @@ import type { Route } from "./+types/root";
 
 import Footer from "./components/Footer";
 import Sidebar from "./components/sidebar/Sidebar";
-import { ThemeProvider } from "./features/theme";
+import { AppProviders } from "./providers/AppProviders";
 import { pageMeta } from "./shared/lib/meta";
 import { initTimezoneCookie } from "./shared/lib/tz";
-import { AppProviders } from "./shared/providers/AppProviders";
 import { appQueryClient } from "./shared/providers/queryClient";
 
 initTimezoneCookie();
@@ -69,15 +68,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <AppProviders queryClient={appQueryClient}>
-      <ThemeProvider>
-        <div className="flex-col flex sm:flex-row">
-          <Sidebar />
-          <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
-            <Outlet />
-            <Footer />
-          </div>
+      <div className="flex-col flex sm:flex-row">
+        <Sidebar />
+        <div className="flex flex-col items-center mx-auto w-full ml-0 sm:ml-[58px]">
+          <Outlet />
+          <Footer />
         </div>
-      </ThemeProvider>
+      </div>
     </AppProviders>
   );
 }
