@@ -21,9 +21,15 @@
   `window.fetch` и `self.fetch` в коде приложения. Исключения: `app/shared/api/client.ts`,
   `**/*.test.{ts,tsx}`, `**/*.spec.{ts,tsx}`, `test/**/*.{ts,tsx}`. Проверено временным
   probe-файлом; описание — в `docs/testing.md`.
-- [ ] **R03** — `color.ts:25` (git blame: кто добавил `easedFadeGradient`/комментарий) и
+- [x] **R03** — `color.ts:25` (git blame: кто добавил `easedFadeGradient`/комментарий) и
   `worldMap.ts:42`: зафиксировать ответ по происхождению строки; убрать бесполезный
   комментарий или добавить тест, если поведение действительно важно.
+  Ответ: `color.ts:25` и `easedFadeGradient` добавлены нами в T81 (`11db83e`), но это
+  дословное вынесение inline-градиента с тем же комментарием из оригинальных
+  `TopAlbumsCard`/`TopArtistsCard`/`SearchResultItem` (Gabe Farrell: `57d9033`,
+  `655256d`; итоговые stops — `be92c4e`). В `worldMap.ts` комментарий про SSR удалён:
+  приложение SPA-only (`ssr: false`), а модульный кэш делает функцию не строго чистой;
+  поведение не менялось.
 - [ ] **R04** — `root.tsx`/`AppProviders`: `ThemeProvider` включить в единую композицию
   глобальных провайдеров, `root.tsx` оставить тонким (лейаут/роутинг); проверить
   специальные экспорты `Layout` и `ErrorBoundary` (используются ли React Router),
@@ -45,5 +51,20 @@
 
 ## Ответы на вопросы ревью (будут заполнены в R03/R07)
 
-- `color.ts:25` — ...
+- `color.ts:25` — комментарий `// Eased with https://larsenwork.com/easing-gradients/` и
+  `easedFadeGradient` в `apps/web/app/shared/lib/color.ts` добавлены нами в T81
+  (`11db83e`, 2026-12-21, Vladimir Ivakhno), но не придуманы: это вынесение без изменения
+  содержимого inline-градиента с тем же комментарием из `TopAlbumsCard.tsx`,
+  `TopArtistsCard.tsx` и `SearchResultItem.tsx`, которые существовали до T81
+  (`11db83e^`) с этим кодом. В оригинальном Koito (Gabe Farrell) комментарий и
+  eased-градиент добавлены в `57d9033` (2026-05-21, `chore: ui tweaks and fixes (#280)`)
+  и `655256d` (2026-05-25, `fix: ui tweaks`), а актуальные stops
+  (`99%, transparent) 5%` … `transparent 65%`) — в `be92c4e` (2026-06-18,
+  `fix: text wrapping, text shadow, alter gradient (#313)`). Происхождение —
+  оригинальный Koito; наш вклад только в дедупликации (в исходниках комментарий был с
+  маленькой буквы `eased`, в `color.ts` — `Eased`).
+- `worldMap.ts:42` — комментарий `// Чистая функция: ... безопасна при SSR` добавлен нами
+  в `4c2aa97`, в R03 удалён. Фронтенд работает в SPA-режиме (`ssr: false`, D03),
+  SSR-контракта нет; к тому же модульный кэш `cachedCountries` не делает функцию строго
+  чистой. Поведение `getMapCountries` не менялось, отдельный тест не нужен.
 - Логирование — ...

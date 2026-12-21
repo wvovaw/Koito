@@ -39,7 +39,6 @@ const world: WorldTopology = worldData;
 
 let cachedCountries: MapCountry[] | undefined;
 
-// Чистая функция: не обращается к window и document, безопасна при SSR.
 export function getMapCountries(): MapCountry[] {
   if (cachedCountries) return cachedCountries;
 
