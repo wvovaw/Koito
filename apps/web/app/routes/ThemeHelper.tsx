@@ -8,8 +8,7 @@ import TopArtistsCard from "~/components/TopArtistsCard";
 import TopTracks from "~/components/TopTracks";
 import { useTheme } from "~/shared/hooks/useTheme";
 import { type Theme } from "~/shared/styles/themes.css";
-
-import { AsyncButton } from "../components/AsyncButton";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
 
 export default function ThemeHelper() {
   const initialTheme = {

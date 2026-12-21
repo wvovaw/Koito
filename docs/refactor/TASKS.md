@@ -251,7 +251,7 @@
 
 - [x] **T79** · `M3` · FE — scaffold `app/features/*` и `app/shared/{ui,hooks,lib,providers,api,styles}`;
   пилотная миграция `redirects` (route только композиция). depends: GATE M2.
-- [ ] **T80** · `M3` · FE — UI-примитивы batch 1: `Modal` (portal/focus/escape/outside), `Button`,
+- [x] **T80** · `M3` · FE — UI-примитивы batch 1: `Modal` (portal/focus/escape/outside), `Button`,
   `AsyncButton`/`ConfirmButton`, `Pagination`, `Card`, `Skeleton` + тесты. depends: T79.
 - [ ] **T81** · `M3` · FE — UI-примитивы batch 2: `Combobox` (обёртка downshift), `useAverageGradient`
   + тесты; заменить дублирующие обёртки. depends: T79.

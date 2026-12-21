@@ -14,6 +14,7 @@ import {
 } from "~/shared/api/client";
 import { countryName } from "~/shared/lib/countryName";
 import { getMapCountries } from "~/shared/lib/worldMap";
+import { Pagination } from "~/shared/ui/Pagination";
 
 type TimeframeQuery = {
   period?: Period;
@@ -211,31 +212,19 @@ export default function WorldMapPage() {
             {artistsQuery.isError && <p className="error">Error: {artistsQuery.error.message}</p>}
             {artistsData && (
               <div className="flex flex-col gap-5 w-full">
-                <div className="flex gap-15 mx-auto">
-                  <button className="default" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
-                    Prev
-                  </button>
-                  <button
-                    className="default"
-                    onClick={() => setPage(currentPage + 1)}
-                    disabled={!artistsData.has_next_page}
-                  >
-                    Next
-                  </button>
-                </div>
+                <Pagination
+                  page={currentPage}
+                  hasNextPage={artistsData.has_next_page}
+                  onPrev={() => setPage(currentPage - 1)}
+                  onNext={() => setPage(currentPage + 1)}
+                />
                 <TopItemList ranked separators data={artistsData} className="w-full" type="artist" slug="" />
-                <div className="flex gap-15 mx-auto">
-                  <button className="default" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
-                    Prev
-                  </button>
-                  <button
-                    className="default"
-                    onClick={() => setPage(currentPage + 1)}
-                    disabled={!artistsData.has_next_page}
-                  >
-                    Next
-                  </button>
-                </div>
+                <Pagination
+                  page={currentPage}
+                  hasNextPage={artistsData.has_next_page}
+                  onPrev={() => setPage(currentPage - 1)}
+                  onNext={() => setPage(currentPage + 1)}
+                />
               </div>
             )}
           </div>

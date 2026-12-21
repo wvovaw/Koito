@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { ImageList } from "~/shared/api/client";
 
 import Image from "./Image";
+import { Skeleton } from "./Skeleton";
 
 interface Props {
   image: ImageList;
@@ -82,22 +83,15 @@ interface SkeletonProps {
 export function MediaItemSkeleton({ size, subtitle, meta, className, bgColor, alignTop }: SkeletonProps) {
   const px = sizeToPx(size);
   const titleW = size === "sm" ? 100 : size === "md" ? 140 : 180;
-  const bgClass = bgColor || "bg-secondary";
+  const tone = bgColor === "bg" ? "base" : "secondary";
 
   return (
     <div className={`flex ${alignTop ? "items-start" : "items-center"} gap-3 ${className ?? ""}`}>
-      <div
-        className={`rounded-(--border-radius) ${bgClass} animate-pulse shrink-0`}
-        style={{ width: px, height: px }}
-      />
+      <Skeleton tone={tone} className="shrink-0" style={{ width: px, height: px }} />
       <div className="flex flex-col items-start gap-2" style={alignTop ? { marginTop: 6 } : undefined}>
-        <div className={`h-4 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW }} />
-        {subtitle && (
-          <div className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW * 0.7 }} />
-        )}
-        {meta && (
-          <div className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`} style={{ width: titleW * 0.5 }} />
-        )}
+        <Skeleton tone={tone} className="h-4" style={{ width: titleW }} />
+        {subtitle && <Skeleton tone={tone} className="h-3" style={{ width: titleW * 0.7 }} />}
+        {meta && <Skeleton tone={tone} className="h-3" style={{ width: titleW * 0.5 }} />}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import { Modal } from "../Modal";
+import { Modal } from "~/shared/ui/Modal";
+
 import AliasManager from "./AliasManager";
 import ArtistManager from "./ArtistManager";
 import SetVariousArtists from "./SetVariousArtist";

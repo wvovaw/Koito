@@ -1,5 +1,7 @@
 import type { RewindStats } from "~/shared/api/client";
 
+import { Card } from "~/shared/ui/Card";
+
 import RewindStatText from "./RewindStatText";
 import { RewindTopItem } from "./RewindTopItem";
 
@@ -16,7 +18,7 @@ export default function Rewind(props: Props) {
     return <p>Not enough data exists to create a Rewind for this period :(</p>;
   }
   return (
-    <div className="flex flex-col gap-7 card pt-4 sm:pt-6 pb-8 sm:pb-12 px-4 sm:px-8 min-w-[350px]">
+    <Card className="flex flex-col gap-7 pt-4 sm:pt-6 pb-8 sm:pb-12 px-4 sm:px-8 min-w-[350px]">
       <div className="w-full text-start shrink-0 sm:ml-6">
         <span
           className="
@@ -72,6 +74,6 @@ export default function Rewind(props: Props) {
         <RewindStatText figure={`${props.stats.unique_artists}`} text="Artists" />
         <RewindStatText figure={`${props.stats.new_artists}`} text="New artists" />
       </div>
-    </div>
+    </Card>
   );
 }

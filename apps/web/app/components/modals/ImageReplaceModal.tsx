@@ -3,10 +3,9 @@ import { useState } from "react";
 import { useRevalidator } from "react-router";
 
 import { replaceImage } from "~/shared/api/operations";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { Modal } from "~/shared/ui/Modal";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../AsyncButton";
-import { Modal } from "./Modal";
 
 interface Props {
   type: string;

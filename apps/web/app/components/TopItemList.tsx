@@ -11,6 +11,7 @@ import type {
 
 import { formatPlays } from "~/shared/lib/utils";
 import MediaItem, { MediaItemSkeleton } from "~/shared/ui/MediaItem";
+import { Skeleton } from "~/shared/ui/Skeleton";
 
 import ArtistLinks from "./ArtistLinks";
 
@@ -138,7 +139,7 @@ export function TopItemListSkeleton({ count = 5, ranked, type, className }: Skel
               <tr>
                 {ranked && (
                   <td className="pr-3">
-                    <div className="w-5 h-3 bg-secondary animate-pulse rounded-(--border-radius)" />
+                    <Skeleton className="w-5 h-3" />
                   </td>
                 )}
                 <td className="pr-3 py-1 w-full">
@@ -146,7 +147,7 @@ export function TopItemListSkeleton({ count = 5, ranked, type, className }: Skel
                 </td>
                 <td className="min-w-[75px]">
                   <div className="flex justify-end">
-                    <div className="w-14 h-3 bg-secondary animate-pulse rounded-(--border-radius)" />
+                    <Skeleton className="w-14 h-3" />
                   </div>
                 </td>
               </tr>

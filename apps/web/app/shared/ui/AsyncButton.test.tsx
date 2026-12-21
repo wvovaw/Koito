@@ -29,4 +29,29 @@ describe("AsyncButton", () => {
 
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
+
+  it("disables the button and ignores clicks while loading or explicitly disabled", async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <AsyncButton onClick={onClick} loading>
+        Submit
+      </AsyncButton>,
+    );
+    const loadingButton = screen.getByRole("button", { name: "Submit" });
+    expect(loadingButton).toBeDisabled();
+    await user.click(loadingButton);
+
+    rerender(
+      <AsyncButton onClick={onClick} disabled>
+        Submit
+      </AsyncButton>,
+    );
+    const disabledButton = screen.getByRole("button", { name: "Submit" });
+    expect(disabledButton).toBeDisabled();
+    await user.click(disabledButton);
+
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });

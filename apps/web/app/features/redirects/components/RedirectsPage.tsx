@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { TrackRedirect } from "~/shared/api/client";
 
 import { useAppContext } from "~/shared/providers/AppProvider";
+import { Card } from "~/shared/ui/Card";
 
 import { useDeleteRedirect, useToggleRedirect } from "../api/mutations";
 import { redirectsQueryOptions } from "../api/queries";
@@ -109,19 +110,19 @@ export function RedirectsPage() {
         {loading && (
           <div className="flex flex-col gap-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="card h-[132px] animate-pulse opacity-70" />
+              <Card key={i} className="h-[132px] animate-pulse opacity-70" />
             ))}
           </div>
         )}
 
         {!loading && displayError && (
-          <div className="card p-5">
+          <Card className="p-5">
             <p className="error">{displayError}</p>
-          </div>
+          </Card>
         )}
 
         {!loading && !displayError && redirects.length === 0 && (
-          <div className="card flex flex-col items-center px-6 py-14 text-center">
+          <Card className="flex flex-col items-center px-6 py-14 text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-(--color-bg-tertiary) text-(--color-fg-tertiary)">
               <ArrowLeftRight size={24} />
             </div>
@@ -130,13 +131,13 @@ export function RedirectsPage() {
               Merge a track with “Redirect future scrobbles” enabled and the old title will start routing to the kept
               track.
             </p>
-          </div>
+          </Card>
         )}
 
         {!loading && !displayError && redirects.length > 0 && filtered.length === 0 && (
-          <div className="card p-6 text-center text-sm text-(--color-fg-secondary)">
+          <Card className="p-6 text-center text-sm text-(--color-fg-secondary)">
             No {filter === "active" ? "active" : "paused"} redirects.
-          </div>
+          </Card>
         )}
 
         <div className="flex flex-col gap-3">

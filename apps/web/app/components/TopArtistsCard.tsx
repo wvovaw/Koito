@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { apiClient, unwrap, type Period } from "~/shared/api/client";
 import { formatPlays } from "~/shared/lib/utils";
+import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
 import MediaItem from "~/shared/ui/MediaItem";
 
@@ -61,7 +62,7 @@ export default function TopArtistsCard({ period, onPeriodChange }: Props) {
       <CardHeader to={`/chart/top/artists?period=${period}`} isOffset right={periodPicker}>
         {header}
       </CardHeader>
-      <div className="w-full card">
+      <Card className="w-full">
         <div className="relative">
           <img
             src={data.items[0]?.item.image?.xl}
@@ -126,7 +127,7 @@ export default function TopArtistsCard({ period, onPeriodChange }: Props) {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -5,11 +5,11 @@ import { useNavigate, useRevalidator } from "react-router";
 
 import type { MergeFunc, MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
 
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { Modal } from "~/shared/ui/Modal";
 import SubHeader from "~/shared/ui/SubHeader";
 
-import { AsyncButton } from "../AsyncButton";
 import MergeComboBox, { type MergeTarget } from "../MergeComboBox";
-import { Modal } from "./Modal";
 
 interface Props {
   open: boolean;

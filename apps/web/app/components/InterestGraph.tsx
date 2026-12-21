@@ -3,7 +3,9 @@ import { Area, AreaChart } from "recharts";
 
 import { apiClient, unwrap, type InterestBucket } from "~/shared/api/client";
 import { useTheme } from "~/shared/hooks/useTheme";
+import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
+import { Skeleton } from "~/shared/ui/Skeleton";
 
 interface Props {
   buckets?: number;
@@ -121,7 +123,7 @@ export default function InterestGraph({ buckets = 16, type, id, variant = "card"
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{title}</CardHeader>
-      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">{chart}</div>
+      <Card className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6">{chart}</Card>
     </div>
   );
 }
@@ -130,11 +132,11 @@ export function InterestGraphSkeleton() {
   return (
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>Interest over time</CardHeader>
-      <div className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6 card">
+      <Card className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6">
         <div className="w-full h-[120px] relative overflow-hidden rounded-(--border-radius) flex justify-around items-center">
-          <div className="w-full h-3/4 bg rounded-(--border-radius) animate-pulse" />
+          <Skeleton tone="base" className="w-full h-3/4" />
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

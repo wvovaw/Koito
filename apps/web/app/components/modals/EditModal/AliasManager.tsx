@@ -3,9 +3,9 @@ import { Trash } from "lucide-react";
 import { useState } from "react";
 
 import { createAlias, deleteAlias, getAliases, setPrimaryAlias } from "~/shared/api/operations";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { ConfirmButton } from "~/shared/ui/ConfirmButton";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../../AsyncButton";
 
 interface Props {
   type: string;
@@ -87,16 +87,15 @@ export default function AliasManager({ type, id }: Props) {
             <AsyncButton loading={loading} onClick={() => handleSetPrimary(v.alias)} disabled={v.is_primary}>
               Set Primary
             </AsyncButton>
-            <AsyncButton
+            <ConfirmButton
               loading={loading}
               onClick={() => handleDeleteAlias(v.alias)}
-              confirm
               disabled={v.is_primary}
               danger
               ariaLabel="Delete alias"
             >
               <Trash size={16} />
-            </AsyncButton>
+            </ConfirmButton>
           </div>
         ))}
         <div className="flex gap-2 w-3/5">

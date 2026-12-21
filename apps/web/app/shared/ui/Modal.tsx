@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import ReactDOM from "react-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
-export function Modal({
-  isOpen,
-  onClose,
-  children,
-  maxW,
-  h,
-}: {
+const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
   maxW?: number;
   h?: number;
-}) {
+  ariaLabel?: string;
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+}
+
+export function Modal({ isOpen, onClose, children, maxW, h, ariaLabel }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
@@ -32,41 +36,59 @@ export function Modal({
     }
   }, [isOpen, shouldRender]);
 
+  // Move focus into the modal while open and restore it when closed.
+  useEffect(() => {
+    if (!isOpen || !shouldRender) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = modalRef.current;
+    if (dialog) {
+      const focusable = getFocusableElements(dialog);
+      (focusable[0] ?? dialog).focus();
+    }
+    return () => {
+      previousFocus?.focus();
+    };
+  }, [isOpen, shouldRender]);
+
   // Handle keyboard events
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Close on Escape key
       if (e.key === "Escape") {
         onClose();
-        // Trap tab navigation to the modal
-      } else if (e.key === "Tab") {
-        if (modalRef.current) {
-          const focusableEls = modalRef.current.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-          );
-          const firstEl = focusableEls[0];
-          const lastEl = focusableEls[focusableEls.length - 1];
-          const activeEl = document.activeElement;
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const dialog = modalRef.current;
+      if (!dialog) return;
+      const focusable = getFocusableElements(dialog);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const firstEl = focusable[0];
+      const lastEl = focusable[focusable.length - 1];
+      const activeEl = document.activeElement;
 
-          if (e.shiftKey && activeEl === firstEl) {
-            e.preventDefault();
-            lastEl.focus();
-          } else if (!e.shiftKey && activeEl === lastEl) {
-            e.preventDefault();
-            firstEl.focus();
-          } else if (!Array.from(focusableEls).find((node) => node.isEqualNode(activeEl))) {
-            e.preventDefault();
-            firstEl.focus();
-          }
-        }
+      if (e.shiftKey && (activeEl === firstEl || activeEl === dialog)) {
+        e.preventDefault();
+        lastEl.focus();
+      } else if (!e.shiftKey && activeEl === lastEl) {
+        e.preventDefault();
+        firstEl.focus();
+      } else if (!focusable.includes(activeEl as HTMLElement)) {
+        e.preventDefault();
+        (e.shiftKey ? lastEl : firstEl).focus();
       }
     };
-    if (isOpen) document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
   // Close on outside click
   useEffect(() => {
+    if (!isOpen) return;
     const handleClick = (e: MouseEvent) => {
       const target = e.target as Element | null;
       if (
@@ -77,13 +99,13 @@ export function Modal({
         onClose();
       }
     };
-    if (isOpen) document.addEventListener("mousedown", handleClick);
+    document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, [isOpen, onClose]);
 
   if (!shouldRender) return null;
 
-  return ReactDOM.createPortal(
+  return createPortal(
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center bg-black/90 transition-opacity duration-100 ${
         isClosing ? "animate-fade-out" : "animate-fade-in"
@@ -91,6 +113,10 @@ export function Modal({
     >
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        tabIndex={-1}
         className={`border bg-secondary rounded-(--border-radius) p-6 w-full relative max-h-4/5 overflow-y-auto transition-all duration-100 ${
           isClosing ? "animate-fade-out-scale" : "animate-fade-in-scale"
         }`}

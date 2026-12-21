@@ -3,9 +3,8 @@ import { useState } from "react";
 
 import { apiClient, unwrap } from "~/shared/api/client";
 import { reloadPage } from "~/shared/lib/pageReload";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../AsyncButton";
 
 export default function LoginForm() {
   const [error, setError] = useState("");

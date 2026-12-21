@@ -4,9 +4,9 @@ import { useCallback, useState } from "react";
 
 import ComboBox from "~/components/ComboBox";
 import { apiClient, unwrap, type Artist } from "~/shared/api/client";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { ConfirmButton } from "~/shared/ui/ConfirmButton";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../../AsyncButton";
 
 async function getArtists(type: string, id: number) {
   switch (type.toLowerCase()) {
@@ -144,16 +144,15 @@ export default function ArtistManager({ type, id }: Props) {
               Set Primary
             </AsyncButton>
             {type == "track" && (
-              <AsyncButton
+              <ConfirmButton
                 loading={loading}
                 onClick={() => handleDeleteArtist(v.id)}
-                confirm
                 disabled={v.is_primary}
                 danger
                 ariaLabel="Remove artist"
               >
                 <Trash size={16} />
-              </AsyncButton>
+              </ConfirmButton>
             )}
           </div>
         ))}

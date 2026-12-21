@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiClient, unwrap, type Period } from "~/shared/api/client";
 import CardHeader from "~/shared/ui/CardHeader";
+import { Skeleton } from "~/shared/ui/Skeleton";
 
 async function getStats(period: Period) {
   return unwrap(await apiClient.GET("/apis/web/v1/stats", { params: { query: { period } } }));
@@ -85,16 +86,16 @@ export function AllTimeStatsSkeleton() {
         <div className="mt-6 flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
-              <div className="h-5 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: 40 }} />
-              <div className="h-3 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: w }} />
+              <Skeleton className="h-5" style={{ width: 40 }} />
+              <Skeleton className="h-3" style={{ width: w }} />
             </div>
           ))}
         </div>
         <div className="mt-6 flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
-              <div className="h-5 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: 40 }} />
-              <div className="h-3 bg-secondary animate-pulse rounded-(--border-radius)" style={{ width: w }} />
+              <Skeleton className="h-5" style={{ width: 40 }} />
+              <Skeleton className="h-3" style={{ width: w }} />
             </div>
           ))}
         </div>

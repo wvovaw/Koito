@@ -3,9 +3,9 @@ import { Copy, Trash } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { apiClient, unwrap, type CreatedApiKey } from "~/shared/api/client";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { ConfirmButton } from "~/shared/ui/ConfirmButton";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../AsyncButton";
 
 type CopiedState = {
   x: number;
@@ -143,15 +143,9 @@ export default function ApiKeysModal() {
                 #{v.id} · {formatCreatedAt(v.created_at)}
               </div>
             </div>
-            <AsyncButton
-              loading={loading}
-              onClick={() => handleDeleteApiKey(v.id)}
-              confirm
-              danger
-              ariaLabel="Delete API key"
-            >
+            <ConfirmButton loading={loading} onClick={() => handleDeleteApiKey(v.id)} danger ariaLabel="Delete API key">
               <Trash size={16} />
-            </AsyncButton>
+            </ConfirmButton>
           </div>
         ))}
         <div className="flex gap-2 w-3/5">

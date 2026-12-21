@@ -2,10 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 
 import { deleteCatalogItem } from "~/shared/api/operations";
+import { AsyncButton } from "~/shared/ui/AsyncButton";
+import { Modal } from "~/shared/ui/Modal";
 import SubHeader from "~/shared/ui/SubHeader";
-
-import { AsyncButton } from "../AsyncButton";
-import { Modal } from "./Modal";
 
 interface Props {
   open: boolean;

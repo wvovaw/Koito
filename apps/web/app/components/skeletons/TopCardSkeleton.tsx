@@ -1,3 +1,4 @@
+import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
 import { MediaItemSkeleton } from "~/shared/ui/MediaItem";
 
@@ -13,7 +14,7 @@ export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeleton
       <CardHeader isOffset right={right}>
         {header}
       </CardHeader>
-      <div className="w-full card animate-pulse">
+      <Card className="w-full animate-pulse">
         <div
           className="relative bg w-full aspect-square"
           style={{
@@ -35,7 +36,7 @@ export function TopCardSkeleton({ header, numItems = 5, right }: TopCardSkeleton
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

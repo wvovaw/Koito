@@ -5,6 +5,7 @@ import ListensTable from "~/components/ListensTable";
 import TrackMergeModal from "~/components/modals/TrackMergeModal";
 import { apiClient, unwrap, type Listen, type PaginatedListensResponse } from "~/shared/api/client";
 import { deleteListen } from "~/shared/api/operations";
+import { Pagination } from "~/shared/ui/Pagination";
 
 import ChartLayout from "./ChartLayout";
 import { type ChartQuery } from "./chartLoader";
@@ -41,14 +42,7 @@ export default function Listens() {
       render={({ data, page, onNext, onPrev }) => (
         <>
           <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
-            <div className="flex gap-15 mx-auto">
-              <button className="default" onClick={onPrev} disabled={page <= 1}>
-                Prev
-              </button>
-              <button className="default" onClick={onNext} disabled={!data.has_next_page}>
-                Next
-              </button>
-            </div>
+            <Pagination page={page} hasNextPage={data.has_next_page} onPrev={onPrev} onNext={onNext} />
             <div>
               <ListensTable
                 listens={data.items.filter((item) => !deletedIds.has(item.id))}
@@ -56,14 +50,7 @@ export default function Listens() {
                 onMerge={setMergeTrack}
               />
             </div>
-            <div className="flex gap-15 mx-auto">
-              <button className="default" onClick={onPrev} disabled={page <= 1}>
-                Prev
-              </button>
-              <button className="default" onClick={onNext} disabled={!data.has_next_page}>
-                Next
-              </button>
-            </div>
+            <Pagination page={page} hasNextPage={data.has_next_page} onPrev={onPrev} onNext={onNext} />
           </div>
           {mergeTrack && <TrackMergeModal track={mergeTrack} onClose={() => setMergeTrack(null)} />}
         </>

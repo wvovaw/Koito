@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { apiClient, unwrap, type Listen, type Period } from "~/shared/api/client";
 import { deleteListen } from "~/shared/api/operations";
 import CardHeader from "~/shared/ui/CardHeader";
+import { Skeleton } from "~/shared/ui/Skeleton";
 
 import ListensTable from "./ListensTable";
 import TrackMergeModal from "./modals/TrackMergeModal";
@@ -187,13 +188,13 @@ export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
             {Array.from({ length: count }).map((_, i) => (
               <div key={i} className="flex items-center gap-3.5 py-3 last:border-none">
                 {/* Thumbnail */}
-                <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
+                <Skeleton className="w-10 h-10 shrink-0" />
                 {/* Track + artist */}
                 <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-                  <div className="h-3.5 w-40 bg-secondary animate-pulse rounded-(--border-radius)" />
+                  <Skeleton className="h-3.5 w-40" />
                 </div>
                 {/* Timestamp */}
-                <div className="h-3 w-16 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
+                <Skeleton className="h-3 w-16 shrink-0" />
               </div>
             ))}
           </div>

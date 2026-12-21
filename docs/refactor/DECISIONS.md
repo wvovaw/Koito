@@ -1504,3 +1504,19 @@
   coverage.
 - Проверки: `make check` зелёный; Vitest 37 файлов / 205 тестов; oxlint 0 errors /
   28 warnings; typecheck/fmt/build зелёные.
+
+
+### T80 — UI-примитивы batch 1
+
+- В `app/shared/ui` созданы/обновлены: `Modal` (портал в `document.body`, focus
+  trap/initial focus/restore, Escape, outside mousedown, `data-modal-layer`, API
+  `isOpen/onClose/maxW/h` + `ariaLabel`, `role="dialog"`, `aria-modal`), `Button`
+  (variants default/large/danger, `type="button"`), `AsyncButton`, `ConfirmButton`
+  (двухшаговое подтверждение с таймаутом), `Pagination` (Prev/Next с границами),
+  `Card`, `Skeleton` (secondary/base).
+- Существующие импорты переведены на примитивы; `Pagination` подключён в чарты/
+  Listens/WorldMapPage, `Card` в Redirects/Top/Interest/PeriodSelector/Rewind,
+  `Skeleton` в skeleton-компоненты. Старые файлы удалены.
+- Добавлены тесты `Modal`, `Button`, `AsyncButton`, `ConfirmButton`, `Pagination`,
+  `Card`, `Skeleton`. Проверки: `make check`, typecheck/test/lint/fmt/build зелёные;
+  Vitest 42 файла / 215 тестов; oxlint 0 errors / 28 warnings.
