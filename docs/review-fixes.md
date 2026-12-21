@@ -145,8 +145,20 @@
   фильтров для `<ActivityGrid />` и явных нулей, а также сохраняют кейс с явными
   фильтрами; в `query_test.go` добавлен Go-тест на разбор реального запроса фронтенда
   `?step=day&range=252`.
-- [ ] **R11** — финальная проверка review-доработок, обновить `docs/decisions.md` и
+- [x] **R11** — финальная проверка review-доработок, обновить `docs/decisions.md` и
   `docs/review-fixes.md`, проверить CI/PR.
+  Ответ: `CGO_ENABLED=0 make check` и `make check` — exit 0 (`golangci-lint` 0 issues,
+  `oxlint`/typecheck exit 0, Go-тесты зелёные, Vitest **102 файла / 508 тестов**, coverage
+  **95.84 / 88.94 / 94.25 / 96.85** при порогах 95/88/94/96); `make comments.check`,
+  `make fmt.check`, `make api.check` — exit 0; `go test -race -shuffle=on -count=1 ./...` —
+  exit 0; `make web.build` — SPA `build/client/index.html`, `build/server` отсутствует;
+  grep по сырому `fetch(`/`globalThis.fetch`/`window.fetch`/`self.fetch` вне разрешённых
+  мест пуст. Флейк `LazyInterestGraph.test.tsx` подтверждён в полном web-прогоне (4/10
+  падений: `findByText` с дефолтным таймаутом 1000 мс не дожидался lazy-импорта
+  `InterestGraph`/`recharts`); исправлен только тест (таймауты `findByText` 5000 мс и теста
+  10 000 мс), после чего 12/12 полных прогонов web прошли. PR #18 на head `0e87cf1` (R10)
+  имел зелёные Go/Web; итоги зафиксированы в [`docs/decisions.md`](decisions.md) (раздел 8),
+  коммит R11 не пушился — push и финальный CI выполняет ведущий.
 
 ## Ответы на вопросы ревью (будут заполнены в R03/R07)
 

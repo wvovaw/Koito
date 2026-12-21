@@ -22,7 +22,7 @@ describe("LazyInterestGraph", () => {
 
     expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
 
-    expect(await screen.findByText(/Error:\s*interest failed/)).toBeInTheDocument();
+    expect(await screen.findByText(/Error:\s*interest failed/, undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(container.querySelector(".animate-pulse")).not.toBeInTheDocument();
-  });
+  }, 10_000);
 });

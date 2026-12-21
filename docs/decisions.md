@@ -354,10 +354,59 @@ coverage-пороги и CI-артефакты — [`docs/testing.md`](testing.m
   удалены после переноса нужного в [`docs/architecture.md`](architecture.md) и этот документ.
   `docs/testing.md` сохранён.
 
-## 8. Документы
+## 8. Итоги review fixes (R01–R11, ветка `refactor/review-fixes`)
+
+Дата фиксации: 2026-12-22. Ветка `refactor/review-fixes` от `refactor/m6`; трекер —
+[`docs/review-fixes.md`](review-fixes.md). Все пункты R01–R11 закрыты:
+
+- **R01 (миграции):** исходная `002_unique_mbid.sql` восстановлена из `main`; миграции
+  выполняются на отдельном соединении с `foreign_keys=OFF` (`migrateDBWithForeignKeysOff`),
+  рантайм-пул остаётся с `foreign_keys=ON`. Тесты проверяют пошаговую историю, upgrade
+  legacy v1 с сохранением данных и откат при дубликатах MBID.
+- **R02 (raw fetch):** в `apps/web/oxlint.config.ts` включён `no-restricted-globals` для
+  `fetch` с `checkGlobalObject: true`; ловятся `fetch(...)`, `globalThis.fetch`,
+  `window.fetch`, `self.fetch`. Исключения — `app/shared/api/client.ts`, тесты/спеки и
+  `test/**`; правило описано в [`docs/testing.md`](testing.md).
+- **R03–R04 (frontend-границы):** удалён вводящий в заблуждение SSR-комментарий в
+  `worldMap.ts`; `AppProviders` перенесён в `app/providers/AppProviders.tsx` и композирует
+  `QueryClientProvider` → `ToastProvider` → `AppProvider` → `ThemeProvider`, `root.tsx`
+  тонкий и сохраняет специальные экспорты React Router `Layout`/`ErrorBoundary`.
+- **R05 (темы):** `themes.css` удалён; CSS для `[data-theme]` генерируется из `themes`
+  (`themeKeys`/`themeVars`/`themesCss` в `shared/styles/vars.ts`) и встраивается в `<head>`
+  из `Layout`, поэтому до hydration правила уже в пререндеренном HTML; покрыто тестами.
+- **R06 (сборка):** явные `CGO_ENABLED=0` убраны из `Makefile`, `Dockerfile` и CI Go-job;
+  статический stripped бинарник сохраняется тегами `-tags netgo,osusergo` без
+  `runtime/cgo` (подробности — раздел 2, M6).
+- **R07 (логирование):** архитектура зафиксирована в [`docs/logging.md`](logging.md);
+  backend — `zerolog` через `internal/logger`/`engine.initLogger`, frontend — уровни/sinks
+  в `shared/lib/logger.ts`; прямой `console.*` запрещён `no-console` (исключение —
+  `logger.ts`) и `no-restricted-properties` для `globalThis/window/self.console`.
+- **R08–R09 (комментарии):** необязательные комментарии удалены из Go/frontend/CSS/SQL
+  (сохранены только обязательные директивы и маркеры); политика и allow-list описаны в
+  разделе 3 и [`docs/testing.md`](testing.md); `make comments.check` (`comments.check.go` +
+  `comments.check.web`) входит в `make check`, CI и проверяет исходники автоматически.
+- **R10 (ActivityGrid):** фильтры `month/year/artist_id/album_id/track_id` стали
+  опциональными; `ActivityGrid` не отправляет `0`/незаданные значения, поэтому Home/Media
+  без фильтров больше не получают `400 invalid month parameter`; покрыто тестами
+  `ActivityGrid.test.tsx` и Go-тестом `query_test.go` на `?step=day&range=252`.
+- **R11 (финальная проверка):** `CGO_ENABLED=0 make check` и `make check` — exit 0
+  (`golangci-lint` 0 issues, `oxlint`/typecheck exit 0, Go-тесты и web typecheck зелёные,
+  Vitest **102 файла / 508 тестов**, coverage **95.84 / 88.94 / 94.25 / 96.85** при порогах
+  95/88/94/96); `make comments.check`, `make fmt.check`, `make api.check` — exit 0;
+  `go test -race -shuffle=on -count=1 ./...` — exit 0; `make web.build` даёт SPA
+  `build/client/index.html` без `build/server`; grep по `fetch(`/`globalThis.fetch`/
+  `window.fetch`/`self.fetch` вне разрешённых мест пуст. Флейк `LazyInterestGraph.test.tsx`
+  воспроизведён в полном прогоне (4 падения из 10: `findByText` с дефолтным таймаутом
+  1000 мс не дожидался lazy-импорта `InterestGraph`/`recharts`); исправлен только тест —
+  таймауты `findByText` 5000 мс и теста 10 000 мс, после чего 12/12 полных прогонов web
+  прошли. PR #18 (`refactor/review-fixes`) на head `0e87cf1` (R10) имел зелёные Go/Web;
+  коммит R11 не пушился — push и финальный CI выполняет ведущий.
+
+## 9. Документы
 
 - [`docs/architecture.md`](architecture.md) — архитектурная карта «после» и таблица «было / стало».
 - [`docs/testing.md`](testing.md) — команды тестов/coverage, baseline, ratchet и CI-артефакты.
+- [`docs/review-fixes.md`](review-fixes.md) — трекер review fixes R01–R11.
 - [`api/openapi.yaml`](../api/openapi.yaml) — source of truth HTTP-контракта.
 - [`README.md`](../README.md), [`AGENTS.md`](../AGENTS.md), [`.github/pull_request_template.md`](../.github/pull_request_template.md)
   — входные инструкции и quality gates.
