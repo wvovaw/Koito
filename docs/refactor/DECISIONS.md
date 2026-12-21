@@ -1563,3 +1563,16 @@
 - Тесты: `model/query.test.ts` (6), `model/selectors.test.ts` (6), существующий
   `routes/WorldMapPage.test.tsx` без изменений. Проверки: `make check`, typecheck/
   test/lint/fmt/build зелёные; Vitest 50 файлов / 244 теста; oxlint 0 errors / 27 warnings.
+
+
+### T84 — миграция charts и унификация top-компонента
+
+- Создан `app/features/charts`: `api/{keys,queries}.ts` (ключ `[endpoint, query]`),
+  `model/{query,selectors}.ts`, `components/{ChartLayout,TopChart}.tsx`, `index.ts`.
+  `TopChart` конфигурируется `albums`/`artists`/`tracks`; route-файлы
+  `AlbumChart`/`ArtistChart`/`TrackChart` стали тонкими обёртками, удалены
+  `routes/Charts/ChartLayout.tsx` и `chartLoader.ts`. `Listens.tsx` не мигрировал
+  (T86), обновлены только импорты.
+- Тесты: `model/query.test.ts`, `model/selectors.test.ts`, `TopChart.test.tsx`,
+  существующий `routes/Charts/Charts.test.tsx` без изменений. Проверки: `make check`,
+  typecheck/test/lint/fmt/build зелёные; Vitest 53 файла / 259 тестов.

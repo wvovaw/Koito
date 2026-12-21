@@ -3,39 +3,12 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 
-import type { ImageList, PaginatedAlbumsResponse } from "~/shared/api/client";
-
+import PeriodControls from "~/components/PeriodControls";
 import useAverageGradient from "~/shared/hooks/useAverageGradient";
 
-import PeriodControls from "../../components/PeriodControls";
-import { normalizePage, parseChartQuery, type ChartQuery } from "./chartLoader";
-
-function isImageList(value: unknown): value is ImageList {
-  return typeof value === "object" && value !== null && "small" in value && typeof value.small === "string";
-}
-
-function getFirstItemImage<T>(data: PaginatedData<T>): ImageList | undefined {
-  const first: unknown = data.items[0];
-  if (!first || typeof first !== "object") return undefined;
-
-  if ("item" in first) {
-    const item = first.item;
-    if (item && typeof item === "object" && "image" in item && isImageList(item.image)) {
-      return item.image;
-    }
-  }
-  if ("track" in first) {
-    const track = first.track;
-    if (track && typeof track === "object" && "image" in track && isImageList(track.image)) {
-      return track.image;
-    }
-  }
-  return undefined;
-}
-
-interface PaginatedData<T> extends Omit<PaginatedAlbumsResponse, "items"> {
-  items: T[];
-}
+import { chartPageQueryOptions } from "../api/queries";
+import { normalizePage, parseChartQuery, type ChartQuery } from "../model/query";
+import { getFirstItemImage, type PaginatedData } from "../model/selectors";
 
 interface ChartLayoutProps<T> {
   title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
@@ -44,7 +17,7 @@ interface ChartLayoutProps<T> {
   render: (opts: { data: PaginatedData<T>; page: number; onNext: () => void; onPrev: () => void }) => ReactNode;
 }
 
-export default function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayoutProps<T>) {
+export function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayoutProps<T>) {
   const pgTitle = `${title} - Koito`;
 
   const location = useLocation();
@@ -54,10 +27,7 @@ export default function ChartLayout<T>({ title, endpoint, fetchPage, render }: C
   const currentPage = normalizePage(currentParams.get("page"));
   const query = parseChartQuery(currentParams);
 
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: [endpoint, query],
-    queryFn: () => fetchPage(query),
-  });
+  const { data, isPending, isError, error } = useQuery(chartPageQueryOptions(endpoint, query, fetchPage));
 
   const firstImage = data && (data.items?.length ?? 0) > 0 ? getFirstItemImage(data) : undefined;
   const bgColor = useAverageGradient(firstImage?.small);

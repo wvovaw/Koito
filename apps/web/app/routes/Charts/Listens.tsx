@@ -3,12 +3,10 @@ import { useState } from "react";
 
 import ListensTable from "~/components/ListensTable";
 import TrackMergeModal from "~/components/modals/TrackMergeModal";
+import { ChartLayout, type ChartQuery } from "~/features/charts";
 import { apiClient, unwrap, type Listen, type PaginatedListensResponse } from "~/shared/api/client";
 import { deleteListen } from "~/shared/api/operations";
 import { Pagination } from "~/shared/ui/Pagination";
-
-import ChartLayout from "./ChartLayout";
-import { type ChartQuery } from "./chartLoader";
 
 async function fetchListens(query: ChartQuery): Promise<PaginatedListensResponse> {
   return unwrap(await apiClient.GET("/apis/web/v1/listens", { params: { query } }));
