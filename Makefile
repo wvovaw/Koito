@@ -28,6 +28,11 @@ GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
 LEFTHOOK ?= $(BIN_DIR)/lefthook
 OAPI_CODEGEN ?= $(BIN_DIR)/oapi-codegen
 
+# oapi-codegen embeds a deflate-compressed spec; the compressed bytes differ
+# between Go toolchains, so build it with the module's Go version for stable
+# `make api.check.go` output across local and CI environments.
+GO_TOOLCHAIN := go$(shell awk '$$1 == "go" {print $$2; exit}' go.mod)
+
 GO_PKG ?= ./...
 GO_RUN ?=
 GO_TEST_FLAGS ?= -timeout 60s
@@ -74,7 +79,7 @@ tools:
 	@mkdir -p $(BIN_DIR)
 	@GOBIN=$(BIN_DIR) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(golangci_lint_version)
 	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
-	@GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
+	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
 
 tools.check:
 	@command -v $(GOLANGCI_LINT) >/dev/null || { \
