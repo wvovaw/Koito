@@ -4,18 +4,20 @@ import { Area, AreaChart } from "recharts";
 import { useTheme } from "~/features/theme";
 import { Card } from "~/shared/ui/Card";
 import CardHeader from "~/shared/ui/CardHeader";
-import { Skeleton } from "~/shared/ui/Skeleton";
 
 import { interestQueryOptions } from "../api/queries";
+import { InterestGraphSkeleton } from "./InterestGraphSkeleton";
 
-interface Props {
+export { InterestGraphSkeleton } from "./InterestGraphSkeleton";
+
+export interface InterestGraphProps {
   buckets?: number;
   type: string;
   id: number;
   variant?: "card" | "background";
 }
 
-export default function InterestGraph({ buckets = 16, type, id, variant = "card" }: Props) {
+export default function InterestGraph({ buckets = 16, type, id, variant = "card" }: InterestGraphProps) {
   const args = {
     buckets,
     type,
@@ -96,19 +98,6 @@ export default function InterestGraph({ buckets = 16, type, id, variant = "card"
     <div className="flex flex-col items-start w-full max-w-[550px]">
       <CardHeader isOffset>{title}</CardHeader>
       <Card className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6">{chart}</Card>
-    </div>
-  );
-}
-
-export function InterestGraphSkeleton() {
-  return (
-    <div className="flex flex-col items-start w-full max-w-[550px]">
-      <CardHeader isOffset>Interest over time</CardHeader>
-      <Card className="flex flex-col items-center w-full h-[150px] sm:h-[175px] text-[12px] p-6">
-        <div className="w-full h-[120px] relative overflow-hidden rounded-base flex justify-around items-center">
-          <Skeleton tone="base" className="w-full h-3/4" />
-        </div>
-      </Card>
     </div>
   );
 }

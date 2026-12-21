@@ -1722,3 +1722,18 @@
   343 теста; `pnpm install --frozen-lockfile --offline` подтвердил lockfile; в
   собранном `index.html` только Jost/League Spartan, CSS содержит все 12 тем.
   Визуальная проверка в браузере не выполнялась.
+
+
+### T93 — lazy-load InterestGraph/recharts
+
+- Добавлен `LazyInterestGraph` (`React.lazy(() => import("./InterestGraph"))`, `Suspense`,
+  error boundary): для `card` fallback — вынесенный `InterestGraphSkeleton` (не тянет
+  recharts), при ошибке загрузки — inline-ошибка; для `background` fallback/ошибка —
+  `null`. `MediaLayout` переведён на `LazyInterestGraph`.
+- Бандл: recharts вынесен в отдельный `InterestGraph-*.js` (~328 kB / 95.65 kB gzip);
+  `media-*.js` уменьшился с ~347 kB до ~29.8 kB и динамически импортирует компонент;
+  в `index.html` чанк не preload-ится, runtime-строки recharts только в нём.
+- Тесты: `LazyInterestGraph.test.tsx` (skeleton → загрузка) и
+  `LazyInterestGraph.error.test.tsx` (ошибка chunk: inline error для card, пусто для
+  background). Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest
+  70 файлов / 345 тестов; oxlint 0 errors / 21 warning.

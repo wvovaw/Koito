@@ -278,7 +278,7 @@
   неопределённые классы/конфликт `.border`, проверить визуально ключевые страницы. depends: T90.
 - [x] **T92** · `M3` · FE — удалить legacy `app/themes.css`, перенести темы, убрать vanilla-extract
   (плагин/зависимость), унифицировать шрифты (`D02`). depends: T91.
-- [ ] **T93** · `M3` · FE — lazy-load `InterestGraph`/recharts через `React.lazy`/`Suspense`
+- [x] **T93** · `M3` · FE — lazy-load `InterestGraph`/recharts через `React.lazy`/`Suspense`
   (или route lazy) + fallback. depends: T90.
 - [ ] **T94** · `M3` · FE — lazy-load `WorldMap`/world-atlas + проверить бандл/страницу.
   depends: T90.

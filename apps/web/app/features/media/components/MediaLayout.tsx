@@ -12,7 +12,7 @@ import type { MediaType } from "../model/query";
 
 import { getMediaImageDropTarget, type MergeSearchCleanerFunc } from "../model/selectors";
 import ImageDropHandler from "./ImageDropHandler";
-import InterestGraph from "./InterestGraph";
+import LazyInterestGraph from "./LazyInterestGraph";
 import { MediaActivity } from "./MediaActivity";
 import { MediaHeader } from "./MediaHeader";
 
@@ -56,7 +56,7 @@ export default function MediaLayout(props: MediaLayoutProps) {
       }}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[460px] opacity-40 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]">
-        <InterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
+        <LazyInterestGraph variant="background" type={props.type.toLowerCase()} id={props.id} />
       </div>
       <ImageDropHandler itemType={dropTarget.itemType} id={dropTarget.id} onComplete={replaceImageCallback} />
       <title>{title}</title>
