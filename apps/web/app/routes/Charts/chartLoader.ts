@@ -1,35 +1,34 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
+import type { Period } from "~/shared/api/client";
 
-import { apiFetch, type PaginatedResponse } from "api/api";
+export interface ChartQuery {
+  page: number;
+  limit?: number;
+  period?: Period;
+  year?: number;
+  month?: number;
+  week?: number;
+  from?: number;
+  to?: number;
+  artist_id?: number;
+  album_id?: number;
+  track_id?: number;
+}
 
 export function normalizePage(value: string | null): number {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-export async function loadChartPage<T>(
-  request: Request,
-  path: string,
-  errorMessage: string,
-): Promise<{ data: PaginatedResponse<T> }> {
-  const url = new URL(request.url);
-  url.searchParams.set("page", String(normalizePage(url.searchParams.get("page"))));
-
-  try {
-    const data = await apiFetch<PaginatedResponse<T>>(path, Object.fromEntries(url.searchParams));
-    return { data };
-  } catch {
-    throw new Response(errorMessage, { status: 500 });
+export function parseChartQuery(params: URLSearchParams): ChartQuery {
+  const query: ChartQuery = { page: normalizePage(params.get("page")) };
+  const period = params.get("period");
+  if (period) query.period = period as Period;
+  const numericKeys = ["limit", "year", "month", "week", "from", "to", "artist_id", "album_id", "track_id"] as const;
+  for (const key of numericKeys) {
+    const raw = params.get(key);
+    if (raw === null) continue;
+    const value = Number(raw);
+    if (Number.isFinite(value)) query[key] = value;
   }
-}
-
-export function shouldRevalidateChartSearch({
-  currentUrl,
-  nextUrl,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs): boolean {
-  if (currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search) {
-    return false;
-  }
-  return defaultShouldRevalidate;
+  return query;
 }

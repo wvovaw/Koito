@@ -1,19 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { useAppContext } from "~/providers/AppProvider";
-import { getLatestRelease, type GitHubRelease } from "~/providers/updateCheck";
+import { getLatestRelease } from "~/providers/updateCheck";
 
 export default function About() {
   const { updateAvailable, currentVersion } = useAppContext();
-  const [latestVersionInfo, setLatestVersionInfo] = useState<GitHubRelease | undefined>();
-
-  useEffect(() => {
-    getLatestRelease()
-      .then((release) => setLatestVersionInfo(release))
-      .catch(() => {});
-  }, []);
+  const { data: latestVersionInfo } = useQuery({
+    queryKey: ["latest-release"],
+    queryFn: getLatestRelease,
+    retry: false,
+  });
 
   return (
     <div>

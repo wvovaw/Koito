@@ -25,7 +25,7 @@ describe("MergeModal", () => {
   it("revalidates and invalidates instead of reloading after a reversed merge", async () => {
     let loaderCalls = 0;
     const setOpen = vi.fn();
-    const mergeFunc = vi.fn(async () => new Response(null, { status: 204 }));
+    const mergeFunc = vi.fn(async () => undefined);
     const queryClient = createTestQueryClient();
     const user = userEvent.setup();
 

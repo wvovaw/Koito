@@ -1,17 +1,21 @@
-import { type ImageList, type PaginatedResponse } from "api/api";
-import { useEffect, useRef, useState } from "react";
-import { useFetcher, useLocation, useNavigate } from "react-router";
+import type { ReactNode } from "react";
 
-import PeriodControls from "~/components/PeriodControls";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+
+import type { ImageList } from "~/shared/api/client";
+
 import { averageColor, toRgba } from "~/utils/color";
 
-import { normalizePage } from "./chartLoader";
+import PeriodControls from "../../components/PeriodControls";
+import { normalizePage, parseChartQuery, type ChartQuery } from "./chartLoader";
 
 function isImageList(value: unknown): value is ImageList {
   return typeof value === "object" && value !== null && "small" in value && typeof value.small === "string";
 }
 
-function getFirstItemImage<T>(data: PaginatedResponse<T>): ImageList | undefined {
+function getFirstItemImage<T>(data: PaginatedData<T>): ImageList | undefined {
   const first: unknown = data.items[0];
   if (!first || typeof first !== "object") return undefined;
 
@@ -30,34 +34,40 @@ function getFirstItemImage<T>(data: PaginatedResponse<T>): ImageList | undefined
   return undefined;
 }
 
-interface ChartLayoutProps<T> {
-  title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
-  initialData: PaginatedResponse<T>;
-  endpoint: string;
-  render: (opts: {
-    data: PaginatedResponse<T>;
-    page: number;
-    onNext: () => void;
-    onPrev: () => void;
-  }) => React.ReactNode;
+interface PaginatedData<T> {
+  items: T[];
+  total_record_count: number;
+  has_next_page: boolean;
+  current_page: number;
+  items_per_page: number;
 }
 
-export default function ChartLayout<T>({ title, initialData, endpoint, render }: ChartLayoutProps<T>) {
+interface ChartLayoutProps<T> {
+  title: "Top Albums" | "Top Tracks" | "Top Artists" | "Last Played";
+  endpoint: string;
+  fetchPage: (query: ChartQuery) => Promise<PaginatedData<T>>;
+  render: (opts: { data: PaginatedData<T>; page: number; onNext: () => void; onPrev: () => void }) => ReactNode;
+}
+
+export default function ChartLayout<T>({ title, endpoint, fetchPage, render }: ChartLayoutProps<T>) {
   const pgTitle = `${title} - Koito`;
 
-  const fetcher = useFetcher<{ data: PaginatedResponse<T> }>();
   const location = useLocation();
   const navigate = useNavigate();
 
   const currentParams = new URLSearchParams(location.search);
   const currentPage = normalizePage(currentParams.get("page"));
+  const query = parseChartQuery(currentParams);
 
-  const data: PaginatedResponse<T> = fetcher.data?.data ?? initialData;
+  const { data, isPending, isError, error } = useQuery({
+    queryKey: [endpoint, query],
+    queryFn: () => fetchPage(query),
+  });
 
   const [bgColor, setBgColor] = useState<string>("(--color-bg)");
 
   useEffect(() => {
-    if ((data?.items?.length ?? 0) === 0) return;
+    if (!data || (data.items?.length ?? 0) === 0) return;
 
     const img = getFirstItemImage(data);
     if (!img) return;
@@ -68,13 +78,6 @@ export default function ChartLayout<T>({ title, initialData, endpoint, render }:
       })
       .catch(() => {});
   }, [data]);
-
-  const previousSearch = useRef(location.search);
-  useEffect(() => {
-    if (previousSearch.current === location.search) return;
-    previousSearch.current = location.search;
-    fetcher.load(`/${endpoint}${location.search}`);
-  }, [endpoint, fetcher, location.search]);
 
   const setPage = (nextPage: number) => {
     const nextParams = new URLSearchParams(location.search);
@@ -99,12 +102,15 @@ export default function ChartLayout<T>({ title, initialData, endpoint, render }:
         <h1>{title}</h1>
         <PeriodControls defaultPeriod="day" />
         <div className="mt-10 sm:mt-20 flex mx-auto justify-between">
-          {render({
-            data,
-            page: currentPage,
-            onNext: handleNextPage,
-            onPrev: handlePrevPage,
-          })}
+          {isPending && <p>Loading...</p>}
+          {isError && <p className="error">Error: {error.message}</p>}
+          {data &&
+            render({
+              data,
+              page: currentPage,
+              onNext: handleNextPage,
+              onPrev: handlePrevPage,
+            })}
         </div>
       </div>
     </div>

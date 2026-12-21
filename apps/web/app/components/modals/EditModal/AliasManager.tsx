@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createAlias, deleteAlias, getAliases, setPrimaryAlias, type Alias } from "api/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import SubHeader from "~/components/primitives/SubHeader";
+import { createAlias, deleteAlias, getAliases, setPrimaryAlias } from "~/shared/api/operations";
 
 import { AsyncButton } from "../../AsyncButton";
 
@@ -14,30 +14,38 @@ interface Props {
 
 export default function AliasManager({ type, id }: Props) {
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
   const [err, setError] = useState<string>();
-  const [displayData, setDisplayData] = useState<Alias[]>([]);
   const queryClient = useQueryClient();
 
   const { isPending, isError, data, error } = useQuery({
-    queryKey: [
-      "aliases",
-      {
-        type: type,
-        id: id,
-      },
-    ],
-    queryFn: ({ queryKey }) => {
-      const params = queryKey[1] as { type: string; id: number };
-      return getAliases(params.type, params.id);
-    },
+    queryKey: ["aliases", { type, id }],
+    queryFn: () => getAliases(type, id),
   });
 
-  useEffect(() => {
-    if (data) {
-      setDisplayData(data);
-    }
-  }, [data]);
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["aliases", { type, id }] });
+
+  const primaryMutation = useMutation({
+    mutationFn: (alias: string) => setPrimaryAlias(type, id, alias),
+    onSuccess: invalidate,
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (alias: string) => createAlias(type, id, alias),
+    onSuccess: () => {
+      setInput("");
+      return invalidate();
+    },
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (alias: string) => deleteAlias(type, id, alias),
+    onSuccess: invalidate,
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const loading = primaryMutation.isPending || createMutation.isPending || deleteMutation.isPending;
 
   if (isError) {
     return <p className="error">Error: {error.message}</p>;
@@ -46,62 +54,25 @@ export default function AliasManager({ type, id }: Props) {
     return <p>Loading...</p>;
   }
 
-  const handleSetPrimary = async (alias: string) => {
+  const displayData = data ?? [];
+
+  const handleSetPrimary = (alias: string) => {
     setError(undefined);
-    setLoading(true);
-    try {
-      const r = await setPrimaryAlias(type, id, alias);
-      if (r.ok) {
-        await queryClient.invalidateQueries({ queryKey: ["aliases", { type, id }] });
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    primaryMutation.mutate(alias);
   };
 
-  const handleNewAlias = async () => {
+  const handleNewAlias = () => {
     setError(undefined);
     if (input === "") {
       setError("no input");
       return;
     }
-    setLoading(true);
-    try {
-      const r = await createAlias(type, id, input);
-      if (r.ok) {
-        setDisplayData((prev) => [...prev, { alias: input, source: "Manual", is_primary: false, id: id }]);
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    createMutation.mutate(input);
   };
 
-  const handleDeleteAlias = async (alias: string) => {
+  const handleDeleteAlias = (alias: string) => {
     setError(undefined);
-    setLoading(true);
-    try {
-      const r = await deleteAlias(type, id, alias);
-      if (r.ok) {
-        setDisplayData((prev) => prev.filter((v) => v.alias != alias));
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    deleteMutation.mutate(alias);
   };
 
   return (

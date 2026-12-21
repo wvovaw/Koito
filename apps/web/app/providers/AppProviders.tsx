@@ -15,10 +15,10 @@ export function AppProviders({ children, queryClient }: AppProvidersProps) {
   const client = queryClient ?? fallbackClient;
 
   return (
-    <AppProvider>
-      <ThemeProvider>
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      </ThemeProvider>
-    </AppProvider>
+    <QueryClientProvider client={client}>
+      <AppProvider>
+        <ThemeProvider>{children}</ThemeProvider>
+      </AppProvider>
+    </QueryClientProvider>
   );
 }

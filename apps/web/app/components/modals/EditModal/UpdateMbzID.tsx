@@ -1,8 +1,9 @@
-import { updateMbzId } from "api/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { AsyncButton } from "~/components/AsyncButton";
 import SubHeader from "~/components/primitives/SubHeader";
+import { updateMusicBrainzId } from "~/shared/api/operations";
 
 interface Props {
   type: string;
@@ -12,29 +13,25 @@ interface Props {
 export default function UpdateMbzID({ type, id }: Props) {
   const [err, setError] = useState<string | undefined>();
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
+  const queryClient = useQueryClient();
 
-  const handleUpdateMbzID = async () => {
+  const updateMutation = useMutation({
+    mutationFn: (mbid: string) => updateMusicBrainzId(type, id, mbid),
+    onSuccess: async () => {
+      setSuccess("successfully updated MusicBrainz ID");
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => setError(error instanceof Error ? error.message : String(error)),
+  });
+
+  const handleUpdateMbzID = () => {
     setError(undefined);
     if (input === "") {
       setError("no input");
       return;
     }
-    setLoading(true);
-    try {
-      const r = await updateMbzId(type, id, input);
-      if (r.ok) {
-        setSuccess("successfully updated MusicBrainz ID");
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setLoading(false);
-    }
+    updateMutation.mutate(input);
   };
 
   return (
@@ -49,7 +46,7 @@ export default function UpdateMbzID({ type, id }: Props) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
-        <AsyncButton loading={loading} onClick={handleUpdateMbzID}>
+        <AsyncButton loading={updateMutation.isPending} onClick={handleUpdateMbzID}>
           Submit
         </AsyncButton>
       </div>

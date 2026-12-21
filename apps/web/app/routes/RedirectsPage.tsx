@@ -1,10 +1,11 @@
-import { deleteTrackRedirect, getRedirects, imageUrl, setTrackRedirectEnabled, type TrackRedirect } from "api/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowRight, CalendarDays, GitMerge, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import Image from "~/components/primitives/Image";
 import { useAppContext } from "~/providers/AppProvider";
+import { apiClient, unwrap, type TrackRedirect } from "~/shared/api/client";
 
 type Filter = "all" | "active" | "paused";
 
@@ -15,26 +16,44 @@ const formatDate = (value: string) =>
     day: "numeric",
   }).format(new Date(value));
 
+const imageUrl = (id: string, size: string) => `/image/${size}/${id || "default"}`;
+
 export default function RedirectsPage() {
   const { user } = useAppContext();
-  const [redirects, setRedirects] = useState<TrackRedirect[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [busyIds, setBusyIds] = useState<Set<number>>(() => new Set());
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 
-  useEffect(() => {
-    getRedirects()
-      .then((r) => {
-        setRedirects(r ?? []);
-        setLoading(false);
-      })
-      .catch((err) => {
-        setError(err.message || "failed to load redirects");
-        setLoading(false);
-      });
-  }, []);
+  const redirectsQuery = useQuery({
+    queryKey: ["redirects"],
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/redirects")),
+  });
+  const redirects = redirectsQuery.data ?? [];
+  const loading = redirectsQuery.isPending;
+  const queryError = redirectsQuery.isError ? redirectsQuery.error.message || "failed to load redirects" : "";
+  const displayError = error || queryError;
+
+  const toggleMutation = useMutation({
+    mutationFn: async (redirect: TrackRedirect) =>
+      unwrap(
+        await apiClient.PATCH("/apis/web/v1/redirects/{id}", {
+          params: { path: { id: redirect.id } },
+          body: { enabled: !redirect.enabled },
+        }),
+      ),
+    onMutate: () => setError(""),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["redirects"] }),
+    onError: () => setError("failed to update redirect"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (redirect: TrackRedirect) =>
+      unwrap(await apiClient.DELETE("/apis/web/v1/redirects/{id}", { params: { path: { id: redirect.id } } })),
+    onMutate: () => setError(""),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["redirects"] }),
+    onError: () => setError("failed to delete redirect"),
+  });
 
   useEffect(() => {
     if (pendingDeleteId === null) return;
@@ -42,62 +61,28 @@ export default function RedirectsPage() {
     return () => clearTimeout(timeout);
   }, [pendingDeleteId]);
 
-  const setBusy = (id: number, busy: boolean) => {
-    setBusyIds((prev) => {
-      const next = new Set(prev);
-      if (busy) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const toggle = (redirect: TrackRedirect) => {
+    toggleMutation.mutate(redirect);
   };
 
-  const toggle = async (redirect: TrackRedirect) => {
-    setBusy(redirect.id, true);
-    try {
-      const r = await setTrackRedirectEnabled(redirect.id, !redirect.enabled);
-      if (!r.ok) {
-        setError("failed to update redirect");
-        return;
-      }
-      setRedirects((prev) =>
-        prev.map((item) => (item.id === redirect.id ? { ...item, enabled: !item.enabled } : item)),
-      );
-    } catch {
-      setError("failed to update redirect");
-    } finally {
-      setBusy(redirect.id, false);
-    }
-  };
-
-  const remove = async (redirect: TrackRedirect) => {
+  const remove = (redirect: TrackRedirect) => {
     if (pendingDeleteId !== redirect.id) {
       setPendingDeleteId(redirect.id);
       return;
     }
     setPendingDeleteId(null);
-    setBusy(redirect.id, true);
-    try {
-      const r = await deleteTrackRedirect(redirect.id);
-      if (!r.ok) {
-        setError("failed to delete redirect");
-        return;
-      }
-      setRedirects((prev) => prev.filter((item) => item.id !== redirect.id));
-    } catch {
-      setError("failed to delete redirect");
-    } finally {
-      setBusy(redirect.id, false);
-    }
+    deleteMutation.mutate(redirect);
   };
 
-  const activeCount = useMemo(() => redirects.filter((item) => item.enabled).length, [redirects]);
+  const activeCount = redirects.filter((item) => item.enabled).length;
   const pausedCount = redirects.length - activeCount;
 
-  const filtered = useMemo(() => {
-    if (filter === "active") return redirects.filter((item) => item.enabled);
-    if (filter === "paused") return redirects.filter((item) => !item.enabled);
-    return redirects;
-  }, [redirects, filter]);
+  const filtered =
+    filter === "active"
+      ? redirects.filter((item) => item.enabled)
+      : filter === "paused"
+        ? redirects.filter((item) => !item.enabled)
+        : redirects;
 
   const filters: { key: Filter; label: string; count: number }[] = [
     { key: "all", label: "All", count: redirects.length },
@@ -130,7 +115,7 @@ export default function RedirectsPage() {
           </div>
         </div>
 
-        {!loading && !error && redirects.length > 0 && (
+        {!loading && !displayError && redirects.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-1 rounded-lg border border-(--color-bg-tertiary) bg-(--color-bg-secondary) p-1">
               {filters.map((item) => (
@@ -162,13 +147,13 @@ export default function RedirectsPage() {
           </div>
         )}
 
-        {!loading && error && (
+        {!loading && displayError && (
           <div className="card p-5">
-            <p className="error">{error}</p>
+            <p className="error">{displayError}</p>
           </div>
         )}
 
-        {!loading && !error && redirects.length === 0 && (
+        {!loading && !displayError && redirects.length === 0 && (
           <div className="card flex flex-col items-center px-6 py-14 text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-(--color-bg-tertiary) text-(--color-fg-tertiary)">
               <ArrowLeftRight size={24} />
@@ -181,7 +166,7 @@ export default function RedirectsPage() {
           </div>
         )}
 
-        {!loading && !error && redirects.length > 0 && filtered.length === 0 && (
+        {!loading && !displayError && redirects.length > 0 && filtered.length === 0 && (
           <div className="card p-6 text-center text-sm text-(--color-fg-secondary)">
             No {filter === "active" ? "active" : "paused"} redirects.
           </div>
@@ -189,7 +174,9 @@ export default function RedirectsPage() {
 
         <div className="flex flex-col gap-3">
           {filtered.map((redirect) => {
-            const isBusy = busyIds.has(redirect.id);
+            const isBusy =
+              (toggleMutation.isPending && toggleMutation.variables?.id === redirect.id) ||
+              (deleteMutation.isPending && deleteMutation.variables?.id === redirect.id);
             const confirmingDelete = pendingDeleteId === redirect.id;
             const merged = redirect.origin === "merge";
             return (

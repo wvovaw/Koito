@@ -10,7 +10,7 @@ import MediaItem, { MediaItemSkeleton } from "./primitives/MediaItem";
 type Item = Album | Track | Artist;
 
 interface Props {
-  // Route loaders still pass legacy api/api shapes until T58/T59 migrate them.
+  // Accepts generated query payloads as well as legacy test fixtures until T59.
   data: {
     items: { item: unknown; rank: number }[];
     has_next_page: boolean;

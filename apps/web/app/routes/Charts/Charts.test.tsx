@@ -1,91 +1,51 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { createRoutesStub, type LoaderFunctionArgs } from "react-router";
+import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { AppProvider } from "~/providers/AppProvider";
 
 import { topAlbumsFixture } from "../../../test/mocks/fixtures";
 import { server } from "../../../test/mocks/server";
-import * as AlbumChart from "./AlbumChart";
-import * as ArtistChart from "./ArtistChart";
-import * as Listens from "./Listens";
-import * as TrackChart from "./TrackChart";
+import { renderWithProviders } from "../../../test/render";
+import AlbumChart from "./AlbumChart";
 
-const loaderCases = [
-  { name: "albums", path: "/apis/web/v1/top/albums", route: "/chart/top/albums", loader: AlbumChart.clientLoader },
-  {
-    name: "artists",
-    path: "/apis/web/v1/top/artists",
-    route: "/chart/top/artists",
-    loader: ArtistChart.clientLoader,
-  },
-  { name: "tracks", path: "/apis/web/v1/top/tracks", route: "/chart/top/tracks", loader: TrackChart.clientLoader },
-  { name: "listens", path: "/apis/web/v1/listens", route: "/listens", loader: Listens.clientLoader },
-];
-
-function loaderArgs(url: string): LoaderFunctionArgs {
-  const parsedUrl = new URL(url);
-  return {
-    request: new Request(url),
-    url: parsedUrl,
-    pattern: parsedUrl.pathname,
-    params: {},
-    context: {} as never,
-  };
+function renderChart(entry = "/chart/top/albums") {
+  const Stub = createRoutesStub([{ path: "/chart/top/albums", Component: AlbumChart }]);
+  return renderWithProviders(
+    <AppProvider>
+      <Stub initialEntries={[entry]} />
+    </AppProvider>,
+  );
 }
 
-describe("chart clientLoaders", () => {
-  it.each(loaderCases)("normalizes page and returns { data } for $name", async ({ path, route, loader }) => {
-    const requestedPages: (string | null)[] = [];
+describe("ChartLayout pagination", () => {
+  it("normalizes page=0 to page=1", async () => {
+    const requests: URL[] = [];
     server.use(
-      http.get(`*${path}`, ({ request }) => {
+      http.get("*/apis/web/v1/top/albums", ({ request }) => {
         const url = new URL(request.url);
-        const page = Number(url.searchParams.get("page"));
-        requestedPages.push(url.searchParams.get("page"));
-        return HttpResponse.json({
-          items: [],
-          total_record_count: 0,
-          has_next_page: false,
-          current_page: page,
-          items_per_page: 10,
-        });
+        requests.push(url);
+        return HttpResponse.json({ ...topAlbumsFixture, current_page: Number(url.searchParams.get("page")) });
       }),
     );
 
-    const call = (url: string) => loader(loaderArgs(url));
+    renderChart("/chart/top/albums?page=0");
 
-    await expect(call(`http://localhost:3000${route}`)).resolves.toEqual({
-      data: expect.objectContaining({ current_page: 1 }),
-    });
-    await expect(call(`http://localhost:3000${route}?page=2`)).resolves.toEqual({
-      data: expect.objectContaining({ current_page: 2 }),
-    });
-    await expect(call(`http://localhost:3000${route}?page=0`)).resolves.toEqual({
-      data: expect.objectContaining({ current_page: 1 }),
-    });
-    await expect(call(`http://localhost:3000${route}?page=invalid`)).resolves.toEqual({
-      data: expect.objectContaining({ current_page: 1 }),
-    });
-
-    expect(requestedPages).toEqual(["1", "2", "1", "1"]);
+    expect(await screen.findByText("Fixture Album Alpha")).toBeInTheDocument();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].searchParams.get("page")).toBe("1");
   });
 
-  it("throws a 500 Response when the API request fails", async () => {
+  it("shows the API error message when loading fails", async () => {
     server.use(http.get("*/apis/web/v1/top/albums", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
 
-    const error = await AlbumChart.clientLoader(loaderArgs("http://localhost:3000/chart/top/albums")).catch(
-      (e: unknown) => e,
-    );
+    renderChart();
 
-    expect(error).toBeInstanceOf(Response);
-    expect(error).toMatchObject({ status: 500 });
-    await expect((error as Response).text()).resolves.toBe("Failed to load top albums");
+    expect(await screen.findByText(/Error:\s*boom/)).toBeInTheDocument();
   });
-});
 
-describe("ChartLayout pagination", () => {
   it("loads one page per navigation and renders the fetched page data", async () => {
     const requests: URL[] = [];
     server.use(
@@ -104,20 +64,7 @@ describe("ChartLayout pagination", () => {
       }),
     );
 
-    const Stub = createRoutesStub([
-      {
-        path: "/chart/top/albums",
-        Component: AlbumChart.default,
-        loader: AlbumChart.clientLoader,
-        shouldRevalidate: AlbumChart.shouldRevalidate,
-      },
-    ]);
-
-    render(
-      <AppProvider>
-        <Stub initialEntries={["/chart/top/albums"]} />
-      </AppProvider>,
-    );
+    renderChart();
 
     expect(await screen.findByText("Album page 1")).toBeInTheDocument();
     await waitFor(() => expect(requests).toHaveLength(1));

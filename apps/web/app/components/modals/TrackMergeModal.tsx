@@ -1,6 +1,6 @@
-import { mergeTracks } from "api/api";
-
 import type { MergeSearchCleanerFunc } from "~/routes/MediaItems/MediaLayout";
+
+import { mergeTracks } from "~/shared/api/operations";
 
 import MergeModal from "./MergeModal";
 

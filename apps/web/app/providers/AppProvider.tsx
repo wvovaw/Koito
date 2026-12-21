@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useMemo } from "react";
 
 import { apiClient, unwrap, type User } from "~/shared/api/client";
 
@@ -27,100 +28,66 @@ export const useAppContext = () => {
 };
 
 export const AppProvider = ({ children }: { children: React.ReactNode }) => {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [defaultTheme, setDefaultTheme] = useState<string | undefined>(undefined);
-  const [configError, setConfigError] = useState<string | null>(null);
-  const configRequestRef = useRef(0);
+  const queryClient = useQueryClient();
 
-  const setUsername = useCallback((value: string) => {
-    setUser((current) => (current ? { ...current, username: value } : current));
-  }, []);
-
-  const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
-  const [firstActivity, setFirstActivity] = useState<Date | undefined>();
-
-  useEffect(() => {
-    let active = true;
-
-    const loadUser = async () => {
+  const userQuery = useQuery({
+    queryKey: ["user"],
+    queryFn: async (): Promise<User | null> => {
       try {
         const data = await unwrap(await apiClient.GET("/apis/web/v1/user"));
-        if (!active) return;
         if (data && typeof data === "object" && !("error" in data)) {
-          setUser(data);
-        } else {
-          setUser(null);
+          return data;
         }
+        return null;
       } catch {
-        if (active) setUser(null);
+        return null;
       }
-    };
+    },
+  });
 
-    const loadFirstActivity = async () => {
+  const firstActivityQuery = useQuery({
+    queryKey: ["first-activity"],
+    queryFn: async (): Promise<Date | undefined> => {
       try {
         const data = await unwrap(await apiClient.GET("/apis/web/v1/first-activity"));
-        if (!active) return;
         if (data && typeof data === "object" && data.time) {
           const time = new Date(data.time);
           if (!Number.isNaN(time.getTime())) {
-            setFirstActivity(time);
+            return time;
           }
         }
       } catch {
         // First activity is optional; failures must not block the app.
       }
-    };
+      return undefined;
+    },
+  });
 
-    void loadUser();
-    void loadFirstActivity();
+  const configQuery = useQuery({
+    queryKey: ["config"],
+    retry: false,
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/config")),
+  });
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  const updateAvailableQuery = useQuery({
+    queryKey: ["update-check", currentVersion],
+    retry: false,
+    queryFn: async () => checkForUpdate(currentVersion),
+  });
 
-  const loadConfig = useCallback(() => {
-    const requestId = ++configRequestRef.current;
+  const setUsername = useCallback(
+    (value: string) => {
+      queryClient.setQueryData<User | null>(["user"], (current) =>
+        current ? { ...current, username: value } : current,
+      );
+    },
+    [queryClient],
+  );
 
-    const load = async () => {
-      try {
-        const cfg = await unwrap(await apiClient.GET("/apis/web/v1/config"));
-        if (configRequestRef.current !== requestId) return;
-        setDefaultTheme(cfg.default_theme || "yuu");
-        setConfigError(null);
-      } catch (error: unknown) {
-        if (configRequestRef.current !== requestId) return;
-        setConfigError(error instanceof Error && error.message ? error.message : "Unknown error");
-      }
-    };
-    void load();
-  }, []);
-
-  useEffect(() => {
-    loadConfig();
-    return () => {
-      configRequestRef.current += 1;
-    };
-  }, [loadConfig]);
-
-  useEffect(() => {
-    let active = true;
-
-    checkForUpdate(currentVersion)
-      .then((available) => {
-        if (active) setUpdateAvailable(available);
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const retryConfig = () => {
-    setConfigError(null);
-    loadConfig();
-  };
+  const defaultTheme = configQuery.data ? configQuery.data.default_theme || "yuu" : undefined;
+  const user = userQuery.isPending ? undefined : (userQuery.data ?? null);
+  const updateAvailable = updateAvailableQuery.data ?? false;
+  const firstActivity = firstActivityQuery.data;
 
   const contextValue = useMemo<AppContextType | null>(() => {
     if (defaultTheme === undefined) return null;
@@ -134,18 +101,20 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [user, defaultTheme, updateAvailable, firstActivity, setUsername]);
 
-  if (configError !== null) {
+  if (configQuery.isError) {
+    const message =
+      configQuery.error instanceof Error && configQuery.error.message ? configQuery.error.message : "Unknown error";
     return (
       <div role="alert" className="flex flex-col items-center justify-center gap-4 p-8">
-        <p>Failed to load configuration: {configError}</p>
-        <button type="button" className="default" onClick={retryConfig}>
+        <p>Failed to load configuration: {message}</p>
+        <button type="button" className="default" onClick={() => void configQuery.refetch()}>
           Retry
         </button>
       </div>
     );
   }
 
-  // Block rendering the app until config is loaded
+  // Block rendering the app until config and user are loaded
   if (user === undefined || contextValue === null) {
     return null;
   }

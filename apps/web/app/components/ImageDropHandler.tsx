@@ -1,5 +1,8 @@
-import { replaceImage } from "api/api";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+
+import { ApiError } from "~/shared/api/client";
+import { replaceImage } from "~/shared/api/operations";
 
 interface Props {
   itemType: "artist" | "album";
@@ -9,6 +12,10 @@ interface Props {
 
 export default function ImageDropHandler({ itemType, id, onComplete }: Props) {
   const [error, setError] = useState("");
+  const { mutateAsync } = useMutation({
+    mutationFn: (vars: { itemType: "artist" | "album"; id: number; formData: FormData }) =>
+      replaceImage(vars.itemType, vars.id, vars.formData),
+  });
 
   useEffect(() => {
     let active = true;
@@ -28,24 +35,20 @@ export default function ImageDropHandler({ itemType, id, onComplete }: Props) {
       const formData = new FormData();
       formData.append("image", imageFile);
       try {
-        const r = await replaceImage(itemType.toLowerCase(), id, formData);
-        if (!r.ok) {
-          let message = `Upload failed (HTTP ${r.status})`;
-          try {
-            const body = await r.json();
-            if (body?.error) message = String(body.error);
-          } catch {
-            // Non-JSON error body: keep the HTTP status fallback.
-          }
-          if (active) setError(message);
-          return;
-        }
+        await mutateAsync({ itemType, id, formData });
         if (active) {
           setError("");
           onComplete();
         }
       } catch (err) {
-        if (active) setError(err instanceof Error && err.message ? err.message : "Upload failed");
+        if (!active) return;
+        if (err instanceof ApiError) {
+          setError(
+            typeof err.body === "string" ? `Upload failed (HTTP ${err.status})` : err.message || "Upload failed",
+          );
+        } else {
+          setError(err instanceof Error && err.message ? err.message : "Upload failed");
+        }
       }
     };
 
@@ -57,7 +60,7 @@ export default function ImageDropHandler({ itemType, id, onComplete }: Props) {
       window.removeEventListener("dragover", handleDragOver);
       window.removeEventListener("drop", handleDrop);
     };
-  }, [itemType, id, onComplete]);
+  }, [itemType, id, onComplete, mutateAsync]);
 
   if (!error) return null;
 

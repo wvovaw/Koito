@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { createApiKey, deleteApiKey, getApiKeys, type ApiKey, type CreatedApiKey } from "api/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Trash } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+
+import { apiClient, unwrap, type CreatedApiKey } from "~/shared/api/client";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -34,25 +35,41 @@ function formatCreatedAt(value: string) {
 
 export default function ApiKeysModal() {
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
   const [err, setError] = useState<string>();
-  const [displayData, setDisplayData] = useState<ApiKey[]>([]);
   const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null);
   const [copied, setCopied] = useState<CopiedState | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const queryClient = useQueryClient();
 
   const { isPending, isError, data, error } = useQuery({
     queryKey: ["api-keys"],
-    queryFn: () => {
-      return getApiKeys();
-    },
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/user/apikeys")),
   });
 
-  useEffect(() => {
-    if (data) {
-      setDisplayData(data);
-    }
-  }, [data]);
+  const createMutation = useMutation({
+    mutationFn: async (label: string) => unwrap(await apiClient.POST("/apis/web/v1/user/apikeys", { body: { label } })),
+    onSuccess: (created) => {
+      setCreatedKey(created);
+      setInput("");
+      void queryClient.invalidateQueries({ queryKey: ["api-keys"] });
+    },
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) =>
+      unwrap(await apiClient.DELETE("/apis/web/v1/user/apikeys/{id}", { params: { path: { id } } })),
+    onSuccess: (_data, id) => {
+      if (createdKey?.id === id) {
+        setCreatedKey(null);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["api-keys"] });
+    },
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const loading = createMutation.isPending || deleteMutation.isPending;
+  const displayData = data ?? [];
 
   if (isError) {
     return <p className="error">Error: {error.message}</p>;
@@ -84,45 +101,18 @@ export default function ApiKeysModal() {
     setTimeout(() => setCopied(null), 1500);
   };
 
-  const handleCreateApiKey = async () => {
+  const handleCreateApiKey = () => {
     setError(undefined);
     if (input === "") {
       setError("a label must be provided");
       return;
     }
-    setLoading(true);
-    try {
-      const r = await createApiKey(input);
-      const metadata: ApiKey = { id: r.id, label: r.label, created_at: r.created_at };
-      setCreatedKey(r);
-      setDisplayData((prev) => [metadata, ...prev]);
-      setInput("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
+    createMutation.mutate(input);
   };
 
-  const handleDeleteApiKey = async (id: number) => {
+  const handleDeleteApiKey = (id: number) => {
     setError(undefined);
-    setLoading(true);
-    try {
-      const r = await deleteApiKey(id);
-      if (r.ok) {
-        setDisplayData((prev) => prev.filter((v) => v.id != id));
-        if (createdKey?.id === id) {
-          setCreatedKey(null);
-        }
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
+    deleteMutation.mutate(id);
   };
 
   return (

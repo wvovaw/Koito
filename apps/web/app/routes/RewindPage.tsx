@@ -1,8 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
-
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { useLoaderData, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import Rewind from "~/components/rewind/Rewind";
 import { useAppContext } from "~/providers/AppProvider";
@@ -39,23 +38,11 @@ export const parseParams = (params: URLSearchParams): { year: number; month?: nu
   return { year: month <= currentMonth ? currentYear : currentYear - 1, month };
 };
 
-export async function clientLoader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const { year, month } = parseParams(url.searchParams);
-
-  let stats: RewindStats;
-  try {
-    stats = await unwrap(
-      await apiClient.GET("/apis/web/v1/summary", {
-        params: { query: { year, month } },
-      }),
-    );
-  } catch {
-    throw new Response("Failed to load summary", { status: 500 });
-  }
-
-  stats.title = `Your ${month && month > 0 ? months[month - 1] : ""} ${year} Rewind`;
-  return { stats };
+async function fetchRewindStats(year: number, month: number | undefined): Promise<RewindStats> {
+  const query: { year: number; month?: number } = { year };
+  if (month !== undefined) query.month = month;
+  const stats = await unwrap(await apiClient.GET("/apis/web/v1/summary", { params: { query } }));
+  return { ...stats, title: `Your ${month && month > 0 ? months[month - 1] : ""} ${year} Rewind` };
 }
 
 // month is 0-indexed (array index), matching JS Date convention
@@ -66,10 +53,19 @@ function isFuture(monthIndex: number, yearNum: number) {
 export default function RewindPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { stats } = useLoaderData<{ stats: RewindStats }>();
   const { firstActivity } = useAppContext();
 
   const { year: loadedYear, month: loadedMonth } = parseParams(new URLSearchParams(location.search));
+
+  const {
+    data: stats,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["summary", loadedYear, loadedMonth],
+    queryFn: () => fetchRewindStats(loadedYear, loadedMonth),
+  });
 
   const [year, setYear] = useState(loadedYear);
   const [month, setMonth] = useState(loadedMonth);
@@ -106,7 +102,7 @@ export default function RewindPage() {
     return isFuture(monthIndex, yearNum) || isBeforeFirstActivity(monthIndex, yearNum);
   }
 
-  const pgTitle = `${stats.title} - Koito`;
+  const pgTitle = `${stats?.title ?? "Rewind"} - Koito`;
 
   return (
     <div className="w-full min-h-screen">
@@ -208,6 +204,8 @@ export default function RewindPage() {
               YEARLY
             </button>
           </div>
+          {isPending && <p>Loading...</p>}
+          {isError && <p className="error">Failed to load summary: {error.message}</p>}
           {stats && <Rewind stats={stats} includeTime={showTime} />}
         </div>
       </div>

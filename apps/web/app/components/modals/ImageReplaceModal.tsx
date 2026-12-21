@@ -1,7 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { replaceImage } from "api/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
+
+import { replaceImage } from "~/shared/api/operations";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -10,18 +11,32 @@ import { Modal } from "./Modal";
 interface Props {
   type: string;
   id: number;
-  musicbrainzId?: string;
+  musicbrainzId?: string | null;
   open: boolean;
   setOpen: Function;
 }
 
 export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOpen }: Props) {
   const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [suggestedImgLoading, setSuggestedImgLoading] = useState(true);
   const queryClient = useQueryClient();
   const { revalidate } = useRevalidator();
+
+  const replaceMutation = useMutation({
+    mutationFn: (url: string) => {
+      const formData = new FormData();
+      formData.set("image_url", url);
+      return replaceImage(type.toLowerCase(), id, formData);
+    },
+    onMutate: () => setError(""),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+      void revalidate();
+      closeModal();
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+  });
 
   const closeModal = () => {
     setOpen(false);
@@ -29,26 +44,8 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
     setError("");
   };
 
-  const doImageReplace = async (url: string) => {
-    setLoading(true);
-    setError("");
-    const formData = new FormData();
-    formData.set("image_url", url);
-    try {
-      const r = await replaceImage(type.toLowerCase(), id.toString(), formData);
-      if (r.status >= 200 && r.status < 300) {
-        void queryClient.invalidateQueries();
-        void revalidate();
-        closeModal();
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
+  const doImageReplace = (url: string) => {
+    replaceMutation.mutate(url);
   };
 
   return (
@@ -66,7 +63,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
         />
         {query != "" ? (
           <div className="flex gap-2 mt-4">
-            <AsyncButton loading={loading} onClick={() => doImageReplace(query)}>
+            <AsyncButton loading={replaceMutation.isPending} onClick={() => doImageReplace(query)}>
               Submit
             </AsyncButton>
           </div>
@@ -80,7 +77,7 @@ export default function ImageReplaceModal({ musicbrainzId, type, id, open, setOp
               type="button"
               aria-label="Use suggested image"
               className="mt-4"
-              disabled={loading}
+              disabled={replaceMutation.isPending}
               onClick={() => doImageReplace(`https://coverartarchive.org/release/${musicbrainzId}/front`)}
             >
               <div className={`relative`}>

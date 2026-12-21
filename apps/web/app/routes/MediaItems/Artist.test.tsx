@@ -1,8 +1,10 @@
-import type { Artist as ArtistData } from "api/api";
-
 import { waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import type { Artist as ArtistData } from "~/shared/api/client";
+
+import { server } from "../../../test/mocks/server";
 import { renderWithRouter } from "../../../test/render";
 import Artist from "./Artist";
 
@@ -38,11 +40,12 @@ const artistFixture: ArtistData = {
 };
 
 describe("Artist route", () => {
-  it("renders without mutating aliases from loader data", async () => {
+  it("renders without mutating aliases from query data", async () => {
+    server.use(http.get("*/apis/web/v1/artist/1", () => HttpResponse.json(artistFixture)));
+
     renderWithRouter(Artist, {
       path: "/artist/:id",
       route: "/artist/1",
-      loader: () => artistFixture,
     });
 
     await waitFor(() => expect(layoutProps).toHaveBeenCalled());

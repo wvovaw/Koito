@@ -1,35 +1,37 @@
-import { login } from "api/api";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { apiClient, unwrap } from "~/shared/api/client";
 import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
 
 export default function LoginForm() {
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
 
-  const loginHandler = async () => {
+  const loginMutation = useMutation({
+    mutationFn: async (vars: { username: string; password: string; remember: boolean }) =>
+      unwrap(
+        await apiClient.POST("/apis/web/v1/login", {
+          body: {
+            username: vars.username,
+            password: vars.password,
+            remember_me: vars.remember,
+          },
+        }),
+      ),
+    onSuccess: () => reloadPage(),
+    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+  });
+
+  const loginHandler = () => {
     if (username && password) {
-      setLoading(true);
       setError("");
-      try {
-        const r = await login(username, password, remember);
-        if (r.status >= 200 && r.status < 300) {
-          reloadPage();
-        } else {
-          const body = await r.json();
-          setError(body.error);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setLoading(false);
-      }
+      loginMutation.mutate({ username, password, remember });
     } else if (username || password) {
       setError("username and password are required");
     }
@@ -64,7 +66,7 @@ export default function LoginForm() {
             <input type="checkbox" name="koito-remember" id="koito-remember" onChange={() => setRemember(!remember)} />
             <label htmlFor="koito-remember">Remember me</label>
           </div>
-          <AsyncButton loading={loading} onClick={loginHandler}>
+          <AsyncButton loading={loginMutation.isPending} onClick={loginHandler}>
             Login
           </AsyncButton>
         </form>

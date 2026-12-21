@@ -1,6 +1,7 @@
-import { submitListen } from "api/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+
+import { submitListen } from "~/shared/api/operations";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -20,30 +21,25 @@ const formatForDatetimeLocal = (d: Date) => {
 
 export default function AddListenModal({ open, setOpen, trackid }: Props) {
   const [ts, setTS] = useState<Date>(new Date());
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const submitMutation = useMutation({
+    mutationFn: () => submitListen(trackid, ts),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+      setOpen(false);
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+  });
 
   const close = () => {
     setOpen(false);
   };
 
-  const submit = async () => {
-    setLoading(true);
+  const submit = () => {
     setError("");
-    try {
-      const r = await submitListen(trackid.toString(), ts);
-      if (r.ok) {
-        navigate(0);
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
+    submitMutation.mutate();
   };
 
   return (
@@ -57,7 +53,7 @@ export default function AddListenModal({ open, setOpen, trackid }: Props) {
           value={formatForDatetimeLocal(ts)}
           onChange={(e) => setTS(new Date(e.target.value))}
         />
-        <AsyncButton loading={loading} onClick={submit}>
+        <AsyncButton loading={submitMutation.isPending} onClick={submit}>
           Submit
         </AsyncButton>
         <p className="error">{error}</p>

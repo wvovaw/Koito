@@ -10,16 +10,14 @@ import ApiKeysModal from "./ApiKeysModal";
 describe("ApiKeysModal", () => {
   it("lists metadata without secrets and shows a newly created key once", async () => {
     const rawKey = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKL";
+    const keys = [{ id: 1, label: "laptop", created_at: "2026-01-01T00:00:00Z" }];
     server.use(
-      http.get("*/apis/web/v1/user/apikeys", () =>
-        HttpResponse.json([{ id: 1, label: "laptop", created_at: "2026-01-01T00:00:00Z" }]),
-      ),
+      http.get("*/apis/web/v1/user/apikeys", () => HttpResponse.json(keys)),
       http.post("*/apis/web/v1/user/apikeys", async ({ request }) => {
         const body = (await request.json()) as { label: string };
-        return HttpResponse.json(
-          { id: 2, label: body.label, created_at: "2026-02-01T00:00:00Z", key: rawKey },
-          { status: 201 },
-        );
+        const created = { id: 2, label: body.label, created_at: "2026-02-01T00:00:00Z" };
+        keys.push(created);
+        return HttpResponse.json({ ...created, key: rawKey }, { status: 201 });
       }),
     );
 
@@ -36,7 +34,7 @@ describe("ApiKeysModal", () => {
     expect(await screen.findByText(rawKey)).toBeInTheDocument();
     expect(screen.getByText(/will not be shown again/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy new API key" })).toBeInTheDocument();
-    expect(screen.getByText("desktop")).toBeInTheDocument();
+    expect(await screen.findByText("desktop")).toBeInTheDocument();
     expect(screen.getAllByText(rawKey)).toHaveLength(1);
   });
 });

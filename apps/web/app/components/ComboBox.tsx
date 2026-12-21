@@ -1,6 +1,10 @@
-import { search, type SearchResponse } from "api/api";
+import { useQuery } from "@tanstack/react-query";
 import { useCombobox } from "downshift";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+
+import type { SearchResponse } from "~/shared/api/client";
+
+import { search } from "~/shared/api/operations";
 
 interface Props {
   onSelection: (selection: any) => void;
@@ -10,16 +14,23 @@ interface Props {
 export default function ComboBox({ onSelection, filterFunction }: Props) {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [data, setData] = useState<any[]>([]);
 
-  useEffect(() => {
-    if (deferredQuery) {
-      search(deferredQuery).then((r) => {
-        const filtered = filterFunction(r);
-        setData([...filtered.artists, ...filtered.albums, ...filtered.tracks]);
-      });
-    }
-  }, [deferredQuery]);
+  const { data: searchData } = useQuery({
+    queryKey: ["search", deferredQuery],
+    queryFn: () => search(deferredQuery),
+    enabled: deferredQuery.length > 0,
+  });
+
+  const data = useMemo<any[]>(() => {
+    if (!deferredQuery || !searchData) return [];
+    const filtered = filterFunction({
+      ...searchData,
+      artists: [...(searchData.artists ?? [])],
+      albums: [...(searchData.albums ?? [])],
+      tracks: [...(searchData.tracks ?? [])],
+    });
+    return [...(filtered.artists ?? []), ...(filtered.albums ?? []), ...(filtered.tracks ?? [])];
+  }, [deferredQuery, searchData, filterFunction]);
 
   const { isOpen, getMenuProps, getInputProps, getItemProps, selectedItem } = useCombobox({
     items: data,

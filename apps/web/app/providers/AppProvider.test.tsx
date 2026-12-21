@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { configFixture, firstActivityFixture, userFixture } from "../../test/mocks/fixtures";
 import { server } from "../../test/mocks/server";
+import { renderWithProviders } from "../../test/render";
 import { AppProvider, useAppContext } from "./AppProvider";
 
 function Probe() {
@@ -22,7 +23,7 @@ function Probe() {
 }
 
 function renderProvider() {
-  return render(
+  return renderWithProviders(
     <AppProvider>
       <Probe />
     </AppProvider>,

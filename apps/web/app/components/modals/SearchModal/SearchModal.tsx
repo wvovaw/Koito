@@ -1,6 +1,8 @@
-import { search, type SearchResponse } from "api/api";
+import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
+
+import { search } from "~/shared/api/operations";
 
 import SubHeader from "../../primitives/SubHeader";
 import SearchResults from "./SearchResults";
@@ -12,8 +14,13 @@ interface Props {
 
 export default function SearchModal({ open, setOpen }: Props) {
   const [query, setQuery] = useState("");
-  const [data, setData] = useState<SearchResponse>();
   const deferredQuery = useDeferredValue(query);
+
+  const { data } = useQuery({
+    queryKey: ["search", deferredQuery],
+    queryFn: () => search(deferredQuery),
+    enabled: deferredQuery.length > 0,
+  });
 
   const modalRef = useRef<HTMLDivElement>(null);
   const [shouldRender, setShouldRender] = useState(open);
@@ -22,14 +29,7 @@ export default function SearchModal({ open, setOpen }: Props) {
   const closeSearchModal = () => {
     setOpen(false);
     setQuery("");
-    setData(undefined);
   };
-
-  useEffect(() => {
-    if (deferredQuery) {
-      search(deferredQuery).then((r) => setData(r));
-    }
-  }, [deferredQuery]);
 
   useEffect(() => {
     if (open) {
@@ -105,7 +105,7 @@ export default function SearchModal({ open, setOpen }: Props) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <SearchResults data={data} onSelect={closeSearchModal} />
+        <SearchResults data={deferredQuery ? data : undefined} onSelect={closeSearchModal} />
       </div>
     </div>,
     document.body,

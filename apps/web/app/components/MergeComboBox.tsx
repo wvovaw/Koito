@@ -1,7 +1,11 @@
-import { search, type SearchResponse } from "api/api";
+import { useQuery } from "@tanstack/react-query";
 import { useCombobox } from "downshift";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+
+import type { SearchResponse } from "~/shared/api/client";
+
+import { search } from "~/shared/api/operations";
 
 import Image from "./primitives/Image";
 
@@ -62,38 +66,30 @@ function toOptions(data: SearchResponse): Option[] {
 
 export default function MergeComboBox(props: Props) {
   const [query, setQuery] = useState("");
-  const [options, setOptions] = useState<Option[]>([]);
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
   const deferredQuery = useDeferredValue(query);
   const selectedTitleRef = useRef("");
   const anchorRef = useRef<HTMLSpanElement>(null);
 
-  const { currentId, onSelect } = props;
-  const filterFunctionRef = useRef(props.filterFunction);
-  filterFunctionRef.current = props.filterFunction;
+  const { currentId, onSelect, filterFunction } = props;
 
-  useEffect(() => {
-    const q = deferredQuery.trim();
-    if (!q) {
-      setOptions([]);
-      return;
-    }
+  const q = deferredQuery.trim();
+  const { data: searchData } = useQuery({
+    queryKey: ["search", q, currentId],
+    queryFn: () => search(q),
+    enabled: q.length > 0,
+  });
 
-    let stale = false;
-    search(q)
-      .then((r) => {
-        if (stale) return;
-        r = filterFunctionRef.current(r);
-        setOptions(toOptions(r));
-      })
-      .catch(() => {
-        if (!stale) setOptions([]);
-      });
-
-    return () => {
-      stale = true;
+  const options = useMemo(() => {
+    if (!q || !searchData) return [];
+    const cloned = {
+      ...searchData,
+      artists: [...(searchData.artists ?? [])],
+      albums: [...(searchData.albums ?? [])],
+      tracks: [...(searchData.tracks ?? [])],
     };
-  }, [deferredQuery, currentId]);
+    return toOptions(filterFunction(cloned));
+  }, [q, searchData, filterFunction]);
 
   const { isOpen, getMenuProps, getInputProps, getItemProps, highlightedIndex } = useCombobox({
     items: options,

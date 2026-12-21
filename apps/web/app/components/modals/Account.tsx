@@ -1,7 +1,8 @@
-import { logout, updateUser } from "api/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAppContext } from "~/providers/AppProvider";
+import { apiClient, unwrap } from "~/shared/api/client";
 import { reloadPage } from "~/utils/pageReload";
 
 import { AsyncButton } from "../AsyncButton";
@@ -11,56 +12,52 @@ export default function Account() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const { user, setUsername: setCtxUsername } = useAppContext();
+  const queryClient = useQueryClient();
 
-  const logoutHandler = async () => {
-    setLoading(true);
-    try {
-      const r = await logout();
-      if (r.ok) {
-        reloadPage();
-      } else {
-        const body = await r.json();
-        setError(body.error);
+  const logoutMutation = useMutation({
+    mutationFn: async () => unwrap(await apiClient.POST("/apis/web/v1/logout")),
+    onSuccess: () => reloadPage(),
+    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (vars: { username: string; password: string }) =>
+      unwrap(
+        await apiClient.PATCH("/apis/web/v1/user", {
+          body: { username: vars.username, password: vars.password },
+        }),
+      ),
+    onSuccess: (_data, vars) => {
+      setSuccess("sucessfully updated user");
+      if (vars.username != "") {
+        setCtxUsername(vars.username);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
+      setUsername("");
+      setPassword("");
+      setConfirmPw("");
+      void queryClient.invalidateQueries();
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+  });
+
+  const loading = logoutMutation.isPending || updateMutation.isPending;
+
+  const logoutHandler = () => {
+    setError("");
+    logoutMutation.mutate();
   };
-  const updateHandler = async () => {
+
+  const updateHandler = () => {
     setError("");
     setSuccess("");
     if (password != "" && confirmPw === "") {
       setError("confirm your new password before submitting");
       return;
     }
-    setError("");
-    setSuccess("");
-    setLoading(true);
-    try {
-      const r = await updateUser(username, password);
-      if (r.ok) {
-        setSuccess("sucessfully updated user");
-        if (username != "") {
-          setCtxUsername(username);
-        }
-        setUsername("");
-        setPassword("");
-        setConfirmPw("");
-      } else {
-        const body = await r.json();
-        setError(body.error);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
+    updateMutation.mutate({ username, password });
   };
 
   return (

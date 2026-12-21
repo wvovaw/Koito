@@ -1,27 +1,19 @@
-import { type Album, type PaginatedResponse, type Ranked } from "api/api";
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
-
 import TopItemList from "~/components/TopItemList";
+import { apiClient, unwrap, type PaginatedAlbumsResponse, type RankedAlbum } from "~/shared/api/client";
 
 import ChartLayout from "./ChartLayout";
-import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
+import { type ChartQuery } from "./chartLoader";
 
-export async function clientLoader({ request }: LoaderFunctionArgs) {
-  return loadChartPage<Ranked<Album>>(request, "/apis/web/v1/top/albums", "Failed to load top albums");
+async function fetchAlbums(query: ChartQuery): Promise<PaginatedAlbumsResponse> {
+  return unwrap(await apiClient.GET("/apis/web/v1/top/albums", { params: { query } }));
 }
 
-export const shouldRevalidate = shouldRevalidateChartSearch;
-
 export default function AlbumChart() {
-  const { data: initialData } = useLoaderData<{
-    data: PaginatedResponse<Ranked<Album>>;
-  }>();
-
   return (
-    <ChartLayout
+    <ChartLayout<RankedAlbum>
       title="Top Albums"
-      initialData={initialData}
       endpoint="chart/top/albums"
+      fetchPage={fetchAlbums}
       render={({ data, page, onNext, onPrev }) => (
         <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
           <div className="flex gap-15 mx-auto">

@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type ImageList, type MergeOptions, type SearchResponse } from "api/api";
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useRevalidator } from "react-router";
+
+import type { ImageList, SearchResponse } from "~/shared/api/client";
+import type { MergeFunc, MergeOptions } from "~/shared/api/operations";
 
 import ActivityGrid from "~/components/ActivityGrid";
 import MbzIcon from "~/components/icons/MbzIcon";
@@ -18,7 +20,7 @@ import { useAppContext } from "~/providers/AppProvider";
 import { averageColor, toRgba } from "~/utils/color";
 import { timeListenedString } from "~/utils/utils";
 
-export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<Response>;
+export type { MergeFunc, MergeOptions };
 export type MergeSearchCleanerFunc = (r: SearchResponse, id: number) => SearchResponse;
 
 interface Props {
@@ -27,7 +29,7 @@ interface Props {
   img: ImageList;
   id: number;
   rank: number;
-  musicbrainzId: string;
+  musicbrainzId: string | null;
   listenCount: number;
   timeListened: number;
   firstListen: number; // unix

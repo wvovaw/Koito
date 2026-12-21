@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
@@ -27,7 +27,6 @@ export default function MergeModal(props: Props) {
   const [mergeOrderReversed, setMergeOrderReversed] = useState(false);
   const [replaceImage, setReplaceImage] = useState(false);
   const [createRedirect, setCreateRedirect] = useState(true);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [mergeWarning, setMergeWarning] = useState<string | undefined>();
   const navigate = useNavigate();
@@ -48,8 +47,8 @@ export default function MergeModal(props: Props) {
   };
 
   const finishMerge = () => {
+    void queryClient.invalidateQueries();
     if (mergeOrderReversed) {
-      void queryClient.invalidateQueries();
       void revalidate();
       closeMergeModal();
     } else {
@@ -58,11 +57,32 @@ export default function MergeModal(props: Props) {
     }
   };
 
-  const doMerge = async () => {
+  const mergeMutation = useMutation({
+    mutationFn: (vars: { from: MergeTarget; to: MergeTarget }) =>
+      props.mergeFunc(vars.from.id, vars.to.id, {
+        replaceImage,
+        createRedirect: props.type.toLowerCase() === "track" ? createRedirect : false,
+      }),
+    onMutate: () => {
+      setError(undefined);
+      setMergeWarning(undefined);
+    },
+    onSuccess: (result) => {
+      // A track merge that had to keep conflicting listens on the source track
+      // replies with 200 and a warning instead of the usual 204.
+      if (result && result.conflicting_listens > 0 && result.message) {
+        setMergeWarning(result.message);
+        return;
+      }
+      finishMerge();
+    },
+    onError: (caught) => {
+      setError(caught instanceof Error && caught.message ? caught.message : "Merge failed");
+    },
+  });
+
+  const doMerge = () => {
     if (mergeTarget.id === 0) return;
-    setLoading(true);
-    setError(undefined);
-    setMergeWarning(undefined);
     let from, to;
     if (!mergeOrderReversed) {
       from = { id: props.currentId, title: props.currentTitle };
@@ -71,31 +91,7 @@ export default function MergeModal(props: Props) {
       from = mergeTarget;
       to = { id: props.currentId, title: props.currentTitle };
     }
-    try {
-      const r = await props.mergeFunc(from.id, to.id, {
-        replaceImage,
-        createRedirect: props.type.toLowerCase() === "track" ? createRedirect : false,
-      });
-      if (!r.ok) {
-        const body = await r.json().catch(() => undefined);
-        setError(body?.error ?? "Merge failed");
-        return;
-      }
-      // A track merge that had to keep conflicting listens on the source track
-      // replies with 200 and a warning instead of the usual 204.
-      if (r.status === 200) {
-        const body = await r.json().catch(() => undefined);
-        if (body?.conflicting_listens > 0 && body?.message) {
-          setMergeWarning(body.message);
-          return;
-        }
-      }
-      finishMerge();
-    } catch {
-      setError("Merge failed");
-    } finally {
-      setLoading(false);
-    }
+    mergeMutation.mutate({ from, to });
   };
 
   const combobox = (
@@ -140,7 +136,7 @@ export default function MergeModal(props: Props) {
               >
                 <ArrowLeftRight size={18} />
               </button>
-              <AsyncButton onClick={doMerge} loading={loading} disabled={mergeTarget.id === 0}>
+              <AsyncButton onClick={doMerge} loading={mergeMutation.isPending} disabled={mergeTarget.id === 0}>
                 Merge Items
               </AsyncButton>
             </div>

@@ -1,22 +1,29 @@
-import { apiFetch, mergeAlbums, type Album } from "api/api";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "react-router";
 
 import LastPlayed from "~/components/LastPlayed";
 import TopTracks from "~/components/TopTracks";
+import { apiClient, unwrap } from "~/shared/api/client";
+import { mergeAlbums } from "~/shared/api/operations";
 
 import MediaLayout from "./MediaLayout";
 
-export async function clientLoader({ params }: LoaderFunctionArgs) {
-  try {
-    return await apiFetch<Album>(`/apis/web/v1/album/${params.id}`);
-  } catch {
-    throw new Response("Failed to load album", { status: 500 });
-  }
-}
-
 export default function Album() {
-  const album = useLoaderData() as Album;
+  const id = Number(useParams().id);
+  const {
+    data: album,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["album", id],
+    enabled: Number.isFinite(id),
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/album/{id}", { params: { path: { id } } })),
+  });
   const period = "all_time";
+
+  if (isPending) return <p>Loading...</p>;
+  if (isError) return <p className="error">Failed to load album: {error.message}</p>;
 
   return (
     <MediaLayout
@@ -31,11 +38,11 @@ export default function Album() {
       firstListen={album.first_listen}
       imgItemId={album.id}
       mergeFunc={mergeAlbums}
-      mergeCleanerFunc={(r, id) => {
+      mergeCleanerFunc={(r, removedId) => {
         r.artists = [];
         r.tracks = [];
         for (let i = 0; i < r.albums.length; i++) {
-          if (r.albums[i].id === id) {
+          if (r.albums[i].id === removedId) {
             r.albums.splice(i, 1);
           }
         }

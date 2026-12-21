@@ -1,5 +1,6 @@
-import { type SearchResponse } from "api/api";
 import { useState } from "react";
+
+import type { SearchResponse } from "~/shared/api/client";
 
 import CardHeader from "~/components/primitives/CardHeader";
 

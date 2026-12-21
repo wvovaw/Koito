@@ -1,47 +1,43 @@
-import { deleteListen, type Listen, type PaginatedResponse } from "api/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
 
 import ListensTable from "~/components/ListensTable";
 import TrackMergeModal from "~/components/modals/TrackMergeModal";
+import { apiClient, unwrap, type Listen, type PaginatedListensResponse } from "~/shared/api/client";
+import { deleteListen } from "~/shared/api/operations";
 
 import ChartLayout from "./ChartLayout";
-import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
+import { type ChartQuery } from "./chartLoader";
 
-export async function clientLoader({ request }: LoaderFunctionArgs) {
-  return loadChartPage<Listen>(request, "/apis/web/v1/listens", "Failed to load listens");
+async function fetchListens(query: ChartQuery): Promise<PaginatedListensResponse> {
+  return unwrap(await apiClient.GET("/apis/web/v1/listens", { params: { query } }));
 }
 
-export const shouldRevalidate = shouldRevalidateChartSearch;
-
 export default function Listens() {
-  const { data: initialData } = useLoaderData<{
-    data: PaginatedResponse<Listen>;
-  }>();
+  const queryClient = useQueryClient();
 
   // Track deleted ids instead of replacing the page payload, so pagination
   // keeps working and only the deleted listen disappears from the table.
   const [deletedIds, setDeletedIds] = useState<Set<number>>(() => new Set());
   const [mergeTrack, setMergeTrack] = useState<Listen["track"] | null>(null);
 
-  const handleDelete = async (listen: Listen) => {
-    try {
-      const res = await deleteListen(listen);
-      if (res.ok || (res.status >= 200 && res.status < 300)) {
-        setDeletedIds((prev) => new Set(prev).add(listen.id));
-      } else {
-        console.error("Failed to delete listen:", res.status);
-      }
-    } catch (err) {
+  const deleteMutation = useMutation({
+    mutationFn: (listen: Listen) => deleteListen(listen.id),
+    onSuccess: (_data, listen) => {
+      setDeletedIds((prev) => new Set(prev).add(listen.id));
+      void queryClient.invalidateQueries({ queryKey: ["listens"] });
+      void queryClient.invalidateQueries({ queryKey: ["last-listens"] });
+    },
+    onError: (err) => {
       console.error("Error deleting listen:", err);
-    }
-  };
+    },
+  });
 
   return (
-    <ChartLayout
+    <ChartLayout<Listen>
       title="Last Played"
-      initialData={initialData}
       endpoint="listens"
+      fetchPage={fetchListens}
       render={({ data, page, onNext, onPrev }) => (
         <>
           <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
@@ -56,7 +52,7 @@ export default function Listens() {
             <div>
               <ListensTable
                 listens={data.items.filter((item) => !deletedIds.has(item.id))}
-                onDelete={handleDelete}
+                onDelete={(listen) => deleteMutation.mutate(listen)}
                 onMerge={setMergeTrack}
               />
             </div>

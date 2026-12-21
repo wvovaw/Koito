@@ -1,10 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { replaceImage } from "api/api";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "~/shared/api/client";
+import { replaceImage } from "~/shared/api/operations";
+
+import { renderWithProviders } from "../../test/render";
 import ImageDropHandler from "./ImageDropHandler";
 
-vi.mock("api/api", () => ({
+vi.mock("~/shared/api/operations", () => ({
   replaceImage: vi.fn(),
 }));
 
@@ -20,13 +23,14 @@ function dropFiles(files: File[]) {
   fireEvent(window, event);
 }
 
-function okResponse() {
-  return new Response(null, { status: 204 });
+function renderDropHandler(itemType: "artist" | "album", id: number, onComplete: () => void) {
+  return renderWithProviders(<ImageDropHandler itemType={itemType} id={id} onComplete={onComplete} />);
 }
 
 describe("ImageDropHandler", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
+    replaceImageMock.mockReset();
   });
 
   it.each([
@@ -34,10 +38,10 @@ describe("ImageDropHandler", () => {
     ["artist", 7],
   ] as const)("uploads a dropped image to %s/%i regardless of the URL", async (itemType, id) => {
     window.history.replaceState({}, "", "/track/999/nested");
-    replaceImageMock.mockResolvedValue(okResponse());
+    replaceImageMock.mockResolvedValue({ success: true, image: "image-id" });
     const onComplete = vi.fn();
 
-    render(<ImageDropHandler itemType={itemType} id={id} onComplete={onComplete} />);
+    renderDropHandler(itemType, id, onComplete);
 
     const file = imageFile();
     dropFiles([file]);
@@ -51,16 +55,11 @@ describe("ImageDropHandler", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("shows the API error body and does not complete on non-2xx", async () => {
-    replaceImageMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "bad image" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      }),
-    );
+  it("shows the API error and does not complete on non-2xx", async () => {
+    replaceImageMock.mockRejectedValue(new ApiError("bad image", { status: 400, body: { error: "bad image" } }));
     const onComplete = vi.fn();
 
-    render(<ImageDropHandler itemType="album" id={42} onComplete={onComplete} />);
+    renderDropHandler("album", 42, onComplete);
     dropFiles([imageFile()]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("bad image");
@@ -68,10 +67,10 @@ describe("ImageDropHandler", () => {
   });
 
   it("falls back to the HTTP status when the error body is not JSON", async () => {
-    replaceImageMock.mockResolvedValue(new Response("<html>oops</html>", { status: 500 }));
+    replaceImageMock.mockRejectedValue(new ApiError("<html>oops</html>", { status: 500, body: "<html>oops</html>" }));
     const onComplete = vi.fn();
 
-    render(<ImageDropHandler itemType="album" id={42} onComplete={onComplete} />);
+    renderDropHandler("album", 42, onComplete);
     dropFiles([imageFile()]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Upload failed (HTTP 500)");
@@ -79,10 +78,10 @@ describe("ImageDropHandler", () => {
   });
 
   it("shows a network error and does not complete when the request rejects", async () => {
-    replaceImageMock.mockRejectedValue(new Error("network down"));
+    replaceImageMock.mockRejectedValue(new ApiError("network down", { status: 0 }));
     const onComplete = vi.fn();
 
-    render(<ImageDropHandler itemType="album" id={42} onComplete={onComplete} />);
+    renderDropHandler("album", 42, onComplete);
     dropFiles([imageFile()]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("network down");
@@ -92,7 +91,7 @@ describe("ImageDropHandler", () => {
   it("ignores dropped files that are not images", () => {
     const onComplete = vi.fn();
 
-    render(<ImageDropHandler itemType="album" id={42} onComplete={onComplete} />);
+    renderDropHandler("album", 42, onComplete);
     dropFiles([new File(["text"], "notes.txt", { type: "text/plain" })]);
 
     expect(replaceImageMock).not.toHaveBeenCalled();
@@ -100,11 +99,11 @@ describe("ImageDropHandler", () => {
   });
 
   it("uses updated props after rerender and removes listeners on unmount", async () => {
-    replaceImageMock.mockResolvedValue(okResponse());
+    replaceImageMock.mockResolvedValue({ success: true, image: "image-id" });
     const firstComplete = vi.fn();
     const secondComplete = vi.fn();
 
-    const { rerender, unmount } = render(<ImageDropHandler itemType="album" id={42} onComplete={firstComplete} />);
+    const { rerender, unmount } = renderDropHandler("album", 42, firstComplete);
     rerender(<ImageDropHandler itemType="artist" id={7} onComplete={secondComplete} />);
 
     dropFiles([imageFile()]);

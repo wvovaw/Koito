@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
@@ -52,69 +53,41 @@ export default function WorldMapPage() {
   const qParam = currentParams.get("q") ?? "";
   const currentPage = parseInt(currentParams.get("page") || "1", 10);
 
-  const [mapData, setMapData] = useState<ArtistCountriesResponse | null>(null);
-  const [artistsData, setArtistsData] = useState<PaginatedArtistsResponse | null>(null);
   const [search, setSearch] = useState(qParam);
-  const [refreshToken, setRefreshToken] = useState(0);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const loadMap = async () => {
-      try {
-        const data = await unwrap(
-          await apiClient.GET("/apis/web/v1/artist-countries", {
-            params: { query: parseTimeframeQuery(new URLSearchParams(timeframeQuery)) },
-            signal: controller.signal,
-          }),
-        );
-        setMapData(data);
-        // Пока дозаправка стран идёт, карта заметно меняется — перезапрашиваем.
-        if (data.country_backfill_active) {
-          timer = setTimeout(() => setRefreshToken((t) => t + 1), 15000);
-        }
-      } catch {
-        // Keep the previous map data when a request fails or is aborted.
-      }
-    };
-    void loadMap();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [timeframeQuery, refreshToken]);
+  const mapQuery = useQuery<ArtistCountriesResponse>({
+    queryKey: ["artist-countries", timeframeQuery],
+    placeholderData: (previousData) => previousData,
+    refetchInterval: (query) => (query.state.data?.country_backfill_active ? 15000 : false),
+    queryFn: async ({ signal }): Promise<ArtistCountriesResponse> =>
+      unwrap(
+        await apiClient.GET("/apis/web/v1/artist-countries", {
+          params: { query: parseTimeframeQuery(new URLSearchParams(timeframeQuery)) },
+          signal,
+        }),
+      ),
+  });
+  const mapData = mapQuery.data ?? null;
 
-  useEffect(() => {
-    if (!selectedCountry) {
-      setArtistsData(null);
-      return;
-    }
-    const controller = new AbortController();
-    setArtistsData(null);
-
-    const query = {
-      ...parseTimeframeQuery(new URLSearchParams(timeframeQuery)),
-      ...(qParam ? { q: qParam } : {}),
-      page: currentPage,
-      limit: 20,
-    };
-
-    const loadArtists = async () => {
-      try {
-        const data = await unwrap(
-          await apiClient.GET("/apis/web/v1/artist-countries/{country}/artists", {
-            params: { path: { country: selectedCountry }, query },
-            signal: controller.signal,
-          }),
-        );
-        setArtistsData(data);
-      } catch {
-        // Keep the list empty when a request fails or is aborted.
-      }
-    };
-    void loadArtists();
-    return () => controller.abort();
-  }, [selectedCountry, timeframeQuery, qParam, currentPage]);
+  const artistsQuery = useQuery<PaginatedArtistsResponse>({
+    queryKey: ["artist-countries", selectedCountry, timeframeQuery, qParam, currentPage],
+    enabled: Boolean(selectedCountry),
+    queryFn: async ({ signal }): Promise<PaginatedArtistsResponse> => {
+      const query = {
+        ...parseTimeframeQuery(new URLSearchParams(timeframeQuery)),
+        ...(qParam ? { q: qParam } : {}),
+        page: currentPage,
+        limit: 20,
+      };
+      return unwrap(
+        await apiClient.GET("/apis/web/v1/artist-countries/{country}/artists", {
+          params: { path: { country: selectedCountry! }, query },
+          signal,
+        }),
+      );
+    },
+  });
+  const artistsData = selectedCountry ? (artistsQuery.data ?? null) : null;
 
   useEffect(() => {
     setSearch(qParam);
@@ -214,6 +187,7 @@ export default function WorldMapPage() {
               </Link>
             ))}
           </div>
+          {mapQuery.isError && <p className="error">Error: {mapQuery.error.message}</p>}
           {mapData?.country_backfill_active && (
             <p className="mt-3 text-sm text-(--color-fg-secondary)">
               Determining countries from MusicBrainz… {artistCountLabel(mapData.pending_artist_count)} left
@@ -234,6 +208,7 @@ export default function WorldMapPage() {
               placeholder="Search artists"
               className="px-3 py-2 rounded border border-(--color-bg-tertiary) bg-(--color-bg) w-full sm:w-80"
             />
+            {artistsQuery.isError && <p className="error">Error: {artistsQuery.error.message}</p>}
             {artistsData && (
               <div className="flex flex-col gap-5 w-full">
                 <div className="flex gap-15 mx-auto">

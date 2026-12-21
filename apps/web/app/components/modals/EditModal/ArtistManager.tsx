@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import ComboBox from "~/components/ComboBox";
 import SubHeader from "~/components/primitives/SubHeader";
@@ -69,29 +69,41 @@ interface Props {
 }
 
 export default function ArtistManager({ type, id }: Props) {
-  const [loading, setLoading] = useState(false);
   const [err, setError] = useState<string>();
-  const [displayData, setDisplayData] = useState<Artist[]>([]);
   const [addArtistTarget, setAddArtistTarget] = useState<Artist>();
   const queryClient = useQueryClient();
+  const artistsQueryKey = ["get-artists-" + type.toLowerCase(), { id }];
 
   const { isPending, isError, data, error } = useQuery({
-    queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
+    queryKey: artistsQueryKey,
     queryFn: () => getArtists(type, id),
   });
 
-  const handleSelectArtist = useCallback(
-    (artist: Artist) => {
-      setAddArtistTarget(artist);
-    },
-    [type, id],
-  );
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: artistsQueryKey });
 
-  useEffect(() => {
-    if (data) {
-      setDisplayData(data);
-    }
-  }, [data]);
+  const primaryMutation = useMutation({
+    mutationFn: (artist: Artist) => setPrimaryArtist(type, id, artist.id, true),
+    onSuccess: invalidate,
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const addMutation = useMutation({
+    mutationFn: (artist: Artist) => addTrackArtist(type, id, artist.id),
+    onSuccess: invalidate,
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (artistId: number) => deleteTrackArtist(type, id, artistId),
+    onSuccess: invalidate,
+    onError: (caught) => setError(caught instanceof Error ? caught.message : String(caught)),
+  });
+
+  const loading = primaryMutation.isPending || addMutation.isPending || deleteMutation.isPending;
+
+  const handleSelectArtist = useCallback((artist: Artist) => {
+    setAddArtistTarget(artist);
+  }, []);
 
   if (isError) {
     return <p className="error">Error: {error.message}</p>;
@@ -100,53 +112,25 @@ export default function ArtistManager({ type, id }: Props) {
     return <p>Loading...</p>;
   }
 
-  const handleSetPrimary = async (artist: Artist, val: boolean) => {
+  const displayData = data ?? [];
+
+  const handleSetPrimary = (artist: Artist) => {
     setError(undefined);
-    setLoading(true);
-    try {
-      await setPrimaryArtist(type, id, artist.id, val);
-      await queryClient.invalidateQueries({
-        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    primaryMutation.mutate(artist);
   };
 
-  const handleAddArtist = async () => {
+  const handleAddArtist = () => {
     setError(undefined);
     if (!addArtistTarget) {
       setError("no artist selected");
       return;
     }
-    setLoading(true);
-    try {
-      await addTrackArtist(type, id, addArtistTarget.id);
-      await queryClient.invalidateQueries({
-        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    addMutation.mutate(addArtistTarget);
   };
 
-  const handleDeleteArtist = async (artist: number) => {
+  const handleDeleteArtist = (artist: number) => {
     setError(undefined);
-    setLoading(true);
-    try {
-      await deleteTrackArtist(type, id, artist);
-      await queryClient.invalidateQueries({
-        queryKey: ["get-artists-" + type.toLowerCase(), { id: id }],
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setLoading(false);
-    }
+    deleteMutation.mutate(artist);
   };
 
   return (
@@ -156,7 +140,7 @@ export default function ArtistManager({ type, id }: Props) {
         {displayData.map((v) => (
           <div className="flex gap-2" key={v.name}>
             <div className="bg p-3 rounded-md flex-grow">{v.name}</div>
-            <AsyncButton loading={loading} onClick={() => handleSetPrimary(v, true)} disabled={v.is_primary}>
+            <AsyncButton loading={loading} onClick={() => handleSetPrimary(v)} disabled={v.is_primary}>
               Set Primary
             </AsyncButton>
             {type == "track" && (

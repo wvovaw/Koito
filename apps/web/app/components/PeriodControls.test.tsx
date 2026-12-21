@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createRoutesStub, useLocation } from "react-router";
@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { AppProvider } from "~/providers/AppProvider";
 
 import { server } from "../../test/mocks/server";
+import { renderWithProviders } from "../../test/render";
 import PeriodControls from "./PeriodControls";
 
 function TestPage() {
@@ -32,7 +33,7 @@ describe("PeriodControls", () => {
 
     const Stub = createRoutesStub([{ path: "/", Component: TestPage }]);
 
-    render(
+    renderWithProviders(
       <AppProvider>
         <Stub initialEntries={["/"]} />
       </AppProvider>,
@@ -74,7 +75,7 @@ describe("PeriodControls", () => {
     const currentYear = new Date().getFullYear();
     const Stub = createRoutesStub([{ path: "/", Component: TestPage }]);
 
-    render(
+    renderWithProviders(
       <AppProvider>
         <Stub initialEntries={["/"]} />
       </AppProvider>,

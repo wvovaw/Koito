@@ -1,31 +1,36 @@
-import { apiFetch, mergeTracks, type Album, type Artist, type Track } from "api/api";
-import { HttpError } from "api/client";
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useParams } from "react-router";
 
 import LastPlayed from "~/components/LastPlayed";
+import { apiClient, unwrap } from "~/shared/api/client";
+import { mergeTracks } from "~/shared/api/operations";
 
 import MediaLayout from "./MediaLayout";
 
-export async function clientLoader({ params }: LoaderFunctionArgs) {
-  let track: Track;
-  try {
-    track = await apiFetch<Track>(`/apis/web/v1/track/${params.id}`);
-  } catch (error) {
-    throw new Response("Failed to load track", { status: error instanceof HttpError ? error.status : 500 });
-  }
-  let album: Album;
-  try {
-    album = await apiFetch<Album>(`/apis/web/v1/album/${track.album_id}`);
-  } catch (error) {
-    throw new Response("Failed to load album for track", {
-      status: error instanceof HttpError ? error.status : 500,
-    });
-  }
-  return { track: track, album: album };
-}
-
 export default function Track() {
-  const { track, album } = useLoaderData();
+  const id = Number(useParams().id);
+  const trackQuery = useQuery({
+    queryKey: ["track", id],
+    enabled: Number.isFinite(id),
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/track/{id}", { params: { path: { id } } })),
+  });
+  const track = trackQuery.data;
+  const albumId = track?.album_id;
+  const albumQuery = useQuery({
+    queryKey: ["album", albumId],
+    enabled: albumId !== undefined,
+    queryFn: async () => unwrap(await apiClient.GET("/apis/web/v1/album/{id}", { params: { path: { id: albumId! } } })),
+  });
+
+  if (trackQuery.isPending) return <p>Loading...</p>;
+  if (trackQuery.isError) return <p className="error">Failed to load track: {trackQuery.error.message}</p>;
+  if (albumQuery.isPending) return <p>Loading...</p>;
+  if (albumQuery.isError) {
+    return <p className="error">Failed to load album for track: {albumQuery.error.message}</p>;
+  }
+  if (!track) return <p>Loading...</p>;
+  const album = albumQuery.data;
+  if (!album) return <p>Loading...</p>;
 
   return (
     <MediaLayout
@@ -40,11 +45,11 @@ export default function Track() {
       firstListen={track.first_listen}
       imgItemId={track.album_id}
       mergeFunc={mergeTracks}
-      mergeCleanerFunc={(r, id) => {
+      mergeCleanerFunc={(r, removedId) => {
         r.albums = [];
         r.artists = [];
         for (let i = 0; i < r.tracks.length; i++) {
-          if (r.tracks[i].id === id) {
+          if (r.tracks[i].id === removedId) {
             r.tracks.splice(i, 1);
           }
         }
@@ -55,7 +60,7 @@ export default function Track() {
           {track.artists.length > 0 && (
             <p>
               By{" "}
-              {track.artists.map((artist: Artist, i: number) => (
+              {track.artists.map((artist, i: number) => (
                 <span key={artist.id}>
                   {i > 0 && i !== track.artists.length - 1 && ", "}
                   {i === track.artists.length - 1 && track.artists.length > 1 ? " and " : ""}

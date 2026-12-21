@@ -1,6 +1,7 @@
-import { deleteItem } from "api/api";
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+
+import { deleteCatalogItem } from "~/shared/api/operations";
 
 import { AsyncButton } from "../AsyncButton";
 import SubHeader from "../primitives/SubHeader";
@@ -15,23 +16,22 @@ interface Props {
 }
 
 export default function DeleteModal({ open, setOpen, title, id, type }: Props) {
-  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const doDelete = async () => {
-    setLoading(true);
-    try {
-      const r = await deleteItem(type.toLowerCase(), id);
-      if (r.ok) {
-        navigate(-1);
-      } else {
-        console.error("Failed to delete item:", r.status);
-      }
-    } catch (err) {
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteCatalogItem(type, id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+      navigate(-1);
+    },
+    onError: (err) => {
       console.error("Failed to delete item:", err);
-    } finally {
-      setLoading(false);
-    }
+    },
+  });
+
+  const doDelete = () => {
+    deleteMutation.mutate();
   };
 
   return (
@@ -39,7 +39,7 @@ export default function DeleteModal({ open, setOpen, title, id, type }: Props) {
       <SubHeader>Delete "{title}"?</SubHeader>
       <p>This action is irreversible!</p>
       <div className="flex flex-col mt-3 items-center">
-        <AsyncButton loading={loading} onClick={doDelete} danger>
+        <AsyncButton loading={deleteMutation.isPending} onClick={doDelete} danger>
           Yes, Delete It
         </AsyncButton>
       </div>

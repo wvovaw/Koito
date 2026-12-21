@@ -1,27 +1,19 @@
-import { type Track, type PaginatedResponse, type Ranked } from "api/api";
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
-
 import TopItemList from "~/components/TopItemList";
+import { apiClient, unwrap, type PaginatedTracksResponse, type RankedTrack } from "~/shared/api/client";
 
 import ChartLayout from "./ChartLayout";
-import { loadChartPage, shouldRevalidateChartSearch } from "./chartLoader";
+import { type ChartQuery } from "./chartLoader";
 
-export async function clientLoader({ request }: LoaderFunctionArgs) {
-  return loadChartPage<Ranked<Track>>(request, "/apis/web/v1/top/tracks", "Failed to load top tracks");
+async function fetchTracks(query: ChartQuery): Promise<PaginatedTracksResponse> {
+  return unwrap(await apiClient.GET("/apis/web/v1/top/tracks", { params: { query } }));
 }
 
-export const shouldRevalidate = shouldRevalidateChartSearch;
-
 export default function TrackChart() {
-  const { data: initialData } = useLoaderData<{
-    data: PaginatedResponse<Ranked<Track>>;
-  }>();
-
   return (
-    <ChartLayout
+    <ChartLayout<RankedTrack>
       title="Top Tracks"
-      initialData={initialData}
       endpoint="chart/top/tracks"
+      fetchPage={fetchTracks}
       render={({ data, page, onNext, onPrev }) => (
         <div className="flex flex-col gap-5 text-sm md:text-[16px] w-11/12 max-w-[1000px]">
           <div className="flex gap-15 mx-auto">

@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { deleteListen } from "api/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
 import { apiClient, unwrap, type Listen, type Period } from "~/shared/api/client";
+import { deleteListen } from "~/shared/api/operations";
 
 import ListensTable from "./ListensTable";
 import TrackMergeModal from "./modals/TrackMergeModal";
@@ -57,22 +57,25 @@ export default function LastPlays(props: Props) {
   });
 
   const header = "Last played";
+  const queryClient = useQueryClient();
 
   const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set());
   const [mergeTrack, setMergeTrack] = useState<Listen["track"] | null>(null);
 
-  const handleDelete = async (listen: Listen) => {
-    if (!data) return;
-    try {
-      const res = await deleteListen(listen);
-      if (res.ok || (res.status >= 200 && res.status < 300)) {
-        setDeletedIds((prev) => new Set(prev).add(listen.id));
-      } else {
-        console.error("Failed to delete listen:", res.status);
-      }
-    } catch (err) {
+  const deleteMutation = useMutation({
+    mutationFn: (listen: Listen) => deleteListen(listen.id),
+    onSuccess: (_data, listen) => {
+      setDeletedIds((prev) => new Set(prev).add(listen.id));
+      void queryClient.invalidateQueries({ queryKey: ["last-listens"] });
+      void queryClient.invalidateQueries({ queryKey: ["listens"] });
+    },
+    onError: (err) => {
       console.error("Error deleting listen:", err);
-    }
+    },
+  });
+
+  const handleDelete = (listen: Listen) => {
+    deleteMutation.mutate(listen);
   };
 
   const playing = npData?.currently_playing ? npData : undefined;

@@ -1073,3 +1073,25 @@
 - Замечания для T58–T59: `ComboBox`/`SearchResponse` пока используют legacy
   `api/api.ts`; `SetVariousArtist`/`ArtistManager`/`WorldMapPage` сохраняют ручной
   `setLoading`/`useEffect` до T58; legacy-типы/функции в `api/api.ts` удаляются T59.
+
+
+### T58 — лоадеры и мутации через React Query
+
+- Route `clientLoader` в `MediaItems/{Album,Artist,Track}` и чартах заменены на
+  `useQuery` с типизированным `apiClient` (Track грузит трек, затем альбом); `chartLoader.ts`
+  оставлен только парсером query-параметров, `ChartLayout` использует `useQuery` вместо
+  `useFetcher`, `RewindPage` читает summary через query без мутации DTO. `AppProvider`
+  переведён на `useQuery` для user/config/first-activity/update-check; `QueryClientProvider`
+  поднят в `AppProviders.tsx`.
+- Убраны оставшиеся `useEffect(fetch)` и ручные `setLoading`: `RedirectsPage`,
+  `WorldMapPage`, `About`, `ComboBox`, `MergeComboBox`, `SearchModal`. Общие типизированные
+  операции вынесены в `shared/api/operations.ts` (search, merge, image upload, delete,
+  listen, aliases, MBZ id, export).
+- Мутации переведены на `useMutation` с инвалидацией query-кэша: API-ключи, алиасы,
+  артисты, various artist, MBZ ID, login/logout/account, удаление, listen add/delete,
+  merge/track merge, image replace/drop, export. Тесты компонентов обновлены под
+  QueryClient/моки; `loaders.test.ts` проверяет маршруты через рендер с MSW.
+- Проверки: `make check` зелёный; Vitest 36 файлов / 209 тестов; oxlint 0 errors,
+  30 warnings; typecheck/fmt/build зелёные. Legacy `apps/web/api/*` остаётся до T59
+  (type-only импорты в `MediaItem.tsx`/`AlbumDisplay.tsx` и старый `apiFetch` в
+  `apps/web/api/client.ts`).

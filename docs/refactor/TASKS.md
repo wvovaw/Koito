@@ -191,7 +191,7 @@
 - [x] **T57** · `M2` · FE — мигрировать прямые `fetch` (`AppProvider`, `WorldMapPage`, `RewindPage`,
   `ArtistManager`, `SetVariousArtist`, `ExportModal` и др.) на сгенерированный клиент/React Query.
   depends: T55.
-- [ ] **T58** · `M2` · FE — `clientLoader` → `queryClient.ensureQueryData`/`useQuery`; убрать
+- [x] **T58** · `M2` · FE — `clientLoader` → `queryClient.ensureQueryData`/`useQuery`; убрать
   `useEffect(fetch)`/ручной `setLoading`; мутации через `useMutation` + инвалидация. depends: T56, T57.
 - [ ] **T59** · `M2` · FE — удалить старый `api/api.ts`, ручные типы и `handleJson` после миграции;
   проверить пустой `grep fetch(` вне `shared/api`. depends: T58.
