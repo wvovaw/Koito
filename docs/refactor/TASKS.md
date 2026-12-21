@@ -298,7 +298,7 @@
 ### Тесты
 
 - [x] **T100** · `M3` · FE · тесты — Vitest: чарты/пагинация. depends: T84, T98.
-- [ ] **T101** · `M3` · FE · тесты — Vitest: world map/redirects. depends: T82, T83, T98.
+- [x] **T101** · `M3` · FE · тесты — Vitest: world map/redirects. depends: T82, T83, T98.
 - [ ] **T102** · `M3` · FE · тесты — Vitest: админ-модалки, формы, auth-сценарии. depends: T88, T98.
 - [ ] **T103** · `M3` · FE · тесты — Vitest: компоненты/хуки с логикой. depends: T90, T98.
 - [ ] **T104** · `M3` · BE · тесты — sqlite catalog/listens/CRUD/merge/migrations (включая upgrade

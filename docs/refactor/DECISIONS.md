@@ -1845,3 +1845,19 @@
   `Pagination.test.tsx` (независимые границы, disabled без вызова колбэка).
 - Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 73 файла /
   358 тестов; oxlint 0 errors / 0 warnings.
+
+
+### T101 — Vitest: world map и redirects
+
+- Добавлены 6 тестовых файлов / +29 тестов: `WorldMapPage.test.tsx` (выбор страны/
+  unknown, сброс q/page, debounce, timeframe URL, пагинация, backfill-сообщение,
+  пустое состояние, ошибки карты/артистов, loading), `world-map/api/queries.test.ts`
+  (параметры/typed client, refetchInterval 15s при backfill, enabled без страны),
+  `WorldMap.test.tsx` (клик/клавиатура, tooltip, unknown/доп. страна, onClearSearch),
+  `RedirectsPage.test.tsx` (URL-фильтры, счётчики/сводка, loading/ошибки/пустые,
+  pause/unpause PATCH + busy/ошибки, confirm-удаление, ownership), `filters.test.ts`,
+  `RedirectCard.test.tsx` (manual/merge, fallback-картинка, дата, права, busy/confirm).
+- Поиск/копирование/создание редиректов в текущей feature отсутствуют — покрыто
+  фактическое поведение; 15-секундный таймер polling проверен через конфигурацию, не
+  в интеграционном тесте. Проверки: `make check`, typecheck/test/lint/fmt/build
+  зелёные; Vitest 77 файлов / 387 тестов; oxlint 0 errors / 0 warnings.

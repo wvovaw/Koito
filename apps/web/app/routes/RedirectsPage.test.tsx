@@ -1,17 +1,26 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createRoutesStub, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import type { TrackRedirect } from "~/shared/api/client";
+
 import { RedirectsPage } from "~/features/redirects";
-import { AppProviders } from "~/shared/providers/AppProviders";
+import { AppProvider } from "~/shared/providers/AppProvider";
 
 import { server } from "../../test/mocks/server";
+import { renderWithProviders } from "../../test/render";
 
-const image = { xs: "", small: "", medium: "", large: "", xl: "" };
+const image = {
+  xs: "/image/xs/1",
+  small: "/image/small/1",
+  medium: "/image/medium/1",
+  large: "/image/large/1",
+  xl: "/image/xl/1",
+};
 
-function redirect(id: number, title: string, enabled: boolean) {
+function redirect(id: number, title: string, enabled: boolean, overrides: Partial<TrackRedirect> = {}): TrackRedirect {
   return {
     id,
     source_artist: "Source Artist",
@@ -23,6 +32,7 @@ function redirect(id: number, title: string, enabled: boolean) {
     origin: "manual",
     enabled,
     created_at: "2026-01-01T00:00:00Z",
+    ...overrides,
   };
 }
 
@@ -36,16 +46,23 @@ function RedirectsHost() {
   );
 }
 
+function renderRedirects(entry = "/redirects") {
+  const Stub = createRoutesStub([{ path: "/redirects", Component: RedirectsHost }]);
+  return renderWithProviders(
+    <AppProvider>
+      <Stub initialEntries={[entry]} />
+    </AppProvider>,
+  );
+}
+
+function locationParams() {
+  return new URLSearchParams(screen.getByTestId("search").textContent ?? "");
+}
+
 describe("RedirectsPage", () => {
   it("renders a description meta tag with name and the empty state", async () => {
     server.use(http.get("*/apis/web/v1/redirects", () => HttpResponse.json([])));
-    const Stub = createRoutesStub([{ path: "/redirects", Component: RedirectsPage }]);
-
-    render(
-      <AppProviders>
-        <Stub initialEntries={["/redirects"]} />
-      </AppProviders>,
-    );
+    renderRedirects();
 
     expect(await screen.findByRole("heading", { name: "Redirects" })).toBeInTheDocument();
     expect(await screen.findByText("No redirects yet")).toBeInTheDocument();
@@ -61,12 +78,7 @@ describe("RedirectsPage", () => {
         HttpResponse.json([redirect(1, "Active Source", true), redirect(2, "Paused Source", false)]),
       ),
     );
-    const Stub = createRoutesStub([{ path: "/redirects", Component: RedirectsHost }]);
-    render(
-      <AppProviders>
-        <Stub initialEntries={["/redirects?filter=paused"]} />
-      </AppProviders>,
-    );
+    renderRedirects("/redirects?filter=paused");
 
     expect(await screen.findByText("Paused Source")).toBeInTheDocument();
     expect(screen.queryByText("Active Source")).not.toBeInTheDocument();
@@ -76,10 +88,207 @@ describe("RedirectsPage", () => {
     await user.click(screen.getByRole("button", { name: /^Active/ }));
     expect(await screen.findByText("Active Source")).toBeInTheDocument();
     expect(screen.queryByText("Paused Source")).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("search")).toHaveTextContent("?filter=active"));
+    expect(locationParams().get("filter")).toBe("active");
 
     await user.click(screen.getByRole("button", { name: /^All/ }));
     expect(await screen.findByText("Paused Source")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("search")).toHaveTextContent(""));
+    expect(locationParams().get("filter")).toBeNull();
+  });
+
+  it("shows filter counts and the active-rule summary", async () => {
+    server.use(
+      http.get("*/apis/web/v1/redirects", () =>
+        HttpResponse.json([redirect(1, "Active Source", true), redirect(2, "Paused Source", false)]),
+      ),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("Active Source")).toBeInTheDocument();
+    expect(screen.getByText("1 active rule")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^All/ })).toHaveTextContent(/All\s*2/);
+    expect(screen.getByRole("button", { name: /^Active/ })).toHaveTextContent(/Active\s*1/);
+    expect(screen.getByRole("button", { name: /^Paused/ })).toHaveTextContent(/Paused\s*1/);
+    expect(screen.getByText("Showing 2 of 2")).toBeInTheDocument();
+  });
+
+  it("shows loading cards until redirects resolve", async () => {
+    let release!: () => void;
+    let requested = false;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/redirects", async () => {
+        requested = true;
+        await gate;
+        return HttpResponse.json([redirect(1, "Active Source", true)]);
+      }),
+    );
+    renderRedirects();
+
+    await waitFor(() => expect(requested).toBe(true));
+    expect(document.querySelectorAll(".animate-pulse")).toHaveLength(3);
+    expect(screen.queryByText("No redirects yet")).not.toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText("Active Source")).toBeInTheDocument();
+    expect(document.querySelectorAll(".animate-pulse")).toHaveLength(0);
+  });
+
+  it("shows the API error when redirects fail to load", async () => {
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json({ error: "redirects down" }, { status: 500 })),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("redirects down")).toBeInTheDocument();
+    expect(screen.queryByText("No redirects yet")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^All/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { filter: "active", item: redirect(1, "Paused Source", false), emptyText: "No active redirects." },
+    { filter: "paused", item: redirect(1, "Active Source", true), emptyText: "No paused redirects." },
+  ])("shows '$emptyText' when the $filter filter has no matches", async ({ filter, item, emptyText }) => {
+    server.use(http.get("*/apis/web/v1/redirects", () => HttpResponse.json([item])));
+    renderRedirects(`/redirects?filter=${filter}`);
+
+    expect(await screen.findByText(emptyText)).toBeInTheDocument();
+    expect(screen.queryByText(item.source_title)).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 0 of 1")).toBeInTheDocument();
+  });
+
+  it("pauses a redirect with a PATCH and disables card actions while pending", async () => {
+    let items = [redirect(1, "Active Source", true)];
+    const patches: { path: string; body: unknown }[] = [];
+    let patchRequested = false;
+    let releasePatch!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releasePatch = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json(items)),
+      http.patch("*/apis/web/v1/redirects/:id", async ({ request }) => {
+        const url = new URL(request.url);
+        const body = (await request.json()) as { enabled: boolean };
+        patches.push({ path: url.pathname, body });
+        patchRequested = true;
+        await gate;
+        items = items.map((item) => (item.id === 1 ? Object.assign({}, item, { enabled: body.enabled }) : item));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("Active Source")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("switch", { name: "Pause redirect" }));
+    await waitFor(() => expect(patchRequested).toBe(true));
+    expect(patches).toEqual([{ path: "/apis/web/v1/redirects/1", body: { enabled: false } }]);
+
+    const toggle = screen.getByRole("switch", { name: "Pause redirect" });
+    await waitFor(() => expect(toggle).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Delete redirect" })).toBeDisabled();
+
+    releasePatch();
+    expect(await screen.findByRole("switch", { name: "Enable redirect" })).toHaveAttribute("aria-checked", "false");
+    expect(within(screen.getByRole("article")).getByText("Paused")).toBeInTheDocument();
+  });
+
+  it("enables a paused redirect", async () => {
+    let items = [redirect(2, "Paused Source", false)];
+    const patches: { path: string; body: unknown }[] = [];
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json(items)),
+      http.patch("*/apis/web/v1/redirects/:id", async ({ request }) => {
+        const body = (await request.json()) as { enabled: boolean };
+        patches.push({ path: new URL(request.url).pathname, body });
+        items = items.map((item) => Object.assign({}, item, { enabled: body.enabled }));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("Paused Source")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("switch", { name: "Enable redirect" }));
+
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ path: "/apis/web/v1/redirects/2", body: { enabled: true } });
+    expect(await screen.findByRole("switch", { name: "Pause redirect" })).toHaveAttribute("aria-checked", "true");
+    expect(within(screen.getByRole("article")).getByText("Active")).toBeInTheDocument();
+  });
+
+  it("shows an error when toggling a redirect fails", async () => {
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json([redirect(1, "Active Source", true)])),
+      http.patch("*/apis/web/v1/redirects/:id", () => HttpResponse.json({ error: "toggle failed" }, { status: 500 })),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("Active Source")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("switch", { name: "Pause redirect" }));
+
+    expect(await screen.findByText("failed to update redirect")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Pause redirect" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("deletes a redirect only after the second confirmation click", async () => {
+    let items = [redirect(1, "First Source", true), redirect(2, "Second Source", true)];
+    const deletedPaths: string[] = [];
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json(items)),
+      http.delete("*/apis/web/v1/redirects/:id", ({ request }) => {
+        const path = new URL(request.url).pathname;
+        deletedPaths.push(path);
+        const id = Number(path.split("/").pop());
+        items = items.filter((item) => item.id !== id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("First Source")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "Delete redirect" })[0]);
+
+    expect(deletedPaths).toEqual([]);
+    expect(screen.getByRole("button", { name: "Confirm delete redirect" })).toBeInTheDocument();
+    expect(screen.getByText("Confirm")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Confirm delete redirect" }));
+    await waitFor(() => expect(deletedPaths).toEqual(["/apis/web/v1/redirects/1"]));
+    await waitFor(() => expect(screen.queryByText("First Source")).not.toBeInTheDocument());
+    expect(screen.getByText("Second Source")).toBeInTheDocument();
+  });
+
+  it("shows an error when deleting a redirect fails", async () => {
+    server.use(
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json([redirect(1, "First Source", true)])),
+      http.delete("*/apis/web/v1/redirects/:id", () => HttpResponse.json({ error: "delete failed" }, { status: 500 })),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("First Source")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Delete redirect" }));
+    await user.click(screen.getByRole("button", { name: "Confirm delete redirect" }));
+
+    expect(await screen.findByText("failed to delete redirect")).toBeInTheDocument();
+    expect(screen.getByText("First Source")).toBeInTheDocument();
+  });
+
+  it("hides edit controls for unauthenticated visitors", async () => {
+    server.use(
+      http.get("*/apis/web/v1/user", () => HttpResponse.json({ error: "unauthorized" }, { status: 401 })),
+      http.get("*/apis/web/v1/redirects", () => HttpResponse.json([redirect(1, "Public Source", true)])),
+    );
+    renderRedirects();
+
+    expect(await screen.findByText("Public Source")).toBeInTheDocument();
+    expect(screen.getByText("1 active rule")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete redirect/i })).not.toBeInTheDocument();
   });
 });
