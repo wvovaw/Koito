@@ -195,7 +195,7 @@
   `useEffect(fetch)`/ручной `setLoading`; мутации через `useMutation` + инвалидация. depends: T56, T57.
 - [x] **T59** · `M2` · FE — удалить старый `api/api.ts`, ручные типы и `handleJson` после миграции;
   проверить пустой `grep fetch(` вне `shared/api`. depends: T58.
-- [ ] **T60** · `M2` · FE · тесты — тесты API-клиента/loader-ов и медиа-маршрутов
+- [x] **T60** · `M2` · FE · тесты — тесты API-клиента/loader-ов и медиа-маршрутов
   (`/artist/:id`, `/album/:id`, `/track/:id`) на MSW. depends: T55, T58.
 - [ ] **T61** · `M2` · FE · тесты — сценарные тесты Rewind (фиксированное время), поиска и настроек/
   темы на MSW. depends: T58.

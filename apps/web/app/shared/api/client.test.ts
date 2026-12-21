@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   createClient,
+  fetchExternalJson,
   getApiBaseUrl,
   unwrap,
   type Artist,
@@ -294,6 +295,66 @@ describe("createClient", () => {
       aborted: true,
       message: "Request aborted",
       cause: abortCause,
+    });
+  });
+
+  it("passes ApiError thrown by fetch through unchanged", async () => {
+    const apiError = new ApiError("custom failure", { status: 418 });
+    const api = createClient({
+      fetch: vi.fn(async () => {
+        throw apiError;
+      }),
+    });
+
+    await expect(api.GET("/apis/web/v1/config")).rejects.toBe(apiError);
+  });
+});
+
+describe("fetchExternalJson", () => {
+  it("parses external JSON, handles empty 204 responses and rejects non-JSON successes", async () => {
+    const responses = [
+      jsonResponse({ tag_name: "v1.0.0" }),
+      new Response(null, { status: 204 }),
+      new Response("<html>not json</html>", { status: 200, headers: { "Content-Type": "text/html" } }),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => responses.shift() ?? new Response(null, { status: 500 })),
+    );
+
+    await expect(fetchExternalJson("https://example.com/release")).resolves.toEqual({ tag_name: "v1.0.0" });
+    await expect(fetchExternalJson("https://example.com/release")).resolves.toBeUndefined();
+    await expect(fetchExternalJson("https://example.com/release")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 200,
+      message: "Unexpected non-JSON response (HTTP 200)",
+      body: "<html>not json</html>",
+    });
+  });
+
+  it("normalizes non-JSON error responses and network failures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Service Unavailable", { status: 503, statusText: "Service Unavailable" })),
+    );
+    await expect(fetchExternalJson("https://example.com/release")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 503,
+      message: "Service Unavailable",
+      body: "Service Unavailable",
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    await expect(fetchExternalJson("https://example.com/release")).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      aborted: false,
+      message: "Network error: Failed to fetch",
     });
   });
 });

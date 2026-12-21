@@ -1116,3 +1116,26 @@
 - Проверки: `make check` зелёный; Vitest 34 файла / 160 тестов (уменьшение из-за
   удаления legacy-тестов `api/*`), oxlint 0 errors / 29 warnings; typecheck/fmt/build
   зелёные.
+
+
+### T60 — тесты API-клиента/операций и медиа-маршрутов
+
+- Новый `app/shared/api/operations.test.ts` (29 тестов на MSW): `search`,
+  `replaceImage` (multipart FormData для artist/album, boundary, неподдерживаемый тип),
+  merge artists/albums/tracks (path target id, `merge_from_id`, `replace_image`,
+  `create_redirect`, 204 и 200 conflict), listens (`unix` в секундах, `client`,
+  delete), `deleteCatalogItem`, `updateMusicBrainzId`, aliases (CRUD, DELETE с телом,
+  primary, ошибки типов).
+- `app/routes/MediaItems/loaders.test.ts` переименован в `loaders.test.tsx` и
+  расширен до 8 MSW-тестов с реальными `MediaLayout`/`AppProviders`: artist
+  (загрузка/ошибка), album (ссылка на артиста `/artist/101`, ошибка), track (порядок
+  track → album, ссылки на альбом/артиста, ошибки track/album и отсутствие запроса
+  альбома при ошибке трека).
+- `app/shared/api/client.test.ts` дополнен проверками проброса `ApiError` из
+  `fetch` и `fetchExternalJson` (JSON, 204, non-JSON 2xx, non-JSON ошибка, сеть).
+- Замечание: multipart с реальным `File` через сетевой слой в jsdom не проверяется
+  (jsdom-`Blob` падает при чтении в `FormData`); покрыты поля FormData и существующие
+  `File`-тесты `ImageDropHandler`/`client.test.ts`; смена сериализации FormData
+  может потребовать отдельного browser-теста.
+- Проверки: `make check` зелёный; Vitest 35 файлов / 193 теста; oxlint 0 errors,
+  29 warnings; typecheck/fmt зелёные; production-код не менялся.
