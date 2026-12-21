@@ -2416,3 +2416,14 @@
   пройден), логирование application опущено из-за arch-запрета, multipart File через
   сетевой слой jsdom не проверяется, `logger.New`/`cfg.Load` процессно-глобальные.
   Отчёт `docs/refactor/T130-final-verification.md`.
+
+
+### T131 — карта архитектуры «после»
+
+- Добавлен `docs/refactor/07-architecture-map-after.md` (636 строк) в структуре и
+  нумерации `01-architecture-map-before.md`: стек/версии, Go-пакеты и граф импортов,
+  middleware/68 маршрутов, потоки submit/LBZ, изображения, кэш статистики, SQLite/
+  UnitOfWork/миграции, внешние интеграции, memkv/queue/httpclient/shutdown, конфиг,
+  web SPA/маршруты/слои/темы/сборка, apps/docs, инвентарь/процесс, внешние интеграции,
+  открытые ограничения и таблица «было / стало» по всем зонам.
+- Все 144 ссылки проверены (отсутствующих путей нет); `make check` зелёный.

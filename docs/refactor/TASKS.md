@@ -388,7 +388,7 @@ coverage и документация закрыты; `make check` зелёный
 
 - [x] **T130** · `M6` · FINAL — финальный `make check` (Go/web тесты, `CGO_ENABLED=0`, drift-проверки,
   coverage, build) и проверка зелёного CI; подтвердить закрытие high-рисков.
-- [ ] **T131** · `M6` · DOC — `docs/refactor/07-architecture-map-after.md` в той же структуре, что
+- [x] **T131** · `M6` · DOC — `docs/refactor/07-architecture-map-after.md` в той же структуре, что
   `01-architecture-map-before.md` (пакеты, маршруты, потоки, интеграции) + таблица «было / стало».
 - [ ] **T132** · `M6` · DOC — решение по постоянным конвенциям/скиллам и правкам `AGENTS.md` (по
   умолчанию не добавлять); зафиксировать итоги и удалить временные артефакты `docs/refactor/` после
