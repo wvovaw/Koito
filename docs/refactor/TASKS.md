@@ -358,7 +358,7 @@ coverage и документация закрыты; `make check` зелёный
 
 ## M5. Отказ от bimg/libvips/CGO
 
-- [ ] **T122** · `M5` · BE · тесты/бенчмарки — характеризовать `imagecache`: размеры `64/128/300/640/1000`
+- [x] **T122** · `M5` · BE · тесты/бенчмарки — характеризовать `imagecache`: размеры `64/128/300/640/1000`
   и source `1200`, центр-кроп, качество, `StripMetadata`/EXIF, MIME, ошибки; baseline размера/скорости/памяти.
   depends: GATE M4.
 - [ ] **T123** · `M5` · BE — PoC pure-Go `ImageProcessor` за интерфейсом: stdlib + `golang.org/x/image/webp`,

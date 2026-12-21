@@ -2255,3 +2255,20 @@
   SPA build), T121 Dockerfile/assets/docs cleanup + успешный docker build/smoke.
 - Все проверки зелёные: `make check`, web 101 файл / 499 тестов, coverage thresholds
   95.17/88.16/94.12/96.12, `go test -race -shuffle=on ./...`, Docker build/smoke.
+
+
+## M5
+
+### T122 — characterization и baseline imagecache
+
+- `imagecache_characterization_test.go`: размеры 64/128/300/640/1000 и source 1200 на
+  разных соотношениях, центр-кроп, качество source q100 vs small q85, `StripMetadata`
+  (EXIF/XMP/ICC, orientation 6), MIME/WebP (`RIFF/WEBP`, `VP8 `), входные
+  JPEG/PNG/GIF/WebP, ошибки/битые файлы/лимиты/download pipeline; зафиксирована
+  особенность libvips с частичным decode обрезанного JPEG.
+- `imagecache_benchmark_test.go`: `BenchmarkCompressImage` для 6 размеров (webp-bytes,
+  B/op, allocs/op); baseline записан в `docs/refactor/T122-imagecache-baseline.md`.
+  Медианы на 1600×1600 JPEG: 64 — 3.42ms/1834B, 128 — 4.36ms/4666B, 300 —
+  9.10ms/9286B, 640 — 30.95ms/29920B, 1000 — 58.23ms/45466B, source 1200 q100 —
+  94.34ms/194022B; память 494–689 KB/op. Проверки: `make check`, `go test -race
+  ./imagecache ./internal/images` зелёные; Vitest 101 файл / 499 тестов.
