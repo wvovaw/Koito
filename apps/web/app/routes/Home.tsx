@@ -1,11 +1,10 @@
 import { useState } from "react";
 
-import ActivityGrid from "~/components/ActivityGrid";
 import AllTimeStats from "~/components/AllTimeStats";
-import LastPlayed from "~/components/LastPlayed";
 import TopAlbumsCard from "~/components/TopAlbumsCard";
 import TopArtistsCard from "~/components/TopArtistsCard";
 import TopTracks from "~/components/TopTracks";
+import { ActivityGrid, LastPlayed } from "~/features/listens";
 
 export function meta() {
   return [{ title: "Koito" }, { name: "description", content: "Koito" }];
@@ -22,7 +21,7 @@ export default function Home() {
       <div className="flex flex-col gap-10 md:gap-12 min-h-0 mt-8 sm:mt-10 mx-4 sm:mx-10">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
           <AllTimeStats />
-          <ActivityGrid configurable />
+          <ActivityGrid />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10 gap-y-12 items-start">
           <TopArtistsCard period={artistsPeriod} onPeriodChange={setArtistsPeriod} />

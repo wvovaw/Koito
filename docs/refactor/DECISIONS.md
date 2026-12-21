@@ -1593,3 +1593,21 @@
   `model/query.test.ts`, `model/selectors.test.ts`, `MediaActions.test.tsx`.
   Проверки: `make check`, typecheck/test/lint/fmt/build зелёные; Vitest 56 файлов /
   284 теста; oxlint 0 errors / 27 warnings.
+
+
+### T86 — миграция listens/activity и чистка пропсов
+
+- Создан `app/features/listens`: `api/{keys,queries,mutations}.ts` (listens/
+  last-listens/now-playing/listen-activity + общий `useDeleteListen` с `deletedIds` и
+  инвалидацией), `model/activity.ts` (расчёты сетки/подписи/summary),
+  `components/{ListensPage,ActivityGrid,ListensTable,LastPlayed,TrackMergeModal}.tsx`.
+  `routes/Charts/Listens.tsx` — тонкая обёртка; URL-параметры, пагинация, периоды,
+  фильтры, удаление listen и merge сохранены.
+- У `ActivityGrid` удалены неиспользуемые пропсы `step`, `range`, `configurable`,
+  `autoAdjust`; убраны их передачи из `Home`/`MediaActivity`. Старые файлы из
+  `components` удалены, `ArtistLinks` перенесён в `shared/ui/ArtistLinks.tsx`.
+  `ActivityOptsSelector` уже отсутствовал (удалён ранее в T38).
+- Тесты: `model/activity.test.ts`, `ActivityGrid.test.tsx`, `ListensPage.test.tsx`
+  (URL-фильтры/пагинация, удаление с confirm, merge-модалка). Проверки: `make check`,
+  typecheck/test/lint/fmt/build зелёные; Vitest 59 файлов / 296 тестов; oxlint
+  0 errors / 26 warnings.

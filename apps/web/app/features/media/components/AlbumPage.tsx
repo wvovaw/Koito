@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 
-import LastPlayed from "~/components/LastPlayed";
 import TopTracks from "~/components/TopTracks";
+import { LastPlayed } from "~/features/listens";
 import { mergeAlbums } from "~/shared/api/operations";
 
 import { albumQueryOptions } from "../api/queries";

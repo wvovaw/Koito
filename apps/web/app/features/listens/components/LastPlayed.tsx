@@ -1,14 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { apiClient, unwrap, type Listen, type Period } from "~/shared/api/client";
-import { deleteListen } from "~/shared/api/operations";
+import type { Listen } from "~/shared/api/client";
+
 import CardHeader from "~/shared/ui/CardHeader";
 import { Skeleton } from "~/shared/ui/Skeleton";
 
+import { useDeleteListen } from "../api/mutations";
+import { lastListensQueryOptions, nowPlayingQueryOptions } from "../api/queries";
 import ListensTable from "./ListensTable";
-import TrackMergeModal from "./modals/TrackMergeModal";
+import TrackMergeModal from "./TrackMergeModal";
 
 interface Props {
   limit: number;
@@ -18,21 +20,6 @@ interface Props {
   hideArtists?: boolean;
   showNowPlaying?: boolean;
   showSeeMore?: boolean;
-}
-
-async function getLastListens(args: {
-  limit: number;
-  period: Period;
-  artist_id?: number;
-  album_id?: number;
-  track_id?: number;
-  page: number;
-}) {
-  return unwrap(await apiClient.GET("/apis/web/v1/listens", { params: { query: args } }));
-}
-
-async function getNowPlaying() {
-  return unwrap(await apiClient.GET("/apis/web/v1/now-playing"));
 }
 
 const sizeClasses = "w-full";
@@ -48,36 +35,13 @@ export default function LastPlays(props: Props) {
     track_id: props.trackId,
     page: 0,
   };
-  const { isPending, isError, data, error } = useQuery({
-    queryKey: ["last-listens", args],
-    queryFn: () => getLastListens(args),
-  });
-  const { data: npData } = useQuery({
-    queryKey: ["now-playing"],
-    queryFn: () => getNowPlaying(),
-  });
+  const { isPending, isError, data, error } = useQuery(lastListensQueryOptions(args));
+  const { data: npData } = useQuery(nowPlayingQueryOptions());
 
   const header = "Last played";
-  const queryClient = useQueryClient();
 
-  const [deletedIds, setDeletedIds] = useState<Set<number>>(new Set());
+  const { deletedIds, deleteListen } = useDeleteListen();
   const [mergeTrack, setMergeTrack] = useState<Listen["track"] | null>(null);
-
-  const deleteMutation = useMutation({
-    mutationFn: (listen: Listen) => deleteListen(listen.id),
-    onSuccess: (_data, listen) => {
-      setDeletedIds((prev) => new Set(prev).add(listen.id));
-      void queryClient.invalidateQueries({ queryKey: ["last-listens"] });
-      void queryClient.invalidateQueries({ queryKey: ["listens"] });
-    },
-    onError: (err) => {
-      console.error("Error deleting listen:", err);
-    },
-  });
-
-  const handleDelete = (listen: Listen) => {
-    deleteMutation.mutate(listen);
-  };
 
   const playing = npData?.currently_playing ? npData : undefined;
 
@@ -135,7 +99,7 @@ export default function LastPlays(props: Props) {
                 npData={playing}
                 showNP={isNowPlaying}
                 hideArtists={props.hideArtists}
-                onDelete={handleDelete}
+                onDelete={deleteListen}
                 onMerge={setMergeTrack}
                 className=""
               />
@@ -147,7 +111,7 @@ export default function LastPlays(props: Props) {
                   npData={playing}
                   showNP={false}
                   hideArtists={props.hideArtists}
-                  onDelete={handleDelete}
+                  onDelete={deleteListen}
                   onMerge={setMergeTrack}
                   className=""
                 />

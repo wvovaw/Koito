@@ -1,50 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
-import { apiClient, unwrap } from "~/shared/api/client";
 import { formatPlays } from "~/shared/lib/utils";
 import CardHeader from "~/shared/ui/CardHeader";
 
+import { listenActivityQueryOptions } from "../api/queries";
+import {
+  ACTIVITY_COMPACT_WIDTH,
+  ACTIVITY_WEEKS,
+  buildActivityCells,
+  getActivityFirstDay,
+  getActivitySummary,
+  getBlendAmount,
+  getMonthLabels,
+  getVisibleActivityCells,
+} from "../model/activity";
+
 interface Props {
-  step?: string;
-  range?: number;
   month?: number;
   year?: number;
   artistId?: number;
   albumId?: number;
   trackId?: number;
-  configurable?: boolean;
-  autoAdjust?: boolean;
-}
-
-interface ActivityCell {
-  date: Date;
-  listens: number;
-  isFuture: boolean;
-}
-
-async function getActivity(args: {
-  step: "day";
-  range: number;
-  month: number;
-  year: number;
-  artist_id: number;
-  album_id: number;
-  track_id: number;
-}) {
-  return unwrap(await apiClient.GET("/apis/web/v1/listen-activity", { params: { query: args } }));
 }
 
 const header = "Activity";
-
-const NUM_WEEKS = 36;
-const COMPACT_CONTAINER_WIDTH = 480;
-
-const getBlendAmount = (v: number, t: number): number => {
-  if (t <= 0) return 0.1;
-  v = Math.min(v, t);
-  return 0.1 + (v / t) * 0.9;
-};
 
 function useContainerWidth() {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
@@ -65,17 +45,14 @@ function useContainerWidth() {
 export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumId = 0, trackId = 0 }: Props) {
   const args = {
     step: "day" as const,
-    range: NUM_WEEKS * 7,
+    range: ACTIVITY_WEEKS * 7,
     month,
     year,
     artist_id: artistId,
     album_id: albumId,
     track_id: trackId,
   };
-  const { isPending, isError, data, error } = useQuery({
-    queryKey: ["listen-activity", args],
-    queryFn: () => getActivity(args),
-  });
+  const { isPending, isError, data, error } = useQuery(listenActivityQueryOptions(args));
 
   const [containerRef, containerWidth] = useContainerWidth();
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
@@ -88,46 +65,11 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
   const gridWrapRef = useRef<HTMLDivElement>(null);
   const summaryId = useId();
   const tooltipId = useId();
+  const [now] = useState(() => new Date());
 
-  // Build a lookup from normalized date key → listen count
-  const listenMap = new Map<string, number>();
-  for (const item of data?.activity ?? []) {
-    const d = new Date(item.start_time);
-    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    listenMap.set(key, item.listens);
-  }
-
-  let firstDay = 1;
-  try {
-    // This doesn't work in Firefox
-    // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/getWeekInfo
-    firstDay = new Intl.Locale(navigator.language).getWeekInfo().firstDay;
-  } catch {
-    // Fall back to Monday when getWeekInfo is unavailable.
-  }
-
-  // Align the grid to calendar weeks (Monday = row 0, Sunday = row 6).
-  // Column 0 is the oldest week; the last column is the current (partial) week.
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const daysSinceMonday = (today.getDay() + (7 - firstDay)) % 7; // Mon=0 … Sun=6
-  const gridStart = new Date(today);
-  gridStart.setDate(gridStart.getDate() - daysSinceMonday - (NUM_WEEKS - 1) * 7);
-
-  const allCells: ActivityCell[] = [];
-  for (let col = 0; col < NUM_WEEKS; col++) {
-    for (let row = 0; row < 7; row++) {
-      const date = new Date(gridStart);
-      date.setDate(date.getDate() + col * 7 + row);
-      const isFuture = date > today;
-      const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-      allCells.push({ date, listens: listenMap.get(key) ?? 0, isFuture });
-    }
-  }
-
-  const isCompact = containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH;
-  // remove 10 oldest weeks so cells stay readable in narrow containers
-  const cells = isCompact ? allCells.slice(10 * 7) : allCells;
+  const firstDay = getActivityFirstDay(navigator.language);
+  const allCells = buildActivityCells(data?.activity ?? [], now, firstDay);
+  const cells = getVisibleActivityCells(allCells, containerWidth);
 
   const maxListens = cells.reduce((max, c) => Math.max(max, c.listens), 0);
   const safeShownIdx =
@@ -168,34 +110,8 @@ export default function ActivityGrid({ month = 0, year = 0, artistId = 0, albumI
   const DAY_LABELS =
     firstDay == 1 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"] : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 
-  const daysWithListens = cells.filter((c) => c.listens > 0).length;
-  const totalPlays = cells.reduce((sum, c) => sum + c.listens, 0);
-  let busiest = cells[0];
-  for (const c of cells) {
-    if (c.listens > busiest.listens) busiest = c;
-  }
-  const summary =
-    !busiest || busiest.listens === 0
-      ? `No listens in the last ${weeksCount} weeks. Use arrow keys to explore days.`
-      : `${daysWithListens} ${daysWithListens === 1 ? "day" : "days"} with listens, ${totalPlays} total plays. Busiest day: ${busiest.date.toLocaleDateString()} with ${formatPlays(busiest.listens)}. Use arrow keys to explore days.`;
-
-  const gridWidth = Math.max(0, containerWidth - (containerWidth >= 640 ? 56 : 32));
-  const dayColWidth = containerWidth >= 640 ? 24 : 20;
-  const colPitch = weeksCount > 0 ? (gridWidth - dayColWidth) / weeksCount : 0;
-  let lastLabelCol = -1;
-  let prevMonth = -1;
-  const monthLabels: { col: number; label: string }[] = [];
-  for (let col = 0; col < weeksCount; col++) {
-    const date = cells[col * 7].date;
-    if (date.getMonth() === prevMonth) continue;
-    prevMonth = date.getMonth();
-    const label = date.toLocaleDateString(undefined, { month: "short" });
-    const needed = label.length * 6.5 + 6;
-    if (lastLabelCol === -1 || (col - lastLabelCol) * colPitch >= needed) {
-      monthLabels.push({ col, label });
-      lastLabelCol = col;
-    }
-  }
+  const summary = getActivitySummary(cells);
+  const monthLabels = getMonthLabels(cells, containerWidth);
 
   const defaultActiveIdx = Math.max(0, cells.length - 11);
 
@@ -357,7 +273,7 @@ function ActivityGridSkeleton() {
   const DAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
 
   const [containerRef, containerWidth] = useContainerWidth();
-  const weeks = NUM_WEEKS - (containerWidth > 0 && containerWidth < COMPACT_CONTAINER_WIDTH ? 10 : 0);
+  const weeks = ACTIVITY_WEEKS - (containerWidth > 0 && containerWidth < ACTIVITY_COMPACT_WIDTH ? 10 : 0);
 
   return (
     <div ref={containerRef} className="flex flex-col items-start w-full max-w-[550px]">

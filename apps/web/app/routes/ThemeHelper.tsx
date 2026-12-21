@@ -1,11 +1,10 @@
 import { useState } from "react";
 
-import ActivityGrid from "~/components/ActivityGrid";
 import AllTimeStats from "~/components/AllTimeStats";
-import LastPlayed from "~/components/LastPlayed";
 import TopAlbumsCard from "~/components/TopAlbumsCard";
 import TopArtistsCard from "~/components/TopArtistsCard";
 import TopTracks from "~/components/TopTracks";
+import { ActivityGrid, LastPlayed } from "~/features/listens";
 import { useTheme } from "~/shared/hooks/useTheme";
 import { type Theme } from "~/shared/styles/themes.css";
 import { AsyncButton } from "~/shared/ui/AsyncButton";

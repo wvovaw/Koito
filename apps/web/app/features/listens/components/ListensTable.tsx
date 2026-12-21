@@ -7,9 +7,8 @@ import type { Listen, NowPlayingPlaying } from "~/shared/api/client";
 
 import { timeSince } from "~/shared/lib/utils";
 import { useAppContext } from "~/shared/providers/AppProvider";
+import ArtistLinks from "~/shared/ui/ArtistLinks";
 import Image from "~/shared/ui/Image";
-
-import ArtistLinks from "./ArtistLinks";
 
 interface ListensTableProps {
   listens: Listen[];

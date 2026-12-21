@@ -17,7 +17,7 @@ vi.mock("./ImageDropHandler", () => ({
     return null;
   },
 }));
-vi.mock("~/components/ActivityGrid", () => ({ default: () => null }));
+vi.mock("~/features/listens/components/ActivityGrid", () => ({ default: () => null }));
 vi.mock("./InterestGraph", () => ({ default: () => null }));
 vi.mock("~/shared/providers/AppProvider", () => ({ useAppContext: () => ({ user: null }) }));
 
