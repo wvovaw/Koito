@@ -303,7 +303,7 @@
 - [x] **T103** · `M3` · FE · тесты — Vitest: компоненты/хуки с логикой. depends: T90, T98.
 - [x] **T104** · `M3` · BE · тесты — sqlite catalog/listens/CRUD/merge/migrations (включая upgrade
   схемы 001–005 и откаты). depends: T64, T65.
-- [ ] **T105** · `M3` · BE · тесты — catalog images/FetchMissing/Prune/миграция imagecache.
+- [x] **T105** · `M3` · BE · тесты — catalog images/FetchMissing/Prune/миграция imagecache.
   depends: T52, T64.
 - [ ] **T106** · `M3` · BE · тесты — импортёры (все 5) + окно импорта/повторный запуск.
   depends: T53.

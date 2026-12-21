@@ -2,6 +2,7 @@ package images
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -62,7 +63,16 @@ func TestReadLimited(t *testing.T) {
 
 	_, err = readLimited(strings.NewReader("abcde"), 4)
 	require.ErrorContains(t, err, "exceeds")
+
+	t.Run("reader error", func(t *testing.T) {
+		_, err := readLimited(failingReader{}, 4)
+		require.ErrorContains(t, err, "read failed")
+	})
 }
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
 
 func TestValidateImageURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -509,6 +519,494 @@ func TestSubsonicClient(t *testing.T) {
 			return err
 		})
 		require.Error(t, err)
+	})
+}
+
+func TestImageSourceArtistFallbackChain(t *testing.T) {
+	t.Run("subsonic and deezer errors fall through to lastfm", func(t *testing.T) {
+		subsonicFail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer subsonicFail.Close()
+		deezerFail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer deezerFail.Close()
+
+		var lastfm *httptest.Server
+		lastfm = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"artist":{"image":[{"#text":%q,"size":"large"}]},"error":0}`, lastfm.URL+"/img.png")
+		}))
+		defer lastfm.Close()
+
+		src := &ImageSource{
+			subsonicEnabled: true,
+			subsonicC:       &SubsonicClient{url: subsonicFail.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+			deezerEnabled:   true,
+			deezerC:         &DeezerClient{url: deezerFail.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+			lastfmEnabled:   true,
+			lastfmC:         &LastFMClient{apiKey: "key", baseUrl: lastfm.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+		require.NoError(t, err)
+		require.Equal(t, lastfm.URL+"/img.png", img)
+	})
+
+	t.Run("subsonic success short circuits later providers", func(t *testing.T) {
+		imageServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodHead {
+				t.Errorf("unexpected method %s", r.Method)
+			}
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer imageServer.Close()
+
+		subsonic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"artistImageUrl":%q}]}}}`, imageServer.URL+"/img.png")
+		}))
+		defer subsonic.Close()
+		var deezerCalled atomic.Bool
+		deezer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			deezerCalled.Store(true)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer deezer.Close()
+
+		src := &ImageSource{
+			subsonicEnabled: true,
+			subsonicC:       &SubsonicClient{url: subsonic.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+			deezerEnabled:   true,
+			deezerC:         &DeezerClient{url: deezer.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+		require.NoError(t, err)
+		require.Equal(t, imageServer.URL+"/img.png", img)
+		require.False(t, deezerCalled.Load())
+	})
+
+	t.Run("all provider errors are swallowed", func(t *testing.T) {
+		fail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer fail.Close()
+
+		src := &ImageSource{
+			subsonicEnabled: true,
+			subsonicC:       &SubsonicClient{url: fail.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+			deezerEnabled:   true,
+			deezerC:         &DeezerClient{url: fail.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+			lastfmEnabled:   true,
+			lastfmC:         &LastFMClient{apiKey: "key", baseUrl: fail.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetArtistImage(context.Background(), ArtistImageOpts{Aliases: []string{"Artist"}})
+		require.NoError(t, err)
+		require.Empty(t, img)
+	})
+}
+
+func TestImageSourceAlbumFallbackChain(t *testing.T) {
+	t.Run("subsonic and lastfm errors fall through to deezer", func(t *testing.T) {
+		fail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer fail.Close()
+		deezer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"title":"Album","cover_xl":"https://cdn.example/album.jpg"}]}`))
+		}))
+		defer deezer.Close()
+
+		src := &ImageSource{
+			subsonicEnabled: true,
+			subsonicC:       &SubsonicClient{url: fail.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+			lastfmEnabled:   true,
+			lastfmC:         &LastFMClient{apiKey: "key", baseUrl: fail.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)},
+			deezerEnabled:   true,
+			deezerC:         &DeezerClient{url: deezer.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
+		require.NoError(t, err)
+		require.Equal(t, "https://cdn.example/album.jpg", img)
+	})
+
+	t.Run("subsonic success short circuits later providers", func(t *testing.T) {
+		subsonic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"album":[{"artist":"Artist","coverArt":"cover-1"}]}}}`))
+		}))
+		defer subsonic.Close()
+		var deezerCalled atomic.Bool
+		deezer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			deezerCalled.Store(true)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer deezer.Close()
+
+		src := &ImageSource{
+			subsonicEnabled: true,
+			subsonicC:       &SubsonicClient{url: subsonic.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)},
+			deezerEnabled:   true,
+			deezerC:         &DeezerClient{url: deezer.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
+		require.NoError(t, err)
+		require.Contains(t, img, "/rest/getCoverArt")
+		require.Contains(t, img, "id=cover-1")
+		require.False(t, deezerCalled.Load())
+	})
+
+	t.Run("lastfm success short circuits deezer", func(t *testing.T) {
+		var lastfm *httptest.Server
+		lastfm = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"album":{"name":"Album","image":[{"#text":%q,"size":"large"}]},"error":0}`, lastfm.URL+"/img.png")
+		}))
+		defer lastfm.Close()
+		var deezerCalled atomic.Bool
+		deezer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			deezerCalled.Store(true)
+			w.WriteHeader(http.StatusInternalServerError)
+		}))
+		defer deezer.Close()
+
+		src := &ImageSource{
+			lastfmEnabled: true,
+			lastfmC:       &LastFMClient{apiKey: "key", baseUrl: lastfm.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)},
+			deezerEnabled: true,
+			deezerC:       &DeezerClient{url: deezer.URL, userAgent: "test", requestQueue: newTestQueue(t)},
+		}
+		img, err := src.GetAlbumImage(context.Background(), AlbumImageOpts{Artists: []string{"Artist"}, Album: "Album"})
+		require.NoError(t, err)
+		require.Equal(t, lastfm.URL+"/img.png", img)
+		require.False(t, deezerCalled.Load())
+	})
+}
+
+func TestLastFMSelectBestImage(t *testing.T) {
+	imageServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer imageServer.Close()
+	badServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer badServer.Close()
+
+	good := imageServer.URL + "/300x300.png"
+	overridden := imageServer.URL + "/600x600.png"
+	bad := badServer.URL + "/300x300.png"
+
+	tests := []struct {
+		name   string
+		images []lastFMImage
+		want   string
+	}{
+		{name: "no images", images: nil, want: ""},
+		{name: "placeholder filtered", images: []lastFMImage{{URL: "https://lastfm.example/" + lastFMPlaceholderHash + "/300x300.png", Size: "mega"}}, want: ""},
+		{name: "empty url skipped", images: []lastFMImage{{URL: "", Size: "mega"}}, want: ""},
+		{name: "mega preferred and resized", images: []lastFMImage{{URL: "https://lastfm.example/small.png", Size: "small"}, {URL: good, Size: "mega"}}, want: overridden},
+		{name: "extralarge resized", images: []lastFMImage{{URL: good, Size: "extralarge"}}, want: overridden},
+		{name: "large resized", images: []lastFMImage{{URL: good, Size: "large"}}, want: overridden},
+		{name: "mega validation failure returns original", images: []lastFMImage{{URL: bad, Size: "mega"}}, want: bad},
+		{name: "extralarge validation failure returns original", images: []lastFMImage{{URL: bad, Size: "extralarge"}}, want: bad},
+		{name: "large validation failure returns original", images: []lastFMImage{{URL: bad, Size: "large"}}, want: bad},
+		{name: "medium preferred over small", images: []lastFMImage{{URL: "https://lastfm.example/s.png", Size: "small"}, {URL: "https://lastfm.example/m.png", Size: "medium"}}, want: "https://lastfm.example/m.png"},
+		{name: "small fallback", images: []lastFMImage{{URL: "https://lastfm.example/s.png", Size: "small"}}, want: "https://lastfm.example/s.png"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &LastFMClient{}
+			require.Equal(t, tt.want, client.selectBestImage(tt.images))
+		})
+	}
+}
+
+func TestLastFMClientArtist(t *testing.T) {
+	t.Run("mbid success", func(t *testing.T) {
+		var server *httptest.Server
+		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"artist":{"name":"Artist","image":[{"#text":%q,"size":"large"}]},"error":0}`, server.URL+"/img.png")
+		}))
+		defer server.Close()
+		client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+		mbid := uuid.New()
+		img, err := client.GetArtistImage(context.Background(), &mbid, "Artist")
+		require.NoError(t, err)
+		require.Equal(t, server.URL+"/img.png", img)
+	})
+
+	t.Run("mbid api error falls back to name", func(t *testing.T) {
+		var server *httptest.Server
+		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.Header().Set("Content-Type", "image/png")
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("mbid") != "" {
+				_, _ = w.Write([]byte(`{"artist":{},"error":6,"message":"not found"}`))
+				return
+			}
+			_, _ = fmt.Fprintf(w, `{"artist":{"name":"Artist","image":[{"#text":%q,"size":"large"}]},"error":0}`, server.URL+"/img.png")
+		}))
+		defer server.Close()
+		client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+		mbid := uuid.New()
+		img, err := client.GetArtistImage(context.Background(), &mbid, "Artist")
+		require.NoError(t, err)
+		require.Equal(t, server.URL+"/img.png", img)
+	})
+
+	t.Run("api error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"artist":{},"error":6,"message":"not found"}`))
+		}))
+		defer server.Close()
+		client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImage(context.Background(), nil, "Artist")
+		require.ErrorContains(t, err, "LastFM API error 6")
+	})
+
+	t.Run("no suitable image", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"artist":{"name":"Artist","image":[]},"error":0}`))
+		}))
+		defer server.Close()
+		client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImage(context.Background(), nil, "Artist")
+		require.ErrorContains(t, err, "no suitable image found")
+	})
+
+	t.Run("unvalidated image url is rejected", func(t *testing.T) {
+		var server *httptest.Server
+		server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodHead {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"artist":{"name":"Artist","image":[{"#text":%q,"size":"large"}]},"error":0}`, server.URL+"/missing.png")
+		}))
+		defer server.Close()
+		client := &LastFMClient{apiKey: "key", baseUrl: server.URL + "/", userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImage(context.Background(), nil, "Artist")
+		require.ErrorContains(t, err, "failed to validate image url")
+	})
+}
+
+func TestDeezerClientFallbacks(t *testing.T) {
+	t.Run("artist empty data is an error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImages(context.Background(), []string{"Artist"})
+		require.ErrorContains(t, err, "artist image not found")
+	})
+
+	t.Run("artist name mismatch is an error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"name":"Other","picture_xl":"https://cdn.example/other.jpg"}]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImages(context.Background(), []string{"Artist"})
+		require.ErrorContains(t, err, "artist image not found")
+	})
+
+	t.Run("romanized match takes precedence", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("q") != "Artist" {
+				t.Errorf("unexpected query %q", r.URL.Query().Get("q"))
+				_, _ = w.Write([]byte(`{"data":[]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":[{"name":"Artist","picture_xl":"https://cdn.example/artist.jpg"}]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		img, err := client.GetArtistImages(context.Background(), []string{"Artist"})
+		require.NoError(t, err)
+		require.Equal(t, "https://cdn.example/artist.jpg", img)
+	})
+
+	t.Run("artist empty data after non-ascii alias", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImages(context.Background(), []string{"Björk"})
+		require.ErrorContains(t, err, "artist image not found")
+	})
+
+	t.Run("album falls back to title search", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			q := r.URL.Query().Get("q")
+			if strings.Contains(q, "artist:") {
+				_, _ = w.Write([]byte(`{"data":[]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":[{"title":"Album","cover_xl":"https://cdn.example/album.jpg"}]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		img, err := client.GetAlbumImages(context.Background(), []string{"Artist"}, "Album")
+		require.NoError(t, err)
+		require.Equal(t, "https://cdn.example/album.jpg", img)
+	})
+
+	t.Run("album not found", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"title":"Other","cover_xl":"https://cdn.example/other.jpg"}]}`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetAlbumImages(context.Background(), []string{"Artist"}, "Album")
+		require.ErrorContains(t, err, "album image not found")
+	})
+
+	t.Run("malformed json", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`not json`))
+		}))
+		defer server.Close()
+		client := &DeezerClient{url: server.URL, userAgent: "test", requestQueue: newTestQueue(t)}
+		_, err := client.GetArtistImages(context.Background(), []string{"Artist"})
+		require.ErrorContains(t, err, "getEntity")
+	})
+}
+
+func TestSubsonicClientArtistAndMBID(t *testing.T) {
+	imageServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Type", "image/png")
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer imageServer.Close()
+	badImageServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer badImageServer.Close()
+
+	subsonic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		q := r.URL.Query().Get("query")
+		switch q {
+		case "Missing":
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[],"album":[]}}}`))
+		case "BadUrl":
+			_, _ = fmt.Fprintf(w, `{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"artistImageUrl":%q}]}}}`, badImageServer.URL+"/bad.png")
+		case "Artist":
+			_, _ = fmt.Fprintf(w, `{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"artistImageUrl":%q}]}}}`, imageServer.URL+"/img.png")
+		default:
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[],"album":[]}}}`))
+		}
+	}))
+	defer subsonic.Close()
+
+	client := &SubsonicClient{url: subsonic.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)}
+
+	t.Run("artist name match", func(t *testing.T) {
+		img, err := client.GetArtistImage(context.Background(), nil, "Artist")
+		require.NoError(t, err)
+		require.Equal(t, imageServer.URL+"/img.png", img)
+	})
+
+	t.Run("artist not found", func(t *testing.T) {
+		_, err := client.GetArtistImage(context.Background(), nil, "Missing")
+		require.ErrorContains(t, err, "failed to get artist art")
+	})
+
+	t.Run("artist image url validation error", func(t *testing.T) {
+		_, err := client.GetArtistImage(context.Background(), nil, "BadUrl")
+		require.ErrorContains(t, err, "failed to get validate image url")
+	})
+
+	t.Run("artist by mbid returns validated image without name fallback", func(t *testing.T) {
+		mbid := uuid.New()
+		var nameQueries atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("query") == mbid.String() {
+				_, _ = fmt.Fprintf(w, `{"subsonic-response":{"status":"ok","searchResult3":{"artist":[{"artistImageUrl":%q}]}}}`, imageServer.URL+"/img.png")
+				return
+			}
+			nameQueries.Add(1)
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"artist":[]}}}`))
+		}))
+		defer server.Close()
+		c := &SubsonicClient{url: server.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)}
+		img, err := c.GetArtistImage(context.Background(), &mbid, "Artist")
+		require.NoError(t, err)
+		require.Equal(t, imageServer.URL+"/img.png", img)
+		require.Zero(t, nameQueries.Load())
+	})
+
+	t.Run("album by mbid returns cover art url", func(t *testing.T) {
+		mbid := uuid.New()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("query") == mbid.String() {
+				_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"album":[{"coverArt":"cover-mbid"}]}}}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"album":[]}}}`))
+		}))
+		defer server.Close()
+		c := &SubsonicClient{url: server.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)}
+		img, err := c.GetAlbumImage(context.Background(), &mbid, "Artist", "Album")
+		require.NoError(t, err)
+		require.Contains(t, img, "id=cover-mbid")
+	})
+
+	t.Run("album artist mismatch is an error", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"subsonic-response":{"status":"ok","searchResult3":{"album":[{"artist":"Other","coverArt":"cover-1"}]}}}`))
+		}))
+		defer server.Close()
+		c := &SubsonicClient{url: server.URL, userAgent: "test", authParams: "u=x&p=y", requestQueue: newTestQueue(t)}
+		_, err := c.GetAlbumImage(context.Background(), nil, "Artist", "Album")
+		require.ErrorContains(t, err, "failed to get album art from subsonic")
 	})
 }
 

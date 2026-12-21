@@ -181,6 +181,7 @@ func (c *SubsonicClient) GetArtistImage(ctx context.Context, mbid *uuid.UUID, ar
 		if err = ValidateImageURL(resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl); err != nil {
 			return "", fmt.Errorf("GetArtistImage: failed to get validate image url")
 		}
+		return resp.SubsonicResponse.SearchResult3.Artist[0].ArtistImageUrl, nil
 	}
 	l.Debug().Str("artist", artist).Msg("Searching artist image by name")
 	resp = new(SubsonicArtistResponse)

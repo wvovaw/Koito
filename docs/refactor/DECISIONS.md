@@ -1913,3 +1913,20 @@
   `TestNewMigrationError`.
 - Проверки: `make check`, `go test -race ./internal/db/sqlite/...` зелёные; покрытие
   sqlite 84.2% statements; Vitest 471 тест. Коммит `810ecb7`.
+
+
+### T105 — тесты images: FetchMissing, Prune, кэш, провайдеры
+
+- `image_service_test.go`: `PruneOrphanedImages` (пустой кэш, ошибки удаления не
+  прерывают очистку), `FetchMissingArtist/AlbumImages` (батчи/from, частичные успехи/
+  ошибки провайдера/обновления/пустой URL, алиасы, context cancellation),
+  `MigrateImageCache` (full/ошибки/legacy). `imagecache_test.go`: размеры/пути/форматы,
+  get/save/delete/ForEachCachedImageID, битые source/каталоги, лимиты `readAllLimited`;
+  удалён мёртвый закомментированный `images_test.go`. `sqlite/images_test.go`:
+  ассоциации, `ImagesWithAssociations`, `GetImageSource`, uploaded IDs, backfill-запросы.
+  `internal/images/imagesrc_test.go`: fallback-цепочки/приоритеты/ошибки/placeholder/MBID.
+- Исправлен баг `internal/images/subsonic.go`: после успешного поиска по MBID
+  возвращается результат (ранний `return`), не выполняется лишний поиск по имени.
+- Покрытие: imagecache 76.2% → 95.2%, images 70.7% → 87.8%, application 93.7% → 93.9%,
+  sqlite 84.2% → 84.6% (image-функции 100%). Проверки: `make check` и `go test -race`
+  зелёные; Vitest 471 тест.

@@ -22,31 +22,40 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
+type imageTestCtxKey struct{}
+
 type fakeImageServiceRepo struct {
 	ports.ImageRepository
 
 	mu sync.Mutex
 
-	artist     *models.Artist
-	artistErr  error
-	album      *models.Album
-	albumErr   error
-	updateErr  error
-	updateArts []db.UpdateArtistOpts
-	updateAlbs []db.UpdateAlbumOpts
+	artist         *models.Artist
+	artistErr      error
+	album          *models.Album
+	albumErr       error
+	updateErr      error
+	updateArtistFn func(db.UpdateArtistOpts) error
+	updateAlbumFn  func(db.UpdateAlbumOpts) error
+	updateArts     []db.UpdateArtistOpts
+	updateAlbs     []db.UpdateAlbumOpts
 
 	imageSources   map[uuid.UUID]string
 	imageSourceErr error
 
-	associations     map[uuid.UUID]bool
-	associationErr   error
-	associationCalls map[uuid.UUID]int
+	associations         map[uuid.UUID]bool
+	associationErr       error
+	associationCalls     map[uuid.UUID]int
+	imagesWithAssocCalls int
 
 	uploadedIDs []uuid.UUID
 	uploadedErr error
 
-	artistsWithoutFn func(from int32) ([]*models.Artist, error)
-	albumsWithoutFn  func(from int32) ([]*models.Album, error)
+	artistsWithoutFn    func(from int32) ([]*models.Artist, error)
+	artistsWithoutCtxFn func(context.Context, int32) ([]*models.Artist, error)
+	albumsWithoutFn     func(from int32) ([]*models.Album, error)
+	albumsWithoutCtxFn  func(context.Context, int32) ([]*models.Album, error)
+	artistsFromCalls    []int32
+	albumsFromCalls     []int32
 }
 
 func (r *fakeImageServiceRepo) GetArtist(context.Context, db.GetArtistOpts) (*models.Artist, error) {
@@ -59,16 +68,26 @@ func (r *fakeImageServiceRepo) GetAlbum(context.Context, db.GetAlbumOpts) (*mode
 
 func (r *fakeImageServiceRepo) UpdateArtist(_ context.Context, opts db.UpdateArtistOpts) error {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.updateArts = append(r.updateArts, opts)
-	return r.updateErr
+	fn := r.updateArtistFn
+	err := r.updateErr
+	r.mu.Unlock()
+	if fn != nil {
+		return fn(opts)
+	}
+	return err
 }
 
 func (r *fakeImageServiceRepo) UpdateAlbum(_ context.Context, opts db.UpdateAlbumOpts) error {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.updateAlbs = append(r.updateAlbs, opts)
-	return r.updateErr
+	fn := r.updateAlbumFn
+	err := r.updateErr
+	r.mu.Unlock()
+	if fn != nil {
+		return fn(opts)
+	}
+	return err
 }
 
 func (r *fakeImageServiceRepo) GetImageSource(_ context.Context, image uuid.UUID) (string, error) {
@@ -98,6 +117,7 @@ func (r *fakeImageServiceRepo) ImageHasAssociation(_ context.Context, image uuid
 func (r *fakeImageServiceRepo) ImagesWithAssociations(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.imagesWithAssocCalls++
 	if r.associationCalls == nil {
 		r.associationCalls = map[uuid.UUID]int{}
 	}
@@ -120,14 +140,28 @@ func (r *fakeImageServiceRepo) GetUserUploadedImageIDs(context.Context) ([]uuid.
 	return r.uploadedIDs, r.uploadedErr
 }
 
-func (r *fakeImageServiceRepo) ArtistsWithoutImages(_ context.Context, from int32) ([]*models.Artist, error) {
+func (r *fakeImageServiceRepo) ArtistsWithoutImages(ctx context.Context, from int32) ([]*models.Artist, error) {
+	r.mu.Lock()
+	r.artistsFromCalls = append(r.artistsFromCalls, from)
+	ctxFn := r.artistsWithoutCtxFn
+	r.mu.Unlock()
+	if ctxFn != nil {
+		return ctxFn(ctx, from)
+	}
 	if r.artistsWithoutFn == nil {
 		return nil, nil
 	}
 	return r.artistsWithoutFn(from)
 }
 
-func (r *fakeImageServiceRepo) AlbumsWithoutImages(_ context.Context, from int32) ([]*models.Album, error) {
+func (r *fakeImageServiceRepo) AlbumsWithoutImages(ctx context.Context, from int32) ([]*models.Album, error) {
+	r.mu.Lock()
+	r.albumsFromCalls = append(r.albumsFromCalls, from)
+	ctxFn := r.albumsWithoutCtxFn
+	r.mu.Unlock()
+	if ctxFn != nil {
+		return ctxFn(ctx, from)
+	}
 	if r.albumsWithoutFn == nil {
 		return nil, nil
 	}
@@ -148,17 +182,29 @@ type fakeImageServiceProvider struct {
 	albumCalls  int
 	lastArtist  ports.ArtistImageOpts
 	lastAlbum   ports.AlbumImageOpts
+	artistOpts  []ports.ArtistImageOpts
+	albumOpts   []ports.AlbumImageOpts
+	artistFn    func(context.Context, ports.ArtistImageOpts) (string, error)
+	albumFn     func(context.Context, ports.AlbumImageOpts) (string, error)
 }
 
-func (p *fakeImageServiceProvider) GetArtistImage(_ context.Context, opts ports.ArtistImageOpts) (string, error) {
+func (p *fakeImageServiceProvider) GetArtistImage(ctx context.Context, opts ports.ArtistImageOpts) (string, error) {
 	p.artistCalls++
 	p.lastArtist = opts
+	p.artistOpts = append(p.artistOpts, opts)
+	if p.artistFn != nil {
+		return p.artistFn(ctx, opts)
+	}
 	return p.artistURL, p.artistErr
 }
 
-func (p *fakeImageServiceProvider) GetAlbumImage(_ context.Context, opts ports.AlbumImageOpts) (string, error) {
+func (p *fakeImageServiceProvider) GetAlbumImage(ctx context.Context, opts ports.AlbumImageOpts) (string, error) {
 	p.albumCalls++
 	p.lastAlbum = opts
+	p.albumOpts = append(p.albumOpts, opts)
+	if p.albumFn != nil {
+		return p.albumFn(ctx, opts)
+	}
 	return p.albumURL, p.albumErr
 }
 
@@ -694,6 +740,28 @@ func TestPruneOrphanedImages(t *testing.T) {
 		require.ErrorContains(t, err, "PruneOrphanedImages:")
 		require.ErrorContains(t, err, "read dir failed")
 	})
+
+	t.Run("empty cache skips association lookup", func(t *testing.T) {
+		repo := &fakeImageServiceRepo{associationErr: errors.New("must not be called")}
+		cache := &fakeImageServiceCache{}
+		require.NoError(t, newImageService(repo, &fakeImageServiceProvider{}, cache).PruneOrphanedImages(context.Background()))
+		assert.Equal(t, 0, repo.imagesWithAssocCalls)
+		assert.Empty(t, cache.deleteCalls)
+	})
+
+	t.Run("delete errors do not stop remaining prunes", func(t *testing.T) {
+		first := uuid.New()
+		second := uuid.New()
+		repo := &fakeImageServiceRepo{
+			associations: map[uuid.UUID]bool{first: false, second: false},
+		}
+		cache := &fakeImageServiceCache{
+			foreachIDs: []uuid.UUID{first, second},
+			deleteErr:  errors.New("remove failed"),
+		}
+		require.NoError(t, newImageService(repo, &fakeImageServiceProvider{}, cache).PruneOrphanedImages(context.Background()))
+		assert.Equal(t, []uuid.UUID{first, second}, cache.deleteCalls)
+	})
 }
 
 func TestFetchMissingArtistImages(t *testing.T) {
@@ -768,6 +836,93 @@ func TestFetchMissingArtistImages(t *testing.T) {
 		}
 		require.NoError(t, newImageService(repo, nil, &fakeImageServiceCache{}).FetchMissingArtistImages(context.Background()))
 	})
+
+	t.Run("iterates batches and continues after failures", func(t *testing.T) {
+		ctx := context.WithValue(context.Background(), imageTestCtxKey{}, "marker")
+		repo := &fakeImageServiceRepo{
+			artistsWithoutCtxFn: func(gotCtx context.Context, from int32) ([]*models.Artist, error) {
+				assert.Equal(t, "marker", gotCtx.Value(imageTestCtxKey{}))
+				switch from {
+				case 0:
+					return []*models.Artist{
+						{ID: 10, Name: "A10", Aliases: []string{"Alias10"}},
+						{ID: 20, Name: "A20"},
+					}, nil
+				case 20:
+					return []*models.Artist{
+						{ID: 30, Name: "A30", Aliases: []string{"Alias30"}},
+						{ID: 35, Name: "A35"},
+					}, nil
+				case 35:
+					return []*models.Artist{{ID: 40, Name: "A40", Aliases: []string{"Alias40"}}}, nil
+				default:
+					return nil, nil
+				}
+			},
+		}
+		repo.updateArtistFn = func(opts db.UpdateArtistOpts) error {
+			if opts.ID == 30 {
+				return errors.New("update failed")
+			}
+			return nil
+		}
+		provider := &fakeImageServiceProvider{
+			artistFn: func(gotCtx context.Context, opts ports.ArtistImageOpts) (string, error) {
+				assert.Equal(t, "marker", gotCtx.Value(imageTestCtxKey{}))
+				switch opts.Aliases[0] {
+				case "Alias10":
+					return "https://images.example/10.jpg", nil
+				case "A20":
+					return "", errors.New("provider failed")
+				case "Alias30":
+					return "https://images.example/30.jpg", nil
+				case "A35":
+					return "", nil
+				case "Alias40":
+					return "https://images.example/40.jpg", nil
+				default:
+					return "", errors.New("unexpected alias")
+				}
+			},
+		}
+
+		require.NoError(t, newImageService(repo, provider, &fakeImageServiceCache{}).FetchMissingArtistImages(ctx))
+		assert.Equal(t, []int32{0, 20, 35, 40}, repo.artistsFromCalls)
+		assert.Equal(t, 5, provider.artistCalls)
+		assert.Equal(t, []string{"Alias10"}, provider.artistOpts[0].Aliases)
+		assert.Equal(t, []string{"A20"}, provider.artistOpts[1].Aliases, "missing aliases fall back to the artist name")
+		assert.Equal(t, []string{"Alias30"}, provider.artistOpts[2].Aliases)
+		assert.Equal(t, []string{"A35"}, provider.artistOpts[3].Aliases)
+		assert.Equal(t, []string{"Alias40"}, provider.artistOpts[4].Aliases)
+		require.Len(t, repo.updateArts, 3)
+		assert.Equal(t, []int32{10, 30, 40}, []int32{repo.updateArts[0].ID, repo.updateArts[1].ID, repo.updateArts[2].ID})
+		assert.Equal(t, "https://images.example/10.jpg", repo.updateArts[0].ImageSrc)
+		assert.Equal(t, "https://images.example/30.jpg", repo.updateArts[1].ImageSrc)
+		assert.Equal(t, "https://images.example/40.jpg", repo.updateArts[2].ImageSrc)
+		for _, update := range repo.updateArts {
+			assert.NotEqual(t, uuid.Nil, update.Image)
+		}
+	})
+
+	t.Run("context cancellation is propagated", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		repo := &fakeImageServiceRepo{
+			artistsWithoutCtxFn: func(gotCtx context.Context, _ int32) ([]*models.Artist, error) {
+				require.ErrorIs(t, gotCtx.Err(), context.Canceled)
+				return nil, gotCtx.Err()
+			},
+		}
+		provider := &fakeImageServiceProvider{
+			artistFn: func(context.Context, ports.ArtistImageOpts) (string, error) {
+				t.Fatal("provider must not be called")
+				return "", nil
+			},
+		}
+		err := newImageService(repo, provider, &fakeImageServiceCache{}).FetchMissingArtistImages(ctx)
+		require.ErrorIs(t, err, context.Canceled)
+		assert.ErrorContains(t, err, "FetchMissingArtistImages:")
+	})
 }
 
 func TestFetchMissingAlbumImages(t *testing.T) {
@@ -826,6 +981,83 @@ func TestFetchMissingAlbumImages(t *testing.T) {
 	t.Run("nil provider is safe", func(t *testing.T) {
 		require.NoError(t, newImageService(&fakeImageServiceRepo{}, nil, &fakeImageServiceCache{}).FetchMissingAlbumImages(context.Background()))
 	})
+
+	t.Run("iterates batches and continues after failures", func(t *testing.T) {
+		mbid7, mbid8, mbid10 := uuid.New(), uuid.New(), uuid.New()
+		repo := &fakeImageServiceRepo{
+			albumsWithoutCtxFn: func(_ context.Context, from int32) ([]*models.Album, error) {
+				switch from {
+				case 0:
+					return []*models.Album{
+						{ID: 7, Title: "Album 7", MbzID: &mbid7, Artists: []models.SimpleArtist{{Name: "Artist 7"}}},
+						{ID: 8, Title: "Album 8", MbzID: &mbid8, Artists: []models.SimpleArtist{{Name: "Artist 8a"}, {Name: "Artist 8b"}}},
+					}, nil
+				case 8:
+					return []*models.Album{
+						{ID: 9, Title: "Album 9"},
+						{ID: 10, Title: "Album 10", MbzID: &mbid10, Artists: []models.SimpleArtist{{Name: "Artist 10"}}},
+					}, nil
+				default:
+					return nil, nil
+				}
+			},
+		}
+		repo.updateAlbumFn = func(opts db.UpdateAlbumOpts) error {
+			if opts.ID == 9 {
+				return errors.New("update failed")
+			}
+			return nil
+		}
+		provider := &fakeImageServiceProvider{
+			albumFn: func(_ context.Context, opts ports.AlbumImageOpts) (string, error) {
+				switch opts.Album {
+				case "Album 7":
+					return "", errors.New("provider failed")
+				case "Album 8":
+					return "https://images.example/8.jpg", nil
+				case "Album 9":
+					return "https://images.example/9.jpg", nil
+				case "Album 10":
+					return "", nil
+				default:
+					return "", errors.New("unexpected album")
+				}
+			},
+		}
+
+		require.NoError(t, newImageService(repo, provider, &fakeImageServiceCache{}).FetchMissingAlbumImages(context.Background()))
+		assert.Equal(t, []int32{0, 8, 10}, repo.albumsFromCalls)
+		assert.Equal(t, 4, provider.albumCalls)
+		require.Len(t, provider.albumOpts, 4)
+		assert.Equal(t, []string{"Artist 7"}, provider.albumOpts[0].Artists)
+		assert.Equal(t, &mbid7, provider.albumOpts[0].ReleaseMbzID)
+		assert.Equal(t, []string{"Artist 8a", "Artist 8b"}, provider.albumOpts[1].Artists)
+		assert.Equal(t, &mbid8, provider.albumOpts[1].ReleaseMbzID)
+		assert.Empty(t, provider.albumOpts[2].Artists)
+		assert.Nil(t, provider.albumOpts[2].ReleaseMbzID)
+		assert.Equal(t, "Album 10", provider.albumOpts[3].Album)
+		assert.Equal(t, &mbid10, provider.albumOpts[3].ReleaseMbzID)
+		require.Len(t, repo.updateAlbs, 2)
+		assert.Equal(t, int32(8), repo.updateAlbs[0].ID)
+		assert.Equal(t, "https://images.example/8.jpg", repo.updateAlbs[0].ImageSrc)
+		assert.NotEqual(t, uuid.Nil, repo.updateAlbs[0].Image)
+		assert.Equal(t, int32(9), repo.updateAlbs[1].ID)
+		assert.Equal(t, "https://images.example/9.jpg", repo.updateAlbs[1].ImageSrc)
+	})
+
+	t.Run("context cancellation is propagated", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		repo := &fakeImageServiceRepo{
+			albumsWithoutCtxFn: func(gotCtx context.Context, _ int32) ([]*models.Album, error) {
+				require.ErrorIs(t, gotCtx.Err(), context.Canceled)
+				return nil, gotCtx.Err()
+			},
+		}
+		err := newImageService(repo, &fakeImageServiceProvider{}, &fakeImageServiceCache{}).FetchMissingAlbumImages(ctx)
+		require.ErrorIs(t, err, context.Canceled)
+		assert.ErrorContains(t, err, "FetchMissingAlbumImages:")
+	})
 }
 
 func TestMigrateImageCache(t *testing.T) {
@@ -876,5 +1108,38 @@ func TestMigrateImageCache(t *testing.T) {
 		err := newImageService(repo, &fakeImageServiceProvider{}, cache).MigrateImageCache(context.Background())
 		require.ErrorContains(t, err, "MigrateImageCache:")
 		require.ErrorContains(t, err, "db down")
+	})
+
+	t.Run("migrates uploaded image from full directory", func(t *testing.T) {
+		dir := t.TempDir()
+		uploadedID := uuid.New()
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "large"), 0755))
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "full"), 0755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "full", uploadedID.String()), []byte("full-upload"), 0644))
+
+		repo := &fakeImageServiceRepo{uploadedIDs: []uuid.UUID{uploadedID}}
+		cache := &fakeImageServiceCache{dir: dir}
+		require.NoError(t, newImageService(repo, &fakeImageServiceProvider{}, cache).MigrateImageCache(context.Background()))
+
+		data, err := os.ReadFile(cache.BuildImagePath(uploadedID, ports.ImageSizeSource))
+		require.NoError(t, err)
+		assert.Equal(t, "full-upload", string(data))
+		assert.NoFileExists(t, filepath.Join(dir, "full", uploadedID.String()))
+		assert.NoDirExists(t, filepath.Join(dir, "full"))
+		assert.NoDirExists(t, filepath.Join(dir, "large"))
+	})
+
+	t.Run("read directory error propagated", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "large"), 0755))
+		// A regular file where a legacy directory is expected triggers a non-NotExist ReadDir error.
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "full"), []byte("not a dir"), 0644))
+
+		cache := &fakeImageServiceCache{dir: dir}
+		err := newImageService(&fakeImageServiceRepo{}, &fakeImageServiceProvider{}, cache).MigrateImageCache(context.Background())
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "MigrateImageCache:")
+		assert.ErrorContains(t, err, "failed to read directory")
+		assert.ErrorContains(t, err, filepath.Join(dir, "full"))
 	})
 }

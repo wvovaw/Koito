@@ -2,9 +2,11 @@ package imagecache
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,6 +30,69 @@ func TestReadAllLimited(t *testing.T) {
 
 	_, err = readAllLimited(strings.NewReader("abcde"), 4)
 	require.ErrorContains(t, err, "exceeds")
+
+	t.Run("reader error", func(t *testing.T) {
+		_, err := readAllLimited(errorReader{}, 4)
+		require.ErrorContains(t, err, "read failed")
+	})
+}
+
+type errorReader struct{}
+
+func (errorReader) Read([]byte) (int, error) { return 0, errors.New("read failed") }
+
+func TestImageSizeWidthAndString(t *testing.T) {
+	tests := []struct {
+		name  string
+		size  ImageSize
+		width int
+	}{
+		{name: "xs", size: ImageSizeXS, width: 64},
+		{name: "small", size: ImageSizeSmall, width: 128},
+		{name: "medium", size: ImageSizeMedium, width: 300},
+		{name: "large", size: ImageSizeLarge, width: 640},
+		{name: "xl", size: ImageSizeXL, width: 1000},
+		{name: "source", size: ImageSizeSource, width: 1200},
+		{name: "unknown", size: ImageSize("bogus"), width: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.width, tt.size.Width())
+			assert.Equal(t, string(tt.size), tt.size.String())
+		})
+	}
+}
+
+func TestParseImageSize(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    ImageSize
+		wantErr string
+	}{
+		{name: "xs", input: "64x64", want: ImageSizeXS},
+		{name: "small with extension", input: "128x128.webp", want: ImageSizeSmall},
+		{name: "medium", input: "300x300", want: ImageSizeMedium},
+		{name: "large", input: "640x640.webp", want: ImageSizeLarge},
+		{name: "xl", input: "1000x1000", want: ImageSizeXL},
+		{name: "empty", input: "", wantErr: "invalid image size"},
+		{name: "source is not a requested size", input: "source", wantErr: "invalid image size"},
+		{name: "unknown", input: "bogus", wantErr: "invalid image size"},
+		{name: "case sensitive", input: "128X128", wantErr: "invalid image size"},
+		{name: "trailing space", input: "128x128 ", wantErr: "invalid image size"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseImageSize(tt.input)
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				assert.Empty(t, got)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
 
 func testJPEG(t *testing.T) []byte {
@@ -71,6 +137,13 @@ func TestDownloadImageErrors(t *testing.T) {
 	cache := New(t.TempDir())
 	id := uuid.New()
 	t.Cleanup(func() { _ = cache.DeleteImage(id) })
+
+	t.Run("invalid url", func(t *testing.T) {
+		err := cache.DownloadImage(id, "://bad-url")
+		require.ErrorContains(t, err, "DownloadImage:")
+		_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
+		require.ErrorIs(t, statErr, fs.ErrNotExist)
+	})
 
 	t.Run("head non-ok", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,4 +245,138 @@ func TestCacheUsesInjectedDir(t *testing.T) {
 	require.NoError(t, cache.DeleteImage(id))
 	_, err = os.Stat(sourcePath)
 	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+func TestGetImageCachePaths(t *testing.T) {
+	id := uuid.New()
+
+	t.Run("hit does not need source file", func(t *testing.T) {
+		cache := New(t.TempDir())
+		desired := cache.BuildImagePath(id, ImageSizeSmall)
+		require.NoError(t, os.MkdirAll(filepath.Dir(desired), 0755))
+		require.NoError(t, os.WriteFile(desired, []byte("cached"), 0644))
+
+		info, err := cache.GetImage(id, "128x128.webp")
+		require.NoError(t, err)
+		assert.Equal(t, desired, info.Path)
+		assert.Equal(t, "image/webp", info.Mime)
+		data, err := os.ReadFile(info.Path)
+		require.NoError(t, err)
+		assert.Equal(t, "cached", string(data))
+	})
+
+	t.Run("cache miss returns fs not exist", func(t *testing.T) {
+		cache := New(t.TempDir())
+		_, err := cache.GetImage(id, "128x128.webp")
+		require.Error(t, err)
+		require.ErrorIs(t, err, fs.ErrNotExist)
+	})
+
+	t.Run("invalid size", func(t *testing.T) {
+		cache := New(t.TempDir())
+		_, err := cache.GetImage(id, "bogus.webp")
+		require.ErrorContains(t, err, "failed to parse image size")
+	})
+
+	t.Run("corrupt source fails to resize", func(t *testing.T) {
+		cache := New(t.TempDir())
+		source := cache.BuildImagePath(id, ImageSizeSource)
+		require.NoError(t, os.MkdirAll(filepath.Dir(source), 0755))
+		require.NoError(t, os.WriteFile(source, []byte("not an image"), 0644))
+
+		_, err := cache.GetImage(id, "128x128.webp")
+		require.ErrorContains(t, err, "failed to cache source file in desired size")
+		_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSmall))
+		require.ErrorIs(t, statErr, fs.ErrNotExist)
+	})
+
+	t.Run("source read error", func(t *testing.T) {
+		cache := New(t.TempDir())
+		source := cache.BuildImagePath(id, ImageSizeSource)
+		require.NoError(t, os.MkdirAll(source, 0755))
+
+		_, err := cache.GetImage(id, "128x128.webp")
+		require.ErrorContains(t, err, "failed to read source file")
+	})
+}
+
+func TestSaveImageErrors(t *testing.T) {
+	id := uuid.New()
+
+	t.Run("rejects non image data", func(t *testing.T) {
+		cache := New(t.TempDir())
+		err := cache.SaveImage(id, strings.NewReader("not an image"))
+		require.ErrorContains(t, err, "compressImage")
+		_, statErr := os.Stat(cache.BuildImagePath(id, ImageSizeSource))
+		require.ErrorIs(t, statErr, fs.ErrNotExist)
+	})
+
+	t.Run("cache directory cannot be created", func(t *testing.T) {
+		dir := t.TempDir()
+		configFile := filepath.Join(dir, "config")
+		require.NoError(t, os.WriteFile(configFile, []byte("file"), 0644))
+		cache := New(configFile)
+		err := cache.SaveImage(id, bytes.NewReader(testJPEG(t)))
+		require.ErrorContains(t, err, "failed to create full image cache directory")
+	})
+
+	t.Run("image file cannot be created", func(t *testing.T) {
+		cache := New(t.TempDir())
+		source := cache.BuildImagePath(id, ImageSizeSource)
+		require.NoError(t, os.MkdirAll(source, 0755))
+		err := cache.SaveImage(id, bytes.NewReader(testJPEG(t)))
+		require.ErrorContains(t, err, "failed to create image file")
+	})
+}
+
+func TestDeleteImageErrorsAndIdempotency(t *testing.T) {
+	t.Run("missing image is a no-op", func(t *testing.T) {
+		cache := New(t.TempDir())
+		require.NoError(t, cache.DeleteImage(uuid.New()))
+	})
+
+	t.Run("cache dir is a file", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ImageCacheDir), []byte("not a dir"), 0644))
+		cache := New(dir)
+		err := cache.DeleteImage(uuid.New())
+		require.ErrorContains(t, err, "DeleteImage:")
+	})
+}
+
+func TestForEachCachedImageIDEdgeCases(t *testing.T) {
+	t.Run("missing cache directory is empty", func(t *testing.T) {
+		cache := New(t.TempDir())
+		called := false
+		require.NoError(t, cache.ForEachCachedImageID(func(uuid.UUID) { called = true }))
+		assert.False(t, called)
+	})
+
+	t.Run("cache directory path is a file", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ImageCacheDir), []byte("not a dir"), 0644))
+		cache := New(dir)
+		err := cache.ForEachCachedImageID(func(uuid.UUID) {})
+		require.ErrorContains(t, err, "reading cache dir")
+	})
+
+	t.Run("ignores non uuid and non directory entries", func(t *testing.T) {
+		cache := New(t.TempDir())
+		first := uuid.New()
+		second := uuid.New()
+		require.NoError(t, cache.SaveImage(first, bytes.NewReader(testJPEG(t))))
+		require.NoError(t, cache.SaveImage(second, bytes.NewReader(testJPEG(t))))
+
+		cacheDir := cache.Dir()
+		require.NoError(t, os.WriteFile(filepath.Join(cacheDir, "stray-file"), []byte("x"), 0644))
+		prefix := first.String()[:2]
+		require.NoError(t, os.MkdirAll(filepath.Join(cacheDir, prefix, "not-a-uuid"), 0755))
+		require.NoError(t, os.WriteFile(filepath.Join(cacheDir, prefix, "stray-prefix-file"), []byte("x"), 0644))
+
+		var seen []uuid.UUID
+		require.NoError(t, cache.ForEachCachedImageID(func(imageID uuid.UUID) {
+			seen = append(seen, imageID)
+		}))
+		assert.ElementsMatch(t, []uuid.UUID{first, second}, seen)
+	})
 }
