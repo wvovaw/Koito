@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../test/render";
@@ -165,5 +165,51 @@ describe("ApiKeysModal", () => {
 
     expect(await screen.findByText("cannot delete key")).toBeInTheDocument();
     expect(screen.getByText("laptop")).toBeInTheDocument();
+  });
+
+  it("shows a loading state while the key list is pending", async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/user/apikeys", async () => {
+        await gate;
+        return HttpResponse.json([]);
+      }),
+    );
+
+    renderWithProviders(<ApiKeysModal />);
+
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    release?.();
+
+    expect(await screen.findByLabelText("New API key label")).toBeInTheDocument();
+  });
+
+  it("copies the newly created key and shows copied feedback", async () => {
+    const rawKey = "copied_api_key_value";
+    server.use(
+      http.get("*/apis/web/v1/user/apikeys", () => HttpResponse.json([])),
+      http.post("*/apis/web/v1/user/apikeys", async ({ request }) => {
+        const body = (await request.json()) as { label: string };
+        return HttpResponse.json(
+          { id: 2, key: rawKey, label: body.label, user_id: 1, created_at: "2026-02-01T00:00:00Z" },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    renderWithProviders(<ApiKeysModal />);
+
+    await user.type(await screen.findByLabelText("New API key label"), "desktop");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(rawKey)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copy new API key" }));
+
+    expect(writeText).toHaveBeenCalledWith(rawKey);
+    expect(screen.getByText("Copied!")).toBeInTheDocument();
   });
 });

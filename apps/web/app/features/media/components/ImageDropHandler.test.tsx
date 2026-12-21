@@ -90,6 +90,21 @@ describe("ImageDropHandler", () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  it("clears a previous error after a later successful drop", async () => {
+    replaceImageMock
+      .mockRejectedValueOnce(new ApiError("bad image", { status: 400, body: { error: "bad image" } }))
+      .mockResolvedValueOnce({ success: true, image: "image-id" });
+    const onComplete = vi.fn();
+
+    renderDropHandler("album", 42, onComplete);
+    dropFiles([imageFile()]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("bad image");
+
+    dropFiles([imageFile("cover-2.png")]);
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("ignores dropped files that are not images", () => {
     const onComplete = vi.fn();
 

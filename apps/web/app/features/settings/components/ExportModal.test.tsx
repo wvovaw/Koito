@@ -54,4 +54,43 @@ describe("ExportModal", () => {
     expect(await screen.findByText("export failed")).toBeInTheDocument();
     expect(createObjectURL).not.toHaveBeenCalled();
   });
+
+  it("clears the previous error and disables export while a retry is pending", async () => {
+    let calls = 0;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/export", async () => {
+        calls += 1;
+        if (calls === 1) {
+          return HttpResponse.json({ error: "export failed" }, { status: 500 });
+        }
+        await gate;
+        return HttpResponse.json({ version: "1", listens: [] });
+      }),
+    );
+    const createObjectURL = vi.fn(() => "blob:export");
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    renderWithProviders(<ExportModal />);
+    const button = screen.getByRole("button", { name: "Export Data" });
+
+    await user.click(button);
+    expect(await screen.findByText("export failed")).toBeInTheDocument();
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(button).toBeDisabled();
+    expect(screen.queryByText("export failed")).not.toBeInTheDocument();
+    release?.();
+
+    await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+  });
 });

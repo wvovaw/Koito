@@ -1861,3 +1861,19 @@
   фактическое поведение; 15-секундный таймер polling проверен через конфигурацию, не
   в интеграционном тесте. Проверки: `make check`, typecheck/test/lint/fmt/build
   зелёные; Vitest 77 файлов / 387 тестов; oxlint 0 errors / 0 warnings.
+
+
+### T102 — Vitest: админ-модалки, формы и auth-сценарии
+
+- Новые тесты: `UpdateMbzID` (валидация/PATCH/инвалидация/loading/ошибки),
+  `EditModal` (состав редакторов album/track/artist), `DeleteModal` (typed endpoint,
+  инвалидация, `navigate(-1)`, loading/ошибка).
+- Расширены: `AliasManager`, `ArtistManager` (loading/ошибки, валидация, confirm,
+  ComboBox), `SetVariousArtist` (loading/ошибка/disabled), `ImageDropHandler`,
+  `MergeModal` (merge/redirect/conflict warning/ошибка/loading/сброс), `ImageReplaceModal`
+  (suggested image/loading/ошибки/reset), `ExportModal`, `SettingsModal` (Account/Export,
+  одноразовый API-ключ скрывается после закрытия/открытия), `ApiKeysModal` (копирование/
+  Copied!), `Account` (disabled во время update).
+- Итого 80 тестовых файлов / 421 тест (+34). Проверки: `make check`, typecheck/test/
+  lint/fmt/build зелёные. Замечание: `DeleteModal` не показывает ошибку мутации (тест
+  фиксирует, что модалка остаётся открытой и кнопка разблокируется).

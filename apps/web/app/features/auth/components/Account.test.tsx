@@ -78,6 +78,38 @@ describe("Account", () => {
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
+  it("disables logout and both submit buttons while an update is pending", async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/apis/web/v1/user", () => HttpResponse.json(userFixture)),
+      http.patch("*/apis/web/v1/user", async () => {
+        await gate;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderAccount();
+    await screen.findByRole("heading", { name: "Account" });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Update username"), "renamed");
+    const submits = screen.getAllByRole("button", { name: "Submit" });
+    await user.click(submits[0]);
+
+    expect(submits.every((button) => button.hasAttribute("disabled"))).toBe(true);
+    expect(screen.getByRole("button", { name: "Logout" })).toBeDisabled();
+
+    release?.();
+
+    expect(await screen.findByText("sucessfully updated user")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Logout" })).toBeEnabled());
+    expect(screen.getAllByRole("button", { name: "Submit" }).every((button) => !button.hasAttribute("disabled"))).toBe(
+      true,
+    );
+  });
+
   it("updates the username, resets the form and updates the app context", async () => {
     let username = "admin";
     const patches: unknown[] = [];

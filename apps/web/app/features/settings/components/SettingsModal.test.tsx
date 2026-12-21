@@ -15,7 +15,14 @@ import SettingsModal from "./SettingsModal";
 
 function SettingsHarness() {
   const [open, setOpen] = useState(true);
-  return <SettingsModal open={open} setOpen={setOpen} />;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open settings
+      </button>
+      <SettingsModal open={open} setOpen={setOpen} />
+    </>
+  );
 }
 
 function renderSettings() {
@@ -134,5 +141,58 @@ describe("SettingsModal", () => {
     expect(await screen.findByRole("heading", { name: "Log In" })).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("shows account controls and export for a logged-in user", async () => {
+    renderSettings();
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Account" }));
+
+    expect(await screen.findByRole("heading", { name: "Account" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Update User" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Export" }));
+
+    expect(screen.getByRole("heading", { name: "Export" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export Data" })).toBeInTheDocument();
+  });
+
+  it("forgets the one-time API key after closing and reopening settings", async () => {
+    const rawKey = "one_time_secret_key";
+    const keys = [{ id: 1, label: "ci-key", user_id: 1, created_at: "2026-01-02T03:04:05Z" }];
+    server.use(
+      http.get("*/apis/web/v1/user/apikeys", () => HttpResponse.json(keys)),
+      http.post("*/apis/web/v1/user/apikeys", async ({ request }) => {
+        const body = (await request.json()) as { label: string };
+        const created = {
+          id: 2,
+          key: rawKey,
+          label: body.label,
+          user_id: 1,
+          created_at: "2026-01-03T00:00:00Z",
+        };
+        keys.push({ id: created.id, label: created.label, user_id: created.user_id, created_at: created.created_at });
+        return HttpResponse.json(created);
+      }),
+    );
+
+    renderSettings();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "API Keys" }));
+    expect(await screen.findByText("ci-key")).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "New API key label" }), "automation");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByText(rawKey)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Open settings" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "API Keys" }));
+    expect(await screen.findByText("automation")).toBeInTheDocument();
+    expect(screen.queryByText(rawKey)).not.toBeInTheDocument();
   });
 });
