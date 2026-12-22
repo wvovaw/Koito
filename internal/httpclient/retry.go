@@ -109,7 +109,7 @@ func (c *Client) DoWithRetry(ctx context.Context, build RequestBuilder, policy R
 		}
 
 		delay := backoff
-		if retryAfter, ok := parseRetryAfter(resp.Header.Get("Retry-After"), time.Now()); ok {
+		if retryAfter, ok := ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now()); ok {
 			delay = retryAfter
 		}
 		if policy.MaxElapsed > 0 && time.Since(start)+delay > policy.MaxElapsed {
@@ -146,7 +146,7 @@ func isRetryableStatus(status int) bool {
 	}
 }
 
-func parseRetryAfter(value string, now time.Time) (time.Duration, bool) {
+func ParseRetryAfter(value string, now time.Time) (time.Duration, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return 0, false

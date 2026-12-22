@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -72,6 +73,9 @@ func UpdateArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 
 		if err = svc.UpdateArtist(ctx, artistID, mbid); err != nil {
 			l.Error().Err(err).Msg("UpdateArtistHandler: Failed to update artist")
+			if errors.Is(err, application.ErrMusicBrainzArtistNotFound) {
+				return httperr.BadRequest("musicbrainz artist not found")
+			}
 			return mutationError(err, "artist not found", "musicbrainz id already in use", "failed to update artist")
 		}
 

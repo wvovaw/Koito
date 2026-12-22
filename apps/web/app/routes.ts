@@ -11,6 +11,7 @@ export default [
   route("/listens", "routes/Charts/Listens.tsx"),
   route("/rewind", "routes/RewindPage.tsx"),
   route("/world-map", "routes/WorldMapPage.tsx"),
+  route("/artists/unresolved", "routes/UnresolvedArtistsPage.tsx"),
   route("/redirects", "routes/RedirectsPage.tsx"),
   ...(import.meta.env.DEV ? [route("/theme-helper", "routes/ThemeHelper.tsx")] : []),
 ] satisfies RouteConfig;

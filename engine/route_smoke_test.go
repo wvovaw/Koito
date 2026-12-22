@@ -40,6 +40,7 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "top artists", method: http.MethodGet, target: "/apis/web/v1/top/artists?period=all_time", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "artist countries", method: http.MethodGet, target: "/apis/web/v1/artist-countries?period=all_time", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "artists by country", method: http.MethodGet, target: "/apis/web/v1/artist-countries/US/artists?period=all_time", anonWant: http.StatusOK, authWant: http.StatusOK},
+		{name: "unresolved artists", method: http.MethodGet, target: "/apis/web/v1/artists/unresolved", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "listens", method: http.MethodGet, target: "/apis/web/v1/listens?period=all_time", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "redirects", method: http.MethodGet, target: "/apis/web/v1/redirects", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "listen activity", method: http.MethodGet, target: "/apis/web/v1/listen-activity?year=2024&month=1&step=day&tz=UTC", anonWant: http.StatusOK, authWant: http.StatusOK},
@@ -90,7 +91,7 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "lbz submit listens", method: http.MethodPost, target: "/apis/listenbrainz/1/submit-listens", body: `{}`, anonWant: http.StatusUnauthorized, authWant: http.StatusBadRequest},
 		{name: "lbz validate token", method: http.MethodGet, target: "/apis/listenbrainz/1/validate-token", anonWant: http.StatusUnauthorized, authWant: http.StatusOK},
 	}
-	require.Len(t, tests, 68)
+	require.Len(t, tests, 69)
 
 	sharedEnv := newIntegrationEnv(t)
 	sharedEnv.submitListenFixtures()

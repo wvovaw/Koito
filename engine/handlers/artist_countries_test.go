@@ -39,10 +39,12 @@ func newArtistCountriesTestDB(t *testing.T) *sqlite.Sqlite {
 func addCountryArtist(t *testing.T, store *sqlite.Sqlite, id int32, name string, country any, listenedAt ...int64) {
 	t.Helper()
 	var source any
+	status := "pending"
 	if country != nil {
 		source = "MusicBrainz"
+		status = "resolved"
 	}
-	require.NoError(t, store.Exec(`INSERT INTO artists(id, country, country_source) VALUES (?,?,?)`, id, country, source))
+	require.NoError(t, store.Exec(`INSERT INTO artists(id, country, country_source, resolution_status) VALUES (?,?,?,?)`, id, country, source, status))
 	require.NoError(t, store.Exec(`INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES (?,?,'Canonical',1)`, id, name))
 	require.NoError(t, store.Exec(`INSERT INTO tracks(id, release_id) VALUES (?,1)`, id))
 	require.NoError(t, store.Exec(`INSERT INTO track_aliases(track_id, alias, source, is_primary) VALUES (?,?,'Canonical',1)`, id, fmt.Sprintf("Track %d", id)))
@@ -262,12 +264,17 @@ func (r failingCountryRepo) GetArtistsByCountryPaginated(context.Context, db.Get
 	return nil, r.err
 }
 
+func (r failingCountryRepo) GetUnresolvedArtistsPaginated(context.Context, db.GetUnresolvedArtistsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+	return nil, r.err
+}
+
 func TestArtistCountryHandlersStoreErrors(t *testing.T) {
 	repo := failingCountryRepo{err: fmt.Errorf("store down")}
 	analytics := newTestAnalyticsService(repo, nil, nil)
 	r := chi.NewRouter()
 	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(analytics))
 	r.Get("/artist-countries/{country}/artists", handlers.GetArtistsByCountryHandler(analytics))
+	r.Get("/artists/unresolved", handlers.GetUnresolvedArtistsHandler(analytics))
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries", nil))
@@ -277,6 +284,11 @@ func TestArtistCountryHandlersStoreErrors(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artist-countries/GB/artists", nil))
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	require.Equal(t, "failed to get artists", responseError(t, rec))
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/artists/unresolved", nil))
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.Equal(t, "failed to get artists", responseError(t, rec))
 }

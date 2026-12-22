@@ -589,6 +589,7 @@ func TestOpenAPIContractSpecialLoginGate(t *testing.T) {
 					"/apis/web/v1/top/artists?limit=1&page=1&period=all_time",
 					"/apis/web/v1/artist-countries?period=all_time",
 					"/apis/web/v1/artist-countries/US/artists?limit=1&page=1&period=all_time",
+					"/apis/web/v1/artists/unresolved",
 					"/apis/web/v1/listens?limit=1&page=1&period=all_time",
 					"/apis/web/v1/redirects",
 					"/apis/web/v1/listen-activity?step=day&range=2&tz=UTC",

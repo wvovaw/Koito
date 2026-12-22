@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
+	"github.com/gabehf/koito/internal/mbz"
 )
 
 type failingCatalogStore struct {
@@ -135,8 +137,16 @@ func newCatalogCRUDStore(t *testing.T) *sqlite.Sqlite {
 	return store
 }
 
+type defaultCountryCaller struct {
+	*mbz.MbzMockCaller
+}
+
+func (c defaultCountryCaller) GetArtist(_ context.Context, id uuid.UUID) (*mbz.MusicBrainzArtist, error) {
+	return &mbz.MusicBrainzArtist{ID: id.String(), Name: "Artist", Country: "US"}, nil
+}
+
 func newCatalogCRUDRouter(repo ports.CatalogRepository) http.Handler {
-	svc := newTestCatalogService(repo, nil)
+	svc := newTestCatalogServiceWithMBZ(repo, nil, defaultCountryCaller{MbzMockCaller: &mbz.MbzMockCaller{}})
 	r := chi.NewRouter()
 	r.Delete("/artist/{id}", handlers.DeleteArtistHandler(svc))
 	r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(svc))

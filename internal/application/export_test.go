@@ -2,8 +2,12 @@ package application
 
 import "time"
 
-func SetArtistCountryRetryPauseForTest(pause time.Duration) func() {
-	old := artistCountryRetryPause
-	artistCountryRetryPause = pause
-	return func() { artistCountryRetryPause = old }
+func SetArtistResolutionRetryForTest(initial, maximum time.Duration) func() {
+	oldInitial, oldMaximum := artistResolutionRetryInitial, artistResolutionRetryMax
+	artistResolutionRetryInitial = initial
+	artistResolutionRetryMax = maximum
+	return func() {
+		artistResolutionRetryInitial = oldInitial
+		artistResolutionRetryMax = oldMaximum
+	}
 }

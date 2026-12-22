@@ -114,7 +114,12 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
-			done <- queue.RequestResult{Err: fmt.Errorf("received non-ok status from MusicBrainz: %s", resp.Status)}
+			retryAfter, _ := httpclient.ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+			done <- queue.RequestResult{Err: &ports.MusicBrainzHTTPError{
+				StatusCode: resp.StatusCode,
+				Status:     resp.Status,
+				RetryAfter: retryAfter,
+			}}
 			return
 		}
 

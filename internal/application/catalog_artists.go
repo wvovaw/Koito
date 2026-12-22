@@ -179,6 +179,11 @@ func (s *CatalogService) resolveAliasOrCreateArtist(ctx context.Context, mbzID u
 	}
 	aliases := artist.PrimaryAliases()
 	country := artist.CountryCode()
+	status, reason := artistResolutionForCountry(country)
+	countrySource := db.InformationSourceMusicBrainz
+	if country == "" {
+		countrySource = ""
+	}
 
 	for _, alias := range aliases {
 		a, err := s.Repository.GetArtist(ctx, db.GetArtistOpts{
@@ -187,10 +192,12 @@ func (s *CatalogService) resolveAliasOrCreateArtist(ctx context.Context, mbzID u
 		if err == nil && (a.MbzID == nil || *a.MbzID == uuid.Nil) {
 			a.MbzID = &mbzID
 			if updateErr := s.Repository.UpdateArtist(ctx, db.UpdateArtistOpts{
-				ID:            a.ID,
-				MusicBrainzID: mbzID,
-				Country:       country,
-				CountrySource: db.InformationSourceMusicBrainz,
+				ID:               a.ID,
+				MusicBrainzID:    mbzID,
+				Country:          country,
+				CountrySource:    countrySource,
+				ResolutionStatus: status,
+				ResolutionReason: reason,
 			}); updateErr != nil {
 				return nil, fmt.Errorf("resolveAliasOrCreateArtist: %w", updateErr)
 			}
@@ -223,18 +230,28 @@ func (s *CatalogService) resolveAliasOrCreateArtist(ctx context.Context, mbzID u
 	}
 
 	u, err := s.Repository.SaveArtist(ctx, db.SaveArtistOpts{
-		MusicBrainzID: mbzID,
-		Name:          canonical,
-		Aliases:       aliases,
-		Image:         imgid,
-		ImageSrc:      imgUrl,
-		Country:       country,
-		CountrySource: db.InformationSourceMusicBrainz,
+		MusicBrainzID:    mbzID,
+		Name:             canonical,
+		Aliases:          aliases,
+		Image:            imgid,
+		ImageSrc:         imgUrl,
+		Country:          country,
+		CountrySource:    countrySource,
+		ResolutionStatus: status,
+		ResolutionReason: reason,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("resolveAliasOrCreateArtist: %w", err)
 	}
 	return u, nil
+}
+
+func artistResolutionForCountry(country string) (models.ArtistResolutionStatus, *models.ArtistResolutionReason) {
+	if country != "" {
+		return models.ArtistResolutionResolved, nil
+	}
+	reason := models.ArtistResolutionReasonNoCountry
+	return models.ArtistResolutionNeedsReview, &reason
 }
 
 func (s *CatalogService) matchArtistsByNames(ctx context.Context, names []string, existing []*models.Artist, opts AssociateArtistsOpts) ([]*models.Artist, error) {

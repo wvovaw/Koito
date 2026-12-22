@@ -2,7 +2,9 @@ package ports
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -13,6 +15,7 @@ type MusicBrainzArea struct {
 }
 
 type MusicBrainzArtist struct {
+	ID        string                   `json:"id"`
 	Name      string                   `json:"name"`
 	SortName  string                   `json:"sort_name"`
 	Gender    string                   `json:"gender"`
@@ -22,6 +25,19 @@ type MusicBrainzArtist struct {
 	BeginArea MusicBrainzArea          `json:"begin-area"`
 	Aliases   []MusicBrainzArtistAlias `json:"aliases"`
 	Score     int                      `json:"score"`
+}
+
+type MusicBrainzHTTPError struct {
+	StatusCode int
+	Status     string
+	RetryAfter time.Duration
+}
+
+func (e *MusicBrainzHTTPError) Error() string {
+	if e.RetryAfter > 0 {
+		return fmt.Sprintf("received non-ok status from MusicBrainz: %s (retry after %s)", e.Status, e.RetryAfter)
+	}
+	return fmt.Sprintf("received non-ok status from MusicBrainz: %s", e.Status)
 }
 
 type MusicBrainzArtistAlias struct {

@@ -559,7 +559,14 @@ paths:
       summary: Update an artist
       description: |
         Requires a session cookie or an API key (`Authorization: Token <key>`).
-        Updates the artist's MusicBrainz ID (`mbid` must be a UUID string).
+        Updates the artist's MusicBrainz ID (`mbid` must be a UUID string),
+        verifies it against MusicBrainz, and fills the artist country and
+        resolution state from the MusicBrainz response. If MusicBrainz returns
+        no country, the MBID is saved with `resolution_status=needs_review` and
+        `resolution_reason=no_country`. If MusicBrainz reports the artist as not
+        found or invalid, the request returns 400 and the MBID is not saved. On
+        transient MusicBrainz failures, the MBID is saved with
+        `resolution_status=pending` and resolution is retried in the background.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -582,7 +589,7 @@ paths:
         "204":
           description: Artist updated.
         "400":
-          description: Invalid artist ID, invalid JSON body, no updatable fields, or invalid MusicBrainz ID.
+          description: Invalid artist ID, invalid JSON body, no updatable fields, invalid MusicBrainz ID, or MusicBrainz artist not found.
           content:
             application/json:
               schema:
@@ -2554,6 +2561,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apis/web/v1/artists/unresolved:
+    get:
+      operationId: getUnresolvedArtists
+      tags:
+        - artists
+      summary: List unresolved artists
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns artists whose MusicBrainz ID, country, or resolution state is not
+        resolved, sorted by all-time listen count descending with artist ID as a
+        stable tie-breaker. Supports case-insensitive substring search by name
+        (`q`) and filtering by `resolution_reason`. Various Artists is excluded.
+        Pagination defaults to limit 100, page 1.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - name: reason
+          in: query
+          required: false
+          description: Filter by `resolution_reason`; omitted or empty returns all unresolved artists.
+          schema:
+            type: string
+            enum:
+              - not_found
+              - ambiguous
+              - no_country
+      responses:
+        "200":
+          description: Paginated ranked unresolved artists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedArtistsResponse'
+        "400":
+          description: Invalid pagination, invalid reason, or invalid query parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/listens:
     get:
       operationId: getListens
@@ -3779,6 +3846,23 @@ components:
           type: integer
           format: int64
           description: All-time rank by listen count; 0 when unranked.
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 country code; omitted when unknown.
+        resolution_status:
+          type: string
+          enum:
+            - pending
+            - resolved
+            - needs_review
+          description: MusicBrainz ID and country resolution state; omitted when empty.
+        resolution_reason:
+          type: string
+          enum:
+            - not_found
+            - ambiguous
+            - no_country
+          description: Reason the artist needs review; omitted when resolved or pending.
     Album:
       type: object
       description: Album with artists, image URLs and aggregate listen statistics.

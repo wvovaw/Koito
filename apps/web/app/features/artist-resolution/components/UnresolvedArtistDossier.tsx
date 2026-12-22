@@ -1,0 +1,230 @@
+import { ArrowUpRight, ChevronDown, Save, Search } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+
+import type { Artist } from "~/shared/api/client";
+
+import MbzIcon from "~/components/icons/MbzIcon";
+import { countryName } from "~/shared/lib/countryName";
+
+import {
+  artistInitials,
+  formatListenCount,
+  isValidMbid,
+  musicBrainzSearchUrl,
+  reasonClass,
+  reasonDetail,
+  reasonLabel,
+} from "../model/unresolved";
+
+interface FormProps {
+  artistName: string;
+  initialValue: string;
+  saving: boolean;
+  serverError: string | null;
+  onSave: (mbid: string) => void;
+}
+
+function MbidForm({ artistName, initialValue, saving, serverError, onSave }: FormProps) {
+  const [value, setValue] = useState(initialValue);
+  const [validationError, setValidationError] = useState("");
+  const errorId = useId();
+  const error = validationError || serverError;
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setValidationError("Enter a MusicBrainz ID");
+      return;
+    }
+    if (!isValidMbid(trimmed)) {
+      setValidationError("Enter a valid MusicBrainz ID (UUID)");
+      return;
+    }
+    setValidationError("");
+    onSave(trimmed);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="w-full">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          type="text"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setValidationError("");
+          }}
+          aria-label={`MusicBrainz ID for ${artistName}`}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          spellCheck={false}
+          disabled={saving}
+          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-bg px-2.5 font-mono text-xs text-fg placeholder:text-fg-tertiary disabled:opacity-60"
+        />
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-md bg-primary px-2.5 text-xs font-medium text-bg transition-colors hover:bg-primary-dim disabled:opacity-50"
+        >
+          <Save size={13} />
+          {saving ? "Saving…" : "Save MBID"}
+        </button>
+      </div>
+      {error && (
+        <p id={errorId} role="alert" className="mt-1 text-[11px] text-error">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+interface Props {
+  artist: Artist;
+  isOpen: boolean;
+  saving: boolean;
+  error: string | null;
+  onToggle: () => void;
+  onSave: (mbid: string) => void;
+}
+
+export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggle, onSave }: Props) {
+  const panelId = `artist-dossier-${artist.id}`;
+  const reason = artist.resolution_reason;
+  const hasMeta = Boolean(artist.country || artist.musicbrainz_id);
+
+  return (
+    <article
+      className={`overflow-hidden rounded-base border bg-bg-secondary transition-colors ${
+        isOpen ? "border-primary/60" : "border-border hover:border-fg-tertiary/60"
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:flex-nowrap">
+        <div className="flex w-16 shrink-0 flex-col items-start">
+          <span className="font-display text-base font-semibold tabular-nums sm:text-lg">
+            {formatListenCount(artist.listen_count)}
+          </span>
+          <span className="text-[11px] leading-tight text-fg-tertiary">plays</span>
+        </div>
+
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-bg-tertiary font-display text-[10px] font-semibold text-fg-secondary"
+          >
+            {artistInitials(artist.name)}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to={`/artist/${artist.id}`}
+                className="truncate font-display text-sm font-semibold hover:text-primary sm:text-base"
+              >
+                {artist.name}
+              </Link>
+              <span
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${reasonClass(reason)}`}
+              >
+                <span className="h-1 w-1 rounded-full bg-current" />
+                {reasonLabel(reason)}
+              </span>
+            </div>
+            {hasMeta && (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-tight text-fg-tertiary sm:text-xs">
+                {artist.country && <span>{countryName(artist.country)}</span>}
+                {artist.musicbrainz_id && (
+                  <span className="inline-flex items-center gap-1" title={`MusicBrainz ID: ${artist.musicbrainz_id}`}>
+                    <MbzIcon size={11} />
+                    <span className="font-mono">{artist.musicbrainz_id.slice(0, 8)}…</span>
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <a
+            href={musicBrainzSearchUrl(artist.name)}
+            target="_blank"
+            rel="noreferrer"
+            title="Search on MusicBrainz"
+            aria-label={`Search ${artist.name} on MusicBrainz`}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-fg-secondary transition-colors hover:border-fg-tertiary hover:text-fg"
+          >
+            <Search size={13} />
+          </a>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={isOpen}
+            aria-controls={panelId}
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-xs text-fg-secondary transition-colors hover:border-fg-tertiary hover:text-fg"
+          >
+            {isOpen ? "Close" : "Review"}
+            <ChevronDown size={13} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+      </div>
+
+      {isOpen && (
+        <div id={panelId} className="border-t border-border bg-bg/40 px-3 py-3">
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div className="flex flex-col gap-2.5 text-xs">
+              <div>
+                <p className="font-medium text-fg-secondary">Why it needs review</p>
+                <p className="mt-0.5 text-fg-secondary">{reasonDetail(artist)}</p>
+              </div>
+              <div>
+                <p className="font-medium text-fg-secondary">MusicBrainz ID</p>
+                <div className="mt-1 flex items-start gap-1.5">
+                  {artist.musicbrainz_id ? (
+                    <>
+                      <MbzIcon size={13} />
+                      <code className="break-all font-mono text-[11px] text-fg-secondary">{artist.musicbrainz_id}</code>
+                    </>
+                  ) : (
+                    <span className="text-fg-tertiary">No MusicBrainz ID set</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 text-[11px] sm:text-xs">
+                <Link
+                  to={`/artist/${artist.id}`}
+                  className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
+                >
+                  Open artist page
+                  <ArrowUpRight size={12} />
+                </Link>
+                <a
+                  href={musicBrainzSearchUrl(artist.name)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
+                >
+                  Search on MusicBrainz
+                  <ArrowUpRight size={12} />
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-medium">Set MusicBrainz ID</p>
+              <MbidForm
+                key={`${artist.id}:${artist.musicbrainz_id ?? "none"}`}
+                artistName={artist.name}
+                initialValue={artist.musicbrainz_id ?? ""}
+                saving={saving}
+                serverError={error}
+                onSave={onSave}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}

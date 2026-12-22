@@ -338,7 +338,7 @@ func TestParseRetryAfter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := parseRetryAfter(tt.value, now)
+			got, ok := ParseRetryAfter(tt.value, now)
 			require.Equal(t, tt.ok, ok)
 			require.Equal(t, tt.want, got)
 		})

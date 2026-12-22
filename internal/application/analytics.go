@@ -14,8 +14,9 @@ import (
 )
 
 var (
-	ErrInvalidCountry         = errors.New("invalid country")
-	ErrInvalidNowPlayingCache = errors.New("invalid now-playing cache value")
+	ErrInvalidCountry          = errors.New("invalid country")
+	ErrInvalidResolutionReason = errors.New("invalid resolution reason")
+	ErrInvalidNowPlayingCache  = errors.New("invalid now-playing cache value")
 )
 
 func nowPlayingCacheKey() string {
@@ -167,6 +168,34 @@ func (s *AnalyticsService) GetArtistsByCountry(ctx context.Context, rawCountry s
 		GetItemsOpts: opts,
 		Country:      country,
 		Query:        query,
+	})
+}
+
+func normalizeArtistResolutionReason(raw string) (models.ArtistResolutionReason, error) {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	switch raw {
+	case "":
+		return "", nil
+	case string(models.ArtistResolutionReasonNotFound):
+		return models.ArtistResolutionReasonNotFound, nil
+	case string(models.ArtistResolutionReasonAmbiguous):
+		return models.ArtistResolutionReasonAmbiguous, nil
+	case string(models.ArtistResolutionReasonNoCountry):
+		return models.ArtistResolutionReasonNoCountry, nil
+	default:
+		return "", ErrInvalidResolutionReason
+	}
+}
+
+func (s *AnalyticsService) GetUnresolvedArtists(ctx context.Context, opts db.GetItemsOpts, query, rawReason string) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+	reason, err := normalizeArtistResolutionReason(rawReason)
+	if err != nil {
+		return nil, err
+	}
+	return s.Repository.GetUnresolvedArtistsPaginated(ctx, db.GetUnresolvedArtistsOpts{
+		GetItemsOpts: opts,
+		Query:        query,
+		Reason:       reason,
 	})
 }
 

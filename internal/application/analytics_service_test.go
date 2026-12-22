@@ -90,15 +90,18 @@ type fakeAnalyticsRepository struct {
 	interestErr  error
 	interestOpts []db.GetInterestOpts
 
-	countryCounts      []db.ArtistCountryCount
-	countryUnknown     int64
-	countryErr         error
-	countryTimeframe   *db.Timeframe
-	pending            int64
-	pendingErr         error
-	countryArtists     *db.PaginatedResponse[db.RankedItem[*models.Artist]]
-	countryArtistsErr  error
-	countryArtistsOpts *db.GetArtistsByCountryOpts
+	countryCounts         []db.ArtistCountryCount
+	countryUnknown        int64
+	countryErr            error
+	countryTimeframe      *db.Timeframe
+	pending               int64
+	pendingErr            error
+	countryArtists        *db.PaginatedResponse[db.RankedItem[*models.Artist]]
+	countryArtistsErr     error
+	countryArtistsOpts    *db.GetArtistsByCountryOpts
+	unresolvedArtists     *db.PaginatedResponse[db.RankedItem[*models.Artist]]
+	unresolvedArtistsErr  error
+	unresolvedArtistsOpts *db.GetUnresolvedArtistsOpts
 
 	listens     *db.PaginatedResponse[*models.Listen]
 	listensErr  error
@@ -263,6 +266,11 @@ func (r *fakeAnalyticsRepository) CountArtistsPendingCountry(context.Context) (i
 func (r *fakeAnalyticsRepository) GetArtistsByCountryPaginated(_ context.Context, opts db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
 	r.countryArtistsOpts = &opts
 	return r.countryArtists, r.countryArtistsErr
+}
+
+func (r *fakeAnalyticsRepository) GetUnresolvedArtistsPaginated(_ context.Context, opts db.GetUnresolvedArtistsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
+	r.unresolvedArtistsOpts = &opts
+	return r.unresolvedArtists, r.unresolvedArtistsErr
 }
 
 func (r *fakeAnalyticsRepository) GetListensPaginated(_ context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[*models.Listen], error) {
@@ -855,6 +863,41 @@ func TestAnalyticsServiceCountries(t *testing.T) {
 			_, err := svc.GetArtistsByCountry(ctx, bad, opts, "")
 			assert.ErrorIs(t, err, application.ErrInvalidCountry, bad)
 		}
+	})
+
+	t.Run("unresolved artists validation and errors", func(t *testing.T) {
+		want := &db.PaginatedResponse[db.RankedItem[*models.Artist]]{TotalCount: 1}
+		repo := &fakeAnalyticsRepository{unresolvedArtists: want}
+		svc := newAnalyticsForTest(repo, nil, nil)
+		opts := db.GetItemsOpts{Limit: 10, Page: 2}
+
+		got, err := svc.GetUnresolvedArtists(ctx, opts, "alp", " AmbigUous ")
+		require.NoError(t, err)
+		assert.Same(t, want, got)
+		require.NotNil(t, repo.unresolvedArtistsOpts)
+		assert.Equal(t, "alp", repo.unresolvedArtistsOpts.Query)
+		assert.Equal(t, models.ArtistResolutionReasonAmbiguous, repo.unresolvedArtistsOpts.Reason)
+		assert.Equal(t, opts, repo.unresolvedArtistsOpts.GetItemsOpts)
+
+		got, err = svc.GetUnresolvedArtists(ctx, opts, "", "")
+		require.NoError(t, err)
+		assert.Same(t, want, got)
+		assert.Empty(t, repo.unresolvedArtistsOpts.Reason)
+
+		for _, reason := range []string{"not_found", "no_country"} {
+			_, err := svc.GetUnresolvedArtists(ctx, opts, "", reason)
+			require.NoError(t, err, reason)
+			assert.Equal(t, models.ArtistResolutionReason(reason), repo.unresolvedArtistsOpts.Reason)
+		}
+
+		for _, bad := range []string{"pending", "resolved", "needs_review", "unknown"} {
+			_, err := svc.GetUnresolvedArtists(ctx, opts, "", bad)
+			assert.ErrorIs(t, err, application.ErrInvalidResolutionReason, bad)
+		}
+
+		wantErr := errors.New("boom")
+		_, err = newAnalyticsForTest(&fakeAnalyticsRepository{unresolvedArtistsErr: wantErr}, nil, nil).GetUnresolvedArtists(ctx, opts, "", "")
+		assert.ErrorIs(t, err, wantErr)
 	})
 
 	t.Run("errors propagate", func(t *testing.T) {
