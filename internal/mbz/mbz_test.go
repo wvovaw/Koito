@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/queue"
 )
 
@@ -127,12 +128,18 @@ func TestMusicBrainzClientSendsHeaders(t *testing.T) {
 
 func TestMusicBrainzClientHTTPStatusErrors(t *testing.T) {
 	tests := []struct {
-		name   string
-		status int
+		name          string
+		status        int
+		wantNotFound  bool
+		wantTransient bool
 	}{
-		{name: "not found", status: http.StatusNotFound},
-		{name: "server error", status: http.StatusInternalServerError},
-		{name: "unavailable", status: http.StatusServiceUnavailable},
+		{name: "bad request", status: http.StatusBadRequest, wantNotFound: true},
+		{name: "not found", status: http.StatusNotFound, wantNotFound: true},
+		{name: "forbidden", status: http.StatusForbidden},
+		{name: "request timeout", status: http.StatusRequestTimeout, wantTransient: true},
+		{name: "too many requests", status: http.StatusTooManyRequests, wantTransient: true},
+		{name: "server error", status: http.StatusInternalServerError, wantTransient: true},
+		{name: "unavailable", status: http.StatusServiceUnavailable, wantTransient: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,6 +157,8 @@ func TestMusicBrainzClientHTTPStatusErrors(t *testing.T) {
 			require.Nil(t, artist)
 			require.ErrorContains(t, err, "GetArtist")
 			require.ErrorContains(t, err, "non-ok status")
+			require.Equal(t, tt.wantNotFound, errors.Is(err, ports.ErrMusicBrainzNotFound))
+			require.Equal(t, tt.wantTransient, errors.Is(err, ports.ErrMusicBrainzTransient))
 			require.Equal(t, int32(1), requests.Load(), "non-2xx must not be retried")
 		})
 	}
@@ -176,6 +185,7 @@ func TestMusicBrainzClientMalformedJSON(t *testing.T) {
 			artist, err := c.GetArtist(context.Background(), id)
 			require.Nil(t, artist)
 			require.ErrorContains(t, err, "GetArtist")
+			require.False(t, errors.Is(err, ports.ErrMusicBrainzTransient))
 		})
 	}
 }
@@ -190,6 +200,7 @@ func TestMusicBrainzClientNetworkError(t *testing.T) {
 	_, err := c.GetArtist(context.Background(), id)
 	require.Error(t, err)
 	require.ErrorContains(t, err, "GetArtist")
+	require.ErrorIs(t, err, ports.ErrMusicBrainzTransient)
 }
 
 func TestMusicBrainzClientInvalidURL(t *testing.T) {

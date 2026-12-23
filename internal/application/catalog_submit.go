@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/models"
 )
 
 type ArtistMbidMap struct {
@@ -54,14 +55,24 @@ func (s *CatalogService) setNowPlaying(opts SubmitListenOpts, trackID int32, dur
 }
 
 func (s *CatalogService) SubmitListen(ctx context.Context, opts SubmitListenOpts) error {
-	return withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
-		return s.submitListen(ctx, opts)
+	var needsBackfill bool
+	err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		needs, err := s.submitListen(ctx, opts)
+		needsBackfill = needs
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	if needsBackfill {
+		s.triggerArtistResolutionBackfill()
+	}
+	return nil
 }
 
-func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts) error {
+func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts) (bool, error) {
 	if opts.Artist == "" || opts.TrackTitle == "" {
-		return errors.New("track name and artist are required")
+		return false, errors.New("track name and artist are required")
 	}
 
 	opts.Time = opts.Time.Truncate(time.Second)
@@ -86,10 +97,10 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 			}
 
 			if opts.SkipSaveListen {
-				return nil
+				return false, nil
 			}
 
-			return s.SaveListen(ctx, track.ID, opts.Time, opts.UserID, opts.Client)
+			return false, s.SaveListen(ctx, track.ID, opts.Time, opts.UserID, opts.Client)
 		}
 	}
 
@@ -103,8 +114,9 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 		ArtistSeparators: opts.ArtistSeparators,
 	})
 	if err != nil {
-		return fmt.Errorf("SubmitListen: %w", err)
+		return false, fmt.Errorf("SubmitListen: %w", err)
 	}
+	needsBackfill := needsArtistResolutionBackfill(artists)
 
 	artistIDs := make([]int32, len(artists))
 	for i, artist := range artists {
@@ -120,14 +132,14 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 		SkipCacheImage:    opts.SkipCacheImage,
 	})
 	if err != nil {
-		return fmt.Errorf("SubmitListen: %w", err)
+		return false, fmt.Errorf("SubmitListen: %w", err)
 	}
 
 	if err := s.Repository.AddArtistsToAlbum(ctx, db.AddArtistsToAlbumOpts{
 		ArtistIDs: artistIDs,
 		AlbumID:   rg.ID,
 	}); err != nil {
-		return fmt.Errorf("SubmitListen: %w", err)
+		return false, fmt.Errorf("SubmitListen: %w", err)
 	}
 
 	track, err := s.AssociateTrack(ctx, AssociateTrackOpts{
@@ -138,7 +150,7 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 		Duration:   opts.Duration,
 	})
 	if err != nil {
-		return fmt.Errorf("SubmitListen: %w", err)
+		return false, fmt.Errorf("SubmitListen: %w", err)
 	}
 
 	if track.Duration == 0 {
@@ -163,10 +175,19 @@ func (s *CatalogService) submitListen(ctx context.Context, opts SubmitListenOpts
 	}
 
 	if opts.SkipSaveListen {
-		return nil
+		return needsBackfill, nil
 	}
 
-	return s.SaveListen(ctx, track.ID, opts.Time, opts.UserID, opts.Client)
+	return needsBackfill, s.SaveListen(ctx, track.ID, opts.Time, opts.UserID, opts.Client)
+}
+
+func needsArtistResolutionBackfill(artists []*models.Artist) bool {
+	for _, artist := range artists {
+		if artist.Status == models.ArtistResolutionPending {
+			return true
+		}
+	}
+	return false
 }
 
 func redirectArtistNames(opts SubmitListenOpts) []string {

@@ -19,19 +19,23 @@ func TestMapArtist(t *testing.T) {
 	t.Run("full model", func(t *testing.T) {
 		reason := models.ArtistResolutionReasonNoCountry
 		src := &models.Artist{
-			ID:               7,
-			MbzID:            &mbid,
-			Name:             "Artist",
-			Aliases:          []string{"A1", "A2"},
-			Image:            models.ImageList{XS: "/xs", Small: "/s", Medium: "/m", Large: "/l", XL: "/xl"},
-			ListenCount:      10,
-			TimeListened:     20,
-			FirstListen:      30,
-			IsPrimary:        true,
-			AllTimeRank:      2,
-			Country:          "US",
-			ResolutionStatus: models.ArtistResolutionNeedsReview,
-			ResolutionReason: &reason,
+			ID:           7,
+			MbzID:        &mbid,
+			Name:         "Artist",
+			Aliases:      []string{"A1", "A2"},
+			Image:        models.ImageList{XS: "/xs", Small: "/s", Medium: "/m", Large: "/l", XL: "/xl"},
+			ListenCount:  10,
+			TimeListened: 20,
+			FirstListen:  30,
+			IsPrimary:    true,
+			AllTimeRank:  2,
+			ArtistCountry: models.ArtistCountry{
+				Country: "US",
+			},
+			ArtistResolution: models.ArtistResolution{
+				Status: models.ArtistResolutionNeedsReview,
+				Reason: &reason,
+			},
 		}
 
 		got := dto.MapArtist(src)
@@ -49,10 +53,10 @@ func TestMapArtist(t *testing.T) {
 		assert.True(t, got.IsPrimary)
 		assert.Equal(t, int64(2), got.AllTimeRank)
 		assert.Equal(t, "US", got.Country)
-		assert.Equal(t, models.ArtistResolutionNeedsReview, got.ResolutionStatus)
-		require.NotNil(t, got.ResolutionReason)
-		assert.Equal(t, reason, *got.ResolutionReason)
-		assert.NotSame(t, src.ResolutionReason, got.ResolutionReason)
+		assert.Equal(t, models.ArtistResolutionNeedsReview, got.Status)
+		require.NotNil(t, got.Reason)
+		assert.Equal(t, reason, *got.Reason)
+		assert.NotSame(t, src.Reason, got.Reason)
 	})
 
 	t.Run("nil aliases become empty array and nullable mbid", func(t *testing.T) {

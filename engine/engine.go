@@ -202,7 +202,14 @@ func Run(
 	imageCache := imagecache.NewWithUserAgent(cfg.ConfigDir(), cfg.UserAgent())
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
-	app := buildApplicationWithContext(appCtx, store, mbzC, imageProvider, imageCache, cache)
+	app := buildApplication(applicationOptions{
+		ctx:           appCtx,
+		store:         store,
+		mbzc:          mbzC,
+		imageProvider: imageProvider,
+		imageCache:    imageCache,
+		cache:         cache,
+	})
 
 	l.Debug().Msg("Engine: Checking for default user")
 	userCount, _ := store.CountUsers(ctx)
@@ -272,14 +279,12 @@ func Run(
 			l.Err(err).Msg("Engine: Failed to backfill track durations")
 		}
 	}()
-	if !cfg.MusicBrainzDisabled() {
-		l.Info().Msg("Engine: Running artist country backfill task")
-		go func() {
-			if err := app.Catalog.BackfillArtistCountries(appCtx); err != nil {
-				l.Err(err).Msg("Engine: Failed to backfill artist countries")
-			}
-		}()
-	}
+	l.Info().Msg("Engine: Running artist resolution backfill task")
+	go func() {
+		if err := app.Catalog.BackfillArtistResolution(appCtx); err != nil {
+			l.Err(err).Msg("Engine: Failed to backfill artist resolution")
+		}
+	}()
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
 	go func() {
 		if err := app.Images.FetchMissingArtistImages(appCtx); err != nil {

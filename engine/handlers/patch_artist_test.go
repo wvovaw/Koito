@@ -38,7 +38,7 @@ func (c *patchArtistCaller) GetArtist(_ context.Context, id uuid.UUID) (*mbz.Mus
 func newPatchArtistRouterWithStore(
 	store *sqlite.Sqlite,
 	caller ports.MusicBrainzCaller,
-	state *application.ArtistCountryBackfillState,
+	state *application.ArtistResolutionBackfillState,
 	lifecycle context.Context,
 ) http.Handler {
 	svc := newTestCatalogServiceWithLifecycle(store, caller, state, lifecycle)
@@ -60,7 +60,7 @@ func TestUpdateArtistHandlerBranches(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
-		r := newPatchArtistRouterWithStore(store, caller, application.NewArtistCountryBackfillState(), ctx)
+		r := newPatchArtistRouterWithStore(store, caller, application.NewArtistResolutionBackfillState(), ctx)
 
 		rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)
 		require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
@@ -83,7 +83,7 @@ func TestUpdateArtistHandlerBranches(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
-		r := newPatchArtistRouterWithStore(store, caller, application.NewArtistCountryBackfillState(), ctx)
+		r := newPatchArtistRouterWithStore(store, caller, application.NewArtistResolutionBackfillState(), ctx)
 
 		rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)
 		require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
@@ -96,29 +96,37 @@ func TestUpdateArtistHandlerBranches(t *testing.T) {
 		assert.Equal(t, mbid, mbzID.String)
 	})
 
-	t.Run("musicbrainz not found returns bad request without saving", func(t *testing.T) {
-		store := newCatalogCRUDStore(t)
-		caller := &patchArtistCaller{
-			MbzMockCaller: &mbz.MbzMockCaller{},
-			respond: func(_ int, _ uuid.UUID) (*mbz.MusicBrainzArtist, error) {
-				return nil, &ports.MusicBrainzHTTPError{StatusCode: http.StatusNotFound, Status: "404 Not Found"}
-			},
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		t.Cleanup(cancel)
-		r := newPatchArtistRouterWithStore(store, caller, application.NewArtistCountryBackfillState(), ctx)
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{name: "not found", err: &ports.MusicBrainzError{NotFound: true, Status: "404 Not Found"}},
+		{name: "bad request", err: &ports.MusicBrainzError{NotFound: true, Status: "400 Bad Request"}},
+	} {
+		t.Run("musicbrainz invalid mbid returns bad request without saving/"+tc.name, func(t *testing.T) {
+			store := newCatalogCRUDStore(t)
+			caller := &patchArtistCaller{
+				MbzMockCaller: &mbz.MbzMockCaller{},
+				respond: func(_ int, _ uuid.UUID) (*mbz.MusicBrainzArtist, error) {
+					return nil, tc.err
+				},
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			r := newPatchArtistRouterWithStore(store, caller, application.NewArtistResolutionBackfillState(), ctx)
 
-		rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)
-		require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
-		assert.Equal(t, "musicbrainz artist not found", responseError(t, rec))
+			rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+			assert.Equal(t, "musicbrainz artist not found", responseError(t, rec))
 
-		country, source, status, reason, mbzID := readArtistResolution(t, store, 1)
-		assert.False(t, country.Valid)
-		assert.False(t, source.Valid)
-		assert.Equal(t, "pending", status)
-		assert.False(t, reason.Valid)
-		assert.False(t, mbzID.Valid)
-	})
+			country, source, status, reason, mbzID := readArtistResolution(t, store, 1)
+			assert.False(t, country.Valid)
+			assert.False(t, source.Valid)
+			assert.Equal(t, "pending", status)
+			assert.False(t, reason.Valid)
+			assert.False(t, mbzID.Valid)
+		})
+	}
 
 	t.Run("transient error saves pending and backfills", func(t *testing.T) {
 		store := newCatalogCRUDStore(t)
@@ -126,14 +134,14 @@ func TestUpdateArtistHandlerBranches(t *testing.T) {
 			MbzMockCaller: &mbz.MbzMockCaller{},
 			respond: func(call int, id uuid.UUID) (*mbz.MusicBrainzArtist, error) {
 				if call == 1 {
-					return nil, &ports.MusicBrainzHTTPError{StatusCode: http.StatusServiceUnavailable, Status: "503 Service Unavailable"}
+					return nil, &ports.MusicBrainzError{Transient: true, Status: "503 Service Unavailable"}
 				}
 				return &mbz.MusicBrainzArtist{ID: id.String(), Name: "Artist", Country: "US"}, nil
 			},
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
-		state := application.NewArtistCountryBackfillState()
+		state := application.NewArtistResolutionBackfillState()
 		r := newPatchArtistRouterWithStore(store, caller, state, ctx)
 
 		rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)

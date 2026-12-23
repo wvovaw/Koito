@@ -82,7 +82,13 @@ func newOpenAPIContractEnv(
 	if wrap != nil {
 		appStore = wrap(store)
 	}
-	app := buildApplication(appStore, &mbz.MbzErrorCaller{}, &images.MockFinder{}, imagecache.New(t.TempDir()), cache)
+	app := buildApplication(applicationOptions{
+		store:         appStore,
+		mbzc:          &mbz.MbzErrorCaller{},
+		imageProvider: &images.MockFinder{},
+		imageCache:    imagecache.New(t.TempDir()),
+		cache:         cache,
+	})
 	ready := &atomic.Bool{}
 	mux := chi.NewRouter()
 	bindRoutes(mux, ready, app)
@@ -103,9 +109,8 @@ func newOpenAPIContractEnv(
 	require.NoError(t, err)
 
 	artist, err := store.SaveArtist(ctx, db.SaveArtistOpts{
-		Name:          "Contract Artist",
-		Country:       "US",
-		CountrySource: db.InformationSourceMusicBrainz,
+		Name:    "Contract Artist",
+		Country: models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
 	})
 	require.NoError(t, err)
 	album, err := store.SaveAlbum(ctx, db.SaveAlbumOpts{

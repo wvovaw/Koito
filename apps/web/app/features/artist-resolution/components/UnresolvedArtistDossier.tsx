@@ -1,10 +1,11 @@
 import { ArrowUpRight, ChevronDown, Save, Search } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { Artist } from "~/shared/api/client";
 
 import MbzIcon from "~/components/icons/MbzIcon";
+import { mediaPath } from "~/features/media";
 import { countryName } from "~/shared/lib/countryName";
 
 import {
@@ -82,6 +83,29 @@ function MbidForm({ artistName, initialValue, saving, serverError, onSave }: For
   );
 }
 
+interface MusicBrainzSearchLinkProps {
+  artistName: string;
+  className: string;
+  title?: string;
+  ariaLabel?: string;
+  children: ReactNode;
+}
+
+function MusicBrainzSearchLink({ artistName, className, title, ariaLabel, children }: MusicBrainzSearchLinkProps) {
+  return (
+    <a
+      href={musicBrainzSearchUrl(artistName)}
+      target="_blank"
+      rel="noreferrer"
+      title={title}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  );
+}
+
 interface Props {
   artist: Artist;
   isOpen: boolean;
@@ -120,7 +144,7 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggl
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <Link
-                to={`/artist/${artist.id}`}
+                to={mediaPath("Artist", artist.id)}
                 className="truncate font-display text-sm font-semibold hover:text-primary sm:text-base"
               >
                 {artist.name}
@@ -147,16 +171,14 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggl
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <a
-            href={musicBrainzSearchUrl(artist.name)}
-            target="_blank"
-            rel="noreferrer"
+          <MusicBrainzSearchLink
+            artistName={artist.name}
             title="Search on MusicBrainz"
-            aria-label={`Search ${artist.name} on MusicBrainz`}
+            ariaLabel={`Search ${artist.name} on MusicBrainz`}
             className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-fg-secondary transition-colors hover:border-fg-tertiary hover:text-fg"
           >
             <Search size={13} />
-          </a>
+          </MusicBrainzSearchLink>
           <button
             type="button"
             onClick={onToggle}
@@ -193,21 +215,19 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggl
               </div>
               <div className="flex flex-wrap gap-3 text-[11px] sm:text-xs">
                 <Link
-                  to={`/artist/${artist.id}`}
+                  to={mediaPath("Artist", artist.id)}
                   className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
                 >
                   Open artist page
                   <ArrowUpRight size={12} />
                 </Link>
-                <a
-                  href={musicBrainzSearchUrl(artist.name)}
-                  target="_blank"
-                  rel="noreferrer"
+                <MusicBrainzSearchLink
+                  artistName={artist.name}
                   className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
                 >
                   Search on MusicBrainz
                   <ArrowUpRight size={12} />
-                </a>
+                </MusicBrainzSearchLink>
               </div>
             </div>
 

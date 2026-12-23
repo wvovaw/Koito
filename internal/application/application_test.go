@@ -76,7 +76,7 @@ func TestNewCatalogServiceStoresDeps(t *testing.T) {
 	assert.Equal(t, tx, svc.TxManager)
 	assert.NotNil(t, svc.BackfillState)
 
-	customState := application.NewArtistCountryBackfillState()
+	customState := application.NewArtistResolutionBackfillState()
 	svcWithState := application.NewCatalogService(application.CatalogDeps{
 		Repository:    repo,
 		BackfillState: customState,
@@ -113,7 +113,7 @@ func TestNewAnalyticsServiceStoresDeps(t *testing.T) {
 	repo := &stubAnalyticsRepo{}
 	cache := &stubCache{}
 	clock := fakeClock{now: time.Unix(567, 0).UTC()}
-	state := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
 
 	svc := application.NewAnalyticsService(application.AnalyticsDeps{
 		Repository:    repo,

@@ -27,20 +27,20 @@ type AnalyticsDeps struct {
 	Repository    ports.StatsRepository
 	Cache         ports.Cache
 	Clock         ports.Clock
-	BackfillState *ArtistCountryBackfillState
+	BackfillState *ArtistResolutionBackfillState
 }
 
 type AnalyticsService struct {
 	Repository    ports.StatsRepository
 	Cache         ports.Cache
 	Clock         ports.Clock
-	BackfillState *ArtistCountryBackfillState
+	BackfillState *ArtistResolutionBackfillState
 }
 
 func NewAnalyticsService(deps AnalyticsDeps) *AnalyticsService {
 	state := deps.BackfillState
 	if state == nil {
-		state = NewArtistCountryBackfillState()
+		state = NewArtistResolutionBackfillState()
 	}
 	return &AnalyticsService{
 		Repository:    deps.Repository,
@@ -133,7 +133,7 @@ func (s *AnalyticsService) GetArtistCountryCounts(ctx context.Context, tf db.Tim
 	if counts == nil {
 		counts = []db.ArtistCountryCount{}
 	}
-	pending, err := s.Repository.CountArtistsPendingCountry(ctx)
+	pending, err := s.Repository.CountArtistsPendingResolution(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get artist countries: %w", err)
 	}
@@ -173,18 +173,14 @@ func (s *AnalyticsService) GetArtistsByCountry(ctx context.Context, rawCountry s
 
 func normalizeArtistResolutionReason(raw string) (models.ArtistResolutionReason, error) {
 	raw = strings.ToLower(strings.TrimSpace(raw))
-	switch raw {
-	case "":
+	if raw == "" {
 		return "", nil
-	case string(models.ArtistResolutionReasonNotFound):
-		return models.ArtistResolutionReasonNotFound, nil
-	case string(models.ArtistResolutionReasonAmbiguous):
-		return models.ArtistResolutionReasonAmbiguous, nil
-	case string(models.ArtistResolutionReasonNoCountry):
-		return models.ArtistResolutionReasonNoCountry, nil
-	default:
+	}
+	reason := models.ArtistResolutionReason(raw)
+	if !models.IsValidArtistResolutionReason(reason) {
 		return "", ErrInvalidResolutionReason
 	}
+	return reason, nil
 }
 
 func (s *AnalyticsService) GetUnresolvedArtists(ctx context.Context, opts db.GetItemsOpts, query, rawReason string) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {

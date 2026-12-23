@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -27,17 +28,44 @@ type MusicBrainzArtist struct {
 	Score     int                      `json:"score"`
 }
 
-type MusicBrainzHTTPError struct {
-	StatusCode int
+var (
+	ErrMusicBrainzNotFound  = errors.New("musicbrainz not found")
+	ErrMusicBrainzTransient = errors.New("musicbrainz transient error")
+)
+
+type MusicBrainzError struct {
 	Status     string
 	RetryAfter time.Duration
+	Transient  bool
+	NotFound   bool
+	Cause      error
 }
 
-func (e *MusicBrainzHTTPError) Error() string {
+func (e *MusicBrainzError) Error() string {
+	if e.Cause != nil {
+		return fmt.Sprintf("musicbrainz request failed: %v", e.Cause)
+	}
+	if e.Status == "" {
+		return "musicbrainz request failed"
+	}
 	if e.RetryAfter > 0 {
 		return fmt.Sprintf("received non-ok status from MusicBrainz: %s (retry after %s)", e.Status, e.RetryAfter)
 	}
 	return fmt.Sprintf("received non-ok status from MusicBrainz: %s", e.Status)
+}
+
+func (e *MusicBrainzError) Unwrap() []error {
+	errs := make([]error, 0, 3)
+	if e.NotFound {
+		errs = append(errs, ErrMusicBrainzNotFound)
+	}
+	if e.Transient {
+		errs = append(errs, ErrMusicBrainzTransient)
+	}
+	if e.Cause != nil {
+		errs = append(errs, e.Cause)
+	}
+	return errs
 }
 
 type MusicBrainzArtistAlias struct {

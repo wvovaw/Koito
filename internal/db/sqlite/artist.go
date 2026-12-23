@@ -40,19 +40,19 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 	}
 
 	var mbzID, image, imageSrc sql.NullString
-	var name, aliasesConcat, country, resolutionReason sql.NullString
+	var name, aliasesConcat, country, countrySource, resolutionReason sql.NullString
 	var resolutionStatus string
 	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT a.id, a.musicbrainz_id, a.image, a.image_source, awn.name,
 		       group_concat(aa.alias, '||') AS aliases,
-		       a.country, a.resolution_status, a.resolution_reason
+		       a.country, a.country_source, a.resolution_status, a.resolution_reason
 		FROM artists_with_name awn
 		JOIN artists a ON a.id = awn.id
 		LEFT JOIN artist_aliases aa ON aa.artist_id = a.id
 		WHERE a.id = ?
 		GROUP BY a.id`,
 		opts.ID,
-	).Scan(&opts.ID, &mbzID, &image, &imageSrc, &name, &aliasesConcat, &country, &resolutionStatus, &resolutionReason)
+	).Scan(&opts.ID, &mbzID, &image, &imageSrc, &name, &aliasesConcat, &country, &countrySource, &resolutionStatus, &resolutionReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("GetArtist: %w", db.ErrNotFound)
 	}
@@ -106,18 +106,23 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 	}
 
 	return &models.Artist{
-		ID:               opts.ID,
-		MbzID:            parseNullableUUID(mbzID),
-		Name:             name.String,
-		Aliases:          aliases,
-		Image:            models.BuildImageList(parseNullableUUID(image)),
-		ListenCount:      listenCount,
-		TimeListened:     timeListened,
-		FirstListen:      firstListenUnix,
-		AllTimeRank:      rank,
-		Country:          country.String,
-		ResolutionStatus: models.ArtistResolutionStatus(resolutionStatus),
-		ResolutionReason: parseResolutionReason(resolutionReason),
+		ID:           opts.ID,
+		MbzID:        parseNullableUUID(mbzID),
+		Name:         name.String,
+		Aliases:      aliases,
+		Image:        models.BuildImageList(parseNullableUUID(image)),
+		ListenCount:  listenCount,
+		TimeListened: timeListened,
+		FirstListen:  firstListenUnix,
+		AllTimeRank:  rank,
+		ArtistCountry: models.ArtistCountry{
+			Country: country.String,
+			Source:  models.InformationSource(countrySource.String),
+		},
+		ArtistResolution: models.ArtistResolution{
+			Status: models.ArtistResolutionStatus(resolutionStatus),
+			Reason: parseResolutionReason(resolutionReason),
+		},
 	}, nil
 }
 
@@ -129,25 +134,28 @@ func parseResolutionReason(s sql.NullString) *models.ArtistResolutionReason {
 	return &reason
 }
 
-func artistResolutionColumns(country string, source db.InformationSource, status models.ArtistResolutionStatus, reason *models.ArtistResolutionReason) (sql.NullString, sql.NullString, string, sql.NullString, error) {
-	countryCol := sql.NullString{String: country, Valid: country != ""}
+func artistResolutionColumns(hasMBID bool, country models.ArtistCountry, resolution models.ArtistResolution) (sql.NullString, sql.NullString, string, sql.NullString, error) {
+	countryCol := sql.NullString{String: country.Country, Valid: country.Country != ""}
+	status := resolution.Status
 	if status == "" {
-		if countryCol.Valid {
+		status = models.ArtistResolutionPending
+		if countryCol.Valid && hasMBID {
 			status = models.ArtistResolutionResolved
-		} else {
-			status = models.ArtistResolutionPending
 		}
 	}
 	if status == models.ArtistResolutionResolved && !countryCol.Valid {
 		return sql.NullString{}, sql.NullString{}, "", sql.NullString{}, errors.New("resolved artist resolution requires country")
 	}
+	if status == models.ArtistResolutionResolved && !hasMBID {
+		return sql.NullString{}, sql.NullString{}, "", sql.NullString{}, errors.New("resolved artist resolution requires musicbrainz id")
+	}
 	var sourceCol sql.NullString
-	if countryCol.Valid && source != "" {
-		sourceCol = sql.NullString{String: string(source), Valid: true}
+	if countryCol.Valid && country.Source != "" {
+		sourceCol = sql.NullString{String: string(country.Source), Valid: true}
 	}
 	var reasonCol sql.NullString
-	if status == models.ArtistResolutionNeedsReview && reason != nil {
-		reasonCol = sql.NullString{String: string(*reason), Valid: true}
+	if status == models.ArtistResolutionNeedsReview && resolution.Reason != nil {
+		reasonCol = sql.NullString{String: string(*resolution.Reason), Valid: true}
 	}
 	return countryCol, sourceCol, string(status), reasonCol, nil
 }
@@ -158,10 +166,9 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 		return nil, errors.New("SaveArtist: name must not be blank")
 	}
 	countryCol, sourceCol, status, reasonCol, err := artistResolutionColumns(
+		opts.MusicBrainzID != uuid.Nil,
 		opts.Country,
-		opts.CountrySource,
-		opts.ResolutionStatus,
-		opts.ResolutionReason,
+		opts.Resolution,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("SaveArtist: %w", err)
@@ -201,14 +208,16 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 	}
 
 	artist := &models.Artist{
-		ID:               id,
-		Name:             opts.Name,
-		Aliases:          []string{opts.Name},
-		Country:          countryCol.String,
-		ResolutionStatus: models.ArtistResolutionStatus(status),
-	}
-	if reasonCol.Valid {
-		artist.ResolutionReason = parseResolutionReason(reasonCol)
+		ID:      id,
+		Name:    opts.Name,
+		Aliases: []string{opts.Name},
+		ArtistCountry: models.ArtistCountry{
+			Country: countryCol.String,
+		},
+		ArtistResolution: models.ArtistResolution{
+			Status: models.ArtistResolutionStatus(status),
+			Reason: parseResolutionReason(reasonCol),
+		},
 	}
 	if opts.MusicBrainzID != uuid.Nil {
 		u := opts.MusicBrainzID
@@ -263,12 +272,29 @@ func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) err
 			return err
 		}
 	}
-	if opts.ResolutionStatus != "" || opts.CountrySource != "" {
+	if opts.Resolution.Status != "" || (opts.Country.Country != "" && opts.Country.Source != "") {
+		var existingMBID, existingCountry, existingCountrySource sql.NullString
+		if err := tx.QueryRowContext(ctx,
+			`SELECT musicbrainz_id, country, country_source FROM artists WHERE id = ?`, opts.ID).
+			Scan(&existingMBID, &existingCountry, &existingCountrySource); err != nil {
+			return fmt.Errorf("UpdateArtist: resolution state: %w", err)
+		}
+		hasMBID := opts.MusicBrainzID != uuid.Nil ||
+			(existingMBID.Valid && strings.TrimSpace(existingMBID.String) != "")
+		country := opts.Country
+		switch {
+		case opts.Country.Country == "":
+			country = models.ArtistCountry{
+				Country: existingCountry.String,
+				Source:  models.InformationSource(existingCountrySource.String),
+			}
+		case opts.Country.Source == "" && existingCountry.Valid && existingCountry.String == opts.Country.Country:
+			country.Source = models.InformationSource(existingCountrySource.String)
+		}
 		countryCol, sourceCol, status, reasonCol, err := artistResolutionColumns(
-			opts.Country,
-			opts.CountrySource,
-			opts.ResolutionStatus,
-			opts.ResolutionReason,
+			hasMBID,
+			country,
+			opts.Resolution,
 		)
 		if err != nil {
 			return fmt.Errorf("UpdateArtist: %w", err)

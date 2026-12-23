@@ -8,13 +8,13 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-type InformationSource string
+type InformationSource = models.InformationSource
 
 const (
-	InformationSourceInferred     InformationSource = "Inferred"
-	InformationSourceMusicBrainz  InformationSource = "MusicBrainz"
-	InformationSourceSearch       InformationSource = "Search"
-	InformationSourceUserProvided InformationSource = "User"
+	InformationSourceInferred     = models.InformationSourceInferred
+	InformationSourceMusicBrainz  = models.InformationSourceMusicBrainz
+	InformationSourceSearch       = models.InformationSourceSearch
+	InformationSourceUserProvided = models.InformationSourceUserProvided
 )
 
 const ArtistCountryUnknown = "unknown"

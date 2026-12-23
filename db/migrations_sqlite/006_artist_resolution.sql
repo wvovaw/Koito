@@ -10,11 +10,13 @@ WHERE country IS NOT NULL AND TRIM(country) = '';
 
 UPDATE artists
 SET resolution_status = 'resolved', resolution_reason = NULL
-WHERE country IS NOT NULL AND TRIM(country) <> '';
+WHERE country IS NOT NULL AND TRIM(country) <> ''
+  AND musicbrainz_id IS NOT NULL AND TRIM(musicbrainz_id) <> '';
 
 UPDATE artists
 SET resolution_status = 'pending', resolution_reason = NULL
-WHERE country IS NULL OR TRIM(country) = '';
+WHERE country IS NULL OR TRIM(country) = ''
+   OR musicbrainz_id IS NULL OR TRIM(musicbrainz_id) = '';
 
 UPDATE artists
 SET country_source = NULL

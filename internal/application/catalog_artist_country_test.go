@@ -14,6 +14,7 @@ import (
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
@@ -153,7 +154,269 @@ func TestSubmitListen_ExistingArtistByAliasGetsCountry(t *testing.T) {
 	assert.True(t, exists)
 }
 
-func TestBackfillArtistCountries(t *testing.T) {
+func TestSubmitListen_AliasResolutionPreservesCountry(t *testing.T) {
+	store := newTestDB()
+	setupTestDataSansMbzIDs(store, t)
+	require.NoError(t, store.Exec(`UPDATE artists SET country = 'FR', country_source = 'Search' WHERE id = 1`))
+	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	mbzc := &mbz.MbzMockCaller{
+		Artists: map[uuid.UUID]*mbz.MusicBrainzArtist{
+			id: {ID: id.String(), Name: "ATARASHII GAKKO!"},
+		},
+	}
+	lifecycle, cancel := context.WithCancel(context.Background())
+	cancel()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: mbzc,
+		Lifecycle:   lifecycle,
+	})
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		ArtistNames:  []string{"ATARASHII GAKKO!"},
+		Artist:       "ATARASHII GAKKO!",
+		ArtistMbzIDs: []uuid.UUID{id},
+		TrackTitle:   "Tokyo Calling",
+		ReleaseTitle: "AG! Calling",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.NoError(t, err)
+
+	row := artistResolutionByName(t, store, "ATARASHII GAKKO!")
+	assert.Equal(t, "FR", row.Country.String)
+	assert.Equal(t, "Search", row.CountrySource.String)
+	assert.Equal(t, "needs_review", row.Status)
+	assert.Equal(t, "no_country", row.Reason.String)
+	assert.Equal(t, id.String(), row.MbzID.String)
+}
+
+func TestSubmitListen_TriggersBackfillForNewArtistWithoutMBID(t *testing.T) {
+	store := newTestDB()
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	caller := &mbz.MbzMockCaller{
+		ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
+			"New Artist": {{ID: mbid.String(), Name: "New Artist", Country: "US"}},
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   caller,
+		Lifecycle:     ctx,
+		BackfillState: state,
+	})
+
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		ArtistNames:  []string{"New Artist"},
+		Artist:       "New Artist",
+		TrackTitle:   "Song",
+		ReleaseTitle: "Album",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		row := artistResolutionByName(t, store, "New Artist")
+		return row.Status == "resolved" &&
+			row.Country.String == "US" &&
+			row.CountrySource.String == "Search" &&
+			row.MbzID.String == mbid.String()
+	}, 2*time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool {
+		return !state.Running()
+	}, 2*time.Second, 5*time.Millisecond)
+}
+
+func TestSubmitListen_DoesNotTriggerBackfillForResolvedArtist(t *testing.T) {
+	base := newTestDB()
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	require.NoError(t, base.Exec(`INSERT INTO artists (id, musicbrainz_id, country, country_source, resolution_status) VALUES (1, ?, 'US', 'MusicBrainz', 'resolved')`, mbid.String()))
+	require.NoError(t, base.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Known Artist', 'Testing', true)`))
+
+	store := &blockingArtistsPendingResolutionStore{
+		Sqlite:  base,
+		entered: make(chan struct{}, 1),
+		release: make(chan struct{}),
+	}
+	t.Cleanup(func() { close(store.release) })
+	caller := &countingSearchCaller{MbzMockCaller: &mbz.MbzMockCaller{}, searches: map[string]int{}}
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   caller,
+		BackfillState: state,
+	})
+
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		ArtistNames:  []string{"Known Artist"},
+		Artist:       "Known Artist",
+		TrackTitle:   "Song",
+		ReleaseTitle: "Album",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.NoError(t, err)
+
+	assert.False(t, state.Running(), "resolved artist must not trigger backfill")
+	select {
+	case <-store.entered:
+		t.Fatal("backfill queried pending artists for a resolved artist")
+	default:
+	}
+	assert.Empty(t, caller.searches)
+}
+
+func TestSubmitListen_RollbackDoesNotTriggerBackfill(t *testing.T) {
+	base := newTestDB()
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	store := &blockingArtistsPendingResolutionStore{
+		Sqlite:        base,
+		entered:       make(chan struct{}, 1),
+		release:       make(chan struct{}),
+		saveListenErr: errors.New("save listen failed"),
+	}
+	t.Cleanup(func() { close(store.release) })
+	caller := &countingSearchCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{
+			ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
+				"New Artist": {{ID: mbid.String(), Name: "New Artist", Country: "US"}},
+			},
+		},
+		searches: map[string]int{},
+	}
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   caller,
+		BackfillState: state,
+	})
+
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		ArtistNames:  []string{"New Artist"},
+		Artist:       "New Artist",
+		TrackTitle:   "Song",
+		ReleaseTitle: "Album",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.ErrorIs(t, err, store.saveListenErr)
+
+	assert.False(t, state.Running(), "failed transaction must not trigger backfill")
+	select {
+	case <-store.entered:
+		t.Fatal("backfill queried pending artists after rollback")
+	default:
+	}
+	assert.Empty(t, caller.searches)
+	var count int
+	require.NoError(t, base.QueryRow(`SELECT COUNT(*) FROM artists`).Scan(&count))
+	assert.Zero(t, count)
+}
+
+func TestSubmitListen_TriggersBackfillWhileBackfillActive(t *testing.T) {
+	store := newTestDB()
+	idA := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	idB := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+	require.NoError(t, store.Exec(`INSERT INTO artists (id, musicbrainz_id) VALUES (1, ?)`, idA.String()))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist A', 'Testing', true)`))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	state := application.NewArtistResolutionBackfillState()
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+	caller := &blockingBackfillCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{
+			ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
+				"Artist B": {{ID: idB.String(), Name: "Artist B", Country: "GB"}},
+			},
+		},
+		entered: make(chan struct{}, 1),
+		release: release,
+	}
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   caller,
+		Lifecycle:     ctx,
+		BackfillState: state,
+	})
+	done := make(chan error, 1)
+	go func() {
+		done <- svc.BackfillArtistResolution(ctx)
+	}()
+
+	select {
+	case <-caller.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not reach MusicBrainz call")
+	}
+	assert.True(t, state.Running())
+
+	err := svc.SubmitListen(ctx, application.SubmitListenOpts{
+		ArtistNames:  []string{"Artist B"},
+		Artist:       "Artist B",
+		TrackTitle:   "Song",
+		ReleaseTitle: "Album",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.NoError(t, err)
+	assert.True(t, state.Running(), "active backfill must be marked for rerun")
+
+	unblock()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not finish")
+	}
+	require.Eventually(t, func() bool {
+		return !state.Running()
+	}, 2*time.Second, 5*time.Millisecond)
+
+	rowA := artistResolutionByName(t, store, "Artist A")
+	assert.Equal(t, "US", rowA.Country.String)
+	assert.Equal(t, "resolved", rowA.Status)
+
+	rowB := artistResolutionByName(t, store, "Artist B")
+	assert.Equal(t, "GB", rowB.Country.String)
+	assert.Equal(t, "resolved", rowB.Status)
+	assert.Equal(t, idB.String(), rowB.MbzID.String)
+}
+
+type blockingArtistsPendingResolutionStore struct {
+	*sqlite.Sqlite
+	entered       chan struct{}
+	release       chan struct{}
+	saveListenErr error
+}
+
+func (s *blockingArtistsPendingResolutionStore) ArtistsPendingResolution(ctx context.Context, from int32) ([]*models.Artist, error) {
+	select {
+	case s.entered <- struct{}{}:
+	default:
+	}
+	select {
+	case <-s.release:
+		return s.Sqlite.ArtistsPendingResolution(ctx, from)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (s *blockingArtistsPendingResolutionStore) SaveListen(ctx context.Context, opts db.SaveListenOpts) error {
+	if s.saveListenErr != nil {
+		return s.saveListenErr
+	}
+	return s.Sqlite.SaveListen(ctx, opts)
+}
+
+func TestBackfillArtistResolution(t *testing.T) {
 	store := newTestDB()
 	idA := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	idB := uuid.MustParse("00000000-0000-0000-0000-000000000002")
@@ -177,7 +440,7 @@ func TestBackfillArtistCountries(t *testing.T) {
 	}
 	caller := &countingArtistCaller{MbzMockCaller: mbzc, calls: map[uuid.UUID]int{}}
 
-	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background())
+	err := newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background())
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, caller.calls[idA])
@@ -209,7 +472,7 @@ func TestBackfillArtistCountries(t *testing.T) {
 	assert.Equal(t, "not_found", row.Reason.String)
 }
 
-func TestBackfillArtistCountries_CanceledContext(t *testing.T) {
+func TestBackfillArtistResolution_CanceledContext(t *testing.T) {
 	store := newTestDB()
 	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	require.NoError(t, store.Exec(`INSERT INTO artists (id, musicbrainz_id) VALUES (1, ?)`, id.String()))
@@ -224,7 +487,7 @@ func TestBackfillArtistCountries_CanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
+	err := newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, 0, caller.calls[id])
 
@@ -245,12 +508,12 @@ func (c *flakyArtistCaller) GetArtist(ctx context.Context, id uuid.UUID) (*mbz.M
 	c.calls[id]++
 	if id == c.failID && c.failuresRemaining > 0 {
 		c.failuresRemaining--
-		return nil, &ports.MusicBrainzHTTPError{StatusCode: 503, Status: "503 Service Unavailable"}
+		return nil, &ports.MusicBrainzError{Transient: true, Status: "503 Service Unavailable"}
 	}
 	return c.MbzMockCaller.GetArtist(ctx, id)
 }
 
-func TestBackfillArtistCountries_RetriesAndContinues(t *testing.T) {
+func TestBackfillArtistResolution_RetriesAndContinues(t *testing.T) {
 	t.Cleanup(application.SetArtistResolutionRetryForTest(time.Millisecond, 4*time.Millisecond))
 
 	store := newTestDB()
@@ -273,7 +536,7 @@ func TestBackfillArtistCountries_RetriesAndContinues(t *testing.T) {
 		calls:             map[uuid.UUID]int{},
 	}
 
-	err := newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background())
+	err := newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background())
 	require.NoError(t, err)
 
 	assert.Equal(t, 3, caller.calls[failID])
@@ -306,7 +569,7 @@ func (c *scriptedArtistCaller) GetArtist(ctx context.Context, id uuid.UUID) (*mb
 	return nil, c.err
 }
 
-func TestBackfillArtistCountries_TransientErrorStaysPendingAndRespectsRetryAfter(t *testing.T) {
+func TestBackfillArtistResolution_TransientErrorStaysPendingAndRespectsRetryAfter(t *testing.T) {
 	t.Cleanup(application.SetArtistResolutionRetryForTest(time.Millisecond, 2*time.Millisecond))
 
 	store := newTestDB()
@@ -320,8 +583,8 @@ func TestBackfillArtistCountries_TransientErrorStaysPendingAndRespectsRetryAfter
 	caller := &scriptedArtistCaller{
 		MbzMockCaller: &mbz.MbzMockCaller{},
 		entered:       entered,
-		err: &ports.MusicBrainzHTTPError{
-			StatusCode: 429,
+		err: &ports.MusicBrainzError{
+			Transient:  true,
 			Status:     "429 Too Many Requests",
 			RetryAfter: 30 * time.Millisecond,
 		},
@@ -329,7 +592,7 @@ func TestBackfillArtistCountries_TransientErrorStaysPendingAndRespectsRetryAfter
 	done := make(chan error, 1)
 	start := time.Now()
 	go func() {
-		done <- newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
+		done <- newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(ctx)
 	}()
 
 	select {
@@ -369,10 +632,10 @@ type cancelOnSearchCaller struct {
 func (c *cancelOnSearchCaller) SearchArtists(ctx context.Context, name string) ([]*mbz.MusicBrainzArtist, error) {
 	c.calls++
 	c.cancel()
-	return nil, &ports.MusicBrainzHTTPError{StatusCode: 503, Status: "503 Service Unavailable"}
+	return nil, &ports.MusicBrainzError{Transient: true, Status: "503 Service Unavailable"}
 }
 
-func TestBackfillArtistCountries_SearchErrorStaysPending(t *testing.T) {
+func TestBackfillArtistResolution_SearchErrorStaysPending(t *testing.T) {
 	t.Cleanup(application.SetArtistResolutionRetryForTest(time.Hour, time.Hour))
 
 	store := newTestDB()
@@ -383,7 +646,7 @@ func TestBackfillArtistCountries_SearchErrorStaysPending(t *testing.T) {
 	caller := &cancelOnSearchCaller{MbzMockCaller: &mbz.MbzMockCaller{}, cancel: cancel}
 	done := make(chan error, 1)
 	go func() {
-		done <- newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
+		done <- newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(ctx)
 	}()
 
 	select {
@@ -425,7 +688,154 @@ func insertArtistWithListens(t *testing.T, store interface {
 	}
 }
 
-func TestBackfillArtistCountries_SearchByName(t *testing.T) {
+func TestBackfillArtistResolution_NonTransientMBIDErrorsNeedReview(t *testing.T) {
+	t.Cleanup(application.SetArtistResolutionRetryForTest(time.Hour, time.Hour))
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{name: "not found", err: &ports.MusicBrainzError{NotFound: true, Status: "404 Not Found"}},
+		{name: "bad request", err: &ports.MusicBrainzError{NotFound: true, Status: "400 Bad Request"}},
+		{name: "forbidden", err: &ports.MusicBrainzError{Status: "403 Forbidden"}},
+		{name: "unclassified", err: errors.New("musicbrainz disabled")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestDB()
+			id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+			require.NoError(t, store.Exec(
+				`INSERT INTO artists (id, musicbrainz_id, country, country_source, resolution_status) VALUES (1, ?, 'GB', 'Search', 'pending')`,
+				id.String(),
+			))
+			require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist A', 'Testing', true)`))
+
+			caller := &scriptedArtistCaller{
+				MbzMockCaller: &mbz.MbzMockCaller{},
+				err:           tt.err,
+			}
+
+			require.NoError(t, newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background()))
+			assert.Equal(t, 1, caller.calls)
+
+			row := artistResolutionByName(t, store, "Artist A")
+			assert.Equal(t, "GB", row.Country.String)
+			assert.Equal(t, "Search", row.CountrySource.String)
+			assert.Equal(t, "needs_review", row.Status)
+			assert.Equal(t, "not_found", row.Reason.String)
+			assert.Equal(t, id.String(), row.MbzID.String)
+		})
+	}
+}
+
+type scriptedSearchCaller struct {
+	*mbz.MbzMockCaller
+	err   error
+	calls int
+}
+
+func (c *scriptedSearchCaller) SearchArtists(ctx context.Context, name string) ([]*mbz.MusicBrainzArtist, error) {
+	c.calls++
+	if c.err != nil {
+		return nil, c.err
+	}
+	return c.MbzMockCaller.SearchArtists(ctx, name)
+}
+
+func TestBackfillArtistResolution_PreservesCountryOnReview(t *testing.T) {
+	idOne := "11111111-1111-1111-1111-111111111111"
+	idTwo := "22222222-2222-2222-2222-222222222222"
+	tests := []struct {
+		name         string
+		results      []*mbz.MusicBrainzArtist
+		err          error
+		wantStatus   string
+		wantReason   string
+		wantCountry  string
+		wantSource   string
+		wantMbzID    string
+		wantSearches int
+	}{
+		{
+			name:         "not found",
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantCountry:  "FR",
+			wantSource:   "Search",
+			wantSearches: 1,
+		},
+		{
+			name: "ambiguous",
+			results: []*mbz.MusicBrainzArtist{
+				{ID: idOne, Name: "Legacy Artist", Country: "GB"},
+				{ID: idTwo, Name: "legacy artist", Country: "US"},
+			},
+			wantStatus:   "needs_review",
+			wantReason:   "ambiguous",
+			wantCountry:  "FR",
+			wantSource:   "Search",
+			wantSearches: 1,
+		},
+		{
+			name:         "non-transient search error",
+			err:          &ports.MusicBrainzError{NotFound: true, Status: "400 Bad Request"},
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantCountry:  "FR",
+			wantSource:   "Search",
+			wantSearches: 1,
+		},
+		{
+			name:         "unclassified search error",
+			err:          errors.New("musicbrainz disabled"),
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantCountry:  "FR",
+			wantSource:   "Search",
+			wantSearches: 1,
+		},
+		{
+			name:         "match without country",
+			results:      []*mbz.MusicBrainzArtist{{ID: idOne, Name: "Legacy Artist"}},
+			wantStatus:   "needs_review",
+			wantReason:   "no_country",
+			wantCountry:  "FR",
+			wantSource:   "Search",
+			wantMbzID:    idOne,
+			wantSearches: 1,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := newTestDB()
+			require.NoError(t, store.Exec(
+				`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'FR', 'Search', 'pending')`,
+			))
+			require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Legacy Artist', 'Testing', true)`))
+			caller := &scriptedSearchCaller{
+				MbzMockCaller: &mbz.MbzMockCaller{
+					ArtistSearches: map[string][]*mbz.MusicBrainzArtist{"Legacy Artist": tt.results},
+				},
+				err: tt.err,
+			}
+
+			require.NoError(t, newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background()))
+			assert.Equal(t, tt.wantSearches, caller.calls)
+
+			row := artistResolutionByName(t, store, "Legacy Artist")
+			assert.Equal(t, tt.wantCountry, row.Country.String)
+			assert.Equal(t, tt.wantSource, row.CountrySource.String)
+			assert.Equal(t, tt.wantStatus, row.Status)
+			assert.Equal(t, tt.wantReason, row.Reason.String)
+			if tt.wantMbzID == "" {
+				assert.False(t, row.MbzID.Valid)
+			} else {
+				assert.Equal(t, tt.wantMbzID, row.MbzID.String)
+			}
+		})
+	}
+}
+
+func TestBackfillArtistResolution_SearchByName(t *testing.T) {
 	idOne := "11111111-1111-1111-1111-111111111111"
 	idTwo := "22222222-2222-2222-2222-222222222222"
 	tests := []struct {
@@ -500,6 +910,46 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 			wantSearches: 1,
 		},
 		{
+			name:         "invalid uuid result",
+			listens:      5,
+			results:      []*mbz.MusicBrainzArtist{{ID: "not-a-uuid", Name: "Artist One", Country: "GB"}},
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantSearches: 1,
+		},
+		{
+			name:         "zero uuid result",
+			listens:      5,
+			results:      []*mbz.MusicBrainzArtist{{ID: uuid.Nil.String(), Name: "Artist One", Country: "GB"}},
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantSearches: 1,
+		},
+		{
+			name:    "duplicate invalid uuid results",
+			listens: 5,
+			results: []*mbz.MusicBrainzArtist{
+				{ID: "not-a-uuid", Name: "Artist One", Country: "US"},
+				{ID: "not-a-uuid", Name: "Artist One", Country: "GB"},
+			},
+			wantStatus:   "needs_review",
+			wantReason:   "not_found",
+			wantSearches: 1,
+		},
+		{
+			name:    "valid and invalid uuid results",
+			listens: 5,
+			results: []*mbz.MusicBrainzArtist{
+				{ID: idOne, Name: "Artist One", Country: "GB"},
+				{ID: "not-a-uuid", Name: "Artist One", Country: "US"},
+			},
+			wantCountry:  "GB",
+			wantSource:   "Search",
+			wantStatus:   "resolved",
+			wantMbzID:    idOne,
+			wantSearches: 1,
+		},
+		{
 			name:         "low listen count is still resolved",
 			listens:      4,
 			results:      []*mbz.MusicBrainzArtist{{ID: idOne, Name: "Artist One", Country: "GB"}},
@@ -521,7 +971,7 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 				searches: map[string]int{},
 			}
 
-			require.NoError(t, newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(context.Background()))
+			require.NoError(t, newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background()))
 			assert.Equal(t, tt.wantSearches, caller.searches["Artist One"])
 
 			row := artistResolutionByName(t, store, "Artist One")
@@ -550,7 +1000,7 @@ func TestBackfillArtistCountries_SearchByName(t *testing.T) {
 	}
 }
 
-func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
+func TestBackfillArtistResolution_CancelStopsRetryPause(t *testing.T) {
 	t.Cleanup(application.SetArtistResolutionRetryForTest(time.Hour, time.Hour))
 
 	store := newTestDB()
@@ -563,14 +1013,14 @@ func TestBackfillArtistCountries_CancelStopsRetryPause(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- newBackfillCatalogService(store, caller, application.NewArtistCountryBackfillState()).BackfillArtistCountries(ctx)
+		done <- newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(ctx)
 	}()
 
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(2 * time.Second):
-		t.Fatal("BackfillArtistCountries did not stop after context cancellation")
+		t.Fatal("BackfillArtistResolution did not stop after context cancellation")
 	}
 	assert.Equal(t, 1, caller.calls)
 	assert.Equal(t, "pending", artistResolutionByName(t, store, "Artist A").Status)
@@ -595,14 +1045,14 @@ func (c *blockingBackfillCaller) GetArtist(ctx context.Context, id uuid.UUID) (*
 	}
 }
 
-func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
+func TestBackfillArtistResolution_StateActiveAndIsolated(t *testing.T) {
 	store := newTestDB()
 	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	require.NoError(t, store.Exec(`INSERT INTO artists (id, musicbrainz_id) VALUES (1, ?)`, id.String()))
 	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist A', 'Testing', true)`))
 
-	state := application.NewArtistCountryBackfillState()
-	otherState := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
+	otherState := application.NewArtistResolutionBackfillState()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -618,7 +1068,7 @@ func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- newBackfillCatalogService(store, caller, state).BackfillArtistCountries(ctx)
+		done <- newBackfillCatalogService(store, caller, state).BackfillArtistResolution(ctx)
 	}()
 
 	select {
@@ -646,19 +1096,81 @@ func TestBackfillArtistCountries_StateActiveAndIsolated(t *testing.T) {
 	assert.Equal(t, "resolved", row.Status)
 }
 
-type failingCountryArtistStore struct {
+type failingArtistResolutionStore struct {
 	ports.CatalogRepository
 }
 
-func (failingCountryArtistStore) ArtistsWithoutCountry(context.Context, int32) ([]*models.Artist, error) {
+func (failingArtistResolutionStore) ArtistsPendingResolution(context.Context, int32) ([]*models.Artist, error) {
 	return nil, errors.New("database unavailable")
 }
 
-func TestBackfillArtistCountries_StateResetOnError(t *testing.T) {
-	state := application.NewArtistCountryBackfillState()
-	err := newBackfillCatalogService(failingCountryArtistStore{}, &mbz.MbzErrorCaller{}, state).BackfillArtistCountries(context.Background())
+func TestBackfillArtistResolution_StateResetOnError(t *testing.T) {
+	state := application.NewArtistResolutionBackfillState()
+	err := newBackfillCatalogService(failingArtistResolutionStore{}, &mbz.MbzErrorCaller{}, state).BackfillArtistResolution(context.Background())
 	require.Error(t, err)
 	assert.False(t, state.Running())
+}
+
+func TestBackfillArtistResolution_DisabledMusicBrainzTerminates(t *testing.T) {
+	store := newTestDB()
+	id := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, musicbrainz_id, country, country_source, resolution_status) VALUES (1, ?, 'GB', 'Search', 'pending')`,
+		id.String(),
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'With MBID', 'Testing', true)`))
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (2, 'FR', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (2, 'Without MBID', 'Testing', true)`))
+	state := application.NewArtistResolutionBackfillState()
+	done := make(chan error, 1)
+	go func() {
+		done <- newBackfillCatalogService(store, &mbz.MbzErrorCaller{}, state).BackfillArtistResolution(context.Background())
+	}()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("backfill did not terminate with disabled MusicBrainz")
+	}
+	assert.False(t, state.Running())
+
+	for name, country := range map[string]string{"With MBID": "GB", "Without MBID": "FR"} {
+		row := artistResolutionByName(t, store, name)
+		assert.Equal(t, country, row.Country.String, name)
+		assert.Equal(t, "Search", row.CountrySource.String, name)
+		assert.Equal(t, "needs_review", row.Status, name)
+		assert.Equal(t, "not_found", row.Reason.String, name)
+	}
+}
+
+func TestSubmitListen_DisabledMusicBrainzBackfillTerminates(t *testing.T) {
+	store := newTestDB()
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   &mbz.MbzErrorCaller{},
+		BackfillState: state,
+	})
+
+	err := svc.SubmitListen(context.Background(), application.SubmitListenOpts{
+		ArtistNames:  []string{"Disabled MBZ Artist"},
+		Artist:       "Disabled MBZ Artist",
+		TrackTitle:   "Song",
+		ReleaseTitle: "Album",
+		Time:         time.Now(),
+		UserID:       1,
+	})
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		row := artistResolutionByName(t, store, "Disabled MBZ Artist")
+		return row.Status == "needs_review" &&
+			row.Reason.String == "not_found" &&
+			!state.Running()
+	}, 2*time.Second, 5*time.Millisecond)
 }
 
 func setupUpdateArtistStore(t *testing.T) *sqlite.Sqlite {
@@ -721,24 +1233,132 @@ func TestUpdateArtist_NoCountryNeedsReview(t *testing.T) {
 	assert.Equal(t, mbid.String(), row.MbzID.String)
 }
 
+func TestUpdateArtist_TransientErrorPreservesCountry(t *testing.T) {
+	store := newTestDB()
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'GB', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Testing', true)`))
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	caller := &scriptedArtistCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{},
+		err:           &ports.MusicBrainzError{Transient: true, Status: "503 Service Unavailable"},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    store,
+		MusicBrainz:   caller,
+		Lifecycle:     ctx,
+		BackfillState: state,
+	})
+
+	require.NoError(t, svc.UpdateArtist(context.Background(), 1, mbid))
+
+	row := artistResolutionByName(t, store, "Artist")
+	assert.Equal(t, "GB", row.Country.String)
+	assert.Equal(t, "Search", row.CountrySource.String)
+	assert.Equal(t, "pending", row.Status)
+	assert.Equal(t, mbid.String(), row.MbzID.String)
+	require.Eventually(t, func() bool {
+		return !state.Running()
+	}, 2*time.Second, 5*time.Millisecond)
+}
+
+func TestUpdateArtist_NoCountryPreservesCountry(t *testing.T) {
+	store := newTestDB()
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'FR', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Testing', true)`))
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	caller := &mbz.MbzMockCaller{
+		Artists: map[uuid.UUID]*mbz.MusicBrainzArtist{
+			mbid: {ID: mbid.String(), Name: "Artist"},
+		},
+	}
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: caller,
+		Lifecycle:   context.Background(),
+	})
+
+	require.NoError(t, svc.UpdateArtist(context.Background(), 1, mbid))
+
+	row := artistResolutionByName(t, store, "Artist")
+	assert.Equal(t, "FR", row.Country.String)
+	assert.Equal(t, "Search", row.CountrySource.String)
+	assert.Equal(t, "needs_review", row.Status)
+	assert.Equal(t, "no_country", row.Reason.String)
+	assert.Equal(t, mbid.String(), row.MbzID.String)
+}
+
+func TestUpdateArtist_ChangesKnownCountry(t *testing.T) {
+	store := newTestDB()
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'DE', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Testing', true)`))
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	caller := &mbz.MbzMockCaller{
+		Artists: map[uuid.UUID]*mbz.MusicBrainzArtist{
+			mbid: {ID: mbid.String(), Name: "Artist", Country: "jp"},
+		},
+	}
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: caller,
+		Lifecycle:   context.Background(),
+	})
+
+	require.NoError(t, svc.UpdateArtist(context.Background(), 1, mbid))
+
+	row := artistResolutionByName(t, store, "Artist")
+	assert.Equal(t, "JP", row.Country.String)
+	assert.Equal(t, "MusicBrainz", row.CountrySource.String)
+	assert.Equal(t, "resolved", row.Status)
+	assert.False(t, row.Reason.Valid)
+	assert.Equal(t, mbid.String(), row.MbzID.String)
+}
+
+func TestUpdateArtist_UnclassifiedErrorMarksReview(t *testing.T) {
+	store := newTestDB()
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'FR', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Testing', true)`))
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:  store,
+		MusicBrainz: &mbz.MbzErrorCaller{},
+		Lifecycle:   context.Background(),
+	})
+
+	require.NoError(t, svc.UpdateArtist(context.Background(), 1, mbid))
+
+	row := artistResolutionByName(t, store, "Artist")
+	assert.Equal(t, "FR", row.Country.String)
+	assert.Equal(t, "Search", row.CountrySource.String)
+	assert.Equal(t, "needs_review", row.Status)
+	assert.Equal(t, "not_found", row.Reason.String)
+	assert.Equal(t, mbid.String(), row.MbzID.String)
+}
+
 func TestUpdateArtist_InvalidMBIDNotSaved(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		statusCode int
-		status     string
+		name string
+		err  error
 	}{
-		{name: "not found", statusCode: 404, status: "404 Not Found"},
-		{name: "bad request", statusCode: 400, status: "400 Bad Request"},
+		{name: "not found", err: &ports.MusicBrainzError{NotFound: true, Status: "404 Not Found"}},
+		{name: "bad request", err: &ports.MusicBrainzError{NotFound: true, Status: "400 Bad Request"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := setupUpdateArtistStore(t)
 			mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 			caller := &scriptedArtistCaller{
 				MbzMockCaller: &mbz.MbzMockCaller{},
-				err: &ports.MusicBrainzHTTPError{
-					StatusCode: tc.statusCode,
-					Status:     tc.status,
-				},
+				err:           tc.err,
 			}
 			svc := application.NewCatalogService(application.CatalogDeps{
 				Repository:  store,
@@ -775,7 +1395,7 @@ func TestUpdateArtist_TransientErrorStaysPendingThenBackfills(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	state := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
 	svc := application.NewCatalogService(application.CatalogDeps{
 		Repository:    store,
 		MusicBrainz:   caller,
@@ -811,10 +1431,10 @@ func TestUpdateArtist_TransientErrorStopsOnCanceledLifecycle(t *testing.T) {
 	caller := &scriptedArtistCaller{
 		MbzMockCaller: &mbz.MbzMockCaller{},
 		entered:       entered,
-		err:           &ports.MusicBrainzHTTPError{StatusCode: 503, Status: "503 Service Unavailable"},
+		err:           &ports.MusicBrainzError{Transient: true, Status: "503 Service Unavailable"},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	state := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
 	svc := application.NewCatalogService(application.CatalogDeps{
 		Repository:    store,
 		MusicBrainz:   caller,

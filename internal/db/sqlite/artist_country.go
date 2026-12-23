@@ -11,9 +11,9 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
-func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) (artists []*models.Artist, err error) {
+func (s *Sqlite) ArtistsPendingResolution(ctx context.Context, from int32) (artists []*models.Artist, err error) {
 	rows, err := s.conn(ctx).QueryContext(ctx, `
-		SELECT a.id, a.musicbrainz_id, awn.name,
+		SELECT a.id, a.musicbrainz_id, awn.name, a.country, a.country_source,
 			(SELECT COUNT(*) FROM listens l
 			 JOIN artist_tracks at2 ON l.track_id = at2.track_id
 			 WHERE at2.artist_id = a.id) AS listen_count
@@ -24,31 +24,35 @@ func (s *Sqlite) ArtistsWithoutCountry(ctx context.Context, from int32) (artists
 		LIMIT 50`,
 		from)
 	if err != nil {
-		return nil, fmt.Errorf("ArtistsWithoutCountry: %w", err)
+		return nil, fmt.Errorf("ArtistsPendingResolution: %w", err)
 	}
-	defer closeRows(&err, rows, "ArtistsWithoutCountry")
+	defer closeRows(&err, rows, "ArtistsPendingResolution")
 	for rows.Next() {
 		var a models.Artist
-		var mbzID sql.NullString
-		if err := rows.Scan(&a.ID, &mbzID, &a.Name, &a.ListenCount); err != nil {
-			return nil, fmt.Errorf("ArtistsWithoutCountry: scan: %w", err)
+		var mbzID, country, countrySource sql.NullString
+		if err := rows.Scan(&a.ID, &mbzID, &a.Name, &country, &countrySource, &a.ListenCount); err != nil {
+			return nil, fmt.Errorf("ArtistsPendingResolution: scan: %w", err)
 		}
 		a.MbzID = parseNullableUUID(mbzID)
+		a.ArtistCountry = models.ArtistCountry{
+			Country: country.String,
+			Source:  models.InformationSource(countrySource.String),
+		}
 		artists = append(artists, &a)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("ArtistsWithoutCountry: rows: %w", err)
+		return nil, fmt.Errorf("ArtistsPendingResolution: rows: %w", err)
 	}
 	return artists, nil
 }
 
-func (s *Sqlite) CountArtistsPendingCountry(ctx context.Context) (int64, error) {
+func (s *Sqlite) CountArtistsPendingResolution(ctx context.Context) (int64, error) {
 	var count int64
 	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM artists
 		WHERE resolution_status = 'pending'`).Scan(&count)
 	if err != nil {
-		return 0, fmt.Errorf("CountArtistsPendingCountry: %w", err)
+		return 0, fmt.Errorf("CountArtistsPendingResolution: %w", err)
 	}
 	return count, nil
 }
@@ -93,11 +97,47 @@ func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timefr
 	return counts, unknown, nil
 }
 
-func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (resp *db.PaginatedResponse[db.RankedItem[*models.Artist]], err error) {
-	if opts.Limit == 0 {
-		opts.Limit = defaultItemsPerPage
+func (s *Sqlite) queryPaginatedArtists(
+	ctx context.Context,
+	op string,
+	query string,
+	args []any,
+	limit int,
+	page int,
+	scan func(*sql.Rows, *int64) (db.RankedItem[*models.Artist], error),
+) (resp *db.PaginatedResponse[db.RankedItem[*models.Artist]], err error) {
+	if limit == 0 {
+		limit = defaultItemsPerPage
 	}
-	offset := (opts.Page - 1) * opts.Limit
+	offset := (page - 1) * limit
+	rows, err := s.conn(ctx).QueryContext(ctx, query, append(args, limit, offset)...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	defer closeRows(&err, rows, op)
+
+	artists := make([]db.RankedItem[*models.Artist], 0, limit)
+	var totalCount int64
+	for rows.Next() {
+		item, err := scan(rows, &totalCount)
+		if err != nil {
+			return nil, fmt.Errorf("%s: scan: %w", op, err)
+		}
+		artists = append(artists, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: rows: %w", op, err)
+	}
+	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
+		Items:        artists,
+		TotalCount:   totalCount,
+		ItemsPerPage: int32(limit),
+		HasNextPage:  int64(offset+len(artists)) < totalCount,
+		CurrentPage:  int32(page),
+	}, nil
+}
+
+func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
 	t1, t2 := db.TimeframeToTimeRange(opts.Timeframe)
 
 	countryCond := "a.country = ?"
@@ -107,7 +147,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 	} else {
 		args = append(args, opts.Country)
 	}
-	args = append(args, opts.Query, opts.Query, opts.Limit, offset)
+	args = append(args, opts.Query, opts.Query)
 
 	query := `
 		WITH ArtistCounts AS (
@@ -141,43 +181,22 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 		JOIN artists_with_name awn ON awn.id = f.artist_id
 		ORDER BY f.rank, f.artist_id`
 
-	rows, err := s.conn(ctx).QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("GetArtistsByCountryPaginated: %w", err)
-	}
-	defer closeRows(&err, rows, "GetArtistsByCountryPaginated")
-
-	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
-	var totalCount int64
-	for rows.Next() {
-		var a models.Artist
-		var mbzID, image sql.NullString
-		var item db.RankedItem[*models.Artist]
-		if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &a.ListenCount, &item.Rank, &totalCount); err != nil {
-			return nil, fmt.Errorf("GetArtistsByCountryPaginated: scan: %w", err)
-		}
-		a.MbzID = parseNullableUUID(mbzID)
-		a.Image = models.BuildImageList(parseNullableUUID(image))
-		item.Item = &a
-		artists = append(artists, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("GetArtistsByCountryPaginated: rows: %w", err)
-	}
-	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
-		Items:        artists,
-		TotalCount:   totalCount,
-		ItemsPerPage: int32(opts.Limit),
-		HasNextPage:  int64(offset+len(artists)) < totalCount,
-		CurrentPage:  int32(opts.Page),
-	}, nil
+	return s.queryPaginatedArtists(ctx, "GetArtistsByCountryPaginated", query, args, opts.Limit, opts.Page,
+		func(rows *sql.Rows, totalCount *int64) (db.RankedItem[*models.Artist], error) {
+			var a models.Artist
+			var mbzID, image sql.NullString
+			var item db.RankedItem[*models.Artist]
+			if err := rows.Scan(&a.ID, &a.Name, &mbzID, &image, &a.ListenCount, &item.Rank, totalCount); err != nil {
+				return item, err
+			}
+			a.MbzID = parseNullableUUID(mbzID)
+			a.Image = models.BuildImageList(parseNullableUUID(image))
+			item.Item = &a
+			return item, nil
+		})
 }
 
-func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetUnresolvedArtistsOpts) (resp *db.PaginatedResponse[db.RankedItem[*models.Artist]], err error) {
-	if opts.Limit == 0 {
-		opts.Limit = defaultItemsPerPage
-	}
-	offset := (opts.Page - 1) * opts.Limit
+func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetUnresolvedArtistsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error) {
 	reason := string(opts.Reason)
 
 	query := `
@@ -217,55 +236,39 @@ func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetU
 		FROM Filtered
 		ORDER BY listen_count DESC, artist_id ASC`
 
-	rows, err := s.conn(ctx).QueryContext(ctx, query, opts.Query, opts.Query, reason, reason, opts.Limit, offset)
-	if err != nil {
-		return nil, fmt.Errorf("GetUnresolvedArtistsPaginated: %w", err)
-	}
-	defer closeRows(&err, rows, "GetUnresolvedArtistsPaginated")
-
-	artists := make([]db.RankedItem[*models.Artist], 0, opts.Limit)
-	var totalCount int64
-	for rows.Next() {
-		var a models.Artist
-		var mbzID, country, aliasesConcat, resolutionReason, image sql.NullString
-		var resolutionStatus string
-		var item db.RankedItem[*models.Artist]
-		if err := rows.Scan(
-			&a.ID,
-			&a.Name,
-			&aliasesConcat,
-			&mbzID,
-			&country,
-			&resolutionStatus,
-			&resolutionReason,
-			&image,
-			&a.ListenCount,
-			&item.Rank,
-			&totalCount,
-		); err != nil {
-			return nil, fmt.Errorf("GetUnresolvedArtistsPaginated: scan: %w", err)
-		}
-		a.MbzID = parseNullableUUID(mbzID)
-		a.Country = country.String
-		a.ResolutionStatus = models.ArtistResolutionStatus(resolutionStatus)
-		a.ResolutionReason = parseResolutionReason(resolutionReason)
-		a.Image = models.BuildImageList(parseNullableUUID(image))
-		a.Aliases = []string{}
-		if aliasesConcat.Valid && aliasesConcat.String != "" {
-			a.Aliases = strings.Split(aliasesConcat.String, "||")
-			utils.Unique(&a.Aliases)
-		}
-		item.Item = &a
-		artists = append(artists, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("GetUnresolvedArtistsPaginated: rows: %w", err)
-	}
-	return &db.PaginatedResponse[db.RankedItem[*models.Artist]]{
-		Items:        artists,
-		TotalCount:   totalCount,
-		ItemsPerPage: int32(opts.Limit),
-		HasNextPage:  int64(offset+len(artists)) < totalCount,
-		CurrentPage:  int32(opts.Page),
-	}, nil
+	args := []any{opts.Query, opts.Query, reason, reason}
+	return s.queryPaginatedArtists(ctx, "GetUnresolvedArtistsPaginated", query, args, opts.Limit, opts.Page,
+		func(rows *sql.Rows, totalCount *int64) (db.RankedItem[*models.Artist], error) {
+			var a models.Artist
+			var mbzID, country, aliasesConcat, resolutionReason, image sql.NullString
+			var resolutionStatus string
+			var item db.RankedItem[*models.Artist]
+			if err := rows.Scan(
+				&a.ID,
+				&a.Name,
+				&aliasesConcat,
+				&mbzID,
+				&country,
+				&resolutionStatus,
+				&resolutionReason,
+				&image,
+				&a.ListenCount,
+				&item.Rank,
+				totalCount,
+			); err != nil {
+				return item, err
+			}
+			a.MbzID = parseNullableUUID(mbzID)
+			a.Country = country.String
+			a.Status = models.ArtistResolutionStatus(resolutionStatus)
+			a.Reason = parseResolutionReason(resolutionReason)
+			a.Image = models.BuildImageList(parseNullableUUID(image))
+			a.Aliases = []string{}
+			if aliasesConcat.Valid && aliasesConcat.String != "" {
+				a.Aliases = strings.Split(aliasesConcat.String, "||")
+				utils.Unique(&a.Aliases)
+			}
+			item.Item = &a
+			return item, nil
+		})
 }

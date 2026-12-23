@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { mediaKeys } from "~/features/media";
+import { worldMapKeys } from "~/features/world-map";
 import { updateMusicBrainzId } from "~/shared/api/operations";
 
 import { unresolvedArtistsKeys } from "./keys";
@@ -16,8 +18,8 @@ export function useUpdateArtistMbid() {
     mutationFn: ({ id, mbid }: UpdateArtistMbidVariables) => updateMusicBrainzId("artist", id, mbid),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: unresolvedArtistsKeys.all });
-      void queryClient.invalidateQueries({ queryKey: ["artist-countries"] });
-      void queryClient.invalidateQueries({ queryKey: ["artist", variables.id] });
+      void queryClient.invalidateQueries({ queryKey: worldMapKeys.all });
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.artist(variables.id) });
     },
   });
 }

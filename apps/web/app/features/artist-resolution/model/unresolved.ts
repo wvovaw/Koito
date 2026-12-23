@@ -5,32 +5,44 @@ export type UnresolvedReasonFilter = "all" | UnresolvedReason;
 
 export const UNRESOLVED_PAGE_SIZE = 20;
 
-const REASONS: readonly UnresolvedReason[] = ["not_found", "ambiguous", "no_country"];
+interface ReasonConfig {
+  label: string;
+  className: string;
+  detail: string;
+}
 
-export const REASON_LABELS: Record<UnresolvedReason, string> = {
-  not_found: "Not found",
-  ambiguous: "Ambiguous match",
-  no_country: "No country",
+const REASON_CONFIG: Record<UnresolvedReason, ReasonConfig> = {
+  not_found: {
+    label: "Not found",
+    className: "bg-error/15 text-error",
+    detail: "No exact-name match on MusicBrainz.",
+  },
+  ambiguous: {
+    label: "Ambiguous match",
+    className: "bg-warning/15 text-warning",
+    detail: "Multiple MusicBrainz artists match this name.",
+  },
+  no_country: {
+    label: "No country",
+    className: "bg-info/15 text-info",
+    detail: "MusicBrainz has no country for this artist.",
+  },
 };
+
+const REASONS = Object.keys(REASON_CONFIG) as UnresolvedReason[];
+
+const REASON_LABELS = Object.fromEntries(
+  Object.entries(REASON_CONFIG).map(([reason, config]) => [reason, config.label]),
+) as Record<UnresolvedReason, string>;
+
+const REASON_CLASSES = Object.fromEntries(
+  Object.entries(REASON_CONFIG).map(([reason, config]) => [reason, config.className]),
+) as Record<UnresolvedReason, string>;
 
 export const REASON_FILTER_OPTIONS: readonly { key: UnresolvedReasonFilter; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "not_found", label: REASON_LABELS.not_found },
-  { key: "ambiguous", label: REASON_LABELS.ambiguous },
-  { key: "no_country", label: REASON_LABELS.no_country },
+  ...REASONS.map((reason) => ({ key: reason, label: REASON_LABELS[reason] })),
 ];
-
-export const REASON_CLASSES: Record<UnresolvedReason, string> = {
-  not_found: "bg-error/15 text-error",
-  ambiguous: "bg-warning/15 text-warning",
-  no_country: "bg-info/15 text-info",
-};
-
-const REASON_DETAILS: Record<UnresolvedReason, string> = {
-  not_found: "No exact-name match on MusicBrainz.",
-  ambiguous: "Multiple MusicBrainz artists match this name.",
-  no_country: "MusicBrainz has no country for this artist.",
-};
 
 export function parseReasonFilter(value: string | null): UnresolvedReasonFilter {
   return REASONS.find((reason) => reason === value) ?? "all";
@@ -51,7 +63,7 @@ export function reasonClass(reason: UnresolvedReason | undefined): string {
 
 export function reasonDetail(artist: Artist): string {
   return artist.resolution_reason
-    ? REASON_DETAILS[artist.resolution_reason]
+    ? REASON_CONFIG[artist.resolution_reason].detail
     : "This artist still needs a MusicBrainz ID or country.";
 }
 

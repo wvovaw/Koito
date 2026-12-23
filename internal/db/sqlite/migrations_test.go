@@ -243,7 +243,7 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 		_, err := db.Exec(`
 			INSERT INTO artists(id, country, country_source) VALUES
 				(3, NULL, 'Search'),
-				(4, 'GB', NULL),
+				(4, 'GB', 'Search'),
 				(5, '', 'Search')`)
 		require.NoError(t, err)
 
@@ -264,7 +264,7 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 			1: {country: sql.NullString{String: "US", Valid: true}, source: sql.NullString{String: "MusicBrainz", Valid: true}, status: "resolved"},
 			2: {status: "pending"},
 			3: {status: "pending"},
-			4: {country: sql.NullString{String: "GB", Valid: true}, status: "resolved"},
+			4: {country: sql.NullString{String: "GB", Valid: true}, source: sql.NullString{String: "Search", Valid: true}, status: "pending"},
 			5: {status: "pending"},
 		}
 		for id, want := range expected {
@@ -296,7 +296,7 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 	_, err = db.Exec(`
 		INSERT INTO users(id, username, password) VALUES (1, 'alice', x'00');
-		INSERT INTO artists(id, country, country_source, resolution_status) VALUES (1, 'US', 'MusicBrainz', 'resolved');
+		INSERT INTO artists(id, musicbrainz_id, country, country_source, resolution_status) VALUES (1, '11111111-1111-1111-1111-111111111111', 'US', 'MusicBrainz', 'resolved');
 		INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Canonical', 1);
 		INSERT INTO releases(id) VALUES (1);
 		INSERT INTO release_aliases(release_id, alias, source, is_primary) VALUES (1, 'Release', 'Canonical', 1);

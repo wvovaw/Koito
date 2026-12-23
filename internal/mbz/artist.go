@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/gabehf/koito/internal/application/ports"
 )
 
 const artistAliasFmtStr = "%s/ws/2/artist/%s?inc=aliases"
@@ -29,7 +31,7 @@ func (c *MusicBrainzClient) SearchArtists(ctx context.Context, name string) ([]*
 	q.Set("limit", "10")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/ws/2/artist?%s", c.url, q.Encode()), nil)
 	if err != nil {
-		return nil, fmt.Errorf("SearchArtists: %w", err)
+		return nil, fmt.Errorf("SearchArtists: %w", &ports.MusicBrainzError{Cause: err})
 	}
 	body, err := c.queue(ctx, req)
 	if err != nil {
@@ -40,7 +42,7 @@ func (c *MusicBrainzClient) SearchArtists(ctx context.Context, name string) ([]*
 		Count   int                  `json:"count"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("SearchArtists: %w", err)
+		return nil, fmt.Errorf("SearchArtists: %w", &ports.MusicBrainzError{Cause: err})
 	}
 	return resp.Artists, nil
 }

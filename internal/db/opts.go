@@ -54,15 +54,13 @@ type SaveAlbumOpts struct {
 }
 
 type SaveArtistOpts struct {
-	Name             string
-	MusicBrainzID    uuid.UUID
-	Aliases          []string
-	Image            uuid.UUID
-	ImageSrc         string
-	Country          string
-	CountrySource    InformationSource
-	ResolutionStatus models.ArtistResolutionStatus
-	ResolutionReason *models.ArtistResolutionReason
+	Name          string
+	MusicBrainzID uuid.UUID
+	Aliases       []string
+	Image         uuid.UUID
+	ImageSrc      string
+	Country       models.ArtistCountry
+	Resolution    models.ArtistResolution
 }
 
 type UpdateApiKeyLabelOpts struct {
@@ -105,14 +103,12 @@ type UpdateTrackOpts struct {
 }
 
 type UpdateArtistOpts struct {
-	ID               int32
-	MusicBrainzID    uuid.UUID
-	Image            uuid.UUID
-	ImageSrc         string
-	Country          string
-	CountrySource    InformationSource
-	ResolutionStatus models.ArtistResolutionStatus
-	ResolutionReason *models.ArtistResolutionReason
+	ID            int32
+	MusicBrainzID uuid.UUID
+	Image         uuid.UUID
+	ImageSrc      string
+	Country       models.ArtistCountry
+	Resolution    models.ArtistResolution
 }
 
 type GetArtistsByCountryOpts struct {

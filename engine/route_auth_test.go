@@ -34,7 +34,13 @@ func newRouteAuthTest(t *testing.T) (*chi.Mux, *atomic.Bool, *sqlite.Sqlite) {
 	imageCache := imagecache.New(t.TempDir())
 	imageProvider := &images.MockFinder{}
 	mbzc := &mbz.MbzErrorCaller{}
-	app := buildApplication(store, mbzc, imageProvider, imageCache, cache)
+	app := buildApplication(applicationOptions{
+		store:         store,
+		mbzc:          mbzc,
+		imageProvider: imageProvider,
+		imageCache:    imageCache,
+		cache:         cache,
+	})
 	ready := &atomic.Bool{}
 	r := chi.NewRouter()
 	bindRoutes(r, ready, app)
