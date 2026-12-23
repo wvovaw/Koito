@@ -2,12 +2,16 @@ package application
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/models"
 )
 
 type CatalogDeps struct {
@@ -20,6 +24,7 @@ type CatalogDeps struct {
 	TxManager     ports.TxManager
 	UnitOfWork    ports.UnitOfWork
 	BackfillState *ArtistCountryBackfillState
+	Lifecycle     context.Context
 }
 
 type CatalogService struct {
@@ -32,12 +37,17 @@ type CatalogService struct {
 	TxManager     ports.TxManager
 	UnitOfWork    ports.UnitOfWork
 	BackfillState *ArtistCountryBackfillState
+	Lifecycle     context.Context
 }
 
 func NewCatalogService(deps CatalogDeps) *CatalogService {
 	state := deps.BackfillState
 	if state == nil {
 		state = NewArtistCountryBackfillState()
+	}
+	lifecycle := deps.Lifecycle
+	if lifecycle == nil {
+		lifecycle = context.Background()
 	}
 	uow := deps.UnitOfWork
 	if uow == nil {
@@ -55,6 +65,7 @@ func NewCatalogService(deps CatalogDeps) *CatalogService {
 		TxManager:     deps.TxManager,
 		UnitOfWork:    uow,
 		BackfillState: state,
+		Lifecycle:     lifecycle,
 	}
 }
 
@@ -90,11 +101,53 @@ func (s *CatalogService) SaveListen(ctx context.Context, trackID int32, listened
 }
 
 func (s *CatalogService) UpdateArtist(ctx context.Context, id int32, mbid uuid.UUID) error {
-	if err := s.Repository.UpdateArtist(ctx, db.UpdateArtistOpts{ID: id, MusicBrainzID: mbid}); err != nil {
+	opts := db.UpdateArtistOpts{ID: id, MusicBrainzID: mbid}
+	triggerBackfill := false
+	if s.MusicBrainz == nil {
+		opts.ResolutionStatus = models.ArtistResolutionPending
+	} else {
+		mbzArtist, err := s.MusicBrainz.GetArtist(ctx, mbid)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if isMusicBrainzArtistNotFound(err) {
+				return fmt.Errorf("%w: %w", ErrMusicBrainzArtistNotFound, err)
+			}
+			opts.ResolutionStatus = models.ArtistResolutionPending
+			triggerBackfill = true
+		} else if mbzArtist == nil {
+			opts.ResolutionStatus = models.ArtistResolutionPending
+			triggerBackfill = true
+		} else {
+			country := mbzArtist.CountryCode()
+			if country == "" {
+				reason := models.ArtistResolutionReasonNoCountry
+				opts.ResolutionStatus = models.ArtistResolutionNeedsReview
+				opts.ResolutionReason = &reason
+			} else {
+				opts.Country = country
+				opts.CountrySource = db.InformationSourceMusicBrainz
+				opts.ResolutionStatus = models.ArtistResolutionResolved
+			}
+		}
+	}
+	if err := s.Repository.UpdateArtist(ctx, opts); err != nil {
 		return err
 	}
 	s.invalidateStats()
+	if triggerBackfill {
+		s.triggerArtistResolutionBackfill()
+	}
 	return nil
+}
+
+func isMusicBrainzArtistNotFound(err error) bool {
+	var httpErr *ports.MusicBrainzHTTPError
+	if !errors.As(err, &httpErr) {
+		return false
+	}
+	return httpErr.StatusCode == http.StatusNotFound || httpErr.StatusCode == http.StatusBadRequest
 }
 
 func (s *CatalogService) UpdateAlbum(ctx context.Context, id int32, mbid uuid.UUID, variousArtists *bool) error {

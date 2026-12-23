@@ -29,10 +29,33 @@ func buildApplication(
 	imageCache *imagecache.Cache,
 	cache *memkv.InMemoryStore,
 ) *application.App {
-	return buildApplicationWithClock(store, mbzc, imageProvider, imageCache, cache, ports.SystemClock{})
+	return buildApplicationWithContext(context.Background(), store, mbzc, imageProvider, imageCache, cache)
+}
+
+func buildApplicationWithContext(
+	ctx context.Context,
+	store ApplicationStore,
+	mbzc mbz.MusicBrainzCaller,
+	imageProvider images.Provider,
+	imageCache *imagecache.Cache,
+	cache *memkv.InMemoryStore,
+) *application.App {
+	return buildApplicationWithClockAndContext(ctx, store, mbzc, imageProvider, imageCache, cache, ports.SystemClock{})
 }
 
 func buildApplicationWithClock(
+	store ApplicationStore,
+	mbzc mbz.MusicBrainzCaller,
+	imageProvider images.Provider,
+	imageCache *imagecache.Cache,
+	cache *memkv.InMemoryStore,
+	clock ports.Clock,
+) *application.App {
+	return buildApplicationWithClockAndContext(context.Background(), store, mbzc, imageProvider, imageCache, cache, clock)
+}
+
+func buildApplicationWithClockAndContext(
+	ctx context.Context,
 	store ApplicationStore,
 	mbzc mbz.MusicBrainzCaller,
 	imageProvider images.Provider,
@@ -61,6 +84,7 @@ func buildApplicationWithClock(
 			TxManager:     txManager,
 			UnitOfWork:    uow,
 			BackfillState: backfillState,
+			Lifecycle:     ctx,
 		},
 		Stats: application.StatsDeps{
 			Repository: store,

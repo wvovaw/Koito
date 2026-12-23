@@ -33,6 +33,7 @@ type ArtistRepository interface {
 	CountArtistsPendingCountry(ctx context.Context) (int64, error)
 	GetArtistCountryCounts(ctx context.Context, timeframe db.Timeframe) (counts []db.ArtistCountryCount, unknown int64, err error)
 	GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error)
+	GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetUnresolvedArtistsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error)
 }
 
 type AlbumRepository interface {
@@ -172,6 +173,7 @@ type StatsRepository interface {
 	GetAllArtistAliases(ctx context.Context, id int32) ([]models.Alias, error)
 	GetArtistCountryCounts(ctx context.Context, timeframe db.Timeframe) (counts []db.ArtistCountryCount, unknown int64, err error)
 	GetArtistsByCountryPaginated(ctx context.Context, opts db.GetArtistsByCountryOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error)
+	GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetUnresolvedArtistsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Artist]], error)
 	GetAlbum(ctx context.Context, opts db.GetAlbumOpts) (*models.Album, error)
 	GetTopAlbumsPaginated(ctx context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[db.RankedItem[*models.Album]], error)
 	GetAllAlbumAliases(ctx context.Context, id int32) ([]models.Alias, error)

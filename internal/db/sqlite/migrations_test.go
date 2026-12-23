@@ -92,6 +92,8 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 		requireColumn(t, db, "listens", "id", false)
 		requireColumn(t, db, "artists", "country", false)
 		requireColumn(t, db, "artists", "country_source", false)
+		requireColumn(t, db, "artists", "resolution_status", false)
+		requireColumn(t, db, "artists", "resolution_reason", false)
 
 		_, err = db.Exec(`
 			INSERT INTO users(id, username, password) VALUES (1, 'alice', x'00'), (2, 'bob', x'00');
@@ -224,17 +226,64 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 		require.NoError(t, db.QueryRow(`SELECT country FROM artists WHERE id = 1`).Scan(&country))
 		assert.Equal(t, "US", country)
 
-		results, err := provider.Up(ctx)
+		results, err := provider.UpTo(ctx, 5)
 		require.NoError(t, err)
 		assert.Empty(t, results)
 		require.Equal(t, int64(5), migrationVersion(t, provider))
 		pending, err := provider.HasPending(ctx)
 		require.NoError(t, err)
-		assert.False(t, pending)
+		assert.True(t, pending)
 
 		var listens int
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM listens`).Scan(&listens))
 		assert.Equal(t, 3, listens)
+	})
+
+	t.Run("version 006 adds resolution state and normalizes existing artists", func(t *testing.T) {
+		_, err := db.Exec(`
+			INSERT INTO artists(id, country, country_source) VALUES
+				(3, NULL, 'Search'),
+				(4, 'GB', NULL),
+				(5, '', 'Search')`)
+		require.NoError(t, err)
+
+		results, err := provider.Up(ctx)
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		require.Equal(t, int64(6), migrationVersion(t, provider))
+		requireColumn(t, db, "artists", "resolution_status", true)
+		requireColumn(t, db, "artists", "resolution_reason", true)
+
+		type artistResolution struct {
+			country sql.NullString
+			source  sql.NullString
+			status  string
+			reason  sql.NullString
+		}
+		expected := map[int32]artistResolution{
+			1: {country: sql.NullString{String: "US", Valid: true}, source: sql.NullString{String: "MusicBrainz", Valid: true}, status: "resolved"},
+			2: {status: "pending"},
+			3: {status: "pending"},
+			4: {country: sql.NullString{String: "GB", Valid: true}, status: "resolved"},
+			5: {status: "pending"},
+		}
+		for id, want := range expected {
+			var got artistResolution
+			require.NoError(t, db.QueryRow(
+				`SELECT country, country_source, resolution_status, resolution_reason FROM artists WHERE id = ?`, id,
+			).Scan(&got.country, &got.source, &got.status, &got.reason))
+			assert.Equal(t, want, got, "artist %d", id)
+		}
+
+		_, err = db.Exec(`UPDATE artists SET resolution_status = 'bogus' WHERE id = 1`)
+		require.ErrorContains(t, err, "CHECK constraint failed")
+		_, err = db.Exec(`UPDATE artists SET resolution_reason = 'bogus' WHERE id = 1`)
+		require.ErrorContains(t, err, "CHECK constraint failed")
+
+		results, err = provider.Up(ctx)
+		require.NoError(t, err)
+		assert.Empty(t, results)
+		require.Equal(t, int64(6), migrationVersion(t, provider))
 	})
 }
 
@@ -243,11 +292,11 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 	db, provider := openMigrationTestDB(t)
 	_, err := provider.Up(ctx)
 	require.NoError(t, err)
-	require.Equal(t, int64(5), migrationVersion(t, provider))
+	require.Equal(t, int64(6), migrationVersion(t, provider))
 
 	_, err = db.Exec(`
 		INSERT INTO users(id, username, password) VALUES (1, 'alice', x'00');
-		INSERT INTO artists(id, country, country_source) VALUES (1, 'US', 'MusicBrainz');
+		INSERT INTO artists(id, country, country_source, resolution_status) VALUES (1, 'US', 'MusicBrainz', 'resolved');
 		INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Canonical', 1);
 		INSERT INTO releases(id) VALUES (1);
 		INSERT INTO release_aliases(release_id, alias, source, is_primary) VALUES (1, 'Release', 'Canonical', 1);
@@ -265,12 +314,35 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 	`)
 	require.NoError(t, err)
 
+	t.Run("down to 5 drops resolution columns", func(t *testing.T) {
+		_, err := provider.DownTo(ctx, 5)
+		require.NoError(t, err)
+		require.Equal(t, int64(5), migrationVersion(t, provider))
+		requireColumn(t, db, "artists", "resolution_status", false)
+		requireColumn(t, db, "artists", "resolution_reason", false)
+		requireColumn(t, db, "artists", "country", true)
+		requireColumn(t, db, "artists", "country_source", true)
+
+		var country sql.NullString
+		require.NoError(t, db.QueryRow(`SELECT country FROM artists WHERE id = 1`).Scan(&country))
+		assert.Equal(t, "US", country.String)
+
+		_, err = provider.Up(ctx)
+		require.NoError(t, err)
+		require.Equal(t, int64(6), migrationVersion(t, provider))
+		var status string
+		require.NoError(t, db.QueryRow(`SELECT resolution_status FROM artists WHERE id = 1`).Scan(&status))
+		assert.Equal(t, "resolved", status)
+	})
+
 	t.Run("down to 4 drops country columns", func(t *testing.T) {
 		_, err := provider.DownTo(ctx, 4)
 		require.NoError(t, err)
 		require.Equal(t, int64(4), migrationVersion(t, provider))
 		requireColumn(t, db, "artists", "country", false)
 		requireColumn(t, db, "artists", "country_source", false)
+		requireColumn(t, db, "artists", "resolution_status", false)
+		requireColumn(t, db, "artists", "resolution_reason", false)
 
 		var artists, listens, redirects int
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM artists`).Scan(&artists))
@@ -282,11 +354,14 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 		_, err = provider.Up(ctx)
 		require.NoError(t, err)
-		require.Equal(t, int64(5), migrationVersion(t, provider))
+		require.Equal(t, int64(6), migrationVersion(t, provider))
 		requireColumn(t, db, "artists", "country", true)
 		var country sql.NullString
 		require.NoError(t, db.QueryRow(`SELECT country FROM artists WHERE id = 1`).Scan(&country))
 		assert.False(t, country.Valid, "re-adding country columns yields NULL")
+		var status string
+		require.NoError(t, db.QueryRow(`SELECT resolution_status FROM artists WHERE id = 1`).Scan(&status))
+		assert.Equal(t, "pending", status)
 	})
 
 	t.Run("down to 3 drops track redirects", func(t *testing.T) {
@@ -301,7 +376,7 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 		_, err = provider.Up(ctx)
 		require.NoError(t, err)
-		require.Equal(t, int64(5), migrationVersion(t, provider))
+		require.Equal(t, int64(6), migrationVersion(t, provider))
 		var redirects int
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM track_redirects`).Scan(&redirects))
 		assert.Zero(t, redirects)
@@ -480,7 +555,11 @@ func TestMigration002UpgradesLegacySchemaWithoutUnique(t *testing.T) {
 
 	var version int64
 	require.NoError(t, store.QueryRow(`SELECT MAX(version_id) FROM goose_db_version`).Scan(&version))
-	assert.Equal(t, int64(5), version)
+	assert.Equal(t, int64(6), version)
+
+	var pendingArtists int
+	require.NoError(t, store.QueryRow(`SELECT COUNT(*) FROM artists WHERE resolution_status = 'pending'`).Scan(&pendingArtists))
+	assert.Equal(t, 3, pendingArtists)
 
 	for table, want := range map[string]int{
 		"users":           1,

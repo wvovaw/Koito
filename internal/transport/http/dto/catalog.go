@@ -37,16 +37,19 @@ type Alias struct {
 }
 
 type Artist struct {
-	ID           int32      `json:"id"`
-	MbzID        *uuid.UUID `json:"musicbrainz_id"`
-	Name         string     `json:"name"`
-	Aliases      []string   `json:"aliases"`
-	Image        ImageList  `json:"image"`
-	ListenCount  int64      `json:"listen_count"`
-	TimeListened int64      `json:"time_listened"`
-	FirstListen  int64      `json:"first_listen"`
-	IsPrimary    bool       `json:"is_primary,omitempty"`
-	AllTimeRank  int64      `json:"all_time_rank"`
+	ID               int32                          `json:"id"`
+	MbzID            *uuid.UUID                     `json:"musicbrainz_id"`
+	Name             string                         `json:"name"`
+	Aliases          []string                       `json:"aliases"`
+	Image            ImageList                      `json:"image"`
+	ListenCount      int64                          `json:"listen_count"`
+	TimeListened     int64                          `json:"time_listened"`
+	FirstListen      int64                          `json:"first_listen"`
+	IsPrimary        bool                           `json:"is_primary,omitempty"`
+	AllTimeRank      int64                          `json:"all_time_rank"`
+	Country          string                         `json:"country,omitempty"`
+	ResolutionStatus models.ArtistResolutionStatus  `json:"resolution_status,omitempty"`
+	ResolutionReason *models.ArtistResolutionReason `json:"resolution_reason,omitempty"`
 }
 
 type Album struct {
@@ -137,17 +140,28 @@ func MapArtist(src *models.Artist) Artist {
 	aliases := make([]string, len(src.Aliases))
 	copy(aliases, src.Aliases)
 	return Artist{
-		ID:           src.ID,
-		MbzID:        cloneUUID(src.MbzID),
-		Name:         src.Name,
-		Aliases:      aliases,
-		Image:        MapImageList(src.Image),
-		ListenCount:  src.ListenCount,
-		TimeListened: src.TimeListened,
-		FirstListen:  src.FirstListen,
-		IsPrimary:    src.IsPrimary,
-		AllTimeRank:  src.AllTimeRank,
+		ID:               src.ID,
+		MbzID:            cloneUUID(src.MbzID),
+		Name:             src.Name,
+		Aliases:          aliases,
+		Image:            MapImageList(src.Image),
+		ListenCount:      src.ListenCount,
+		TimeListened:     src.TimeListened,
+		FirstListen:      src.FirstListen,
+		IsPrimary:        src.IsPrimary,
+		AllTimeRank:      src.AllTimeRank,
+		Country:          src.Country,
+		ResolutionStatus: src.ResolutionStatus,
+		ResolutionReason: cloneResolutionReason(src.ResolutionReason),
 	}
+}
+
+func cloneResolutionReason(reason *models.ArtistResolutionReason) *models.ArtistResolutionReason {
+	if reason == nil {
+		return nil
+	}
+	v := *reason
+	return &v
 }
 
 func MapArtists(src []*models.Artist) []Artist {

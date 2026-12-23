@@ -40,17 +40,19 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 	}
 
 	var mbzID, image, imageSrc sql.NullString
-	var name, aliasesConcat sql.NullString
+	var name, aliasesConcat, country, resolutionReason sql.NullString
+	var resolutionStatus string
 	err := s.conn(ctx).QueryRowContext(ctx, `
 		SELECT a.id, a.musicbrainz_id, a.image, a.image_source, awn.name,
-		       group_concat(aa.alias, '||') AS aliases
+		       group_concat(aa.alias, '||') AS aliases,
+		       a.country, a.resolution_status, a.resolution_reason
 		FROM artists_with_name awn
 		JOIN artists a ON a.id = awn.id
 		LEFT JOIN artist_aliases aa ON aa.artist_id = a.id
 		WHERE a.id = ?
 		GROUP BY a.id`,
 		opts.ID,
-	).Scan(&opts.ID, &mbzID, &image, &imageSrc, &name, &aliasesConcat)
+	).Scan(&opts.ID, &mbzID, &image, &imageSrc, &name, &aliasesConcat, &country, &resolutionStatus, &resolutionReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("GetArtist: %w", db.ErrNotFound)
 	}
@@ -104,22 +106,65 @@ func (s *Sqlite) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.
 	}
 
 	return &models.Artist{
-		ID:           opts.ID,
-		MbzID:        parseNullableUUID(mbzID),
-		Name:         name.String,
-		Aliases:      aliases,
-		Image:        models.BuildImageList(parseNullableUUID(image)),
-		ListenCount:  listenCount,
-		TimeListened: timeListened,
-		FirstListen:  firstListenUnix,
-		AllTimeRank:  rank,
+		ID:               opts.ID,
+		MbzID:            parseNullableUUID(mbzID),
+		Name:             name.String,
+		Aliases:          aliases,
+		Image:            models.BuildImageList(parseNullableUUID(image)),
+		ListenCount:      listenCount,
+		TimeListened:     timeListened,
+		FirstListen:      firstListenUnix,
+		AllTimeRank:      rank,
+		Country:          country.String,
+		ResolutionStatus: models.ArtistResolutionStatus(resolutionStatus),
+		ResolutionReason: parseResolutionReason(resolutionReason),
 	}, nil
+}
+
+func parseResolutionReason(s sql.NullString) *models.ArtistResolutionReason {
+	if !s.Valid || s.String == "" {
+		return nil
+	}
+	reason := models.ArtistResolutionReason(s.String)
+	return &reason
+}
+
+func artistResolutionColumns(country string, source db.InformationSource, status models.ArtistResolutionStatus, reason *models.ArtistResolutionReason) (sql.NullString, sql.NullString, string, sql.NullString, error) {
+	countryCol := sql.NullString{String: country, Valid: country != ""}
+	if status == "" {
+		if countryCol.Valid {
+			status = models.ArtistResolutionResolved
+		} else {
+			status = models.ArtistResolutionPending
+		}
+	}
+	if status == models.ArtistResolutionResolved && !countryCol.Valid {
+		return sql.NullString{}, sql.NullString{}, "", sql.NullString{}, errors.New("resolved artist resolution requires country")
+	}
+	var sourceCol sql.NullString
+	if countryCol.Valid && source != "" {
+		sourceCol = sql.NullString{String: string(source), Valid: true}
+	}
+	var reasonCol sql.NullString
+	if status == models.ArtistResolutionNeedsReview && reason != nil {
+		reasonCol = sql.NullString{String: string(*reason), Valid: true}
+	}
+	return countryCol, sourceCol, string(status), reasonCol, nil
 }
 
 func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*models.Artist, error) {
 	opts.Name = strings.TrimSpace(opts.Name)
 	if opts.Name == "" {
 		return nil, errors.New("SaveArtist: name must not be blank")
+	}
+	countryCol, sourceCol, status, reasonCol, err := artistResolutionColumns(
+		opts.Country,
+		opts.CountrySource,
+		opts.ResolutionStatus,
+		opts.ResolutionReason,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("SaveArtist: %w", err)
 	}
 	tx, err := s.beginTx(ctx)
 	if err != nil {
@@ -128,11 +173,10 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 	defer func() { _ = tx.Rollback() }()
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO artists (musicbrainz_id, image, image_source, country, country_source) VALUES (?,?,?,?,?)`,
+		`INSERT INTO artists (musicbrainz_id, image, image_source, country, country_source, resolution_status, resolution_reason) VALUES (?,?,?,?,?,?,?)`,
 		nullableUUID(&opts.MusicBrainzID), nullableUUID(&opts.Image),
 		sql.NullString{String: opts.ImageSrc, Valid: opts.ImageSrc != ""},
-		sql.NullString{String: opts.Country, Valid: opts.Country != ""},
-		sql.NullString{String: string(opts.CountrySource), Valid: opts.CountrySource != ""},
+		countryCol, sourceCol, status, reasonCol,
 	)
 	if err != nil {
 		return nil, wrapWriteError(err, "SaveArtist: insert")
@@ -157,9 +201,14 @@ func (s *Sqlite) SaveArtist(ctx context.Context, opts db.SaveArtistOpts) (*model
 	}
 
 	artist := &models.Artist{
-		ID:      id,
-		Name:    opts.Name,
-		Aliases: []string{opts.Name},
+		ID:               id,
+		Name:             opts.Name,
+		Aliases:          []string{opts.Name},
+		Country:          countryCol.String,
+		ResolutionStatus: models.ArtistResolutionStatus(status),
+	}
+	if reasonCol.Valid {
+		artist.ResolutionReason = parseResolutionReason(reasonCol)
 	}
 	if opts.MusicBrainzID != uuid.Nil {
 		u := opts.MusicBrainzID
@@ -214,15 +263,23 @@ func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) err
 			return err
 		}
 	}
-	if opts.CountrySource != "" {
-		res, err := tx.ExecContext(ctx,
-			`UPDATE artists SET country = ?, country_source = ? WHERE id = ?`,
-			sql.NullString{String: opts.Country, Valid: opts.Country != ""},
-			opts.CountrySource, opts.ID)
+	if opts.ResolutionStatus != "" || opts.CountrySource != "" {
+		countryCol, sourceCol, status, reasonCol, err := artistResolutionColumns(
+			opts.Country,
+			opts.CountrySource,
+			opts.ResolutionStatus,
+			opts.ResolutionReason,
+		)
 		if err != nil {
-			return fmt.Errorf("UpdateArtist: country: %w", err)
+			return fmt.Errorf("UpdateArtist: %w", err)
 		}
-		if err := requireRowAffected(res, "UpdateArtist: country"); err != nil {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE artists SET country = ?, country_source = ?, resolution_status = ?, resolution_reason = ? WHERE id = ?`,
+			countryCol, sourceCol, status, reasonCol, opts.ID)
+		if err != nil {
+			return fmt.Errorf("UpdateArtist: resolution: %w", err)
+		}
+		if err := requireRowAffected(res, "UpdateArtist: resolution"); err != nil {
 			return err
 		}
 	}

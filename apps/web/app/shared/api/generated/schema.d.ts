@@ -243,7 +243,14 @@ export interface paths {
         /**
          * Update an artist
          * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
-         *     Updates the artist's MusicBrainz ID (`mbid` must be a UUID string).
+         *     Updates the artist's MusicBrainz ID (`mbid` must be a UUID string),
+         *     verifies it against MusicBrainz, and fills the artist country and
+         *     resolution state from the MusicBrainz response. If MusicBrainz returns
+         *     no country, the MBID is saved with `resolution_status=needs_review` and
+         *     `resolution_reason=no_country`. If MusicBrainz reports the artist as not
+         *     found or invalid, the request returns 400 and the MBID is not saved. On
+         *     transient MusicBrainz failures, the MBID is saved with
+         *     `resolution_status=pending` and resolution is retried in the background.
          */
         patch: operations["updateArtist"];
         trace?: never;
@@ -932,6 +939,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apis/web/v1/artists/unresolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unresolved artists
+         * @description Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+         *     requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+         *     otherwise 401.
+         *
+         *     Returns artists whose MusicBrainz ID, country, or resolution state is not
+         *     resolved, sorted by all-time listen count descending with artist ID as a
+         *     stable tie-breaker. Supports case-insensitive substring search by name
+         *     (`q`) and filtering by `resolution_reason`. Various Artists is excluded.
+         *     Pagination defaults to limit 100, page 1.
+         */
+        get: operations["getUnresolvedArtists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apis/web/v1/listens": {
         parameters: {
             query?: never;
@@ -1458,6 +1493,18 @@ export interface components {
              * @description All-time rank by listen count; 0 when unranked.
              */
             all_time_rank: number;
+            /** @description ISO 3166-1 alpha-2 country code; omitted when unknown. */
+            country?: string;
+            /**
+             * @description MusicBrainz ID and country resolution state; omitted when empty.
+             * @enum {string}
+             */
+            resolution_status?: "pending" | "resolved" | "needs_review";
+            /**
+             * @description Reason the artist needs review; omitted when resolved or pending.
+             * @enum {string}
+             */
+            resolution_reason?: "not_found" | "ambiguous" | "no_country";
         };
         /** @description Album with artists, image URLs and aggregate listen statistics. */
         Album: {
@@ -2671,7 +2718,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid artist ID, invalid JSON body, no updatable fields, or invalid MusicBrainz ID. */
+            /** @description Invalid artist ID, invalid JSON body, no updatable fields, invalid MusicBrainz ID, or MusicBrainz artist not found. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4995,6 +5042,74 @@ export interface operations {
                 };
             };
             /** @description Internal server error (target for store failures; currently store errors return 400, T73). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUnresolvedArtists: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Query string. For `GET /search`, searches names; a value starting with
+                 *     `id:` looks up the numeric ID in artists, albums and tracks. For
+                 *     `GET /artist-countries/{country}/artists`, filters artist names by
+                 *     case-insensitive substring match.
+                 */
+                q?: components["parameters"]["Q"];
+                /**
+                 * @description Page size. Defaults to 100 when omitted. If provided it must be an integer in
+                 *     1..500, otherwise the request is rejected with 400.
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Page number (1-based). Defaults to 1 when omitted. If provided it must be an
+                 *     integer >= 1, otherwise the request is rejected with 400. Transitional alias:
+                 *     the web UI still sends `page=0`, which is treated as `1`.
+                 */
+                page?: components["parameters"]["Page"];
+                /** @description Filter by `resolution_reason`; omitted or empty returns all unresolved artists. */
+                reason?: "not_found" | "ambiguous" | "no_country";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated ranked unresolved artists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedArtistsResponse"];
+                };
+            };
+            /** @description Invalid pagination, invalid reason, or invalid query parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized when LoginGate is enabled. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal server error. */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -237,6 +237,7 @@ func TestOpenAPIContractReads(t *testing.T) {
 		{name: "listens second page", target: "/apis/web/v1/listens?limit=1&page=2&period=all_time"},
 		{name: "artist countries", target: "/apis/web/v1/artist-countries?period=all_time"},
 		{name: "artists by country", target: "/apis/web/v1/artist-countries/US/artists?limit=1&page=1&period=all_time"},
+		{name: "unresolved artists", target: "/apis/web/v1/artists/unresolved?limit=10&page=1&reason=no_country"},
 		{name: "search", target: "/apis/web/v1/search?q=Contract"},
 		{name: "search empty arrays", target: "/apis/web/v1/search?q=does-not-exist"},
 		{name: "redirects empty array", target: "/apis/web/v1/redirects"},

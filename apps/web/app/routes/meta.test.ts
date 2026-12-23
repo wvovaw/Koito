@@ -16,6 +16,7 @@ import { clientLoader as trackLoader, meta as trackMeta } from "./MediaItems/Tra
 import { meta as redirectsMeta } from "./RedirectsPage";
 import { meta as rewindMeta } from "./RewindPage";
 import { meta as themeHelperMeta } from "./ThemeHelper";
+import { meta as unresolvedArtistsMeta } from "./UnresolvedArtistsPage";
 import { meta as worldMapMeta } from "./WorldMapPage";
 
 function routeError(status: number, statusText: string) {
@@ -48,6 +49,12 @@ describe("route meta", () => {
     ["Top Tracks", trackChartMeta, "Top Tracks - Koito", "Top Tracks - Koito"],
     ["Listens", listensMeta, "Last Played - Koito", "Last Played - Koito"],
     ["World Map", worldMapMeta, "World Map - Koito", "World Map - Koito"],
+    [
+      "Unknown artists",
+      unresolvedArtistsMeta,
+      "Unknown artists - Koito",
+      "Artists whose MusicBrainz ID or country could not be resolved automatically.",
+    ],
     ["Theme Helper", themeHelperMeta, "Theme Helper - Koito", "Theme Helper - Koito"],
   ])("defines title, og:title and description for %s", (_name, meta, title, description) => {
     expect(callMeta(meta)).toEqual([

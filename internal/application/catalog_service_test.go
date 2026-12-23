@@ -1280,6 +1280,8 @@ func TestCatalogServiceBackfillArtistCountriesUsesPortsAndState(t *testing.T) {
 	assert.Equal(t, int32(1), repo.updateArtists[0].ID)
 	assert.Equal(t, "JP", repo.updateArtists[0].Country)
 	assert.Equal(t, db.InformationSourceMusicBrainz, repo.updateArtists[0].CountrySource)
+	assert.Equal(t, models.ArtistResolutionResolved, repo.updateArtists[0].ResolutionStatus)
+	assert.Nil(t, repo.updateArtists[0].ResolutionReason)
 	assert.Equal(t, 2, repo.calls["ArtistsWithoutCountry"])
 }
 

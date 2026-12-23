@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { ImageList } from "~/shared/api/client";
@@ -34,6 +33,38 @@ interface Props {
 const mobileIconSize = 22;
 const normalIconSize = 30;
 
+function MissingMbidIcon({ size }: { size: number }) {
+  const [open, setOpen] = useState(false);
+  const tooltipId = useId();
+
+  return (
+    <span className="relative inline-flex">
+      <span
+        role="img"
+        aria-label="MusicBrainz ID not set"
+        aria-describedby={open ? tooltipId : undefined}
+        tabIndex={0}
+        className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-fg-tertiary"
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+      >
+        <MbzIcon size={size} outline hover />
+      </span>
+      {open && (
+        <span
+          id={tooltipId}
+          role="tooltip"
+          className="pointer-events-none absolute left-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg border border-border bg-bg px-3 py-2 text-center text-[13px] text-fg"
+        >
+          MusicBrainz ID not set
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function MediaHeader(props: Props) {
   const { user } = useAppContext();
   const vw = useWindowWidth();
@@ -63,6 +94,7 @@ export function MediaHeader(props: Props) {
               <MbzIcon size={iconSize} hover />
             </Link>
           )}
+          {!props.musicbrainzId && props.type === "Artist" && <MissingMbidIcon size={iconSize} />}
           {user && (
             <MediaActions
               type={props.type}

@@ -99,6 +99,9 @@ export default function WorldMap({ counts, mapData, selected, onSelect, countryL
         >
           Unknown — {artistCountLabel(unknownCount)}
         </button>
+        <Link to="/artists/unresolved" className="underline text-fg-secondary hover:text-fg">
+          Review unknown artists
+        </Link>
         {extraCountries.map((c) => (
           <Link
             key={c.country}

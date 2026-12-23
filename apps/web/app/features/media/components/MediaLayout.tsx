@@ -44,7 +44,7 @@ export default function MediaLayout(props: MediaLayoutProps) {
     void revalidate();
   }, [queryClient, revalidate]);
 
-  const mobileTopMarginClass = user || props.musicbrainzId ? "mt-12" : "mt-4";
+  const mobileTopMarginClass = user || props.musicbrainzId || props.type === "Artist" ? "mt-12" : "mt-4";
   const dropTarget = getMediaImageDropTarget(props.type, props.imgItemId);
 
   return (

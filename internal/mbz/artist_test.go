@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/queue"
 )
 
@@ -93,7 +94,7 @@ func TestSearchArtists(t *testing.T) {
 		if r.URL.Path != "/ws/2/artist" || q.Get("query") != `artist:"Queen"` || q.Get("fmt") != "json" || q.Get("limit") != "10" {
 			t.Errorf("unexpected request URL: %s?%s", r.URL.Path, r.URL.RawQuery)
 		}
-		w.Write([]byte(`{"artists":[{"name":"Queen","country":"GB","score":100}],"count":1}`))
+		w.Write([]byte(`{"artists":[{"id":"0383dadf-2a4e-4d10-a46a-e9e041da8eb3","name":"Queen","country":"GB","score":100}],"count":1}`))
 	}))
 	defer srv.Close()
 
@@ -108,7 +109,7 @@ func TestSearchArtists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artists) != 1 || artists[0].Name != "Queen" || artists[0].CountryCode() != "GB" || artists[0].Score != 100 {
+	if len(artists) != 1 || artists[0].ID != "0383dadf-2a4e-4d10-a46a-e9e041da8eb3" || artists[0].Name != "Queen" || artists[0].CountryCode() != "GB" || artists[0].Score != 100 {
 		t.Fatalf("unexpected artists: %+v", artists)
 	}
 	if n := requests.Load(); n != 1 {
@@ -143,6 +144,22 @@ func TestSearchArtistsErrors(t *testing.T) {
 		require.Nil(t, artists)
 		require.ErrorContains(t, err, "SearchArtists")
 		require.ErrorContains(t, err, "non-ok status")
+	})
+
+	t.Run("retry after is exposed on http error", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "7")
+			w.WriteHeader(http.StatusTooManyRequests)
+		}))
+		defer srv.Close()
+
+		c := newTestMBZClient(t, srv.URL, 10)
+		_, err := c.SearchArtists(context.Background(), "Queen")
+		require.Error(t, err)
+		var httpErr *ports.MusicBrainzHTTPError
+		require.ErrorAs(t, err, &httpErr)
+		require.Equal(t, http.StatusTooManyRequests, httpErr.StatusCode)
+		require.Equal(t, 7*time.Second, httpErr.RetryAfter)
 	})
 
 	t.Run("malformed json", func(t *testing.T) {

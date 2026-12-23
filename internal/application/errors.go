@@ -1,9 +1,14 @@
 package application
 
-import "github.com/gabehf/koito/internal/db"
+import (
+	"errors"
+
+	"github.com/gabehf/koito/internal/db"
+)
 
 var (
-	ErrNotFound     = db.ErrNotFound
-	ErrConflict     = db.ErrConflict
-	ErrInvalidInput = db.ErrInvalidInput
+	ErrNotFound                  = db.ErrNotFound
+	ErrConflict                  = db.ErrConflict
+	ErrInvalidInput              = db.ErrInvalidInput
+	ErrMusicBrainzArtistNotFound = errors.New("musicbrainz artist not found")
 )

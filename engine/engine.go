@@ -202,7 +202,7 @@ func Run(
 	imageCache := imagecache.NewWithUserAgent(cfg.ConfigDir(), cfg.UserAgent())
 	cache := memkv.NewStore(10 * time.Minute)
 	defer cache.Close()
-	app := buildApplication(store, mbzC, imageProvider, imageCache, cache)
+	app := buildApplicationWithContext(appCtx, store, mbzC, imageProvider, imageCache, cache)
 
 	l.Debug().Msg("Engine: Checking for default user")
 	userCount, _ := store.CountUsers(ctx)
