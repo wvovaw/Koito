@@ -16,6 +16,10 @@ pre-commit:
 
 pre-push:
   parallel: true
+  scripts:
+    "protect-main.sh":
+      runner: sh
+      use_stdin: true
   commands:
     go-vet:
       glob: "*.go"
