@@ -20,17 +20,17 @@ var (
 	artistResolutionRetryMax     = 5 * time.Minute
 )
 
-type ArtistCountryBackfillState struct {
+type ArtistResolutionBackfillState struct {
 	mu     sync.Mutex
 	active bool
 	rerun  bool
 }
 
-func NewArtistCountryBackfillState() *ArtistCountryBackfillState {
-	return &ArtistCountryBackfillState{}
+func NewArtistResolutionBackfillState() *ArtistResolutionBackfillState {
+	return &ArtistResolutionBackfillState{}
 }
 
-func (s *ArtistCountryBackfillState) Running() bool {
+func (s *ArtistResolutionBackfillState) Running() bool {
 	if s == nil {
 		return false
 	}
@@ -39,7 +39,7 @@ func (s *ArtistCountryBackfillState) Running() bool {
 	return s.active
 }
 
-func (s *ArtistCountryBackfillState) begin() bool {
+func (s *ArtistResolutionBackfillState) tryStart() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.active {
@@ -50,7 +50,7 @@ func (s *ArtistCountryBackfillState) begin() bool {
 	return true
 }
 
-func (s *ArtistCountryBackfillState) finish() bool {
+func (s *ArtistResolutionBackfillState) releaseAndShouldRerun() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.rerun {
@@ -61,26 +61,26 @@ func (s *ArtistCountryBackfillState) finish() bool {
 	return false
 }
 
-func (s *ArtistCountryBackfillState) fail() {
+func (s *ArtistResolutionBackfillState) reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.active = false
 	s.rerun = false
 }
 
-func (s *CatalogService) backfillState() *ArtistCountryBackfillState {
+func (s *CatalogService) backfillState() *ArtistResolutionBackfillState {
 	if s.BackfillState == nil {
-		return NewArtistCountryBackfillState()
+		return NewArtistResolutionBackfillState()
 	}
 	return s.BackfillState
 }
 
-func (s *CatalogService) BackfillArtistCountries(ctx context.Context) error {
+func (s *CatalogService) BackfillArtistResolution(ctx context.Context) error {
 	state := s.backfillState()
-	if !state.begin() {
+	if !state.tryStart() {
 		return nil
 	}
-	return s.backfillArtistCountriesLoop(ctx, state)
+	return s.backfillArtistResolutionLoop(ctx, state)
 }
 
 func (s *CatalogService) triggerArtistResolutionBackfill() {
@@ -88,7 +88,7 @@ func (s *CatalogService) triggerArtistResolutionBackfill() {
 		return
 	}
 	state := s.backfillState()
-	if !state.begin() {
+	if !state.tryStart() {
 		return
 	}
 	ctx := s.Lifecycle
@@ -96,40 +96,36 @@ func (s *CatalogService) triggerArtistResolutionBackfill() {
 		ctx = context.Background()
 	}
 	go func() {
-		_ = s.backfillArtistCountriesLoop(ctx, state)
+		_ = s.backfillArtistResolutionLoop(ctx, state)
 	}()
 }
 
-func (s *CatalogService) backfillArtistCountriesLoop(ctx context.Context, state *ArtistCountryBackfillState) error {
+func (s *CatalogService) backfillArtistResolutionLoop(ctx context.Context, state *ArtistResolutionBackfillState) error {
+	defer state.reset()
 	if s.MusicBrainz == nil {
-		state.fail()
-		return fmt.Errorf("BackfillArtistCountries: musicbrainz caller not configured")
+		return fmt.Errorf("BackfillArtistResolution: musicbrainz caller not configured")
 	}
 	backoff := artistResolutionRetryInitial
 	for {
 		if contextDone(ctx) {
-			state.fail()
 			return nil
 		}
-		retry, retryAfter, err := backfillArtistResolutionPass(ctx, s.MusicBrainz, s.Repository)
-		if err != nil {
-			state.fail()
-			return err
+		retry, retryAfter, passErr := backfillArtistResolutionPass(ctx, s.MusicBrainz, s.Repository)
+		if passErr != nil {
+			return passErr
 		}
 		if contextDone(ctx) {
-			state.fail()
 			return nil
 		}
 		if retry {
 			delay := artistResolutionRetryDelay(backoff, artistResolutionRetryMax, retryAfter)
 			if !waitForArtistResolutionRetry(ctx, delay) {
-				state.fail()
 				return nil
 			}
 			backoff = nextArtistResolutionRetry(backoff, artistResolutionRetryMax)
 			continue
 		}
-		if !state.finish() {
+		if !state.releaseAndShouldRerun() {
 			return nil
 		}
 		backoff = artistResolutionRetryInitial
@@ -144,12 +140,12 @@ func backfillArtistResolutionPass(ctx context.Context, mbzCaller ports.MusicBrai
 		if contextDone(ctx) {
 			return false, 0, nil
 		}
-		artists, err := store.ArtistsWithoutCountry(ctx, from)
+		artists, err := store.ArtistsPendingResolution(ctx, from)
 		if err != nil {
 			if contextDone(ctx) {
 				return false, 0, nil
 			}
-			return false, 0, fmt.Errorf("BackfillArtistCountries: failed to fetch artists for country backfill: %w", err)
+			return false, 0, fmt.Errorf("BackfillArtistResolution: failed to fetch artists for resolution backfill: %w", err)
 		}
 		if len(artists) == 0 {
 			return retry, retryAfter, nil
@@ -174,7 +170,7 @@ func backfillArtistResolutionPass(ctx context.Context, mbzCaller ports.MusicBrai
 				if contextDone(ctx) {
 					return false, 0, nil
 				}
-				return false, 0, fmt.Errorf("BackfillArtistCountries: update artist %d: %w", artist.ID, err)
+				return false, 0, fmt.Errorf("BackfillArtistResolution: update artist %d: %w", artist.ID, err)
 			}
 		}
 	}
@@ -196,78 +192,47 @@ func resolveArtistResolution(ctx context.Context, mbzCaller ports.MusicBrainzCal
 func resolveArtistByMBID(ctx context.Context, mbzCaller ports.MusicBrainzCaller, artist *models.Artist) artistResolutionOutcome {
 	mbzArtist, err := mbzCaller.GetArtist(ctx, *artist.MbzID)
 	if err != nil {
-		if contextDone(ctx) {
-			return artistResolutionOutcome{}
-		}
-		return artistResolutionOutcome{transient: true, retryAfter: artistResolutionRetryAfter(err)}
+		return artistResolutionErrorOutcome(ctx, err, artist)
 	}
 	if mbzArtist == nil {
 		return artistResolutionOutcome{transient: true}
 	}
-	country := mbzArtist.CountryCode()
-	if country == "" {
-		reason := models.ArtistResolutionReasonNoCountry
-		return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-			ID:               artist.ID,
-			ResolutionStatus: models.ArtistResolutionNeedsReview,
-			ResolutionReason: &reason,
-		}}
-	}
-	return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-		ID:               artist.ID,
-		Country:          country,
-		CountrySource:    db.InformationSourceMusicBrainz,
-		ResolutionStatus: models.ArtistResolutionResolved,
-	}}
+	opts := artistResolutionUpdate(artist.ID, *artist.MbzID, mbzArtist.CountryCode(), db.InformationSourceMusicBrainz)
+	return artistResolutionOutcome{update: &opts}
 }
 
 func resolveArtistBySearch(ctx context.Context, mbzCaller ports.MusicBrainzCaller, artist *models.Artist) artistResolutionOutcome {
 	results, err := mbzCaller.SearchArtists(ctx, artist.Name)
 	if err != nil {
-		if contextDone(ctx) {
-			return artistResolutionOutcome{}
-		}
-		return artistResolutionOutcome{transient: true, retryAfter: artistResolutionRetryAfter(err)}
+		return artistResolutionErrorOutcome(ctx, err, artist)
 	}
 	matches := exactArtistMatches(results, artist.Name)
 	if len(matches) > 1 {
-		reason := models.ArtistResolutionReasonAmbiguous
-		return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-			ID:               artist.ID,
-			ResolutionStatus: models.ArtistResolutionNeedsReview,
-			ResolutionReason: &reason,
-		}}
+		return artistReviewOutcome(artist, models.ArtistResolutionReasonAmbiguous)
 	}
 	if len(matches) == 0 {
-		reason := models.ArtistResolutionReasonNotFound
-		return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-			ID:               artist.ID,
-			ResolutionStatus: models.ArtistResolutionNeedsReview,
-			ResolutionReason: &reason,
-		}}
+		return artistReviewOutcome(artist, models.ArtistResolutionReasonNotFound)
 	}
 	match := matches[0]
 	mbid, err := uuid.Parse(match.ID)
 	if err != nil || mbid == uuid.Nil {
-		return artistResolutionOutcome{transient: true}
+		return artistReviewOutcome(artist, models.ArtistResolutionReasonNotFound)
 	}
-	country := match.CountryCode()
-	if country == "" {
-		reason := models.ArtistResolutionReasonNoCountry
-		return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-			ID:               artist.ID,
-			MusicBrainzID:    mbid,
-			ResolutionStatus: models.ArtistResolutionNeedsReview,
-			ResolutionReason: &reason,
-		}}
+	opts := artistResolutionUpdate(artist.ID, mbid, match.CountryCode(), db.InformationSourceSearch)
+	return artistResolutionOutcome{update: &opts}
+}
+
+func artistReviewOutcome(artist *models.Artist, reason models.ArtistResolutionReason) artistResolutionOutcome {
+	update := artistReviewUpdate(artist.ID, uuid.Nil, reason)
+	return artistResolutionOutcome{update: &update}
+}
+
+func artistReviewUpdate(id int32, mbid uuid.UUID, reason models.ArtistResolutionReason) db.UpdateArtistOpts {
+	return db.UpdateArtistOpts{
+		ID:            id,
+		MusicBrainzID: mbid,
+		Resolution:    artistResolutionNeedsReview(reason),
 	}
-	return artistResolutionOutcome{update: &db.UpdateArtistOpts{
-		ID:               artist.ID,
-		MusicBrainzID:    mbid,
-		Country:          country,
-		CountrySource:    db.InformationSourceSearch,
-		ResolutionStatus: models.ArtistResolutionResolved,
-	}}
 }
 
 func exactArtistMatches(results []*ports.MusicBrainzArtist, name string) []*ports.MusicBrainzArtist {
@@ -279,23 +244,70 @@ func exactArtistMatches(results []*ports.MusicBrainzArtist, name string) []*port
 			continue
 		}
 		id, err := uuid.Parse(result.ID)
-		if err == nil && id != uuid.Nil {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
+		if err != nil || id == uuid.Nil {
+			continue
 		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
 		matches = append(matches, result)
 	}
 	return matches
 }
 
+type musicBrainzErrorKind int
+
+const (
+	musicBrainzErrorCanceled musicBrainzErrorKind = iota
+	musicBrainzErrorNotFound
+	musicBrainzErrorTransient
+	musicBrainzErrorPermanent
+)
+
+func classifyMusicBrainzError(ctx context.Context, err error) musicBrainzErrorKind {
+	if contextDone(ctx) {
+		return musicBrainzErrorCanceled
+	}
+	if errors.Is(err, ports.ErrMusicBrainzNotFound) {
+		return musicBrainzErrorNotFound
+	}
+	if isMusicBrainzTransientError(err) {
+		return musicBrainzErrorTransient
+	}
+	return musicBrainzErrorPermanent
+}
+
+func artistResolutionErrorOutcome(ctx context.Context, err error, artist *models.Artist) artistResolutionOutcome {
+	switch classifyMusicBrainzError(ctx, err) {
+	case musicBrainzErrorCanceled:
+		return artistResolutionOutcome{}
+	case musicBrainzErrorTransient:
+		return artistResolutionOutcome{transient: true, retryAfter: artistResolutionRetryAfter(err)}
+	default:
+		return artistReviewOutcome(artist, models.ArtistResolutionReasonNotFound)
+	}
+}
+
 func artistResolutionRetryAfter(err error) time.Duration {
-	var httpErr *ports.MusicBrainzHTTPError
-	if errors.As(err, &httpErr) && httpErr.RetryAfter > 0 {
-		return httpErr.RetryAfter
+	var mbzErr *ports.MusicBrainzError
+	if errors.As(err, &mbzErr) && mbzErr.RetryAfter > 0 {
+		return mbzErr.RetryAfter
 	}
 	return 0
+}
+
+func isMusicBrainzTransientError(err error) bool {
+	return errors.Is(err, ports.ErrMusicBrainzTransient)
+}
+
+func contextDone(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return true
+	default:
+		return false
+	}
 }
 
 func artistResolutionRetryDelay(backoff, max, retryAfter time.Duration) time.Duration {
@@ -320,10 +332,6 @@ func nextArtistResolutionRetry(current, max time.Duration) time.Duration {
 		return max
 	}
 	return next
-}
-
-func contextDone(ctx context.Context) bool {
-	return ctx.Err() != nil
 }
 
 func waitForArtistResolutionRetry(ctx context.Context, delay time.Duration) bool {

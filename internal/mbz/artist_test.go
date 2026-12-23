@@ -3,6 +3,7 @@ package mbz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -144,23 +145,46 @@ func TestSearchArtistsErrors(t *testing.T) {
 		require.Nil(t, artists)
 		require.ErrorContains(t, err, "SearchArtists")
 		require.ErrorContains(t, err, "non-ok status")
+		require.ErrorIs(t, err, ports.ErrMusicBrainzTransient)
 	})
 
-	t.Run("retry after is exposed on http error", func(t *testing.T) {
+	t.Run("not found is not transient", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Retry-After", "7")
-			w.WriteHeader(http.StatusTooManyRequests)
+			w.WriteHeader(http.StatusNotFound)
 		}))
 		defer srv.Close()
 
 		c := newTestMBZClient(t, srv.URL, 10)
-		_, err := c.SearchArtists(context.Background(), "Queen")
-		require.Error(t, err)
-		var httpErr *ports.MusicBrainzHTTPError
-		require.ErrorAs(t, err, &httpErr)
-		require.Equal(t, http.StatusTooManyRequests, httpErr.StatusCode)
-		require.Equal(t, 7*time.Second, httpErr.RetryAfter)
+		artists, err := c.SearchArtists(context.Background(), "Queen")
+		require.Nil(t, artists)
+		require.ErrorIs(t, err, ports.ErrMusicBrainzNotFound)
+		require.False(t, errors.Is(err, ports.ErrMusicBrainzTransient))
 	})
+
+	for _, tt := range []struct {
+		name   string
+		status int
+	}{
+		{name: "rate limited", status: http.StatusTooManyRequests},
+		{name: "unavailable", status: http.StatusServiceUnavailable},
+	} {
+		t.Run("retry after is exposed on http error/"+tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Retry-After", "7")
+				w.WriteHeader(tt.status)
+			}))
+			defer srv.Close()
+
+			c := newTestMBZClient(t, srv.URL, 10)
+			_, err := c.SearchArtists(context.Background(), "Queen")
+			require.Error(t, err)
+			var mbzErr *ports.MusicBrainzError
+			require.ErrorAs(t, err, &mbzErr)
+			require.True(t, mbzErr.Transient)
+			require.Equal(t, 7*time.Second, mbzErr.RetryAfter)
+			require.ErrorIs(t, err, ports.ErrMusicBrainzTransient)
+		})
+	}
 
 	t.Run("malformed json", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

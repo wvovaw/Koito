@@ -3,6 +3,7 @@ package mbz
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -77,7 +78,7 @@ func (c *MusicBrainzClient) getEntity(ctx context.Context, fmtStr string, id uui
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		l.Err(err).Msg("Failed to build MusicBrainz request")
-		return fmt.Errorf("getEntity: %w", err)
+		return fmt.Errorf("getEntity: %w", &ports.MusicBrainzError{Cause: err})
 	}
 	l.Debug().Msg("Adding MusicBrainz request to queue")
 	body, err := c.queue(ctx, req)
@@ -89,10 +90,22 @@ func (c *MusicBrainzClient) getEntity(ctx context.Context, fmtStr string, id uui
 	err = json.Unmarshal(body, result)
 	if err != nil {
 		l.Err(err).Str("body", string(body)).Msg("Failed to unmarshal MusicBrainz response body")
-		return fmt.Errorf("getEntity: %w", err)
+		return fmt.Errorf("getEntity: %w", &ports.MusicBrainzError{Cause: err})
 	}
 
 	return nil
+}
+
+func newMusicBrainzStatusError(statusCode int, status string, retryAfter time.Duration) *ports.MusicBrainzError {
+	err := &ports.MusicBrainzError{Status: status}
+	switch {
+	case statusCode == http.StatusNotFound || statusCode == http.StatusBadRequest:
+		err.NotFound = true
+	case statusCode >= 500 || statusCode == http.StatusTooManyRequests || statusCode == http.StatusRequestTimeout:
+		err.Transient = true
+		err.RetryAfter = retryAfter
+	}
+	return err
 }
 
 func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byte, error) {
@@ -105,26 +118,30 @@ func (c *MusicBrainzClient) queue(ctx context.Context, req *http.Request) ([]byt
 		resp, err := client.Do(jobReq)
 		if err != nil {
 			l.Err(err).Str("url", req.URL.String()).Msg("Failed to contact MusicBrainz")
-			done <- queue.RequestResult{Err: err}
+			done <- queue.RequestResult{Err: &ports.MusicBrainzError{Transient: true, Cause: err}}
 			return
 		}
 		if resp == nil {
-			done <- queue.RequestResult{Err: fmt.Errorf("mbz: nil response")}
+			done <- queue.RequestResult{Err: &ports.MusicBrainzError{Transient: true}}
 			return
 		}
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode >= 300 || resp.StatusCode < 200 {
 			retryAfter, _ := httpclient.ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
-			done <- queue.RequestResult{Err: &ports.MusicBrainzHTTPError{
-				StatusCode: resp.StatusCode,
-				Status:     resp.Status,
-				RetryAfter: retryAfter,
-			}}
+			done <- queue.RequestResult{Err: newMusicBrainzStatusError(resp.StatusCode, resp.Status, retryAfter)}
 			return
 		}
 
 		body, err := httpclient.ReadLimited(resp.Body, maxResponseBodySize)
-		done <- queue.RequestResult{Body: body, Err: err}
+		if err != nil {
+			mbzErr := &ports.MusicBrainzError{Cause: err}
+			if !errors.Is(err, httpclient.ErrResponseTooLarge) {
+				mbzErr.Transient = true
+			}
+			done <- queue.RequestResult{Err: mbzErr}
+			return
+		}
+		done <- queue.RequestResult{Body: body}
 	})
 
 	select {

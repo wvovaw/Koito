@@ -34,6 +34,16 @@ export const githubReleaseFixture = {
   tag_name: "0.0.0",
 };
 
+export const zeroImageId = "00000000-0000-0000-0000-000000000000";
+
+export const missingImageFixture: ImageList = {
+  xs: `/image/${zeroImageId}/64x64.webp`,
+  small: `/image/${zeroImageId}/128x128.webp`,
+  medium: `/image/${zeroImageId}/300x300.webp`,
+  large: `/image/${zeroImageId}/640x640.webp`,
+  xl: `/image/${zeroImageId}/1000x1000.webp`,
+};
+
 const image = (name: string): ImageList => ({
   xs: `/image/xs/${name}`,
   small: `/image/small/${name}`,

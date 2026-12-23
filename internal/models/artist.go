@@ -1,6 +1,19 @@
 package models
 
-import "github.com/google/uuid"
+import (
+	"slices"
+
+	"github.com/google/uuid"
+)
+
+type InformationSource string
+
+const (
+	InformationSourceInferred     InformationSource = "Inferred"
+	InformationSourceMusicBrainz  InformationSource = "MusicBrainz"
+	InformationSourceSearch       InformationSource = "Search"
+	InformationSourceUserProvided InformationSource = "User"
+)
 
 type ArtistResolutionStatus string
 
@@ -18,20 +31,39 @@ const (
 	ArtistResolutionReasonNoCountry ArtistResolutionReason = "no_country"
 )
 
+var artistResolutionReasons = []ArtistResolutionReason{
+	ArtistResolutionReasonNotFound,
+	ArtistResolutionReasonAmbiguous,
+	ArtistResolutionReasonNoCountry,
+}
+
+func IsValidArtistResolutionReason(reason ArtistResolutionReason) bool {
+	return slices.Contains(artistResolutionReasons, reason)
+}
+
+type ArtistResolution struct {
+	Status ArtistResolutionStatus  `json:"resolution_status,omitempty"`
+	Reason *ArtistResolutionReason `json:"resolution_reason,omitempty"`
+}
+
+type ArtistCountry struct {
+	Country string            `json:"country,omitempty"`
+	Source  InformationSource `json:"-"`
+}
+
 type Artist struct {
-	ID               int32                   `json:"id"`
-	MbzID            *uuid.UUID              `json:"musicbrainz_id"`
-	Name             string                  `json:"name"`
-	Aliases          []string                `json:"aliases"`
-	Image            ImageList               `json:"image"`
-	ListenCount      int64                   `json:"listen_count"`
-	TimeListened     int64                   `json:"time_listened"`
-	FirstListen      int64                   `json:"first_listen"`
-	IsPrimary        bool                    `json:"is_primary,omitempty"`
-	AllTimeRank      int64                   `json:"all_time_rank"`
-	Country          string                  `json:"country,omitempty"`
-	ResolutionStatus ArtistResolutionStatus  `json:"resolution_status,omitempty"`
-	ResolutionReason *ArtistResolutionReason `json:"resolution_reason,omitempty"`
+	ID           int32      `json:"id"`
+	MbzID        *uuid.UUID `json:"musicbrainz_id"`
+	Name         string     `json:"name"`
+	Aliases      []string   `json:"aliases"`
+	Image        ImageList  `json:"image"`
+	ListenCount  int64      `json:"listen_count"`
+	TimeListened int64      `json:"time_listened"`
+	FirstListen  int64      `json:"first_listen"`
+	IsPrimary    bool       `json:"is_primary,omitempty"`
+	AllTimeRank  int64      `json:"all_time_rank"`
+	ArtistCountry
+	ArtistResolution
 }
 
 type ImageList struct {

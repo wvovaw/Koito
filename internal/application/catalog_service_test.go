@@ -500,8 +500,8 @@ func (r *fakeCatalogRepository) GetTracksWithNoDurationButHaveMbzID(_ context.Co
 	return out, nil
 }
 
-func (r *fakeCatalogRepository) ArtistsWithoutCountry(_ context.Context, from int32) ([]*models.Artist, error) {
-	if err := r.record("ArtistsWithoutCountry"); err != nil {
+func (r *fakeCatalogRepository) ArtistsPendingResolution(_ context.Context, from int32) ([]*models.Artist, error) {
+	if err := r.record("ArtistsPendingResolution"); err != nil {
 		return nil, err
 	}
 	var out []*models.Artist
@@ -1251,11 +1251,11 @@ func TestCatalogServiceTrackRedirects(t *testing.T) {
 	})
 }
 
-func TestCatalogServiceBackfillArtistCountriesUsesPortsAndState(t *testing.T) {
+func TestCatalogServiceBackfillArtistResolutionUsesPortsAndState(t *testing.T) {
 	mbid := uuid.New()
 	repo := newFakeCatalogRepository()
 	repo.countryArtists = []*models.Artist{{ID: 1, Name: "Artist A", MbzID: &mbid}}
-	state := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
 	runningDuringCall := false
 	musicBrainz := &fakeMusicBrainz{
 		getArtistFn: func(_ context.Context, id uuid.UUID) (*ports.MusicBrainzArtist, error) {
@@ -1273,32 +1273,50 @@ func TestCatalogServiceBackfillArtistCountriesUsesPortsAndState(t *testing.T) {
 		BackfillState: state,
 	})
 
-	require.NoError(t, svc.BackfillArtistCountries(context.Background()))
+	require.NoError(t, svc.BackfillArtistResolution(context.Background()))
 	assert.True(t, runningDuringCall)
 	assert.False(t, state.Running())
 	require.Len(t, repo.updateArtists, 1)
 	assert.Equal(t, int32(1), repo.updateArtists[0].ID)
-	assert.Equal(t, "JP", repo.updateArtists[0].Country)
-	assert.Equal(t, db.InformationSourceMusicBrainz, repo.updateArtists[0].CountrySource)
-	assert.Equal(t, models.ArtistResolutionResolved, repo.updateArtists[0].ResolutionStatus)
-	assert.Nil(t, repo.updateArtists[0].ResolutionReason)
-	assert.Equal(t, 2, repo.calls["ArtistsWithoutCountry"])
+	assert.Equal(t, "JP", repo.updateArtists[0].Country.Country)
+	assert.Equal(t, db.InformationSourceMusicBrainz, repo.updateArtists[0].Country.Source)
+	assert.Equal(t, models.ArtistResolutionResolved, repo.updateArtists[0].Resolution.Status)
+	assert.Nil(t, repo.updateArtists[0].Resolution.Reason)
+	assert.Equal(t, 2, repo.calls["ArtistsPendingResolution"])
 }
 
-func TestCatalogServiceBackfillArtistCountriesResetsStateOnError(t *testing.T) {
+func TestCatalogServiceBackfillArtistResolutionResetsStateOnError(t *testing.T) {
 	repo := newFakeCatalogRepository()
 	wantErr := errors.New("database unavailable")
-	repo.errs["ArtistsWithoutCountry"] = wantErr
-	state := application.NewArtistCountryBackfillState()
+	repo.errs["ArtistsPendingResolution"] = wantErr
+	state := application.NewArtistResolutionBackfillState()
 	svc := application.NewCatalogService(application.CatalogDeps{
 		Repository:    repo,
 		MusicBrainz:   &fakeMusicBrainz{},
 		BackfillState: state,
 	})
 
-	err := svc.BackfillArtistCountries(context.Background())
+	err := svc.BackfillArtistResolution(context.Background())
 	require.ErrorIs(t, err, wantErr)
 	assert.False(t, state.Running())
+}
+
+func TestCatalogServiceBackfillArtistResolutionResetsStateOnEarlyReturn(t *testing.T) {
+	repo := newFakeCatalogRepository()
+	state := application.NewArtistResolutionBackfillState()
+	svc := application.NewCatalogService(application.CatalogDeps{
+		Repository:    repo,
+		BackfillState: state,
+	})
+
+	err := svc.BackfillArtistResolution(context.Background())
+	require.ErrorContains(t, err, "musicbrainz caller not configured")
+	assert.False(t, state.Running())
+
+	svc.MusicBrainz = &fakeMusicBrainz{}
+	require.NoError(t, svc.BackfillArtistResolution(context.Background()))
+	assert.False(t, state.Running())
+	assert.NotZero(t, repo.calls["ArtistsPendingResolution"])
 }
 
 func TestCatalogServiceBackfillTrackDurationsUsesPorts(t *testing.T) {
@@ -1332,6 +1350,6 @@ func TestCatalogServiceBackfillCancelledContextIsNoOp(t *testing.T) {
 		Repository:  repo,
 		MusicBrainz: &fakeMusicBrainz{},
 	})
-	require.NoError(t, svc.BackfillArtistCountries(ctx))
-	assert.Zero(t, repo.calls["ArtistsWithoutCountry"])
+	require.NoError(t, svc.BackfillArtistResolution(ctx))
+	assert.Zero(t, repo.calls["ArtistsPendingResolution"])
 }

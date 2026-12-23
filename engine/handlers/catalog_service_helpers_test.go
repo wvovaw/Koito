@@ -23,7 +23,7 @@ func newTestCatalogServiceWithMBZ(repo ports.CatalogRepository, cache ports.Cach
 func newTestCatalogServiceWithLifecycle(
 	repo ports.CatalogRepository,
 	mbzc ports.MusicBrainzCaller,
-	state *application.ArtistCountryBackfillState,
+	state *application.ArtistResolutionBackfillState,
 	lifecycle context.Context,
 ) *application.CatalogService {
 	ensureTestConfigLoaded()
@@ -43,7 +43,7 @@ func newTestStatsService(repo ports.StatsRepository, cache ports.Cache) *applica
 	})
 }
 
-func newTestAnalyticsService(repo ports.StatsRepository, cache ports.Cache, state *application.ArtistCountryBackfillState) *application.AnalyticsService {
+func newTestAnalyticsService(repo ports.StatsRepository, cache ports.Cache, state *application.ArtistResolutionBackfillState) *application.AnalyticsService {
 	ensureTestConfigLoaded()
 	return application.NewAnalyticsService(application.AnalyticsDeps{
 		Repository:    repo,

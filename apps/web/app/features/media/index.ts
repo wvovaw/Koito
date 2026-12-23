@@ -6,4 +6,5 @@ export { TrackPage } from "./components/TrackPage";
 export { default as MediaLayout, type MediaLayoutProps } from "./components/MediaLayout";
 export { cleanTrackMergeResults } from "./model/selectors";
 export { mediaPath, parseMediaId, type MediaType } from "./model/query";
+export { mediaKeys } from "./api/keys";
 export type { MergeSearchCleanerFunc } from "./model/selectors";

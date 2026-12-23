@@ -6,6 +6,7 @@ import { easedFadeGradient } from "~/shared/lib/color";
 import { formatPlays } from "~/shared/lib/utils";
 import ArtistLinks from "~/shared/ui/ArtistLinks";
 import { Card } from "~/shared/ui/Card";
+import { hasImage, ImagePlaceholder } from "~/shared/ui/Image";
 import MediaItem from "~/shared/ui/MediaItem";
 
 import { topCardQueryOptions } from "../api/queries";
@@ -68,18 +69,26 @@ function TopItemsCard({ kind, period, onPeriodChange }: Props & { kind: TopCardK
       <TopHeader title={header} period={period} onPeriodChange={onPeriodChange} to={chartLink} />
       <Card className="w-full">
         <div className="relative">
-          <img
-            src={first.image?.xl}
-            srcSet={`${first.image?.large} 640w, ${first.image?.xl} 1000w`}
-            sizes="(max-width: 768px) 100vw, 33vw"
-            style={{
-              borderRadius: "var(--border-radius) var(--border-radius) 0 0",
-            }}
-            width={350}
-            height={350}
-            alt={firstTitle}
-            className="w-full h-auto aspect-square object-cover"
-          />
+          {hasImage(first.image?.xl) ? (
+            <img
+              src={first.image?.xl}
+              srcSet={`${first.image?.large} 640w, ${first.image?.xl} 1000w`}
+              sizes="(max-width: 768px) 100vw, 33vw"
+              style={{
+                borderRadius: "var(--border-radius) var(--border-radius) 0 0",
+              }}
+              width={350}
+              height={350}
+              alt={firstTitle}
+              className="w-full h-auto aspect-square object-cover"
+            />
+          ) : (
+            <ImagePlaceholder
+              alt={firstTitle}
+              className="w-full aspect-square"
+              style={{ borderRadius: "var(--border-radius) var(--border-radius) 0 0" }}
+            />
+          )}
           <div
             className="absolute inset-0 bg-linear-to-t"
             style={{

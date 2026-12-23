@@ -22,64 +22,40 @@ type ApplicationStore interface {
 	UnitOfWork() ports.UnitOfWork
 }
 
-func buildApplication(
-	store ApplicationStore,
-	mbzc mbz.MusicBrainzCaller,
-	imageProvider images.Provider,
-	imageCache *imagecache.Cache,
-	cache *memkv.InMemoryStore,
-) *application.App {
-	return buildApplicationWithContext(context.Background(), store, mbzc, imageProvider, imageCache, cache)
+type applicationOptions struct {
+	ctx           context.Context
+	store         ApplicationStore
+	mbzc          mbz.MusicBrainzCaller
+	imageProvider images.Provider
+	imageCache    *imagecache.Cache
+	cache         *memkv.InMemoryStore
+	clock         ports.Clock
 }
 
-func buildApplicationWithContext(
-	ctx context.Context,
-	store ApplicationStore,
-	mbzc mbz.MusicBrainzCaller,
-	imageProvider images.Provider,
-	imageCache *imagecache.Cache,
-	cache *memkv.InMemoryStore,
-) *application.App {
-	return buildApplicationWithClockAndContext(ctx, store, mbzc, imageProvider, imageCache, cache, ports.SystemClock{})
-}
-
-func buildApplicationWithClock(
-	store ApplicationStore,
-	mbzc mbz.MusicBrainzCaller,
-	imageProvider images.Provider,
-	imageCache *imagecache.Cache,
-	cache *memkv.InMemoryStore,
-	clock ports.Clock,
-) *application.App {
-	return buildApplicationWithClockAndContext(context.Background(), store, mbzc, imageProvider, imageCache, cache, clock)
-}
-
-func buildApplicationWithClockAndContext(
-	ctx context.Context,
-	store ApplicationStore,
-	mbzc mbz.MusicBrainzCaller,
-	imageProvider images.Provider,
-	imageCache *imagecache.Cache,
-	cache *memkv.InMemoryStore,
-	clock ports.Clock,
-) *application.App {
+func buildApplication(opts applicationOptions) *application.App {
+	ctx := opts.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	clock := opts.clock
 	if clock == nil {
 		clock = ports.SystemClock{}
 	}
+	store := opts.store
 	txManager := ports.TxManager(store)
 	uow := store.UnitOfWork()
-	provider := imageProviderAdapter{provider: imageProvider}
-	imageCachePort := imageCacheAdapter{cache: imageCache}
-	backfillState := application.NewArtistCountryBackfillState()
+	provider := imageProviderAdapter{provider: opts.imageProvider}
+	imageCachePort := imageCacheAdapter{cache: opts.imageCache}
+	backfillState := application.NewArtistResolutionBackfillState()
 	importBefore, importAfter := cfg.ImportWindow()
 
 	return application.New(application.AppDeps{
 		Catalog: application.CatalogDeps{
 			Repository:    store,
-			MusicBrainz:   mbzc,
+			MusicBrainz:   opts.mbzc,
 			ImageProvider: provider,
 			ImageCache:    imageCachePort,
-			Cache:         cache,
+			Cache:         opts.cache,
 			Clock:         clock,
 			TxManager:     txManager,
 			UnitOfWork:    uow,
@@ -88,12 +64,12 @@ func buildApplicationWithClockAndContext(
 		},
 		Stats: application.StatsDeps{
 			Repository: store,
-			Cache:      cache,
+			Cache:      opts.cache,
 			Clock:      clock,
 		},
 		Analytics: application.AnalyticsDeps{
 			Repository:    store,
-			Cache:         cache,
+			Cache:         opts.cache,
 			Clock:         clock,
 			BackfillState: backfillState,
 		},
@@ -119,10 +95,10 @@ func buildApplicationWithClockAndContext(
 				FetchImagesDuringImport: cfg.FetchImagesDuringImport(),
 				ArtistSeparators:        cfg.ArtistSeparators(),
 			},
-			MusicBrainz:   mbzc,
+			MusicBrainz:   opts.mbzc,
 			ImageProvider: provider,
 			ImageCache:    imageCachePort,
-			Cache:         cache,
+			Cache:         opts.cache,
 			Clock:         clock,
 			TxManager:     txManager,
 			UnitOfWork:    uow,

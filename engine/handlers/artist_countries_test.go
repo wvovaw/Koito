@@ -54,7 +54,7 @@ func addCountryArtist(t *testing.T, store *sqlite.Sqlite, id int32, name string,
 	}
 }
 
-func newArtistCountriesRouter(store *sqlite.Sqlite, backfillState *application.ArtistCountryBackfillState) http.Handler {
+func newArtistCountriesRouter(store *sqlite.Sqlite, backfillState *application.ArtistResolutionBackfillState) http.Handler {
 	analytics := newTestAnalyticsService(store, nil, backfillState)
 	r := chi.NewRouter()
 	r.Get("/artist-countries", handlers.GetArtistCountryCountsHandler(analytics))
@@ -78,7 +78,7 @@ func TestGetArtistCountryCountsHandler(t *testing.T) {
 	addCountryArtist(t, store, 6, "Theta", nil, recent3)
 	addCountryArtist(t, store, 7, "No Listens", "GB")
 
-	r := newArtistCountriesRouter(store, application.NewArtistCountryBackfillState())
+	r := newArtistCountriesRouter(store, application.NewArtistResolutionBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -100,7 +100,7 @@ func TestGetArtistCountryCountsHandlerEmpty(t *testing.T) {
 	addCountryArtist(t, store, 1, "Pending", nil)
 	require.NoError(t, store.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 1`, "11111111-1111-1111-1111-111111111111"))
 
-	r := newArtistCountriesRouter(store, application.NewArtistCountryBackfillState())
+	r := newArtistCountriesRouter(store, application.NewArtistResolutionBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -125,7 +125,7 @@ func TestGetArtistCountryCountsHandlerPeriodFilter(t *testing.T) {
 	addCountryArtist(t, store, 2, "Old FR", "FR", old)
 	addCountryArtist(t, store, 3, "Old US", "US", old)
 
-	r := newArtistCountriesRouter(store, application.NewArtistCountryBackfillState())
+	r := newArtistCountriesRouter(store, application.NewArtistResolutionBackfillState())
 	req := httptest.NewRequest(http.MethodGet, "/artist-countries?period=day", nil)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -160,7 +160,7 @@ func TestGetArtistsByCountryHandler(t *testing.T) {
 	addCountryArtist(t, store, 4, "Alpha US", "US", base, base+1, base+2, base+3, base+4)
 	addCountryArtist(t, store, 5, "Gamma", nil, base, base+1, base+2, base+3)
 
-	r := newArtistCountriesRouter(store, application.NewArtistCountryBackfillState())
+	r := newArtistCountriesRouter(store, application.NewArtistResolutionBackfillState())
 	get := func(target string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		rec := httptest.NewRecorder()
@@ -256,7 +256,7 @@ func (r failingCountryRepo) GetArtistCountryCounts(context.Context, db.Timeframe
 	return nil, 0, r.err
 }
 
-func (r failingCountryRepo) CountArtistsPendingCountry(context.Context) (int64, error) {
+func (r failingCountryRepo) CountArtistsPendingResolution(context.Context) (int64, error) {
 	return 0, r.err
 }
 
@@ -301,8 +301,8 @@ func TestGetArtistCountryCountsHandlerUsesInjectedBackfillState(t *testing.T) {
 		"11111111-1111-1111-1111-111111111111",
 	))
 
-	state := application.NewArtistCountryBackfillState()
-	otherState := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
+	otherState := application.NewArtistResolutionBackfillState()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -318,7 +318,7 @@ func TestGetArtistCountryCountsHandlerUsesInjectedBackfillState(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		done <- application.NewCatalogService(application.CatalogDeps{Repository: store, MusicBrainz: caller, BackfillState: state}).BackfillArtistCountries(ctx)
+		done <- application.NewCatalogService(application.CatalogDeps{Repository: store, MusicBrainz: caller, BackfillState: state}).BackfillArtistResolution(ctx)
 	}()
 
 	select {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub, useParams } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { searchResponseFixture } from "../../../../test/mocks/fixtures";
+import { artistAlpha, missingImageFixture, searchResponseFixture } from "../../../../test/mocks/fixtures";
 import { renderWithProviders } from "../../../../test/render";
 import SearchResults from "./SearchResults";
 
@@ -16,12 +16,15 @@ function RoutePlaceholder() {
   );
 }
 
-function renderResults(selectorMode = false) {
+function renderResults(
+  selectorMode = false,
+  data: React.ComponentProps<typeof SearchResults>["data"] = searchResponseFixture,
+) {
   const onSelect = vi.fn();
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: () => <SearchResults data={searchResponseFixture} onSelect={onSelect} selectorMode={selectorMode} />,
+      Component: () => <SearchResults data={data} onSelect={onSelect} selectorMode={selectorMode} />,
     },
     { path: "/:kind/:id", Component: RoutePlaceholder },
   ]);
@@ -58,6 +61,19 @@ describe("SearchResults", () => {
     await user.click(albumButton);
     expect(onSelect).toHaveBeenLastCalledWith(null);
     expect(albumButton.style.border).toBe("");
+  });
+
+  it("renders a placeholder for an artist without a cover image", () => {
+    const { container } = renderResults(false, {
+      artists: [{ ...artistAlpha, image: missingImageFixture }],
+      albums: [],
+      tracks: [],
+    });
+
+    expect(container.querySelector("img")).toBeNull();
+    const placeholder = screen.getByRole("img", { name: "Fixture Artist Alpha" });
+    expect(placeholder.tagName).toBe("DIV");
+    expect(placeholder).toHaveClass("w-full", "aspect-square");
   });
 
   it("renders links in normal mode and reports the clicked result", async () => {

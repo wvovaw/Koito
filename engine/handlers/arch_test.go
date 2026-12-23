@@ -19,6 +19,7 @@ func TestMigratedCatalogHandlersDoNotImportAdaptersOrRepositories(t *testing.T) 
 	dir := filepath.Dir(thisFile)
 
 	migrated := []string{
+		"get_unresolved_artists.go",
 		"post_listens.go",
 		"lbz_submit_listen.go",
 		"merge.go",

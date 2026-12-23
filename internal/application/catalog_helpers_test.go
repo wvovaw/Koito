@@ -269,7 +269,7 @@ func newTestCatalogService(store ports.CatalogRepository, mbzc ports.MusicBrainz
 	})
 }
 
-func newBackfillCatalogService(store ports.CatalogRepository, mbzc ports.MusicBrainzCaller, state *application.ArtistCountryBackfillState) *application.CatalogService {
+func newBackfillCatalogService(store ports.CatalogRepository, mbzc ports.MusicBrainzCaller, state *application.ArtistResolutionBackfillState) *application.CatalogService {
 	return application.NewCatalogService(application.CatalogDeps{
 		Repository:    store,
 		MusicBrainz:   mbzc,

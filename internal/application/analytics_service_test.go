@@ -259,7 +259,7 @@ func (r *fakeAnalyticsRepository) GetArtistCountryCounts(_ context.Context, tf d
 	return r.countryCounts, r.countryUnknown, r.countryErr
 }
 
-func (r *fakeAnalyticsRepository) CountArtistsPendingCountry(context.Context) (int64, error) {
+func (r *fakeAnalyticsRepository) CountArtistsPendingResolution(context.Context) (int64, error) {
 	return r.pending, r.pendingErr
 }
 
@@ -307,7 +307,7 @@ func (r *fakeAnalyticsRepository) SearchTracks(_ context.Context, q string) ([]*
 	return r.searchTracks, r.searchTracksErr
 }
 
-func newAnalyticsForTest(repo ports.StatsRepository, cache ports.Cache, state *application.ArtistCountryBackfillState) *application.AnalyticsService {
+func newAnalyticsForTest(repo ports.StatsRepository, cache ports.Cache, state *application.ArtistResolutionBackfillState) *application.AnalyticsService {
 	return application.NewAnalyticsService(application.AnalyticsDeps{
 		Repository:    repo,
 		Cache:         cache,
@@ -821,7 +821,7 @@ func TestAnalyticsServiceListenActivity(t *testing.T) {
 
 func TestAnalyticsServiceCountries(t *testing.T) {
 	ctx := context.Background()
-	state := application.NewArtistCountryBackfillState()
+	state := application.NewArtistResolutionBackfillState()
 	repo := &fakeAnalyticsRepository{countryUnknown: 2, pending: 1}
 	svc := newAnalyticsForTest(repo, nil, state)
 

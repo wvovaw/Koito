@@ -16,6 +16,7 @@ import (
 	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/images"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
@@ -44,7 +45,13 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	cache := memkv.NewStore(time.Minute)
 	t.Cleanup(cache.Close)
 
-	app := buildApplication(store, mbzc, provider, imageCache, cache)
+	app := buildApplication(applicationOptions{
+		store:         store,
+		mbzc:          mbzc,
+		imageProvider: provider,
+		imageCache:    imageCache,
+		cache:         cache,
+	})
 
 	require.NotNil(t, app)
 	require.NotNil(t, app.Catalog)
@@ -104,6 +111,40 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 		FetchImagesDuringImport: cfg.FetchImagesDuringImport(),
 		ArtistSeparators:        cfg.ArtistSeparators(),
 	}, app.ImportExport.Config)
+}
+
+func TestBackfillArtistResolutionRunsWithDisabledMusicBrainz(t *testing.T) {
+	store, err := sqlite.NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { store.Close(context.Background()) })
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, country, country_source, resolution_status) VALUES (1, 'GB', 'Search', 'pending')`,
+	))
+	require.NoError(t, store.Exec(
+		`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Disabled MBZ', 'Testing', true)`,
+	))
+	cache := memkv.NewStore(time.Minute)
+	t.Cleanup(cache.Close)
+
+	app := buildApplication(applicationOptions{
+		ctx:           context.Background(),
+		store:         store,
+		mbzc:          &mbz.MbzErrorCaller{},
+		imageProvider: &images.MockFinder{},
+		imageCache:    imagecache.New(t.TempDir()),
+		cache:         cache,
+	})
+
+	require.NoError(t, app.Catalog.BackfillArtistResolution(context.Background()))
+	assert.False(t, app.Catalog.BackfillState.Running())
+
+	var status, source, reason string
+	require.NoError(t, store.QueryRow(
+		`SELECT resolution_status, country_source, resolution_reason FROM artists WHERE id = 1`,
+	).Scan(&status, &source, &reason))
+	assert.Equal(t, "needs_review", status)
+	assert.Equal(t, "Search", source)
+	assert.Equal(t, "not_found", reason)
 }
 
 type recordingProvider struct {

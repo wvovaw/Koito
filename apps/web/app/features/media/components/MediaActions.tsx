@@ -1,36 +1,15 @@
 import { Edit, ImageIcon, Merge, Plus, Trash } from "lucide-react";
-import { lazy, useState } from "react";
-
-import type { MergeFunc } from "~/shared/api/operations";
-
-import { LazyBoundary } from "~/shared/ui/LazyBoundary";
 
 import type { MediaType } from "../model/query";
-import type { MergeSearchCleanerFunc } from "../model/selectors";
 import type { MediaModalKind } from "./MediaModals";
-
-const MediaModals = lazy(() => import("./MediaModals").then((module) => ({ default: module.MediaModals })));
 
 interface Props {
   type: MediaType;
-  title: string;
-  id: number;
-  imgItemId: number;
-  musicbrainzId: string | null;
-  mergeFunc: MergeFunc;
-  mergeCleanerFunc: MergeSearchCleanerFunc;
   iconSize: number;
+  onOpenModal: (kind: MediaModalKind) => void;
 }
 
 export function MediaActions(props: Props) {
-  const [activeModal, setActiveModal] = useState<MediaModalKind | null>(null);
-  const [modalsLoaded, setModalsLoaded] = useState(false);
-
-  const openModal = (kind: MediaModalKind) => {
-    setModalsLoaded(true);
-    setActiveModal(kind);
-  };
-
   return (
     <>
       {props.type === "Track" && (
@@ -39,7 +18,7 @@ export function MediaActions(props: Props) {
           title="Add Listen"
           aria-label="Add Listen"
           className="hover:cursor-pointer"
-          onClick={() => openModal("add-listen")}
+          onClick={() => props.onOpenModal("add-listen")}
         >
           <Plus size={props.iconSize} className="hover:stroke-fg-secondary" />
         </button>
@@ -49,7 +28,7 @@ export function MediaActions(props: Props) {
         title="Edit Item"
         aria-label="Edit Item"
         className="hover:cursor-pointer"
-        onClick={() => openModal("edit")}
+        onClick={() => props.onOpenModal("edit")}
       >
         <Edit size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
@@ -59,7 +38,7 @@ export function MediaActions(props: Props) {
           title="Replace Image"
           aria-label="Replace Image"
           className="hover:cursor-pointer"
-          onClick={() => openModal("image")}
+          onClick={() => props.onOpenModal("image")}
         >
           <ImageIcon size={props.iconSize} className="hover:stroke-fg-secondary" />
         </button>
@@ -69,7 +48,7 @@ export function MediaActions(props: Props) {
         title="Merge Items"
         aria-label="Merge Items"
         className="hover:cursor-pointer"
-        onClick={() => openModal("merge")}
+        onClick={() => props.onOpenModal("merge")}
       >
         <Merge size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
@@ -78,15 +57,10 @@ export function MediaActions(props: Props) {
         title="Delete Item"
         aria-label="Delete Item"
         className="hover:cursor-pointer"
-        onClick={() => openModal("delete")}
+        onClick={() => props.onOpenModal("delete")}
       >
         <Trash size={props.iconSize} className="hover:stroke-fg-secondary" />
       </button>
-      {modalsLoaded && (
-        <LazyBoundary fallback={null}>
-          <MediaModals {...props} activeModal={activeModal} onClose={() => setActiveModal(null)} />
-        </LazyBoundary>
-      )}
     </>
   );
 }

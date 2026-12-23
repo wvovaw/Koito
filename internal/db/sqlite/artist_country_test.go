@@ -59,9 +59,13 @@ func artistResolutionState(t *testing.T, s *Sqlite, id int32) (sql.NullString, s
 func TestSaveArtistCountry(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()
+	mbid := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	searchMbid := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 
 	a, err := s.SaveArtist(ctx, db.SaveArtistOpts{
-		Name: "Tool", Country: "US", CountrySource: db.InformationSourceMusicBrainz,
+		Name:          "Tool",
+		MusicBrainzID: mbid,
+		Country:       models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
 	})
 	require.NoError(t, err)
 	country, source, status, reason := artistResolutionState(t, s, a.ID)
@@ -81,7 +85,20 @@ func TestSaveArtistCountry(t *testing.T) {
 	require.False(t, reason.Valid)
 
 	a, err = s.SaveArtist(ctx, db.SaveArtistOpts{
-		Name: "Search", Country: "GB", CountrySource: db.InformationSourceSearch,
+		Name:    "Country Without MBID",
+		Country: models.ArtistCountry{Country: "GB", Source: db.InformationSourceSearch},
+	})
+	require.NoError(t, err)
+	country, source, status, reason = artistResolutionState(t, s, a.ID)
+	require.Equal(t, "GB", country.String)
+	require.Equal(t, "Search", source.String)
+	require.Equal(t, "pending", status)
+	require.False(t, reason.Valid)
+
+	a, err = s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name:          "Search",
+		MusicBrainzID: searchMbid,
+		Country:       models.ArtistCountry{Country: "GB", Source: db.InformationSourceSearch},
 	})
 	require.NoError(t, err)
 	country, source, status, reason = artistResolutionState(t, s, a.ID)
@@ -92,10 +109,9 @@ func TestSaveArtistCountry(t *testing.T) {
 
 	noCountryReason := models.ArtistResolutionReasonNoCountry
 	a, err = s.SaveArtist(ctx, db.SaveArtistOpts{
-		Name:             "Unreviewed",
-		CountrySource:    db.InformationSourceMusicBrainz,
-		ResolutionStatus: models.ArtistResolutionNeedsReview,
-		ResolutionReason: &noCountryReason,
+		Name:       "Unreviewed",
+		Country:    models.ArtistCountry{Source: db.InformationSourceMusicBrainz},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionNeedsReview, Reason: &noCountryReason},
 	})
 	require.NoError(t, err)
 	country, source, status, reason = artistResolutionState(t, s, a.ID)
@@ -105,10 +121,17 @@ func TestSaveArtistCountry(t *testing.T) {
 	require.Equal(t, "no_country", reason.String)
 
 	_, err = s.SaveArtist(ctx, db.SaveArtistOpts{
-		Name:             "Invalid Resolved",
-		ResolutionStatus: models.ArtistResolutionResolved,
+		Name:       "Invalid Resolved",
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
 	})
 	require.ErrorContains(t, err, "requires country")
+
+	_, err = s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name:       "Invalid Resolved Without MBID",
+		Country:    models.ArtistCountry{Country: "US"},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
+	})
+	require.ErrorContains(t, err, "requires musicbrainz id")
 }
 
 func TestUpdateArtistCountry(t *testing.T) {
@@ -117,67 +140,108 @@ func TestUpdateArtistCountry(t *testing.T) {
 	addTestArtist(t, s, 1, "Tool", nil, nil)
 
 	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID: 1, Country: "GB", CountrySource: db.InformationSourceMusicBrainz,
+		ID:      1,
+		Country: models.ArtistCountry{Country: "GB", Source: db.InformationSourceMusicBrainz},
 	}))
 	country, source, status, reason := artistResolutionState(t, s, 1)
 	require.True(t, country.Valid)
 	require.Equal(t, "GB", country.String)
 	require.True(t, source.Valid)
 	require.Equal(t, "MusicBrainz", source.String)
-	require.Equal(t, "resolved", status)
+	require.Equal(t, "pending", status)
 	require.False(t, reason.Valid)
 
 	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
 		ID:            1,
 		MusicBrainzID: uuid.MustParse("11111111-1111-1111-1111-111111111111"),
-		Country:       "US",
+		Country:       models.ArtistCountry{Country: "US"},
 	}))
 	country, source, status, reason = artistResolutionState(t, s, 1)
 	require.Equal(t, "GB", country.String, "empty CountrySource must not change country")
 	require.Equal(t, "MusicBrainz", source.String, "empty CountrySource must not change country source")
-	require.Equal(t, "resolved", status, "empty CountrySource must not change resolution status")
+	require.Equal(t, "pending", status, "empty CountrySource must not change resolution status")
 	require.False(t, reason.Valid)
 	var mbzID sql.NullString
 	require.NoError(t, s.QueryRow(`SELECT musicbrainz_id FROM artists WHERE id = 1`).Scan(&mbzID))
 	require.Equal(t, "11111111-1111-1111-1111-111111111111", mbzID.String)
 
 	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID: 1, Country: "", CountrySource: db.InformationSourceSearch,
+		ID:      1,
+		Country: models.ArtistCountry{Source: db.InformationSourceSearch},
 	}))
 	country, source, status, reason = artistResolutionState(t, s, 1)
-	require.False(t, country.Valid, "empty country must be stored as NULL")
-	require.False(t, source.Valid, "empty country must not store country source")
+	require.Equal(t, "GB", country.String, "empty country must preserve known country")
+	require.Equal(t, "MusicBrainz", source.String, "empty country must preserve known country source")
 	require.Equal(t, "pending", status)
+	require.False(t, reason.Valid)
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:         1,
+		Country:    models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
+	}))
+	country, source, status, reason = artistResolutionState(t, s, 1)
+	require.Equal(t, "US", country.String)
+	require.Equal(t, "MusicBrainz", source.String)
+	require.Equal(t, "resolved", status)
 	require.False(t, reason.Valid)
 
 	noCountryReason := models.ArtistResolutionReasonNoCountry
 	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID:               1,
-		Country:          "US",
-		CountrySource:    db.InformationSourceMusicBrainz,
-		ResolutionStatus: models.ArtistResolutionResolved,
-	}))
-	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID:               1,
-		CountrySource:    db.InformationSourceMusicBrainz,
-		ResolutionStatus: models.ArtistResolutionNeedsReview,
-		ResolutionReason: &noCountryReason,
+		ID:         1,
+		Country:    models.ArtistCountry{Source: db.InformationSourceMusicBrainz},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionNeedsReview, Reason: &noCountryReason},
 	}))
 	country, source, status, reason = artistResolutionState(t, s, 1)
-	require.False(t, country.Valid)
-	require.False(t, source.Valid)
+	require.Equal(t, "US", country.String, "review without country must preserve known country")
+	require.Equal(t, "MusicBrainz", source.String, "review without country must preserve known country source")
 	require.Equal(t, "needs_review", status)
 	require.Equal(t, "no_country", reason.String)
 
 	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID:               1,
-		Country:          "JP",
-		CountrySource:    db.InformationSourceSearch,
-		ResolutionStatus: models.ArtistResolutionResolved,
+		ID:         1,
+		Country:    models.ArtistCountry{Country: "JP", Source: db.InformationSourceSearch},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
 	}))
 	country, source, status, reason = artistResolutionState(t, s, 1)
 	require.Equal(t, "JP", country.String)
 	require.Equal(t, "Search", source.String)
+	require.Equal(t, "resolved", status)
+	require.False(t, reason.Valid)
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:         1,
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionPending},
+	}))
+	country, source, status, reason = artistResolutionState(t, s, 1)
+	require.Equal(t, "JP", country.String, "pending must preserve known country")
+	require.Equal(t, "Search", source.String, "pending must preserve known country source")
+	require.Equal(t, "pending", status)
+	require.False(t, reason.Valid)
+}
+
+func TestUpdateArtistResolvedRequiresMBID(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	addTestArtist(t, s, 1, "No MBID", nil, nil)
+	addTestArtist(t, s, 2, "Has MBID", nil, nil)
+	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 2`, "11111111-1111-1111-1111-111111111111"))
+
+	err := s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:         1,
+		Country:    models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
+	})
+	require.ErrorContains(t, err, "requires musicbrainz id")
+
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:         2,
+		Country:    models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
+		Resolution: models.ArtistResolution{Status: models.ArtistResolutionResolved},
+	}))
+	country, source, status, reason := artistResolutionState(t, s, 2)
+	require.Equal(t, "US", country.String)
+	require.Equal(t, "MusicBrainz", source.String)
 	require.Equal(t, "resolved", status)
 	require.False(t, reason.Valid)
 }
@@ -190,11 +254,10 @@ func TestUpdateArtistResolutionIsAtomic(t *testing.T) {
 	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = ? WHERE id = 1`, "11111111-1111-1111-1111-111111111111"))
 
 	err := s.UpdateArtist(ctx, db.UpdateArtistOpts{
-		ID:               2,
-		MusicBrainzID:    uuid.MustParse("11111111-1111-1111-1111-111111111111"),
-		Country:          "US",
-		CountrySource:    db.InformationSourceMusicBrainz,
-		ResolutionStatus: models.ArtistResolutionResolved,
+		ID:            2,
+		MusicBrainzID: uuid.MustParse("11111111-1111-1111-1111-111111111111"),
+		Country:       models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
+		Resolution:    models.ArtistResolution{Status: models.ArtistResolutionResolved},
 	})
 	require.ErrorIs(t, err, db.ErrConflict)
 	country, source, status, reason := artistResolutionState(t, s, 2)
@@ -207,7 +270,7 @@ func TestUpdateArtistResolutionIsAtomic(t *testing.T) {
 	require.False(t, mbzID.Valid)
 }
 
-func TestArtistsWithoutCountry(t *testing.T) {
+func TestArtistsPendingResolution(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()
 	addTestArtist(t, s, 1, "Unresolved One", nil, nil)
@@ -222,7 +285,7 @@ func TestArtistsWithoutCountry(t *testing.T) {
 	addTestArtist(t, s, 5, "Pending With Country", "FR", "Search")
 	require.NoError(t, s.Exec(`UPDATE artists SET resolution_status = 'pending' WHERE id = 5`))
 
-	artists, err := s.ArtistsWithoutCountry(ctx, 1)
+	artists, err := s.ArtistsPendingResolution(ctx, 1)
 	require.NoError(t, err)
 	require.Len(t, artists, 2)
 	require.Equal(t, int32(4), artists[0].ID)
@@ -232,7 +295,7 @@ func TestArtistsWithoutCountry(t *testing.T) {
 	require.Equal(t, int64(2), artists[0].ListenCount)
 	require.Equal(t, int32(5), artists[1].ID)
 
-	all, err := s.ArtistsWithoutCountry(ctx, 0)
+	all, err := s.ArtistsPendingResolution(ctx, 0)
 	require.NoError(t, err)
 	require.Len(t, all, 3)
 	require.Equal(t, int32(1), all[0].ID)
@@ -241,7 +304,7 @@ func TestArtistsWithoutCountry(t *testing.T) {
 	require.Equal(t, int32(5), all[2].ID)
 }
 
-func TestCountArtistsPendingCountry(t *testing.T) {
+func TestCountArtistsPendingResolution(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()
 	addTestArtist(t, s, 1, "No Id", nil, nil)
@@ -253,19 +316,19 @@ func TestCountArtistsPendingCountry(t *testing.T) {
 	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = '11111111-1111-1111-1111-111111111111' WHERE id = 4`))
 	require.NoError(t, s.Exec(`UPDATE artists SET musicbrainz_id = '22222222-2222-2222-2222-222222222222' WHERE id = 5`))
 
-	count, err := s.CountArtistsPendingCountry(ctx)
+	count, err := s.CountArtistsPendingResolution(ctx)
 	require.NoError(t, err)
 	require.Equal(t, int64(3), count)
 }
 
-func TestArtistsWithoutCountryLimit(t *testing.T) {
+func TestArtistsPendingResolutionLimit(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()
 	for i := 1; i <= 55; i++ {
 		addTestArtist(t, s, int32(i), fmt.Sprintf("Artist %d", i), nil, nil)
 	}
 
-	artists, err := s.ArtistsWithoutCountry(ctx, 0)
+	artists, err := s.ArtistsPendingResolution(ctx, 0)
 	require.NoError(t, err)
 	require.Len(t, artists, 50)
 	require.Equal(t, int32(1), artists[0].ID)
@@ -451,6 +514,7 @@ func TestGetUnresolvedArtistsPaginated(t *testing.T) {
 	}
 
 	addTestArtist(t, s, 5, "Legacy No MBID", "FR", "Search")
+	require.NoError(t, s.Exec(`UPDATE artists SET resolution_status = 'pending' WHERE id = 5`))
 	addTestTrack(t, s, 105, 5)
 	addTestListen(t, s, 105, 100)
 	addTestListen(t, s, 105, 101)
@@ -496,12 +560,12 @@ func TestGetUnresolvedArtistsPaginated(t *testing.T) {
 	require.Equal(t, "Not Found", resp.Items[0].Item.Name)
 	require.Nil(t, resp.Items[0].Item.MbzID)
 	require.Empty(t, resp.Items[0].Item.Country)
-	require.Equal(t, models.ArtistResolutionNeedsReview, resp.Items[0].Item.ResolutionStatus)
-	require.NotNil(t, resp.Items[0].Item.ResolutionReason)
-	require.Equal(t, models.ArtistResolutionReasonNotFound, *resp.Items[0].Item.ResolutionReason)
+	require.Equal(t, models.ArtistResolutionNeedsReview, resp.Items[0].Item.Status)
+	require.NotNil(t, resp.Items[0].Item.Reason)
+	require.Equal(t, models.ArtistResolutionReasonNotFound, *resp.Items[0].Item.Reason)
 	require.ElementsMatch(t, []string{"Not Found", "NF Alias"}, resp.Items[0].Item.Aliases)
 	require.Equal(t, "FR", resp.Items[3].Item.Country)
-	require.Equal(t, models.ArtistResolutionResolved, resp.Items[3].Item.ResolutionStatus)
+	require.Equal(t, models.ArtistResolutionPending, resp.Items[3].Item.Status)
 	require.Nil(t, resp.Items[3].Item.MbzID)
 
 	resp, err = s.GetUnresolvedArtistsPaginated(ctx, db.GetUnresolvedArtistsOpts{

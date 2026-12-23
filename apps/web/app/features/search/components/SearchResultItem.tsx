@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { easedFadeGradient } from "~/shared/lib/color";
-import Image from "~/shared/ui/Image";
+import Image, { hasImage, ImagePlaceholder } from "~/shared/ui/Image";
 
 interface Props {
   to: string;
@@ -42,13 +42,21 @@ function SearchResultArtistItem(props: Props) {
   return (
     <Link to={props.to} className="flex gap-3 items-center w-full" onClick={props.onClick}>
       <div className="relative w-full">
-        <img
-          src={props.img}
-          style={{
-            borderRadius: "var(--border-radius)",
-          }}
-          className="w-full aspect-square object-cover"
-        />
+        {hasImage(props.img) ? (
+          <img
+            src={props.img}
+            style={{
+              borderRadius: "var(--border-radius)",
+            }}
+            className="w-full aspect-square object-cover"
+          />
+        ) : (
+          <ImagePlaceholder
+            alt={props.text}
+            className="w-full aspect-square"
+            style={{ borderRadius: "var(--border-radius)" }}
+          />
+        )}
         <div
           className="absolute inset-0 border border-border"
           style={{

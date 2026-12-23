@@ -209,12 +209,12 @@ func TestProductionCodeHasNoGlobalMemkvStoreOrBackfillFlag(t *testing.T) {
 				if x, ok := node.X.(*ast.Ident); ok && x.Name == "memkv" && node.Sel.Name == "Store" {
 					t.Errorf("%s references memkv.Store", rel)
 				}
-				if node.Sel.Name == "ArtistCountryBackfillRunning" {
-					t.Errorf("%s references ArtistCountryBackfillRunning", rel)
+				if node.Sel.Name == "ArtistResolutionBackfillRunning" {
+					t.Errorf("%s references ArtistResolutionBackfillRunning", rel)
 				}
 			case *ast.Ident:
-				if node.Name == "artistCountryBackfillActive" {
-					t.Errorf("%s references artistCountryBackfillActive", rel)
+				if node.Name == "artistResolutionBackfillActive" {
+					t.Errorf("%s references artistResolutionBackfillActive", rel)
 				}
 			}
 			return true

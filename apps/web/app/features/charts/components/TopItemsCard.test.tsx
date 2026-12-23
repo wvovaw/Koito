@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { topAlbumsFixture, topArtistsFixture } from "../../../../test/mocks/fixtures";
+import { albumAlpha, missingImageFixture, topAlbumsFixture, topArtistsFixture } from "../../../../test/mocks/fixtures";
 import { server } from "../../../../test/mocks/server";
 import { renderWithRouter } from "../../../../test/render";
 import { TopAlbumsCard, TopArtistsCard } from "./TopItemsCard";
@@ -74,6 +74,33 @@ describe("TopItemsCard", () => {
     expect(requests[0].searchParams.get("limit")).toBe("5");
     expect(requests[0].searchParams.get("period")).toBe("month");
     expect(requests[0].searchParams.get("page")).toBe("0");
+  });
+
+  it("renders a placeholder when the top item has no image", async () => {
+    server.use(
+      http.get("*/apis/web/v1/top/albums", () =>
+        HttpResponse.json({
+          ...topAlbumsFixture,
+          items: [
+            {
+              item: {
+                ...albumAlpha,
+                image: missingImageFixture,
+              },
+              rank: 1,
+            },
+          ],
+        }),
+      ),
+    );
+
+    const { container } = renderWithRouter(() => <TopAlbumsCard period="week" />);
+
+    expect(await screen.findByText("Fixture Album Alpha")).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    const placeholder = screen.getByRole("img", { name: "Fixture Album Alpha" });
+    expect(placeholder.tagName).toBe("DIV");
+    expect(placeholder).toHaveClass("w-full", "aspect-square");
   });
 
   it("renders the empty state with the chart link", async () => {

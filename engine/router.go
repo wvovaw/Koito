@@ -29,14 +29,14 @@ func NewRouter(deps RouterDeps) http.Handler {
 		ready = &atomic.Bool{}
 		ready.Store(true)
 	}
-	app := buildApplicationWithClock(
-		deps.Store,
-		deps.MusicBrainz,
-		deps.ImageProvider,
-		deps.ImageCache,
-		deps.Cache,
-		deps.Clock,
-	)
+	app := buildApplication(applicationOptions{
+		store:         deps.Store,
+		mbzc:          deps.MusicBrainz,
+		imageProvider: deps.ImageProvider,
+		imageCache:    deps.ImageCache,
+		cache:         deps.Cache,
+		clock:         deps.Clock,
+	})
 	mux := chi.NewRouter()
 	bindRoutes(mux, ready, app)
 	return mux

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Album } from "~/shared/api/client";
 
 import { formatPlays } from "~/shared/lib/utils";
+import { hasImage, ImagePlaceholder } from "~/shared/ui/Image";
 
 import { mediaPath } from "../model/query";
 
@@ -17,7 +18,11 @@ export default function AlbumDisplay({ album, size }: Props) {
     <div className="flex gap-3" key={album.id}>
       <div>
         <Link to={albumPath}>
-          <img src={album.image.large} alt={album.title} style={{ width: size }} />
+          {hasImage(album.image.large) ? (
+            <img src={album.image.large} alt={album.title} style={{ width: size }} />
+          ) : (
+            <ImagePlaceholder alt={album.title} size={size} />
+          )}
         </Link>
       </div>
       <div className="flex flex-col items-start" style={{ width: size }}>

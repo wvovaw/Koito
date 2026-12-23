@@ -7,6 +7,7 @@ import type { MergeFunc } from "~/shared/api/operations";
 
 import useAverageGradient from "~/shared/hooks/useAverageGradient";
 import { useAppContext } from "~/shared/providers/AppProvider";
+import { hasImage } from "~/shared/ui/Image";
 
 import type { MediaType } from "../model/query";
 
@@ -34,7 +35,7 @@ export interface MediaLayoutProps {
 }
 
 export default function MediaLayout(props: MediaLayoutProps) {
-  const bgColor = useAverageGradient(props.img.xs);
+  const bgColor = useAverageGradient(hasImage(props.img.xs) ? props.img.xs : undefined);
   const { user } = useAppContext();
   const queryClient = useQueryClient();
   const { revalidate } = useRevalidator();

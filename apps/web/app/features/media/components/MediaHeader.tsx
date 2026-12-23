@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { lazy, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { ImageList } from "~/shared/api/client";
@@ -7,12 +7,17 @@ import type { MergeFunc } from "~/shared/api/operations";
 import MbzIcon from "~/components/icons/MbzIcon";
 import useWindowWidth from "~/shared/hooks/useWindowWidth";
 import { useAppContext } from "~/shared/providers/AppProvider";
+import { hasImage, ImagePlaceholder } from "~/shared/ui/Image";
+import { LazyBoundary } from "~/shared/ui/LazyBoundary";
 
 import type { MediaType } from "../model/query";
+import type { MediaModalKind } from "./MediaModals";
 
 import { getMusicBrainzUrl, type MergeSearchCleanerFunc } from "../model/selectors";
 import { MediaActions } from "./MediaActions";
 import { MediaStats } from "./MediaStats";
+
+const MediaModals = lazy(() => import("./MediaModals").then((module) => ({ default: module.MediaModals })));
 
 interface Props {
   type: MediaType;
@@ -33,32 +38,35 @@ interface Props {
 const mobileIconSize = 22;
 const normalIconSize = 30;
 
-function MissingMbidIcon({ size }: { size: number }) {
+function MissingMbidIcon({ size, onEdit }: { size: number; onEdit?: () => void }) {
   const [open, setOpen] = useState(false);
   const tooltipId = useId();
+  const label = "MusicBrainz ID not set";
+  const interactionClassName =
+    "inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-fg-tertiary";
+  const interactionHandlers = {
+    onMouseEnter: () => setOpen(true),
+    onMouseLeave: () => setOpen(false),
+    onFocus: () => setOpen(true),
+    onBlur: () => setOpen(false),
+  };
+  const Tag = onEdit ? "button" : "span";
+  const tagProps = onEdit
+    ? { type: "button" as const, onClick: onEdit, className: `${interactionClassName} cursor-pointer` }
+    : { role: "img", tabIndex: 0, className: interactionClassName };
 
   return (
     <span className="relative inline-flex">
-      <span
-        role="img"
-        aria-label="MusicBrainz ID not set"
-        aria-describedby={open ? tooltipId : undefined}
-        tabIndex={0}
-        className="inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-fg-tertiary"
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-      >
+      <Tag {...tagProps} aria-label={label} aria-describedby={open ? tooltipId : undefined} {...interactionHandlers}>
         <MbzIcon size={size} outline hover />
-      </span>
+      </Tag>
       {open && (
         <span
           id={tooltipId}
           role="tooltip"
           className="pointer-events-none absolute left-0 top-full z-50 mt-2 whitespace-nowrap rounded-lg border border-border bg-bg px-3 py-2 text-center text-[13px] text-fg"
         >
-          MusicBrainz ID not set
+          {label}
         </span>
       )}
     </span>
@@ -70,19 +78,30 @@ export function MediaHeader(props: Props) {
   const vw = useWindowWidth();
   const iconSize = vw > 768 ? normalIconSize : mobileIconSize;
   const headersizeclass = props.title.length > 28 ? "text-2xl lg:text-5xl" : "text-3xl lg:text-7xl";
+  const [activeModal, setActiveModal] = useState<MediaModalKind | null>(null);
+  const [modalsLoaded, setModalsLoaded] = useState(false);
+
+  const openModal = (kind: MediaModalKind) => {
+    setModalsLoaded(true);
+    setActiveModal(kind);
+  };
 
   return (
     <div className="flex gap-6 md:gap-8 flex-col md:flex-row md:items-start relative min-w-0 flex-1">
       <div className="flex flex-col items-center gap-3 shrink-0">
-        <img
-          fetchPriority="high"
-          style={{ zIndex: 5 }}
-          src={props.img.large}
-          srcSet={`${props.img.large} 1x, ${props.img.xl} 2x`}
-          sizes="(max-width: 480px) 280px, 385px"
-          alt={props.title}
-          className="md:w-[385px] rounded-base border border-border w-[280px] h-auto"
-        />
+        {hasImage(props.img.large) ? (
+          <img
+            fetchPriority="high"
+            style={{ zIndex: 5 }}
+            src={props.img.large}
+            srcSet={`${props.img.large} 1x, ${props.img.xl} 2x`}
+            sizes="(max-width: 480px) 280px, 385px"
+            alt={props.title}
+            className="md:w-[385px] rounded-base border border-border w-[280px] h-auto"
+          />
+        ) : (
+          <ImagePlaceholder alt={props.title} className="w-[280px] aspect-square md:w-[385px]" />
+        )}
         <div className="flex gap-3 items-center">
           {props.musicbrainzId && (
             <Link
@@ -94,19 +113,10 @@ export function MediaHeader(props: Props) {
               <MbzIcon size={iconSize} hover />
             </Link>
           )}
-          {!props.musicbrainzId && props.type === "Artist" && <MissingMbidIcon size={iconSize} />}
-          {user && (
-            <MediaActions
-              type={props.type}
-              title={props.title}
-              id={props.id}
-              imgItemId={props.imgItemId}
-              musicbrainzId={props.musicbrainzId}
-              mergeFunc={props.mergeFunc}
-              mergeCleanerFunc={props.mergeCleanerFunc}
-              iconSize={iconSize}
-            />
+          {!props.musicbrainzId && props.type === "Artist" && (
+            <MissingMbidIcon size={iconSize} onEdit={user ? () => openModal("edit") : undefined} />
           )}
+          {user && <MediaActions type={props.type} iconSize={iconSize} onOpenModal={openModal} />}
         </div>
       </div>
       <div className="flex flex-col items-start min-w-0 flex-1">
@@ -126,6 +136,21 @@ export function MediaHeader(props: Props) {
           />
         </div>
       </div>
+      {modalsLoaded && (
+        <LazyBoundary fallback={null}>
+          <MediaModals
+            type={props.type}
+            title={props.title}
+            id={props.id}
+            imgItemId={props.imgItemId}
+            musicbrainzId={props.musicbrainzId}
+            mergeFunc={props.mergeFunc}
+            mergeCleanerFunc={props.mergeCleanerFunc}
+            activeModal={activeModal}
+            onClose={() => setActiveModal(null)}
+          />
+        </LazyBoundary>
+      )}
     </div>
   );
 }
