@@ -20,11 +20,12 @@ make web.typecheck        # react-router typegen + tsc
 make web.lint             # oxlint: импорты, комментарии, fetch/console
 make web.fmt.check        # oxfmt --check
 make api.check            # drift Go + TS типов относительно api/openapi.yaml
+make api.lint             # vacuum lint OpenAPI (ruleset api/vacuum.yaml)
 ```
 
 `make check` = `go.check` + `web.check` + `fmt.check` + `api.check`: Go vet, golangci-lint (включая commentlint-плагин), тесты плагина и Go-тесты; web typecheck, oxlint (включая `koito/no-comments`), Vitest с coverage-порогами; форматирование Go/web; drift сгенерированных OpenAPI-файлов. Сборка (`go build`, `make web.build`) в `make check` не входит — её отдельно запускает CI.
 
-`make go.lint`/`make go.fmt.check` требуют custom `./bin/golangci-lint`: его собирает `make tools` (`golangci-lint custom` по `.custom-gcl.yml`, module-плагин `tools/commentlint`; нужны Go, git и сеть). `make web.deps` ставит пакеты workspace (web + docs).
+`make go.lint`/`make go.fmt.check` требуют custom `./bin/golangci-lint`: его собирает `make tools` (`golangci-lint custom` по `.custom-gcl.yml`, module-плагин `tools/commentlint`; нужны Go, git и сеть). `make api.lint` использует `./bin/vacuum` (ставит `make tools`) и ruleset `api/vacuum.yaml`; в `make check` не входит, пока в спецификации есть нарушения. `make web.deps` ставит пакеты workspace (web + docs).
 
 ### Где лежат тесты
 

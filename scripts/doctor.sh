@@ -71,9 +71,13 @@ else
 fi
 
 # tools ------------------------------------------------------------------
-for tool in golangci-lint lefthook oapi-codegen; do
+for tool in golangci-lint lefthook oapi-codegen vacuum; do
 	if [ -x "bin/$tool" ]; then
-		version=$(bin/"$tool" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
+		if [ "$tool" = vacuum ]; then
+			version=$(bin/"$tool" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
+		else
+			version=$(bin/"$tool" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
+		fi
 		if [ "$tool" = golangci-lint ] && ! bin/golangci-lint --version 2>/dev/null | grep -q 'custom-gcl'; then
 			fail tools "bin/golangci-lint has no commentlint plugin; run 'make tools'"
 		else
