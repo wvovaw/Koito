@@ -24,6 +24,18 @@ rules:
 
   # Login and logout are intentionally public (`security: []`) endpoints.
   owasp-protection-global-unsafe: off
+  owasp-protection-global-unsafe-strict: off
+
+  # Public GET endpoints (`/image/...`, `/config`, `/health`) intentionally use `security: []`.
+  owasp-protection-global-safe: off
 
   # Names, titles and other free-form strings must not be pattern-restricted.
   owasp-string-restricted: off
+
+  # Repeated standard response descriptions (`Unauthorized.`, `Internal server error.`)
+  # are intentional and useful in generated documentation.
+  description-duplication: off
+
+  # Alias DELETE endpoints intentionally accept an `AliasRequest` JSON body;
+  # changing the contract would break existing clients.
+  no-request-body: off

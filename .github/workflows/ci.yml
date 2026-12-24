@@ -36,6 +36,9 @@ jobs:
       - name: Check Go API drift
         run: make api.check.go
 
+      - name: Lint OpenAPI
+        run: make api.lint
+
       - name: Build
         run: go build -v ./...
 

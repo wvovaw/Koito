@@ -107,7 +107,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
-check: go.check web.check fmt.check api.check ## run every check
+check: go.check web.check fmt.check api.check api.lint ## run every check
 go.check: go.vet go.lint go.commentlint.test go.test ## go: vet, lint (incl. comments), plugin tests, tests
 web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only

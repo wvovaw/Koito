@@ -1366,10 +1366,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Error response body containing a human-readable message.
+         * @example {
+         *       "error": "Unauthorized."
+         *     }
+         */
         Error: {
-            /** @description Human-readable error message. */
+            /**
+             * @description Human-readable error message.
+             * @example Unauthorized.
+             */
             error: string;
         };
+        /**
+         * @description Responsive image URLs in five fixed sizes.
+         * @example {
+         *       "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *       "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *       "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *       "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *       "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *     }
+         */
         ImageList: {
             /** @description URL for the 64x64 image. */
             xs: string;
@@ -1382,6 +1401,14 @@ export interface components {
             /** @description URL for the 1000x1000 image. */
             xl: string;
         };
+        /**
+         * @description Authenticated user profile.
+         * @example {
+         *       "id": 1,
+         *       "username": "admin",
+         *       "role": "admin"
+         *     }
+         */
         User: {
             /** Format: int32 */
             id: number;
@@ -1389,7 +1416,15 @@ export interface components {
             /** @enum {string} */
             role: "admin" | "user";
         };
-        /** @description API key metadata returned by list operations. Never includes the raw key or its stored hash. */
+        /**
+         * @description API key metadata returned by list operations. Never includes the raw key or its stored hash.
+         * @example {
+         *       "id": 1,
+         *       "label": "laptop",
+         *       "user_id": 1,
+         *       "created_at": "2024-05-06T07:08:09Z"
+         *     }
+         */
         ApiKey: {
             /** Format: int32 */
             id: number;
@@ -1399,7 +1434,16 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        /** @description API key metadata plus the raw key returned once by POST /user/apikeys. */
+        /**
+         * @description API key metadata plus the raw key returned once by POST /user/apikeys.
+         * @example {
+         *       "id": 1,
+         *       "key": "koito_example_key",
+         *       "label": "laptop",
+         *       "user_id": 1,
+         *       "created_at": "2024-05-06T07:08:09Z"
+         *     }
+         */
         CreatedApiKey: {
             /** Format: int32 */
             id: number;
@@ -1411,9 +1455,23 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description Public server web configuration.
+         * @example {
+         *       "default_theme": "dark"
+         *     }
+         */
         ConfigResponse: {
             default_theme: string;
         };
+        /**
+         * @description Login credentials and optional persistent-session flag.
+         * @example {
+         *       "username": "admin",
+         *       "password": "password123",
+         *       "remember_me": false
+         *     }
+         */
         LoginRequest: {
             username: string;
             password: string;
@@ -1423,25 +1481,67 @@ export interface components {
              */
             remember_me: boolean;
         };
-        /** @description At least one of `username` or `password` must be provided. */
+        /**
+         * @description At least one of `username` or `password` must be provided.
+         * @example {
+         *       "username": "new-admin"
+         *     }
+         */
         UpdateUserRequest: {
             username?: string;
             /** @description Passwords longer than 128 characters are truncated by the store. */
             password?: string;
         };
+        /**
+         * @description Label for a newly created API key.
+         * @example {
+         *       "label": "laptop"
+         *     }
+         */
         GenerateApiKeyRequest: {
             label: string;
         };
+        /**
+         * @description New label for an existing API key.
+         * @example {
+         *       "label": "desktop"
+         *     }
+         */
         UpdateApiKeyRequest: {
             label: string;
         };
-        /** @description Minimal artist reference embedded in albums and tracks. */
+        /**
+         * @description Minimal artist reference embedded in albums and tracks.
+         * @example {
+         *       "id": 1,
+         *       "name": "Example Artist"
+         *     }
+         */
         SimpleArtist: {
             /** Format: int32 */
             id: number;
             name: string;
         };
-        /** @description Minimal track reference embedded in listens. */
+        /**
+         * @description Minimal track reference embedded in listens.
+         * @example {
+         *       "id": 1,
+         *       "title": "Example Track",
+         *       "artists": [
+         *         {
+         *           "id": 1,
+         *           "name": "Example Artist"
+         *         }
+         *       ],
+         *       "image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       }
+         *     }
+         */
         SimpleTrack: {
             /** Format: int32 */
             id: number;
@@ -1450,6 +1550,15 @@ export interface components {
             artists: components["schemas"]["SimpleArtist"][];
             image: components["schemas"]["ImageList"];
         };
+        /**
+         * @description Artist, album or track alias.
+         * @example {
+         *       "id": 1,
+         *       "alias": "Example Alias",
+         *       "source": "User",
+         *       "is_primary": true
+         *     }
+         */
         Alias: {
             /**
              * Format: int32
@@ -1461,7 +1570,28 @@ export interface components {
             source: string;
             is_primary: boolean;
         };
-        /** @description Artist with aliases, image URLs and aggregate listen statistics. */
+        /**
+         * @description Artist with aliases, image URLs and aggregate listen statistics.
+         * @example {
+         *       "id": 1,
+         *       "musicbrainz_id": "11111111-1111-1111-1111-111111111111",
+         *       "name": "Example Artist",
+         *       "aliases": [
+         *         "Example Artist"
+         *       ],
+         *       "image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       },
+         *       "listen_count": 10,
+         *       "time_listened": 1800,
+         *       "first_listen": 1700000000,
+         *       "all_time_rank": 1
+         *     }
+         */
         Artist: {
             /** Format: int32 */
             id: number;
@@ -1506,7 +1636,32 @@ export interface components {
              */
             resolution_reason?: "not_found" | "ambiguous" | "no_country";
         };
-        /** @description Album with artists, image URLs and aggregate listen statistics. */
+        /**
+         * @description Album with artists, image URLs and aggregate listen statistics.
+         * @example {
+         *       "id": 1,
+         *       "musicbrainz_id": "22222222-2222-2222-2222-222222222222",
+         *       "title": "Example Album",
+         *       "image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       },
+         *       "artists": [
+         *         {
+         *           "id": 1,
+         *           "name": "Example Artist"
+         *         }
+         *       ],
+         *       "is_various_artists": false,
+         *       "listen_count": 10,
+         *       "time_listened": 1800,
+         *       "first_listen": 1700000000,
+         *       "all_time_rank": 1
+         *     }
+         */
         Album: {
             /** Format: int32 */
             id: number;
@@ -1538,7 +1693,33 @@ export interface components {
              */
             all_time_rank: number;
         };
-        /** @description Track with artists, image URLs and aggregate listen statistics. */
+        /**
+         * @description Track with artists, image URLs and aggregate listen statistics.
+         * @example {
+         *       "id": 1,
+         *       "title": "Example Track",
+         *       "artists": [
+         *         {
+         *           "id": 1,
+         *           "name": "Example Artist"
+         *         }
+         *       ],
+         *       "musicbrainz_id": "33333333-3333-3333-3333-333333333333",
+         *       "listen_count": 10,
+         *       "duration": 180,
+         *       "image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       },
+         *       "album_id": 1,
+         *       "time_listened": 1800,
+         *       "first_listen": 1700000000,
+         *       "all_time_rank": 1
+         *     }
+         */
         Track: {
             /** Format: int32 */
             id: number;
@@ -1573,6 +1754,30 @@ export interface components {
              */
             all_time_rank: number;
         };
+        /**
+         * @description Stored listen with its track.
+         * @example {
+         *       "id": 1,
+         *       "time": "2024-05-06T07:08:09Z",
+         *       "track": {
+         *         "id": 1,
+         *         "title": "Example Track",
+         *         "artists": [
+         *           {
+         *             "id": 1,
+         *             "name": "Example Artist"
+         *           }
+         *         ],
+         *         "image": {
+         *           "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *           "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *           "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *           "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *         }
+         *       }
+         *     }
+         */
         Listen: {
             /** Format: int32 */
             id: number;
@@ -1583,6 +1788,27 @@ export interface components {
             time: string;
             track: components["schemas"]["SimpleTrack"];
         };
+        /**
+         * @description Redirect from an old track signature to a target track.
+         * @example {
+         *       "id": 1,
+         *       "source_artist": "Old Artist",
+         *       "source_title": "Old Title",
+         *       "target_track_id": 1,
+         *       "target_title": "Example Track",
+         *       "target_artist": "Example Artist",
+         *       "target_image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       },
+         *       "origin": "merge",
+         *       "enabled": true,
+         *       "created_at": "2024-05-06T07:08:09Z"
+         *     }
+         */
         TrackRedirect: {
             /** Format: int32 */
             id: number;
@@ -1600,21 +1826,115 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description Artist with its rank in a ranked result set.
+         * @example {
+         *       "item": {
+         *         "id": 1,
+         *         "musicbrainz_id": "11111111-1111-1111-1111-111111111111",
+         *         "name": "Example Artist",
+         *         "aliases": [
+         *           "Example Artist"
+         *         ],
+         *         "image": {
+         *           "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *           "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *           "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *           "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *         },
+         *         "listen_count": 10,
+         *         "time_listened": 1800,
+         *         "first_listen": 1700000000,
+         *         "all_time_rank": 1
+         *       },
+         *       "rank": 1
+         *     }
+         */
         RankedArtist: {
             item: components["schemas"]["Artist"];
             /** Format: int64 */
             rank: number;
         };
+        /**
+         * @description Album with its rank in a ranked result set.
+         * @example {
+         *       "item": {
+         *         "id": 1,
+         *         "musicbrainz_id": "22222222-2222-2222-2222-222222222222",
+         *         "title": "Example Album",
+         *         "image": {
+         *           "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *           "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *           "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *           "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *         },
+         *         "artists": [
+         *           {
+         *             "id": 1,
+         *             "name": "Example Artist"
+         *           }
+         *         ],
+         *         "is_various_artists": false,
+         *         "listen_count": 10,
+         *         "time_listened": 1800,
+         *         "first_listen": 1700000000,
+         *         "all_time_rank": 1
+         *       },
+         *       "rank": 1
+         *     }
+         */
         RankedAlbum: {
             item: components["schemas"]["Album"];
             /** Format: int64 */
             rank: number;
         };
+        /**
+         * @description Track with its rank in a ranked result set.
+         * @example {
+         *       "item": {
+         *         "id": 1,
+         *         "title": "Example Track",
+         *         "artists": [
+         *           {
+         *             "id": 1,
+         *             "name": "Example Artist"
+         *           }
+         *         ],
+         *         "musicbrainz_id": "33333333-3333-3333-3333-333333333333",
+         *         "listen_count": 10,
+         *         "duration": 180,
+         *         "image": {
+         *           "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *           "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *           "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *           "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *         },
+         *         "album_id": 1,
+         *         "time_listened": 1800,
+         *         "first_listen": 1700000000,
+         *         "all_time_rank": 1
+         *       },
+         *       "rank": 1
+         *     }
+         */
         RankedTrack: {
             item: components["schemas"]["Track"];
             /** Format: int64 */
             rank: number;
         };
+        /**
+         * @description Paginated list of ranked artists.
+         * @example {
+         *       "items": [],
+         *       "total_record_count": 0,
+         *       "items_per_page": 100,
+         *       "has_next_page": false,
+         *       "current_page": 1
+         *     }
+         */
         PaginatedArtistsResponse: {
             /** @description Target: always `[]`; items are full Artist models (nested `aliases` may currently be `null`). */
             items: components["schemas"]["RankedArtist"][];
@@ -1626,6 +1946,16 @@ export interface components {
             /** Format: int32 */
             current_page: number;
         };
+        /**
+         * @description Paginated list of ranked albums.
+         * @example {
+         *       "items": [],
+         *       "total_record_count": 0,
+         *       "items_per_page": 100,
+         *       "has_next_page": false,
+         *       "current_page": 1
+         *     }
+         */
         PaginatedAlbumsResponse: {
             /** @description Target: always `[]`; items are full Album models (nested `artists` may currently be `null`). */
             items: components["schemas"]["RankedAlbum"][];
@@ -1637,6 +1967,16 @@ export interface components {
             /** Format: int32 */
             current_page: number;
         };
+        /**
+         * @description Paginated list of ranked tracks.
+         * @example {
+         *       "items": [],
+         *       "total_record_count": 0,
+         *       "items_per_page": 100,
+         *       "has_next_page": false,
+         *       "current_page": 1
+         *     }
+         */
         PaginatedTracksResponse: {
             /** @description Target: always `[]`; items are full Track models (nested `artists` may currently be `null`). */
             items: components["schemas"]["RankedTrack"][];
@@ -1648,6 +1988,16 @@ export interface components {
             /** Format: int32 */
             current_page: number;
         };
+        /**
+         * @description Paginated list of listens.
+         * @example {
+         *       "items": [],
+         *       "total_record_count": 0,
+         *       "items_per_page": 100,
+         *       "has_next_page": false,
+         *       "current_page": 1
+         *     }
+         */
         PaginatedListensResponse: {
             /** @description Always `[]` when empty; nested `track.artists` may currently be `null`. */
             items: components["schemas"]["Listen"][];
@@ -1659,12 +2009,33 @@ export interface components {
             /** Format: int32 */
             current_page: number;
         };
+        /**
+         * @description Number of artists associated with a country.
+         * @example {
+         *       "country": "US",
+         *       "artist_count": 3
+         *     }
+         */
         ArtistCountryCount: {
             /** @description Two-letter country code. */
             country: string;
             /** Format: int64 */
             artist_count: number;
         };
+        /**
+         * @description Artist counts by country and resolution backfill status.
+         * @example {
+         *       "countries": [
+         *         {
+         *           "country": "US",
+         *           "artist_count": 3
+         *         }
+         *       ],
+         *       "unknown_artist_count": 0,
+         *       "pending_artist_count": 0,
+         *       "country_backfill_active": false
+         *     }
+         */
         ArtistCountriesResponse: {
             /** @description Artist counts per country; normalized to `[]` by the handler when empty. */
             countries: components["schemas"]["ArtistCountryCount"][];
@@ -1674,6 +2045,14 @@ export interface components {
             pending_artist_count: number;
             country_backfill_active: boolean;
         };
+        /**
+         * @description Listen count for one interest bucket time range.
+         * @example {
+         *       "bucket_start": "2024-01-01T00:00:00Z",
+         *       "bucket_end": "2024-02-01T00:00:00Z",
+         *       "listen_count": 5
+         *     }
+         */
         InterestBucket: {
             /** Format: date-time */
             bucket_start: string;
@@ -1682,18 +2061,46 @@ export interface components {
             /** Format: int64 */
             listen_count: number;
         };
+        /**
+         * @description Listen count for one activity interval.
+         * @example {
+         *       "start_time": "2024-01-01T00:00:00Z",
+         *       "listens": 5
+         *     }
+         */
         ListenActivityItem: {
             /** Format: date-time */
             start_time: string;
             /** Format: int64 */
             listens: number;
         };
+        /**
+         * @description Listen activity buckets and current daily streak.
+         * @example {
+         *       "activity": [
+         *         {
+         *           "start_time": "2024-01-01T00:00:00Z",
+         *           "listens": 5
+         *         }
+         *       ],
+         *       "streak": 3
+         *     }
+         */
         ListenActivityResponse: {
             /** @description Target: always `[]`; currently `null` when `range` is missing/0 because `processActivity` receives range 0 (T69/T73). */
             activity: components["schemas"]["ListenActivityItem"][];
-            /** @description Current consecutive listen-day streak. */
+            /**
+             * Format: int64
+             * @description Current consecutive listen-day streak.
+             */
             streak: number;
         };
+        /**
+         * @description Timestamp of the earliest listen.
+         * @example {
+         *       "time": "2024-01-01T00:00:00Z"
+         *     }
+         */
         FirstActivityResponse: {
             /**
              * Format: date-time
@@ -1701,7 +2108,12 @@ export interface components {
              */
             time: string;
         };
-        /** @description Idle state with no `track` field. */
+        /**
+         * @description Idle state with no `track` field.
+         * @example {
+         *       "currently_playing": false
+         *     }
+         */
         NowPlayingNotPlaying: {
             /**
              * @description Always false in this branch.
@@ -1709,7 +2121,36 @@ export interface components {
              */
             currently_playing: false;
         };
-        /** @description Playing state with the current track. */
+        /**
+         * @description Playing state with the current track.
+         * @example {
+         *       "currently_playing": true,
+         *       "track": {
+         *         "id": 1,
+         *         "title": "Example Track",
+         *         "artists": [
+         *           {
+         *             "id": 1,
+         *             "name": "Example Artist"
+         *           }
+         *         ],
+         *         "musicbrainz_id": "33333333-3333-3333-3333-333333333333",
+         *         "listen_count": 10,
+         *         "duration": 180,
+         *         "image": {
+         *           "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *           "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *           "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *           "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *         },
+         *         "album_id": 1,
+         *         "time_listened": 1800,
+         *         "first_listen": 1700000000,
+         *         "all_time_rank": 1
+         *       }
+         *     }
+         */
         NowPlayingPlaying: {
             /**
              * @description Always true in this branch.
@@ -1718,8 +2159,28 @@ export interface components {
             currently_playing: true;
             track: components["schemas"]["Track"];
         };
-        /** @description Current playback state; use `oneOf` matching on `currently_playing`. */
+        /**
+         * @description Current playback state; use `oneOf` matching on `currently_playing`.
+         * @example {
+         *       "currently_playing": false
+         *     }
+         */
         NowPlaying: components["schemas"]["NowPlayingNotPlaying"] | components["schemas"]["NowPlayingPlaying"];
+        /**
+         * @description Aggregate listening statistics for a timeframe.
+         * @example {
+         *       "listen_count": 100,
+         *       "track_count": 50,
+         *       "album_count": 10,
+         *       "artist_count": 8,
+         *       "minutes_listened": 300,
+         *       "days_active": 20,
+         *       "longest_streak": 5,
+         *       "avg_daily_plays": 5,
+         *       "tracks_per_artist": 6.25,
+         *       "albums_per_artist": 1.25
+         *     }
+         */
         StatsResponse: {
             /** Format: int64 */
             listen_count: number;
@@ -1731,7 +2192,9 @@ export interface components {
             artist_count: number;
             /** Format: int64 */
             minutes_listened: number;
+            /** Format: int64 */
             days_active: number;
+            /** Format: int64 */
             longest_streak: number;
             /** Format: float */
             avg_daily_plays: number;
@@ -1740,6 +2203,14 @@ export interface components {
             /** Format: float */
             albums_per_artist: number;
         };
+        /**
+         * @description Search results grouped by entity type.
+         * @example {
+         *       "artists": [],
+         *       "albums": [],
+         *       "tracks": []
+         *     }
+         */
         SearchResponse: {
             /** @description Target: always `[]`; currently `null` in the `id:` branch and may be empty otherwise. */
             artists: components["schemas"]["Artist"][];
@@ -1748,6 +2219,24 @@ export interface components {
             /** @description Target: always `[]`; currently `null` in the `id:` branch and when track search has no matches (T73). */
             tracks: components["schemas"]["Track"][];
         };
+        /**
+         * @description Listening summary with top entities and unique/new counts.
+         * @example {
+         *       "top_artists": [],
+         *       "top_albums": [],
+         *       "top_tracks": [],
+         *       "minutes_listened": 300,
+         *       "avg_minutes_listened_per_day": 15,
+         *       "plays": 100,
+         *       "avg_plays_per_day": 5,
+         *       "unique_tracks": 50,
+         *       "unique_albums": 10,
+         *       "unique_artists": 8,
+         *       "new_tracks": 5,
+         *       "new_albums": 1,
+         *       "new_artists": 1
+         *     }
+         */
         Summary: {
             /** @description Optional summary title; omitted when empty (`omitempty`). */
             title?: string;
@@ -1757,21 +2246,43 @@ export interface components {
             top_albums: components["schemas"]["RankedAlbum"][];
             /** @description Top tracks for the timeframe (up to 5); always `[]` in current code. */
             top_tracks: components["schemas"]["RankedTrack"][];
+            /** Format: int64 */
             minutes_listened: number;
+            /** Format: int64 */
             avg_minutes_listened_per_day: number;
+            /** Format: int64 */
             plays: number;
             /** Format: float */
             avg_plays_per_day: number;
+            /** Format: int64 */
             unique_tracks: number;
+            /** Format: int64 */
             unique_albums: number;
+            /** Format: int64 */
             unique_artists: number;
+            /** Format: int64 */
             new_tracks: number;
+            /** Format: int64 */
             new_albums: number;
+            /** Format: int64 */
             new_artists: number;
         };
+        /**
+         * @description Alias string to add, delete or set as primary.
+         * @example {
+         *       "alias": "Example Alias"
+         *     }
+         */
         AliasRequest: {
             alias: string;
         };
+        /**
+         * @description Source artist for a merge and image replacement option.
+         * @example {
+         *       "merge_from_id": 2,
+         *       "replace_image": false
+         *     }
+         */
         MergeArtistRequest: {
             /**
              * Format: int32
@@ -1784,6 +2295,13 @@ export interface components {
              */
             replace_image: boolean;
         };
+        /**
+         * @description Source album for a merge and image replacement option.
+         * @example {
+         *       "merge_from_id": 2,
+         *       "replace_image": false
+         *     }
+         */
         MergeAlbumRequest: {
             /**
              * Format: int32
@@ -1796,6 +2314,13 @@ export interface components {
              */
             replace_image: boolean;
         };
+        /**
+         * @description Source track for a merge and optional redirect creation flag.
+         * @example {
+         *       "merge_from_id": 2,
+         *       "create_redirect": true
+         *     }
+         */
         MergeTrackRequest: {
             /**
              * Format: int32
@@ -1808,6 +2333,12 @@ export interface components {
              */
             create_redirect: boolean;
         };
+        /**
+         * @description MusicBrainz ID to assign to an artist.
+         * @example {
+         *       "mbid": "11111111-1111-1111-1111-111111111111"
+         *     }
+         */
         UpdateArtistRequest: {
             /**
              * Format: uuid
@@ -1815,7 +2346,12 @@ export interface components {
              */
             mbid: string;
         };
-        /** @description At least one of `mbid` or `is_various_artists` must be provided. */
+        /**
+         * @description At least one of `mbid` or `is_various_artists` must be provided.
+         * @example {
+         *       "mbid": "22222222-2222-2222-2222-222222222222"
+         *     }
+         */
         UpdateAlbumRequest: {
             /**
              * Format: uuid
@@ -1824,6 +2360,12 @@ export interface components {
             mbid?: string;
             is_various_artists?: boolean;
         };
+        /**
+         * @description MusicBrainz ID to assign to a track.
+         * @example {
+         *       "mbid": "33333333-3333-3333-3333-333333333333"
+         *     }
+         */
         UpdateTrackRequest: {
             /**
              * Format: uuid
@@ -1831,12 +2373,35 @@ export interface components {
              */
             mbid: string;
         };
+        /**
+         * @description Whether an artist is primary for an album or track.
+         * @example {
+         *       "is_primary": true
+         *     }
+         */
         SetPrimaryArtistRequest: {
             is_primary: boolean;
         };
+        /**
+         * @description Artist IDs to associate with a track.
+         * @example {
+         *       "artist_ids": [
+         *         1,
+         *         2
+         *       ]
+         *     }
+         */
         AddTrackArtistsRequest: {
             artist_ids: number[];
         };
+        /**
+         * @description Listen to save for an existing track.
+         * @example {
+         *       "track_id": 1,
+         *       "unix": 1700000000,
+         *       "client": "Koito Web UI"
+         *     }
+         */
         SubmitListenRequest: {
             /** Format: int32 */
             track_id: number;
@@ -1851,6 +2416,12 @@ export interface components {
              */
             client: string;
         };
+        /**
+         * @description New enabled state for a track redirect.
+         * @example {
+         *       "enabled": false
+         *     }
+         */
         UpdateTrackRedirectRequest: {
             enabled: boolean;
         };
@@ -1860,6 +2431,9 @@ export interface components {
          *     validated with a HEAD request returning 200 with `Content-Type: image/*`;
          *     the uploaded file content is sniffed with `http.DetectContentType` and
          *     must be `image/*`. There is no request body size limit in current code.
+         * @example {
+         *       "image_url": "https://example.com/cover.jpg"
+         *     }
          */
         ImageUploadRequest: {
             /** @description Remote image URL validated by HEAD (status 200 and `image/*`). */
@@ -1870,6 +2444,14 @@ export interface components {
              */
             image?: string;
         };
+        /**
+         * @description Stored image reference returned after replacing an image.
+         * @example {
+         *       "success": true,
+         *       "image": "44444444-4444-4444-4444-444444444444",
+         *       "message": "Image updated"
+         *     }
+         */
         ImageUploadResponse: {
             success: boolean;
             /**
@@ -1880,11 +2462,27 @@ export interface components {
             /** @description Optional message; omitted when empty (`omitempty`). */
             message?: string;
         };
+        /**
+         * @description Result of a track merge with conflicting listens kept on the source track.
+         * @example {
+         *       "conflicting_listens": 2,
+         *       "message": "2 listens could not be moved because timestamps conflict"
+         *     }
+         */
         TrackMergeConflictResponse: {
             /** Format: int64 */
             conflicting_listens: number;
             message: string;
         };
+        /**
+         * @description Koito export document containing a user and their listens.
+         * @example {
+         *       "version": "1",
+         *       "exported_at": "2024-05-06T07:08:09Z",
+         *       "user": "admin",
+         *       "listens": []
+         *     }
+         */
         KoitoExport: {
             /** @constant */
             version: "1";
@@ -1898,6 +2496,32 @@ export interface components {
             /** @description Exported listens; always `[]` when empty. */
             listens: components["schemas"]["KoitoExportListen"][];
         };
+        /**
+         * @description Exported listen with track, album and artist metadata.
+         * @example {
+         *       "listened_at": "2024-05-06T07:08:09Z",
+         *       "client": "Koito Web UI",
+         *       "track": {
+         *         "mbid": "33333333-3333-3333-3333-333333333333",
+         *         "duration": 180,
+         *         "aliases": []
+         *       },
+         *       "album": {
+         *         "image_url": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "mbid": "22222222-2222-2222-2222-222222222222",
+         *         "aliases": [],
+         *         "various_artists": false
+         *       },
+         *       "artists": [
+         *         {
+         *           "image_url": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *           "mbid": "11111111-1111-1111-1111-111111111111",
+         *           "is_primary": true,
+         *           "aliases": []
+         *         }
+         *       ]
+         *     }
+         */
         KoitoExportListen: {
             /**
              * Format: date-time
@@ -1910,16 +2534,34 @@ export interface components {
             /** @description Target: always `[]`; currently `null` when the listen has no artists (T73). */
             artists: components["schemas"]["KoitoExportArtist"][];
         };
+        /**
+         * @description Track metadata in an export.
+         * @example {
+         *       "mbid": "33333333-3333-3333-3333-333333333333",
+         *       "duration": 180,
+         *       "aliases": []
+         *     }
+         */
         KoitoExportTrack: {
             /**
              * Format: uuid
              * @description MusicBrainz recording ID; null when unknown.
              */
             mbid: string | null;
+            /** Format: int32 */
             duration: number;
             /** @description Target: always `[]`; currently `null` when the track has no aliases (T73). */
             aliases: components["schemas"]["Alias"][];
         };
+        /**
+         * @description Album metadata in an export.
+         * @example {
+         *       "image_url": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *       "mbid": "22222222-2222-2222-2222-222222222222",
+         *       "aliases": [],
+         *       "various_artists": false
+         *     }
+         */
         KoitoExportAlbum: {
             image_url: string;
             /**
@@ -1931,6 +2573,15 @@ export interface components {
             aliases: components["schemas"]["Alias"][];
             various_artists: boolean;
         };
+        /**
+         * @description Artist metadata in an export.
+         * @example {
+         *       "image_url": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *       "mbid": "11111111-1111-1111-1111-111111111111",
+         *       "is_primary": true,
+         *       "aliases": []
+         *     }
+         */
         KoitoExportArtist: {
             image_url: string;
             /**
@@ -1942,6 +2593,20 @@ export interface components {
             /** @description Target: always `[]`; currently `null` when the artist has no aliases (T73). */
             aliases: components["schemas"]["Alias"][];
         };
+        /**
+         * @description ListenBrainz listen submission payload.
+         * @example {
+         *       "listen_type": "single",
+         *       "payload": [
+         *         {
+         *           "track_metadata": {
+         *             "artist_name": "Example Artist",
+         *             "track_name": "Example Track"
+         *           }
+         *         }
+         *       ]
+         *     }
+         */
         LbzSubmitListenRequest: {
             /**
              * @description Listen type. Missing or unknown values default to `single` in current
@@ -1952,6 +2617,16 @@ export interface components {
             listen_type: "single" | "playing_now" | "import";
             payload: components["schemas"]["LbzSubmitListenPayload"][];
         };
+        /**
+         * @description Single listen entry in a ListenBrainz submission.
+         * @example {
+         *       "listened_at": 1700000000,
+         *       "track_metadata": {
+         *         "artist_name": "Example Artist",
+         *         "track_name": "Example Track"
+         *       }
+         *     }
+         */
         LbzSubmitListenPayload: {
             /**
              * Format: int64
@@ -1960,6 +2635,14 @@ export interface components {
             listened_at?: number;
             track_metadata: components["schemas"]["LbzTrackMeta"];
         };
+        /**
+         * @description ListenBrainz track metadata.
+         * @example {
+         *       "artist_name": "Example Artist",
+         *       "track_name": "Example Track",
+         *       "release_name": "Example Album"
+         *     }
+         */
         LbzTrackMeta: {
             artist_name: string;
             track_name: string;
@@ -1967,16 +2650,53 @@ export interface components {
             mbid_mapping?: components["schemas"]["LbzMBIDMapping"];
             additional_info?: components["schemas"]["LbzAdditionalInfo"];
         };
+        /**
+         * @description ListenBrainz MusicBrainz ID mapping.
+         * @example {
+         *       "release_mbid": "22222222-2222-2222-2222-222222222222",
+         *       "recording_mbid": "33333333-3333-3333-3333-333333333333",
+         *       "artist_mbids": [
+         *         "11111111-1111-1111-1111-111111111111"
+         *       ],
+         *       "artists": [
+         *         {
+         *           "artist_mbid": "11111111-1111-1111-1111-111111111111",
+         *           "artist_credit_name": "Example Artist"
+         *         }
+         *       ]
+         *     }
+         */
         LbzMBIDMapping: {
             release_mbid?: string;
             recording_mbid?: string;
             artist_mbids?: string[];
             artists?: components["schemas"]["LbzArtist"][];
         };
+        /**
+         * @description ListenBrainz artist credit.
+         * @example {
+         *       "artist_mbid": "11111111-1111-1111-1111-111111111111",
+         *       "artist_credit_name": "Example Artist"
+         *     }
+         */
         LbzArtist: {
             artist_mbid?: string;
             artist_credit_name?: string;
         };
+        /**
+         * @description Additional ListenBrainz metadata.
+         * @example {
+         *       "media_player": "Example Player",
+         *       "submission_client": "Koito",
+         *       "submission_client_version": "1.0.0",
+         *       "duration_ms": 180000,
+         *       "duration": 180,
+         *       "tags": [
+         *         "rock"
+         *       ],
+         *       "albumartist": "Example Artist"
+         *     }
+         */
         LbzAdditionalInfo: {
             media_player?: string;
             submission_client?: string;
@@ -1993,11 +2713,27 @@ export interface components {
             tags?: string[];
             albumartist?: string;
         };
+        /**
+         * @description ListenBrainz submission status response.
+         * @example {
+         *       "status": "ok"
+         *     }
+         */
         LbzStatusResponse: {
             /** @example ok */
             status: string;
         };
+        /**
+         * @description ListenBrainz token validation response.
+         * @example {
+         *       "code": 200,
+         *       "message": "Token valid.",
+         *       "valid": true,
+         *       "user_name": "admin"
+         *     }
+         */
         LbzValidateResponse: {
+            /** Format: int32 */
             code: number;
             /** @description Present only when set (`omitempty`). */
             message?: string;
@@ -2212,6 +2948,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Username, password and optional persistent-session flag. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginRequest"];
@@ -2330,6 +3067,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description New username and/or password for the authenticated user. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateUserRequest"];
@@ -2426,6 +3164,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Label for the new API key. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GenerateApiKeyRequest"];
@@ -2537,6 +3276,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description New label for the API key. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateApiKeyRequest"];
@@ -2705,6 +3445,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description MusicBrainz ID to set for the artist. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateArtistRequest"];
@@ -2807,6 +3548,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to add. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -2859,6 +3601,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to remove. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -2971,6 +3714,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Source artist ID and image replacement option. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MergeArtistRequest"];
@@ -3023,6 +3767,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Remote image URL or uploaded image file. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["ImageUploadRequest"];
@@ -3086,6 +3831,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to mark as primary. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -3245,6 +3991,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description MusicBrainz ID and/or various-artists flag. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateAlbumRequest"];
@@ -3397,6 +4144,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to add. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -3449,6 +4197,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to remove. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -3561,6 +4310,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Source album ID and image replacement option. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MergeAlbumRequest"];
@@ -3613,6 +4363,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Remote image URL or uploaded image file. */
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["ImageUploadRequest"];
@@ -3676,6 +4427,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to mark as primary. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -3730,6 +4482,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Whether the artist is primary for the album. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetPrimaryArtistRequest"];
@@ -3889,6 +4642,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description MusicBrainz ID to set for the track. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTrackRequest"];
@@ -3991,6 +4745,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Artist IDs to add to the track. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddTrackArtistsRequest"];
@@ -4093,6 +4848,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to add. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -4145,6 +4901,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to remove. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -4257,6 +5014,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Source track ID and optional redirect creation flag. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MergeTrackRequest"];
@@ -4318,6 +5076,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Alias string to mark as primary. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AliasRequest"];
@@ -4422,6 +5181,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description Whether the artist is primary for the track. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetPrimaryArtistRequest"];
@@ -5249,6 +6009,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Track ID, timestamp and optional client name. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SubmitListenRequest"];
@@ -5456,6 +6217,7 @@ export interface operations {
             };
             cookie?: never;
         };
+        /** @description New enabled state for the redirect. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateTrackRedirectRequest"];
@@ -6028,6 +6790,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description ListenBrainz listen submission payload. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LbzSubmitListenRequest"];

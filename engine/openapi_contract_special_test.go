@@ -489,7 +489,7 @@ func TestOpenAPIContractSpecialLbz(t *testing.T) {
 		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 		var resp koitoopenapi.LbzValidateResponse
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-		assert.Equal(t, http.StatusOK, resp.Code)
+		assert.Equal(t, int32(http.StatusOK), resp.Code)
 		require.NotNil(t, resp.Message)
 		assert.Equal(t, "Token valid.", *resp.Message)
 		require.NotNil(t, resp.Valid)
