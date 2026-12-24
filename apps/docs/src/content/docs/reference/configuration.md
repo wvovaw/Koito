@@ -92,7 +92,7 @@ If the environment variable is defined without **and** with the suffix at the sa
 
 ##### KOITO_FORCE_TZ
 
-- Description: A canonical IANA database time zone name (https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) that Koito will use to serve all clients. Overrides any timezones requested via a `tz` cookie or `tz` query parameter. Koito will fail to start if this value is invalid.
+- Description: A canonical IANA database time zone name (<https://en.wikipedia.org/wiki/List_of_tz_database_time_zones>) that Koito will use to serve all clients. Overrides any timezones requested via a `tz` cookie or `tz` query parameter. Koito will fail to start if this value is invalid.
 
 ##### KOITO_DISABLE_DEEZER
 
@@ -125,7 +125,7 @@ If the environment variable is defined without **and** with the suffix at the sa
 ##### KOITO_LASTFM_API_KEY
 
 - Required: `false`
-- Description: Your LastFM API key, which will be used for fetching images if provided. You can get an API key [here](https://www.last.fm/api/authentication),
+- Description: Your LastFM API key, which will be used for fetching images if provided. You can get an API key from the [Last.fm API authentication page](https://www.last.fm/api/authentication).
 
 ##### KOITO_SKIP_IMPORT
 
@@ -169,4 +169,4 @@ Environment variables below this notice are deprecated, and will not work with c
 - Deprecated as of: `v0.2.1`
 - Deprecated because: PostgreSQL is no longer a supported database as of `v0.2.1`.
 - Required: `true` if you have not yet migrated to SQLite (PostgreSQL support will be deprecated in `v0.2.0` onwards)
-- Description: A Postgres connection URI. See https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS for more information. Having this set will cause automatic migration to SQLite on versions `v0.2.X`. On `v0.3.X` or higher, having this set will cause the application to fail to start.
+- Description: A Postgres connection URI. See <https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS> for more information. Having this set will cause automatic migration to SQLite on versions `v0.2.X`. On `v0.3.X` or higher, having this set will cause the application to fail to start.

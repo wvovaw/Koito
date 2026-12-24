@@ -11,7 +11,7 @@
 - Дешевле проверить поведением: написать предполагаемый синтаксис и запустить.
 - Всё прочитанное в интернете может описывать другую версию, чем стоит локально; смотри свою.
 
-### Если запущен в среде orca:
+### Если запущен в среде orca
 
 - Для тестирования в браузере используй orca browser
 
@@ -31,7 +31,7 @@
 
 Образ в GHCR публикует только `.github/workflows/docker.yml`, и только по тегу:
 
-```
+```text
 git tag v1.2.3 && git push origin v1.2.3
 ```
 
@@ -41,28 +41,26 @@ git tag v1.2.3 && git push origin v1.2.3
 
 Перед работой проверь окружение — read-only, `exit 1` если чего-то не хватает:
 
-```
+```text
 make doctor
 ```
 
 Зависимости и где живёт их версия (не дублировать в других файлах):
 
-
-| Что                                                                                  | Версия                                                                                                                             | Ставится        |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Go-модули                                                                            | `go.mod` + `go.sum`                                                                                                                | `make go.deps`  |
-| Версия Go                                                                            | директива `go` в `go.mod` (CI читает `go-version-file`, Docker получает build-arg)                                                 | —               |
-| npm-пакеты (весь workspace)                                                          | `apps/*/package.json` + корневой `pnpm-lock.yaml`                                                                                  | `make web.deps` |
-| Node.js                                                                              | `.nvmrc` (CI: тот же файл, Docker: build-arg)                                                                                      | nvm             |
-| pnpm                                                                                 | `packageManager` в корневом `package.json`                                                                                         | corepack        |
+| Что                                                                                                     | Версия                                                                                                                                                                  | Ставится        |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Go-модули                                                                                               | `go.mod` + `go.sum`                                                                                                                                                     | `make go.deps`  |
+| Версия Go                                                                                               | директива `go` в `go.mod` (CI читает `go-version-file`, Docker получает build-arg)                                                                                      | —               |
+| npm-пакеты (весь workspace)                                                                             | `apps/*/package.json` + корневой `pnpm-lock.yaml`                                                                                                                       | `make web.deps` |
+| Node.js                                                                                                 | `.nvmrc` (CI: тот же файл, Docker: build-arg)                                                                                                                           | nvm             |
+| pnpm                                                                                                    | `packageManager` в корневом `package.json`                                                                                                                              | corepack        |
 | `golangci-lint` (custom с module-плагином `commentlint`), `lefthook`, `oapi-codegen`, `vacuum`, `rumdl` | `golangci_lint_version` / `lefthook_version` / `oapi_codegen_version` / `vacuum_version` / `rumdl_version` в `Makefile`; версия golangci-lint также в `.custom-gcl.yml` | `make tools`    |
-| docs (`apps/docs`)                                                                   | пакет `@koito/docs` в том же workspace                                                                                             | `make docs.dev` |
-| служебные скрипты (`scripts/`)                                                       | shell: `make doctor` должен работать до установки go/node                                                                          | —               |
-
+| docs (`apps/docs`)                                                                                      | пакет `@koito/docs` в том же workspace                                                                                                                                  | `make docs.dev` |
+| служебные скрипты (`scripts/`)                                                                          | shell: `make doctor` должен работать до установки go/node                                                                                                               | —               |
 
 Сетап проекта:
 
-```
+```text
 make setup
 make check   # должно быть зелёным — можно работать
 ```
@@ -73,7 +71,7 @@ make check   # должно быть зелёным — можно работа�
 
 Структура (pnpm workspace, два пакета):
 
-```
+```text
 apps/web    @koito/web    React Router + Vite, собирается в apps/web/build/client
 apps/docs   @koito/docs   Astro/Starlight, собирается в apps/docs/dist
 ```
@@ -84,4 +82,3 @@ Go-сервер раздаёт статику из `apps/web/build/client` и `a
 
 - `.git/hooks` общий на весь клон, а хук ссылается на `bin/lefthook` того worktree, где его ставили. Если тот worktree снесли — прогони `make hooks.install` в живом.
 - `./bin` в git не лежит, так что в новом worktree делать `make tools`.
-
