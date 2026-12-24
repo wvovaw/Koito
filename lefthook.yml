@@ -13,6 +13,9 @@ pre-commit:
     web-fmt:
       glob: "apps/web/**/*.{ts,tsx,js,mjs,cjs,css,json}"
       run: make web.fmt.check
+    md-lint:
+      glob: "*.{md,mdx}"
+      run: make md.lint
 
 pre-push:
   parallel: true

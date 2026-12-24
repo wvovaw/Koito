@@ -1,0 +1,11 @@
+[global]
+# Long prose lines and inline HTML badges are intentional in the docs and README.
+disable = ["MD013", "MD033", "MD041"]
+extend-enable = ["MD060"]
+
+[MD060]
+style = "aligned"
+
+[per-file-ignores]
+"**/*.mdx" = ["MD010"]
+"apps/docs/src/content/docs/reference/configuration.md" = ["MD001"]

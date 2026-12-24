@@ -31,13 +31,22 @@ jobs:
           key: custom-golangci-lint-${{ runner.os }}-${{ hashFiles('.custom-gcl.yml', 'tools/commentlint/**', 'Makefile') }}
 
       - name: Install tools
-        run: make tools
+        run: make tools.go
+
+      - name: Install rumdl
+        uses: rvben/rumdl@v0
+        with:
+          version: 0.4.4
+          install-only: true
 
       - name: Check Go API drift
         run: make api.check.go
 
       - name: Lint OpenAPI
         run: make api.lint
+
+      - name: Lint Markdown
+        run: make md.lint RUMDL=rumdl
 
       - name: Build
         run: go build -v ./...

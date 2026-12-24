@@ -10,8 +10,9 @@ endif
 	go.vet go.lint go.commentlint.test go.test go.fmt.check \
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
-	setup deps go.deps web.deps tools tools.check hooks.install doctor \
+	setup deps go.deps web.deps tools tools.go tools.rumdl tools.check hooks.install doctor \
 	api.gen.ts api.gen.go api.lint api.check api.check.go api.check.ts \
+	md.lint md.lint.fix \
 	go.dev go.build web.dev web.build docs.dev
 
 # tools live in ./bin, so each keeps its own version
@@ -22,11 +23,13 @@ golangci_lint_version ?= v2.16.0
 lefthook_version ?= v2.3.3
 oapi_codegen_version ?= v2.8.2
 vacuum_version ?= v0.27.0
+rumdl_version ?= 0.4.4
 
 GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
 LEFTHOOK ?= $(BIN_DIR)/lefthook
 OAPI_CODEGEN ?= $(BIN_DIR)/oapi-codegen
 VACUUM ?= $(BIN_DIR)/vacuum
+RUMDL ?= $(BIN_DIR)/rumdl
 
 CUSTOM_GCL_SOURCES := .custom-gcl.yml tools/commentlint/go.mod tools/commentlint/go.sum $(filter-out %_test.go,$(wildcard tools/commentlint/*.go))
 CUSTOM_GCL_HASH := $(shell cat $(CUSTOM_GCL_SOURCES) 2>/dev/null | cksum | cut -d' ' -f1)
@@ -42,6 +45,7 @@ GO_TEST_FLAGS ?= -timeout 60s
 
 # pnpm workspace packages, referenced by name so the directory can move
 PNPM ?= pnpm
+NPM ?= npm
 WEB ?= @koito/web
 DOCS ?= @koito/docs
 WEB_DIR := apps/web
@@ -68,7 +72,7 @@ doctor: ## check the local environment before working
 
 setup: deps tools hooks.install ## go modules, web packages, tools and git hooks
 deps: go.deps web.deps ## install go modules and web packages
-tools: ## install golangci-lint (custom, with commentlint plugin), lefthook, oapi-codegen and vacuum into ./bin
+tools: tools.go tools.rumdl ## install golangci-lint (custom, with commentlint plugin), lefthook, oapi-codegen, vacuum and rumdl into ./bin
 
 go.deps: ## download go modules
 	@go mod download
@@ -78,7 +82,7 @@ web.deps: ## pnpm install (whole workspace: web + docs)
 
 # `go install pkg@version` ignores this module, so the tools cannot fight over
 # shared dependency versions and the go directive stays untouched
-tools:
+tools.go:
 	@mkdir -p $(BIN_DIR)
 	@want='$(golangci_lint_version)-$(CUSTOM_GCL_HASH)'; \
 	if [ ! -x '$(GOLANGCI_LINT)' ] || [ "$$(cat '$(BIN_DIR)/.golangci-lint.hash' 2>/dev/null)" != "$$want" ]; then \
@@ -94,6 +98,11 @@ tools:
 	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
 	@GOBIN=$(BIN_DIR) go install github.com/daveshanley/vacuum@$(vacuum_version)
 
+tools.rumdl:
+	@mkdir -p $(BIN_DIR)
+	@$(NPM) install --prefix '$(BIN_DIR)/.rumdl' --no-package-lock --no-save --no-audit --no-fund --silent 'rumdl@$(rumdl_version)'
+	@ln -sf .rumdl/node_modules/.bin/rumdl '$(RUMDL)'
+
 tools.check:
 	@command -v $(GOLANGCI_LINT) >/dev/null || { \
 		echo "golangci-lint not found: run 'make tools'"; exit 1; }
@@ -107,7 +116,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
-check: go.check web.check fmt.check api.check api.lint ## run every check
+check: go.check web.check fmt.check api.check api.lint md.lint ## run every check
 go.check: go.vet go.lint go.commentlint.test go.test ## go: vet, lint (incl. comments), plugin tests, tests
 web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
@@ -145,7 +154,7 @@ web.fmt.check: ## oxfmt check
 # ---------------------------------------------------------------------------
 ### fixes: rewrite sources, run on purpose
 # ---------------------------------------------------------------------------
-fix: go.lint.fix web.lint.fix fmt.fix ## apply every available fix
+fix: go.lint.fix web.lint.fix md.lint.fix fmt.fix ## apply every available fix
 fmt.fix: go.fmt.fix web.fmt.fix ## apply go + web formatting
 
 go.lint.fix: tools.check ## golangci-lint run --fix
@@ -187,6 +196,15 @@ api.check.go: ## check Go OpenAPI generated files for drift (read-only)
 
 api.check.ts: ## check TypeScript OpenAPI generated types for drift (read-only)
 	$(PNPM) --filter $(WEB) exec openapi-typescript ../../api/openapi.yaml -o app/shared/api/generated/schema.d.ts --check
+
+# ---------------------------------------------------------------------------
+### markdown
+# ---------------------------------------------------------------------------
+md.lint: ## rumdl lint Markdown (vendored skills from skills-lock.json excluded)
+	RUMDL=$(RUMDL) scripts/md-lint.sh
+
+md.lint.fix: ## rumdl auto-fix Markdown (vendored skills from skills-lock.json excluded)
+	RUMDL=$(RUMDL) scripts/md-lint.sh --fix
 
 # ---------------------------------------------------------------------------
 ### dev

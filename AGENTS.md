@@ -21,7 +21,7 @@
 
 - Все проверки read-only, фиксы применяются только явными командами.
 - Инструменты лежат в `./bin` (gitignored) и ставятся `make tools`:
-- версии пиннятся в Makefile — `golangci_lint_version`, `lefthook_version`, `oapi_codegen_version`, `vacuum_version`, те же версии использует CI;
+- версии пиннятся в Makefile — `golangci_lint_version`, `lefthook_version`, `oapi_codegen_version`, `vacuum_version`, `rumdl_version`, те же версии использует CI;
 - `golangci-lint` собирается как custom-бинарник с module-плагином `tools/commentlint` (`make tools`, `.custom-gcl.yml`, `golangci-lint custom`); ему нужны git и сеть, а `make go.lint` проверяет в том числе запрет комментариев в Go;
 - `go install pkg@version` не смотрит в наш `go.mod`, поэтому тулы не конфликтуют по общим зависимостям (`gobwas/glob` у lefthook против golangci-lint) и `go`-директива проекта не меняется.
 - OpenAPI/API: `api/openapi.yaml` — источник истины; после правок запусти `make api.gen.go api.gen.ts` и закоммить сгенерированные файлы, `make api.check` ловит drift, `make api.lint` проверяет спеку (оба входят в `make check` и CI). Правила дизайна и порядок работы — в [`docs/api.md`](docs/api.md).
@@ -55,7 +55,7 @@ make doctor
 | npm-пакеты (весь workspace)                                                          | `apps/*/package.json` + корневой `pnpm-lock.yaml`                                                                                  | `make web.deps` |
 | Node.js                                                                              | `.nvmrc` (CI: тот же файл, Docker: build-arg)                                                                                      | nvm             |
 | pnpm                                                                                 | `packageManager` в корневом `package.json`                                                                                         | corepack        |
-| `golangci-lint` (custom с module-плагином `commentlint`), `lefthook`, `oapi-codegen`, `vacuum` | `golangci_lint_version` / `lefthook_version` / `oapi_codegen_version` / `vacuum_version` в `Makefile`; версия golangci-lint также в `.custom-gcl.yml` | `make tools`    |
+| `golangci-lint` (custom с module-плагином `commentlint`), `lefthook`, `oapi-codegen`, `vacuum`, `rumdl` | `golangci_lint_version` / `lefthook_version` / `oapi_codegen_version` / `vacuum_version` / `rumdl_version` в `Makefile`; версия golangci-lint также в `.custom-gcl.yml` | `make tools`    |
 | docs (`apps/docs`)                                                                   | пакет `@koito/docs` в том же workspace                                                                                             | `make docs.dev` |
 | служебные скрипты (`scripts/`)                                                       | shell: `make doctor` должен работать до установки go/node                                                                          | —               |
 
@@ -69,7 +69,7 @@ make check   # должно быть зелёным — можно работа�
 
 `make setup` идемпотентен, его же запускай в новом worktree.
 
-`make setup` кладёт custom `golangci-lint` (собирается `golangci-lint custom` по `.custom-gcl.yml` из локального модуля `tools/commentlint`; нужны git и сеть для клонирования golangci-lint), `lefthook`, `oapi-codegen` и `vacuum` в `./bin` текущего чекаута — глобальный `GOPATH/bin` и `PATH` не трогаются, шелл править не нужно.
+`make setup` кладёт custom `golangci-lint` (собирается `golangci-lint custom` по `.custom-gcl.yml` из локального модуля `tools/commentlint`; нужны git и сеть для клонирования golangci-lint), `lefthook`, `oapi-codegen`, `vacuum` и `rumdl` (npm-пакет) в `./bin` текущего чекаута — глобальный `GOPATH/bin` и `PATH` не трогаются, шелл править не нужно.
 
 Структура (pnpm workspace, два пакета):
 

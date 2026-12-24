@@ -71,7 +71,7 @@ else
 fi
 
 # tools ------------------------------------------------------------------
-for tool in golangci-lint lefthook oapi-codegen vacuum; do
+for tool in golangci-lint lefthook oapi-codegen vacuum rumdl; do
 	if [ -x "bin/$tool" ]; then
 		if [ "$tool" = vacuum ]; then
 			version=$(bin/"$tool" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)
