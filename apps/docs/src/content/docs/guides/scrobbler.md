@@ -16,7 +16,7 @@ Be sure to change the username and password after logging in for the first time 
 After logging in, open the settings menu again and find the `API Keys` tab. On this tab, you will find the automatically generated API key.
 
 :::note
-If you are not running Koito on an `https://` connection or `localhost`,  the click-to-copy button will not work. Instead, just click on the key itself to highlight and copy it.
+If you are not running Koito on an `https://` connection or `localhost`, the click-to-copy button will not work. Instead, just click on the key itself to highlight and copy it.
 :::
 
 Then, direct any application you want to scrobble data from to `{your_koito_address}/apis/listenbrainz/1` (or `{your_koito_address}/apis/listenbrainz` for some applications) and provide the API key from the UI as the token.

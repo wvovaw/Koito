@@ -7,7 +7,7 @@ Koito currently supports the following sources to import data from:
 
 - Spotify
 - Maloja
-- LastFM (using https://lastfm.ghan.nl/export/)
+- LastFM (using <https://lastfm.ghan.nl/export/>)
 - ListenBrainz
 
 :::note

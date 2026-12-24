@@ -1,5 +1,5 @@
 <div align="center">
-  
+
 ![Koito logo](https://github.com/user-attachments/assets/bd69a050-b40f-4da7-8ff1-4607554bfd6d)
 
 _Koito (小糸) is a Japanese surname. It is also homophonous with the words 恋と (koi to), meaning "and/with love"._
@@ -7,9 +7,9 @@ _Koito (小糸) is a Japanese surname. It is also homophonous with the words 恋
 </div>
 
 <div align="center">
-  
+
   [![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/gabehf)
-  
+
 </div>
 
 Koito is a modern, themeable ListenBrainz-compatible scrobbler for self-hosters who want control over their data and insights into their listening habits.
@@ -30,7 +30,7 @@ It supports relaying to other compatible scrobblers, so you can try it safely wi
 
 ## Demo
 
-You can view my public instance with my listening data at https://koito.mnrva.dev
+You can view my public instance with my listening data at <https://koito.mnrva.dev>
 
 ## Screenshots
 
@@ -78,7 +78,7 @@ More relevant here than any of my other projects...
 
 Not just during development, you can see my complete listening data on my [live demo instance](https://koito.mnrva.dev).
 
-#### Random notes
+### Random notes
 
 - I find it a little annoying when READMEs use emoji but everyone else is doing it so I felt like I had to...
 - About 50% of the reason I built this was minor/not-so-minor greivances with Maloja. Could I have just contributed to Maloja? Maybe, but I like building stuff and I like Koito's UI a lot more anyways.
