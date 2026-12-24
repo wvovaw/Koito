@@ -472,6 +472,44 @@ func TestBackfillArtistResolution(t *testing.T) {
 	assert.Equal(t, "not_found", row.Reason.String)
 }
 
+func TestBackfillArtistResolution_ConflictMarksAmbiguousAndContinues(t *testing.T) {
+	store := newTestDB()
+	idA := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	idB := uuid.MustParse("00000000-0000-0000-0000-000000000002")
+
+	require.NoError(t, store.Exec(`INSERT INTO artists (id) VALUES (1)`))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (1, 'Duplicate Name', 'Testing', true)`))
+	require.NoError(t, store.Exec(
+		`INSERT INTO artists (id, musicbrainz_id, country, country_source, resolution_status) VALUES (2, ?, 'US', 'MusicBrainz', 'resolved')`,
+		idA.String(),
+	))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (2, 'Existing Artist', 'Testing', true)`))
+	require.NoError(t, store.Exec(`INSERT INTO artists (id) VALUES (3)`))
+	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (3, 'Later Artist', 'Testing', true)`))
+
+	caller := &mbz.MbzMockCaller{
+		ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
+			"Duplicate Name": {{ID: idA.String(), Name: "Duplicate Name", Country: "US"}},
+			"Later Artist":   {{ID: idB.String(), Name: "Later Artist", Country: "DE"}},
+		},
+	}
+
+	err := newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background())
+	require.NoError(t, err)
+
+	row := artistResolutionByName(t, store, "Duplicate Name")
+	assert.Equal(t, "needs_review", row.Status)
+	assert.Equal(t, "ambiguous", row.Reason.String)
+	assert.False(t, row.MbzID.Valid)
+
+	row = artistResolutionByName(t, store, "Later Artist")
+	assert.Equal(t, "DE", row.Country.String)
+	assert.Equal(t, "Search", row.CountrySource.String)
+	assert.Equal(t, "resolved", row.Status)
+	assert.False(t, row.Reason.Valid)
+	assert.Equal(t, idB.String(), row.MbzID.String)
+}
+
 func TestBackfillArtistResolution_CanceledContext(t *testing.T) {
 	store := newTestDB()
 	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")

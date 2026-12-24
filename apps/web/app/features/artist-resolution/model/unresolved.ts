@@ -20,7 +20,8 @@ const REASON_CONFIG: Record<UnresolvedReason, ReasonConfig> = {
   ambiguous: {
     label: "Ambiguous match",
     className: "bg-warning/15 text-warning",
-    detail: "Multiple MusicBrainz artists match this name.",
+    detail:
+      "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
   },
   no_country: {
     label: "No country",
@@ -53,18 +54,29 @@ export function normalizePage(value: string | null): number {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
-export function reasonLabel(reason: UnresolvedReason | undefined): string {
-  return reason ? REASON_LABELS[reason] : "Needs review";
+export function reasonLabel(artist: Artist): string {
+  if (artist.resolution_reason) return REASON_LABELS[artist.resolution_reason];
+  if (artist.resolution_status === "pending") return "Pending";
+  return "Needs review";
 }
 
-export function reasonClass(reason: UnresolvedReason | undefined): string {
-  return reason ? REASON_CLASSES[reason] : "bg-bg-tertiary text-fg-secondary";
+export function reasonClass(artist: Artist): string {
+  if (artist.resolution_reason) return REASON_CLASSES[artist.resolution_reason];
+  return "bg-bg-tertiary text-fg-secondary";
 }
 
 export function reasonDetail(artist: Artist): string {
-  return artist.resolution_reason
-    ? REASON_CONFIG[artist.resolution_reason].detail
-    : "This artist still needs a MusicBrainz ID or country.";
+  if (artist.resolution_reason) return REASON_CONFIG[artist.resolution_reason].detail;
+  if (artist.resolution_status === "pending") {
+    if (artist.musicbrainz_id) {
+      return "MusicBrainz ID saved; waiting for the background lookup to fetch this artist's country.";
+    }
+    if (artist.country) {
+      return "Country is set; waiting for the background lookup to find this artist's MusicBrainz ID.";
+    }
+    return "Waiting for the background lookup to search MusicBrainz for this artist.";
+  }
+  return "This artist still needs a MusicBrainz ID or country.";
 }
 
 export function isValidMbid(value: string): boolean {

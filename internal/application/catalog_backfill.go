@@ -170,6 +170,16 @@ func backfillArtistResolutionPass(ctx context.Context, mbzCaller ports.MusicBrai
 				if contextDone(ctx) {
 					return false, 0, nil
 				}
+				if errors.Is(err, db.ErrConflict) {
+					review := artistReviewUpdate(artist.ID, uuid.Nil, models.ArtistResolutionReasonAmbiguous)
+					if reviewErr := store.UpdateArtist(ctx, review); reviewErr != nil {
+						if contextDone(ctx) {
+							return false, 0, nil
+						}
+						return false, 0, fmt.Errorf("BackfillArtistResolution: mark artist %d ambiguous: %w", artist.ID, reviewErr)
+					}
+					continue
+				}
 				return false, 0, fmt.Errorf("BackfillArtistResolution: update artist %d: %w", artist.ID, err)
 			}
 		}

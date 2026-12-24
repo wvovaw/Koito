@@ -117,7 +117,6 @@ interface Props {
 
 export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggle, onSave }: Props) {
   const panelId = `artist-dossier-${artist.id}`;
-  const reason = artist.resolution_reason;
   const hasMeta = Boolean(artist.country || artist.musicbrainz_id);
 
   return (
@@ -150,10 +149,10 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggl
                 {artist.name}
               </Link>
               <span
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${reasonClass(reason)}`}
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium ${reasonClass(artist)}`}
               >
                 <span className="h-1 w-1 rounded-full bg-current" />
-                {reasonLabel(reason)}
+                {reasonLabel(artist)}
               </span>
             </div>
             {hasMeta && (
