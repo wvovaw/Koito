@@ -22,6 +22,7 @@ import {
   withSearchQueryParams,
   type UnresolvedReasonFilter,
 } from "../model/unresolved";
+import { UnresolvedArtistsPrototypePage } from "../prototype/UnresolvedArtistsPrototypePage";
 import { UnresolvedArtistDossier } from "./UnresolvedArtistDossier";
 
 const SKELETON_KEYS = ["loading-1", "loading-2", "loading-3"];
@@ -36,6 +37,15 @@ function buildPageUrl(pathname: string, params: URLSearchParams): string {
 }
 
 export function UnresolvedArtistsPage() {
+  const location = useLocation();
+  const isPrototype = import.meta.env.DEV && new URLSearchParams(location.search).get("prototype") === "1";
+  if (isPrototype) {
+    return <UnresolvedArtistsPrototypePage />;
+  }
+  return <UnresolvedArtistsRegularPage />;
+}
+
+function UnresolvedArtistsRegularPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const currentParams = new URLSearchParams(location.search);

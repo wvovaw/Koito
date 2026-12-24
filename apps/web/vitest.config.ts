@@ -25,6 +25,7 @@ export default defineConfig({
         "app/data/**",
         "app/shared/styles/**",
         "app/components/icons/**",
+        "app/features/artist-resolution/prototype/**",
         "**/*.d.ts",
         "**/*.test.{ts,tsx}",
       ],
