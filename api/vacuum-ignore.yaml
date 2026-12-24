@@ -1,0 +1,25 @@
+# Targeted exceptions for operations whose handlers genuinely do not return
+# validation errors, 500s or 4xx responses (verified against Go handlers).
+owasp-define-error-validation:
+  - $.paths['/image/{image_id}/{filename}'].get.responses
+  - $.paths['/apis/web/v1/config'].get.responses
+  - $.paths['/apis/web/v1/health'].get.responses
+  - $.paths['/apis/web/v1/logout'].post.responses
+  - $.paths['/apis/web/v1/user'].get.responses
+  - $.paths['/apis/web/v1/user/apikeys'].get.responses
+  - $.paths['/apis/web/v1/redirects'].get.responses
+  - $.paths['/apis/web/v1/first-activity'].get.responses
+  - $.paths['/apis/web/v1/now-playing'].get.responses
+  - $.paths['/apis/web/v1/search'].get.responses
+  - $.paths['/apis/web/v1/export'].get.responses
+  - $.paths['/apis/web/v1/data'].delete.responses
+  - $.paths['/apis/listenbrainz/1/validate-token'].get.responses
+owasp-define-error-responses-500:
+  - $.paths['/apis/web/v1/config'].get.responses
+  - $.paths['/apis/web/v1/health'].get.responses
+  - $.paths['/apis/web/v1/logout'].post.responses
+  - $.paths['/apis/web/v1/user'].get.responses
+  - $.paths['/apis/listenbrainz/1/validate-token'].get.responses
+operation-4xx-response:
+  - $.paths['/apis/web/v1/config'].get.responses
+  - $.paths['/apis/web/v1/health'].get.responses

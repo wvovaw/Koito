@@ -17,9 +17,45 @@ info:
     Errors are returned as `application/json` with the `Error` schema
     (`{"error":"..."}`), except for the health check 503 plain-text response and
     the default SVG image response.
+  contact:
+    name: Koito
+    url: https://github.com/wvovaw/Koito
+    email: wvovaw0@gmail.com
+  license:
+    name: MIT
+    url: https://github.com/wvovaw/Koito/blob/main/LICENSE
 servers:
   - url: /
     description: Current host (same-origin relative paths)
+tags:
+  - name: albums
+    description: Albums, aliases, artists, images, merging and album statistics.
+  - name: api-keys
+    description: API key management for the authenticated user.
+  - name: artists
+    description: Artists, aliases, images, merging and artist statistics.
+  - name: auth
+    description: Session login and logout.
+  - name: export
+    description: User data export.
+  - name: images
+    description: Cached image serving.
+  - name: listenbrainz
+    description: ListenBrainz-compatible listen submission and token validation.
+  - name: listens
+    description: Listen history, activity, streaks and now-playing state.
+  - name: redirects
+    description: Track redirects created when merging tracks.
+  - name: search
+    description: Search across artists, albums and tracks.
+  - name: stats
+    description: Aggregate listening statistics and summaries.
+  - name: system
+    description: Server configuration, health and data maintenance.
+  - name: tracks
+    description: Tracks, aliases, artists, images, merging and track statistics.
+  - name: users
+    description: Authenticated user profile management.
 paths:
   /image/{image_id}/{filename}:
     get:
@@ -135,6 +171,7 @@ paths:
         `KOITO_DISABLE_RATE_LIMIT` is set; the 11th request returns 429.
       security: []
       requestBody:
+        description: "Username, password and optional persistent-session flag."
         required: true
         content:
           application/json:
@@ -238,6 +275,7 @@ paths:
         - cookieAuth: []
         - apiKeyAuth: []
       requestBody:
+        description: New username and/or password for the authenticated user.
         required: true
         content:
           application/json:
@@ -318,6 +356,7 @@ paths:
         - cookieAuth: []
         - apiKeyAuth: []
       requestBody:
+        description: Label for the new API key.
         required: true
         content:
           application/json:
@@ -370,7 +409,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: New label for the API key.
         required: true
         content:
           application/json:
@@ -424,6 +465,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: API key deleted.
@@ -479,6 +521,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Artist details.
@@ -531,6 +574,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Artist deleted.
@@ -579,7 +623,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: MusicBrainz ID to set for the artist.
         required: true
         content:
           application/json:
@@ -633,6 +679,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Artist aliases (target `[]` when empty; currently may be `null` until T73).
@@ -680,7 +727,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to add.
         required: true
         content:
           application/json:
@@ -725,7 +774,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to remove.
         required: true
         content:
           application/json:
@@ -781,6 +832,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - $ref: '#/components/parameters/Buckets'
       responses:
         "200":
@@ -834,7 +886,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Source artist ID and image replacement option.
         required: true
         content:
           application/json:
@@ -888,7 +942,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Remote image URL or uploaded image file.
         required: true
         content:
           multipart/form-data:
@@ -944,7 +1000,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to mark as primary.
         required: true
         content:
           application/json:
@@ -999,6 +1057,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Album details.
@@ -1051,6 +1110,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Album deleted.
@@ -1092,7 +1152,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: MusicBrainz ID and/or various-artists flag.
         required: true
         content:
           application/json:
@@ -1124,7 +1186,6 @@ paths:
       operationId: getAlbumArtists
       tags:
         - albums
-        - artists
       summary: List an album's artists
       description: |
         Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
@@ -1148,6 +1209,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Album artists (target `[]` when empty; currently may be `null` until T73).
@@ -1202,6 +1264,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Album aliases (target `[]` when empty; currently may be `null` until T73).
@@ -1249,7 +1312,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to add.
         required: true
         content:
           application/json:
@@ -1294,7 +1359,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to remove.
         required: true
         content:
           application/json:
@@ -1350,6 +1417,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - $ref: '#/components/parameters/Buckets'
       responses:
         "200":
@@ -1403,7 +1471,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Source album ID and image replacement option.
         required: true
         content:
           application/json:
@@ -1457,7 +1527,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Remote image URL or uploaded image file.
         required: true
         content:
           multipart/form-data:
@@ -1513,7 +1585,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to mark as primary.
         required: true
         content:
           application/json:
@@ -1545,7 +1619,6 @@ paths:
       operationId: setPrimaryAlbumArtist
       tags:
         - albums
-        - artists
       summary: Set whether an artist is primary for an album
       description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
       security:
@@ -1560,6 +1633,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - name: artist_id
           in: path
           required: true
@@ -1568,7 +1642,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Whether the artist is primary for the album.
         required: true
         content:
           application/json:
@@ -1624,6 +1700,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Track details.
@@ -1676,6 +1753,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Track deleted.
@@ -1717,7 +1795,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: MusicBrainz ID to set for the track.
         required: true
         content:
           application/json:
@@ -1749,7 +1829,6 @@ paths:
       operationId: getTrackArtists
       tags:
         - tracks
-        - artists
       summary: List a track's artists
       description: |
         Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
@@ -1773,6 +1852,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Track artists (target `[]` when empty; currently may be `null` until T73).
@@ -1804,7 +1884,6 @@ paths:
       operationId: addTrackArtists
       tags:
         - tracks
-        - artists
       summary: Add artists to a track
       description: |
         Requires a session cookie or an API key (`Authorization: Token <key>`).
@@ -1822,7 +1901,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Artist IDs to add to the track.
         required: true
         content:
           application/json:
@@ -1876,6 +1957,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "200":
           description: Track aliases (target `[]` when empty; currently may be `null` until T73).
@@ -1923,7 +2005,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to add.
         required: true
         content:
           application/json:
@@ -1968,7 +2052,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to remove.
         required: true
         content:
           application/json:
@@ -2024,6 +2110,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - $ref: '#/components/parameters/Buckets'
       responses:
         "200":
@@ -2081,7 +2168,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Source track ID and optional redirect creation flag.
         required: true
         content:
           application/json:
@@ -2133,7 +2222,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Alias string to mark as primary.
         required: true
         content:
           application/json:
@@ -2165,7 +2256,6 @@ paths:
       operationId: deleteTrackArtist
       tags:
         - tracks
-        - artists
       summary: Remove an artist from a track
       description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
       security:
@@ -2180,6 +2270,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - name: artist_id
           in: path
           required: true
@@ -2188,6 +2279,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Artist removed from the track.
@@ -2213,7 +2305,6 @@ paths:
       operationId: setPrimaryTrackArtist
       tags:
         - tracks
-        - artists
       summary: Set whether an artist is primary for a track
       description: 'Requires a session cookie or an API key (`Authorization: Token <key>`).'
       security:
@@ -2228,6 +2319,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - name: artist_id
           in: path
           required: true
@@ -2236,7 +2328,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: Whether the artist is primary for the track.
         required: true
         content:
           application/json:
@@ -2696,6 +2790,7 @@ paths:
         - cookieAuth: []
         - apiKeyAuth: []
       requestBody:
+        description: "Track ID, timestamp and optional client name."
         required: true
         content:
           application/json:
@@ -2746,6 +2841,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
         - name: unix
           in: query
           required: true
@@ -2753,6 +2849,8 @@ paths:
           schema:
             type: integer
             format: int64
+            minimum: 0
+            maximum: 9223372036854775807
       responses:
         "204":
           description: Listen deleted.
@@ -2798,6 +2896,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Listen deleted.
@@ -2838,7 +2937,9 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       requestBody:
+        description: New enabled state for the redirect.
         required: true
         content:
           application/json:
@@ -2889,6 +2990,7 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
       responses:
         "204":
           description: Redirect deleted.
@@ -3335,6 +3437,7 @@ paths:
       security:
         - apiKeyAuth: []
       requestBody:
+        description: ListenBrainz listen submission payload.
         required: true
         content:
           application/json:
@@ -3404,6 +3507,7 @@ components:
         1..500, otherwise the request is rejected with 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
         maximum: 500
         default: 100
@@ -3417,7 +3521,9 @@ components:
         the web UI still sends `page=0`, which is treated as `1`.
       schema:
         type: integer
+        format: int32
         minimum: 1
+        maximum: 2147483647
         default: 1
     Period:
       name: period
@@ -3444,7 +3550,9 @@ components:
         `week`. Invalid values return 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
+        maximum: 9999
     Month:
       name: month
       in: query
@@ -3455,6 +3563,7 @@ components:
         the request is rejected with 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
         maximum: 12
     Week:
@@ -3466,6 +3575,7 @@ components:
         return 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
         maximum: 53
     FromUnix:
@@ -3479,6 +3589,8 @@ components:
       schema:
         type: integer
         format: int64
+        minimum: 0
+        maximum: 9223372036854775807
     ToUnix:
       name: to
       in: query
@@ -3490,6 +3602,8 @@ components:
       schema:
         type: integer
         format: int64
+        minimum: 0
+        maximum: 9223372036854775807
     Tz:
       name: tz
       in: query
@@ -3515,6 +3629,7 @@ components:
         type: integer
         format: int32
         minimum: 1
+        maximum: 2147483647
     AlbumID:
       name: album_id
       in: query
@@ -3528,6 +3643,7 @@ components:
         type: integer
         format: int32
         minimum: 1
+        maximum: 2147483647
     TrackID:
       name: track_id
       in: query
@@ -3541,6 +3657,7 @@ components:
         type: integer
         format: int32
         minimum: 1
+        maximum: 2147483647
     Buckets:
       name: buckets
       in: query
@@ -3550,7 +3667,9 @@ components:
         out-of-range values return 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
+        maximum: 2147483647
     Step:
       name: step
       in: query
@@ -3575,7 +3694,9 @@ components:
         must be an integer >= 1, otherwise the request is rejected with 400.
       schema:
         type: integer
+        format: int32
         minimum: 1
+        maximum: 2147483647
         default: 12
     Q:
       name: q
@@ -3602,14 +3723,19 @@ components:
   schemas:
     Error:
       type: object
+      description: Error response body containing a human-readable message.
       required:
         - error
       properties:
         error:
           type: string
           description: Human-readable error message.
+          example: Unauthorized.
+      example:
+        error: Unauthorized.
     ImageList:
       type: object
+      description: Responsive image URLs in five fixed sizes.
       required:
         - xs
         - small
@@ -3632,8 +3758,15 @@ components:
         xl:
           type: string
           description: URL for the 1000x1000 image.
+      example:
+        xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+        small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+        medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+        large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+        xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
     User:
       type: object
+      description: Authenticated user profile.
       required:
         - id
         - username
@@ -3642,6 +3775,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         username:
           type: string
         role:
@@ -3649,6 +3784,10 @@ components:
           enum:
             - admin
             - user
+      example:
+        id: 1
+        username: admin
+        role: admin
     ApiKey:
       type: object
       description: API key metadata returned by list operations. Never includes the raw key or its stored hash.
@@ -3661,14 +3800,23 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         label:
           type: string
         user_id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         created_at:
           type: string
           format: date-time
+      example:
+        id: 1
+        label: laptop
+        user_id: 1
+        created_at: '2024-05-06T07:08:09Z'
     CreatedApiKey:
       type: object
       description: API key metadata plus the raw key returned once by POST /user/apikeys.
@@ -3682,6 +3830,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         key:
           type: string
           description: Raw API key, shown only once at creation. Only a SHA-256 hash is stored.
@@ -3690,18 +3840,30 @@ components:
         user_id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         created_at:
           type: string
           format: date-time
+      example:
+        id: 1
+        key: koito_example_key
+        label: laptop
+        user_id: 1
+        created_at: '2024-05-06T07:08:09Z'
     ConfigResponse:
       type: object
+      description: Public server web configuration.
       required:
         - default_theme
       properties:
         default_theme:
           type: string
+      example:
+        default_theme: dark
     LoginRequest:
       type: object
+      description: Login credentials and optional persistent-session flag.
       required:
         - username
         - password
@@ -3716,6 +3878,10 @@ components:
           type: boolean
           default: false
           description: When true, creates a persistent session that lasts 30 days and is extended (sliding 30-day window) on authenticated requests; when false, the session lasts 24 hours and is not extended.
+      example:
+        username: admin
+        password: password123
+        remember_me: false
     UpdateUserRequest:
       type: object
       description: At least one of `username` or `password` must be provided.
@@ -3729,22 +3895,30 @@ components:
           type: string
           minLength: 8
           description: Passwords longer than 128 characters are truncated by the store.
+      example:
+        username: new-admin
     GenerateApiKeyRequest:
       type: object
+      description: Label for a newly created API key.
       required:
         - label
       properties:
         label:
           type: string
           minLength: 1
+      example:
+        label: laptop
     UpdateApiKeyRequest:
       type: object
+      description: New label for an existing API key.
       required:
         - label
       properties:
         label:
           type: string
           minLength: 1
+      example:
+        label: desktop
     SimpleArtist:
       type: object
       description: Minimal artist reference embedded in albums and tracks.
@@ -3755,8 +3929,13 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         name:
           type: string
+      example:
+        id: 1
+        name: Example Artist
     SimpleTrack:
       type: object
       description: Minimal track reference embedded in listens.
@@ -3769,6 +3948,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         title:
           type: string
         artists:
@@ -3778,8 +3959,21 @@ components:
             $ref: '#/components/schemas/SimpleArtist'
         image:
           $ref: '#/components/schemas/ImageList'
+      example:
+        id: 1
+        title: Example Track
+        artists:
+        - id: 1
+          name: Example Artist
+        image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
     Alias:
       type: object
+      description: "Artist, album or track alias."
       required:
         - alias
         - source
@@ -3788,6 +3982,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
           description: Present only when non-zero; omitted by `omitempty` in list responses.
         alias:
           type: string
@@ -3796,6 +3992,11 @@ components:
           description: Alias source, for example `Canonical`, `MusicBrainz`, `User`, `Search`, `Inferred`.
         is_primary:
           type: boolean
+      example:
+        id: 1
+        alias: Example Alias
+        source: User
+        is_primary: true
     Artist:
       type: object
       description: Artist with aliases, image URLs and aggregate listen statistics.
@@ -3813,6 +4014,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         musicbrainz_id:
           type:
             - string
@@ -3831,13 +4034,19 @@ components:
         listen_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         time_listened:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Aggregate listened time.
         first_listen:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Unix timestamp in seconds of the first listen; 0 if never listened.
         is_primary:
           type: boolean
@@ -3845,6 +4054,8 @@ components:
         all_time_rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: All-time rank by listen count; 0 when unranked.
         country:
           type: string
@@ -3863,6 +4074,22 @@ components:
             - ambiguous
             - no_country
           description: Reason the artist needs review; omitted when resolved or pending.
+      example:
+        id: 1
+        musicbrainz_id: 11111111-1111-1111-1111-111111111111
+        name: Example Artist
+        aliases:
+        - Example Artist
+        image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+        listen_count: 10
+        time_listened: 1800
+        first_listen: 1700000000
+        all_time_rank: 1
     Album:
       type: object
       description: Album with artists, image URLs and aggregate listen statistics.
@@ -3881,6 +4108,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         musicbrainz_id:
           type:
             - string
@@ -3901,18 +4130,44 @@ components:
         listen_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         time_listened:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Aggregate listened time.
         first_listen:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Unix timestamp in seconds of the first listen; 0 if never listened.
         all_time_rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: All-time rank by listen count; 0 when unranked.
+      example:
+        id: 1
+        musicbrainz_id: 22222222-2222-2222-2222-222222222222
+        title: Example Album
+        image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+        artists:
+        - id: 1
+          name: Example Artist
+        is_various_artists: false
+        listen_count: 10
+        time_listened: 1800
+        first_listen: 1700000000
+        all_time_rank: 1
     Track:
       type: object
       description: Track with artists, image URLs and aggregate listen statistics.
@@ -3932,6 +4187,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         title:
           type: string
         artists:
@@ -3948,28 +4205,60 @@ components:
         listen_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         duration:
           type: integer
           format: int32
+          minimum: 0
+          maximum: 2147483647
         image:
           $ref: '#/components/schemas/ImageList'
         album_id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         time_listened:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Aggregate listened time.
         first_listen:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Unix timestamp in seconds of the first listen; 0 if never listened.
         all_time_rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: All-time rank by listen count; 0 when unranked.
+      example:
+        id: 1
+        title: Example Track
+        artists:
+        - id: 1
+          name: Example Artist
+        musicbrainz_id: 33333333-3333-3333-3333-333333333333
+        listen_count: 10
+        duration: 180
+        image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+        album_id: 1
+        time_listened: 1800
+        first_listen: 1700000000
+        all_time_rank: 1
     Listen:
       type: object
+      description: Stored listen with its track.
       required:
         - id
         - time
@@ -3978,14 +4267,32 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         time:
           type: string
           format: date-time
           description: Listen timestamp in UTC (RFC3339).
         track:
           $ref: '#/components/schemas/SimpleTrack'
+      example:
+        id: 1
+        time: '2024-05-06T07:08:09Z'
+        track:
+          id: 1
+          title: Example Track
+          artists:
+          - id: 1
+            name: Example Artist
+          image:
+            xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+            small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+            medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+            large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+            xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
     TrackRedirect:
       type: object
+      description: Redirect from an old track signature to a target track.
       required:
         - id
         - source_artist
@@ -4001,6 +4308,8 @@ components:
         id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         source_artist:
           type: string
         source_title:
@@ -4011,6 +4320,8 @@ components:
         target_track_id:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         target_title:
           type: string
         target_artist:
@@ -4024,8 +4335,25 @@ components:
         created_at:
           type: string
           format: date-time
+      example:
+        id: 1
+        source_artist: Old Artist
+        source_title: Old Title
+        target_track_id: 1
+        target_title: Example Track
+        target_artist: Example Artist
+        target_image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+        origin: merge
+        enabled: true
+        created_at: '2024-05-06T07:08:09Z'
     RankedArtist:
       type: object
+      description: Artist with its rank in a ranked result set.
       required:
         - item
         - rank
@@ -4035,8 +4363,29 @@ components:
         rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        item:
+          id: 1
+          musicbrainz_id: 11111111-1111-1111-1111-111111111111
+          name: Example Artist
+          aliases:
+          - Example Artist
+          image:
+            xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+            small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+            medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+            large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+            xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+          listen_count: 10
+          time_listened: 1800
+          first_listen: 1700000000
+          all_time_rank: 1
+        rank: 1
     RankedAlbum:
       type: object
+      description: Album with its rank in a ranked result set.
       required:
         - item
         - rank
@@ -4046,8 +4395,31 @@ components:
         rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        item:
+          id: 1
+          musicbrainz_id: 22222222-2222-2222-2222-222222222222
+          title: Example Album
+          image:
+            xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+            small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+            medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+            large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+            xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+          artists:
+          - id: 1
+            name: Example Artist
+          is_various_artists: false
+          listen_count: 10
+          time_listened: 1800
+          first_listen: 1700000000
+          all_time_rank: 1
+        rank: 1
     RankedTrack:
       type: object
+      description: Track with its rank in a ranked result set.
       required:
         - item
         - rank
@@ -4057,8 +4429,32 @@ components:
         rank:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        item:
+          id: 1
+          title: Example Track
+          artists:
+          - id: 1
+            name: Example Artist
+          musicbrainz_id: 33333333-3333-3333-3333-333333333333
+          listen_count: 10
+          duration: 180
+          image:
+            xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+            small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+            medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+            large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+            xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+          album_id: 1
+          time_listened: 1800
+          first_listen: 1700000000
+          all_time_rank: 1
+        rank: 1
     PaginatedArtistsResponse:
       type: object
+      description: Paginated list of ranked artists.
       required:
         - items
         - total_record_count
@@ -4074,16 +4470,29 @@ components:
         total_record_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         items_per_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         has_next_page:
           type: boolean
         current_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
+      example:
+        items: []
+        total_record_count: 0
+        items_per_page: 100
+        has_next_page: false
+        current_page: 1
     PaginatedAlbumsResponse:
       type: object
+      description: Paginated list of ranked albums.
       required:
         - items
         - total_record_count
@@ -4099,16 +4508,29 @@ components:
         total_record_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         items_per_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         has_next_page:
           type: boolean
         current_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
+      example:
+        items: []
+        total_record_count: 0
+        items_per_page: 100
+        has_next_page: false
+        current_page: 1
     PaginatedTracksResponse:
       type: object
+      description: Paginated list of ranked tracks.
       required:
         - items
         - total_record_count
@@ -4124,16 +4546,29 @@ components:
         total_record_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         items_per_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         has_next_page:
           type: boolean
         current_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
+      example:
+        items: []
+        total_record_count: 0
+        items_per_page: 100
+        has_next_page: false
+        current_page: 1
     PaginatedListensResponse:
       type: object
+      description: Paginated list of listens.
       required:
         - items
         - total_record_count
@@ -4149,16 +4584,29 @@ components:
         total_record_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         items_per_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
         has_next_page:
           type: boolean
         current_page:
           type: integer
           format: int32
+          minimum: 1
+          maximum: 2147483647
+      example:
+        items: []
+        total_record_count: 0
+        items_per_page: 100
+        has_next_page: false
+        current_page: 1
     ArtistCountryCount:
       type: object
+      description: Number of artists associated with a country.
       required:
         - country
         - artist_count
@@ -4169,8 +4617,14 @@ components:
         artist_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        country: US
+        artist_count: 3
     ArtistCountriesResponse:
       type: object
+      description: Artist counts by country and resolution backfill status.
       required:
         - countries
         - unknown_artist_count
@@ -4185,13 +4639,25 @@ components:
         unknown_artist_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         pending_artist_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         country_backfill_active:
           type: boolean
+      example:
+        countries:
+        - country: US
+          artist_count: 3
+        unknown_artist_count: 0
+        pending_artist_count: 0
+        country_backfill_active: false
     InterestBucket:
       type: object
+      description: Listen count for one interest bucket time range.
       required:
         - bucket_start
         - bucket_end
@@ -4206,8 +4672,15 @@ components:
         listen_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        bucket_start: '2024-01-01T00:00:00Z'
+        bucket_end: '2024-02-01T00:00:00Z'
+        listen_count: 5
     ListenActivityItem:
       type: object
+      description: Listen count for one activity interval.
       required:
         - start_time
         - listens
@@ -4218,8 +4691,14 @@ components:
         listens:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        start_time: '2024-01-01T00:00:00Z'
+        listens: 5
     ListenActivityResponse:
       type: object
+      description: Listen activity buckets and current daily streak.
       required:
         - activity
         - streak
@@ -4231,9 +4710,18 @@ components:
             $ref: '#/components/schemas/ListenActivityItem'
         streak:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Current consecutive listen-day streak.
+      example:
+        activity:
+        - start_time: '2024-01-01T00:00:00Z'
+          listens: 5
+        streak: 3
     FirstActivityResponse:
       type: object
+      description: Timestamp of the earliest listen.
       required:
         - time
       properties:
@@ -4241,6 +4729,8 @@ components:
           type: string
           format: date-time
           description: Timestamp of the earliest listen (RFC3339, UTC).
+      example:
+        time: '2024-01-01T00:00:00Z'
     NowPlayingNotPlaying:
       type: object
       description: Idle state with no `track` field.
@@ -4251,6 +4741,8 @@ components:
           type: boolean
           const: false
           description: Always false in this branch.
+      example:
+        currently_playing: false
     NowPlayingPlaying:
       type: object
       description: Playing state with the current track.
@@ -4264,13 +4756,37 @@ components:
           description: Always true in this branch.
         track:
           $ref: '#/components/schemas/Track'
+      example:
+        currently_playing: true
+        track:
+          id: 1
+          title: Example Track
+          artists:
+          - id: 1
+            name: Example Artist
+          musicbrainz_id: 33333333-3333-3333-3333-333333333333
+          listen_count: 10
+          duration: 180
+          image:
+            xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+            small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+            medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+            large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+            xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+          album_id: 1
+          time_listened: 1800
+          first_listen: 1700000000
+          all_time_rank: 1
     NowPlaying:
       description: 'Current playback state; use `oneOf` matching on `currently_playing`.'
       oneOf:
         - $ref: '#/components/schemas/NowPlayingNotPlaying'
         - $ref: '#/components/schemas/NowPlayingPlaying'
+      example:
+        currently_playing: false
     StatsResponse:
       type: object
+      description: Aggregate listening statistics for a timeframe.
       required:
         - listen_count
         - track_count
@@ -4286,22 +4802,38 @@ components:
         listen_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         track_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         album_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         artist_count:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         minutes_listened:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         days_active:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         longest_streak:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         avg_daily_plays:
           type: number
           format: float
@@ -4311,8 +4843,20 @@ components:
         albums_per_artist:
           type: number
           format: float
+      example:
+        listen_count: 100
+        track_count: 50
+        album_count: 10
+        artist_count: 8
+        minutes_listened: 300
+        days_active: 20
+        longest_streak: 5
+        avg_daily_plays: 5.0
+        tracks_per_artist: 6.25
+        albums_per_artist: 1.25
     SearchResponse:
       type: object
+      description: Search results grouped by entity type.
       required:
         - artists
         - albums
@@ -4333,8 +4877,13 @@ components:
           description: 'Target: always `[]`; currently `null` in the `id:` branch and when track search has no matches (T73).'
           items:
             $ref: '#/components/schemas/Track'
+      example:
+        artists: []
+        albums: []
+        tracks: []
     Summary:
       type: object
+      description: Listening summary with top entities and unique/new counts.
       required:
         - top_artists
         - top_albums
@@ -4370,35 +4919,80 @@ components:
             $ref: '#/components/schemas/RankedTrack'
         minutes_listened:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         avg_minutes_listened_per_day:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         plays:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         avg_plays_per_day:
           type: number
           format: float
         unique_tracks:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         unique_albums:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         unique_artists:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         new_tracks:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         new_albums:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         new_artists:
           type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        top_artists: []
+        top_albums: []
+        top_tracks: []
+        minutes_listened: 300
+        avg_minutes_listened_per_day: 15
+        plays: 100
+        avg_plays_per_day: 5.0
+        unique_tracks: 50
+        unique_albums: 10
+        unique_artists: 8
+        new_tracks: 5
+        new_albums: 1
+        new_artists: 1
     AliasRequest:
       type: object
+      description: "Alias string to add, delete or set as primary."
       required:
         - alias
       properties:
         alias:
           type: string
           minLength: 1
+      example:
+        alias: Example Alias
     MergeArtistRequest:
       type: object
+      description: Source artist for a merge and image replacement option.
       required:
         - merge_from_id
       properties:
@@ -4406,13 +5000,18 @@ components:
           type: integer
           format: int32
           minimum: 1
+          maximum: 2147483647
           description: ID of the source artist to merge into the path artist ID.
         replace_image:
           type: boolean
           default: false
           description: Replace the target artist image with the source image.
+      example:
+        merge_from_id: 2
+        replace_image: false
     MergeAlbumRequest:
       type: object
+      description: Source album for a merge and image replacement option.
       required:
         - merge_from_id
       properties:
@@ -4420,13 +5019,18 @@ components:
           type: integer
           format: int32
           minimum: 1
+          maximum: 2147483647
           description: ID of the source album to merge into the path album ID.
         replace_image:
           type: boolean
           default: false
           description: Replace the target album image with the source image.
+      example:
+        merge_from_id: 2
+        replace_image: false
     MergeTrackRequest:
       type: object
+      description: Source track for a merge and optional redirect creation flag.
       required:
         - merge_from_id
       properties:
@@ -4434,13 +5038,18 @@ components:
           type: integer
           format: int32
           minimum: 1
+          maximum: 2147483647
           description: ID of the source track to merge into the path track ID.
         create_redirect:
           type: boolean
           default: false
           description: Create a track redirect from the source signature.
+      example:
+        merge_from_id: 2
+        create_redirect: true
     UpdateArtistRequest:
       type: object
+      description: MusicBrainz ID to assign to an artist.
       required:
         - mbid
       properties:
@@ -4448,6 +5057,8 @@ components:
           type: string
           format: uuid
           description: MusicBrainz artist ID (UUID string).
+      example:
+        mbid: 11111111-1111-1111-1111-111111111111
     UpdateAlbumRequest:
       type: object
       description: At least one of `mbid` or `is_various_artists` must be provided.
@@ -4459,8 +5070,11 @@ components:
           description: MusicBrainz release-group/release ID (UUID string).
         is_various_artists:
           type: boolean
+      example:
+        mbid: 22222222-2222-2222-2222-222222222222
     UpdateTrackRequest:
       type: object
+      description: MusicBrainz ID to assign to a track.
       required:
         - mbid
       properties:
@@ -4468,15 +5082,21 @@ components:
           type: string
           format: uuid
           description: MusicBrainz recording ID (UUID string).
+      example:
+        mbid: 33333333-3333-3333-3333-333333333333
     SetPrimaryArtistRequest:
       type: object
+      description: Whether an artist is primary for an album or track.
       required:
         - is_primary
       properties:
         is_primary:
           type: boolean
+      example:
+        is_primary: true
     AddTrackArtistsRequest:
       type: object
+      description: Artist IDs to associate with a track.
       required:
         - artist_ids
       properties:
@@ -4487,8 +5107,14 @@ components:
             type: integer
             format: int32
             minimum: 1
+            maximum: 2147483647
+      example:
+        artist_ids:
+        - 1
+        - 2
     SubmitListenRequest:
       type: object
+      description: Listen to save for an existing track.
       required:
         - track_id
         - unix
@@ -4497,21 +5123,31 @@ components:
           type: integer
           format: int32
           minimum: 1
+          maximum: 2147483647
         unix:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Listen timestamp as Unix seconds; must not be in the future.
         client:
           type: string
           default: Koito Web UI
           description: Client name; defaults to `Koito Web UI` when empty.
+      example:
+        track_id: 1
+        unix: 1700000000
+        client: Koito Web UI
     UpdateTrackRedirectRequest:
       type: object
+      description: New enabled state for a track redirect.
       required:
         - enabled
       properties:
         enabled:
           type: boolean
+      example:
+        enabled: false
     ImageUploadRequest:
       type: object
       description: |
@@ -4528,8 +5164,11 @@ components:
           type: string
           format: binary
           description: Uploaded image file; content must sniff as `image/*`.
+      example:
+        image_url: https://example.com/cover.jpg
     ImageUploadResponse:
       type: object
+      description: Stored image reference returned after replacing an image.
       required:
         - success
         - image
@@ -4543,8 +5182,13 @@ components:
         message:
           type: string
           description: Optional message; omitted when empty (`omitempty`).
+      example:
+        success: true
+        image: 44444444-4444-4444-4444-444444444444
+        message: Image updated
     TrackMergeConflictResponse:
       type: object
+      description: Result of a track merge with conflicting listens kept on the source track.
       required:
         - conflicting_listens
         - message
@@ -4552,10 +5196,16 @@ components:
         conflicting_listens:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
         message:
           type: string
+      example:
+        conflicting_listens: 2
+        message: 2 listens could not be moved because timestamps conflict
     KoitoExport:
       type: object
+      description: Koito export document containing a user and their listens.
       required:
         - version
         - exported_at
@@ -4577,8 +5227,14 @@ components:
           description: Exported listens; always `[]` when empty.
           items:
             $ref: '#/components/schemas/KoitoExportListen'
+      example:
+        version: '1'
+        exported_at: '2024-05-06T07:08:09Z'
+        user: admin
+        listens: []
     KoitoExportListen:
       type: object
+      description: "Exported listen with track, album and artist metadata."
       required:
         - listened_at
         - client
@@ -4601,8 +5257,26 @@ components:
           description: 'Target: always `[]`; currently `null` when the listen has no artists (T73).'
           items:
             $ref: '#/components/schemas/KoitoExportArtist'
+      example:
+        listened_at: '2024-05-06T07:08:09Z'
+        client: Koito Web UI
+        track:
+          mbid: 33333333-3333-3333-3333-333333333333
+          duration: 180
+          aliases: []
+        album:
+          image_url: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          mbid: 22222222-2222-2222-2222-222222222222
+          aliases: []
+          various_artists: false
+        artists:
+        - image_url: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          mbid: 11111111-1111-1111-1111-111111111111
+          is_primary: true
+          aliases: []
     KoitoExportTrack:
       type: object
+      description: Track metadata in an export.
       required:
         - mbid
         - duration
@@ -4616,13 +5290,21 @@ components:
           description: MusicBrainz recording ID; null when unknown.
         duration:
           type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
         aliases:
           type: array
           description: 'Target: always `[]`; currently `null` when the track has no aliases (T73).'
           items:
             $ref: '#/components/schemas/Alias'
+      example:
+        mbid: 33333333-3333-3333-3333-333333333333
+        duration: 180
+        aliases: []
     KoitoExportAlbum:
       type: object
+      description: Album metadata in an export.
       required:
         - image_url
         - mbid
@@ -4644,8 +5326,14 @@ components:
             $ref: '#/components/schemas/Alias'
         various_artists:
           type: boolean
+      example:
+        image_url: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+        mbid: 22222222-2222-2222-2222-222222222222
+        aliases: []
+        various_artists: false
     KoitoExportArtist:
       type: object
+      description: Artist metadata in an export.
       required:
         - image_url
         - mbid
@@ -4667,8 +5355,14 @@ components:
           description: 'Target: always `[]`; currently `null` when the artist has no aliases (T73).'
           items:
             $ref: '#/components/schemas/Alias'
+      example:
+        image_url: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+        mbid: 11111111-1111-1111-1111-111111111111
+        is_primary: true
+        aliases: []
     LbzSubmitListenRequest:
       type: object
+      description: ListenBrainz listen submission payload.
       required:
         - payload
       properties:
@@ -4688,19 +5382,34 @@ components:
           maxItems: 1000
           items:
             $ref: '#/components/schemas/LbzSubmitListenPayload'
+      example:
+        listen_type: single
+        payload:
+        - track_metadata:
+            artist_name: Example Artist
+            track_name: Example Track
     LbzSubmitListenPayload:
       type: object
+      description: Single listen entry in a ListenBrainz submission.
       required:
         - track_metadata
       properties:
         listened_at:
           type: integer
           format: int64
+          minimum: 0
+          maximum: 9223372036854775807
           description: Listen timestamp as Unix seconds; defaults to now when 0.
         track_metadata:
           $ref: '#/components/schemas/LbzTrackMeta'
+      example:
+        listened_at: 1700000000
+        track_metadata:
+          artist_name: Example Artist
+          track_name: Example Track
     LbzTrackMeta:
       type: object
+      description: ListenBrainz track metadata.
       required:
         - artist_name
         - track_name
@@ -4717,8 +5426,13 @@ components:
           $ref: '#/components/schemas/LbzMBIDMapping'
         additional_info:
           $ref: '#/components/schemas/LbzAdditionalInfo'
+      example:
+        artist_name: Example Artist
+        track_name: Example Track
+        release_name: Example Album
     LbzMBIDMapping:
       type: object
+      description: ListenBrainz MusicBrainz ID mapping.
       properties:
         release_mbid:
           type: string
@@ -4732,15 +5446,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LbzArtist'
+      example:
+        release_mbid: 22222222-2222-2222-2222-222222222222
+        recording_mbid: 33333333-3333-3333-3333-333333333333
+        artist_mbids:
+        - 11111111-1111-1111-1111-111111111111
+        artists:
+        - artist_mbid: 11111111-1111-1111-1111-111111111111
+          artist_credit_name: Example Artist
     LbzArtist:
       type: object
+      description: ListenBrainz artist credit.
       properties:
         artist_mbid:
           type: string
         artist_credit_name:
           type: string
+      example:
+        artist_mbid: 11111111-1111-1111-1111-111111111111
+        artist_credit_name: Example Artist
     LbzAdditionalInfo:
       type: object
+      description: Additional ListenBrainz metadata.
       properties:
         media_player:
           type: string
@@ -4765,17 +5492,31 @@ components:
         duration_ms:
           type: integer
           format: int32
+          minimum: 0
+          maximum: 2147483647
         duration:
           type: integer
           format: int32
+          minimum: 0
+          maximum: 2147483647
         tags:
           type: array
           items:
             type: string
         albumartist:
           type: string
+      example:
+        media_player: Example Player
+        submission_client: Koito
+        submission_client_version: 1.0.0
+        duration_ms: 180000
+        duration: 180
+        tags:
+        - rock
+        albumartist: Example Artist
     LbzStatusResponse:
       type: object
+      description: ListenBrainz submission status response.
       required:
         - status
       properties:
@@ -4783,13 +5524,19 @@ components:
           type: string
           examples:
             - ok
+      example:
+        status: ok
     LbzValidateResponse:
       type: object
+      description: ListenBrainz token validation response.
       required:
         - code
       properties:
         code:
           type: integer
+          format: int32
+          minimum: 200
+          maximum: 200
         message:
           type: string
           description: Present only when set (`omitempty`).
@@ -4799,3 +5546,8 @@ components:
         user_name:
           type: string
           description: Authenticated username; omitted when empty (`omitempty`).
+      example:
+        code: 200
+        message: Token valid.
+        valid: true
+        user_name: admin

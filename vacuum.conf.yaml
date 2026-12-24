@@ -1,0 +1,3 @@
+lint:
+  ruleset: api/vacuum.yaml
+  ignore-file: api/vacuum-ignore.yaml

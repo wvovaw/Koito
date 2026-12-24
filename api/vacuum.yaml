@@ -1,0 +1,41 @@
+# Vacuum ruleset tuned for Koito.
+#
+# Equivalent to hard mode (`vacuum lint -z`): all OpenAPI rules + all OWASP rules,
+# with project-specific false positives disabled below.
+# Run via `vacuum.conf.yaml` (plain `vacuum lint api/openapi.yaml`) or explicitly:
+#   vacuum lint -r api/vacuum.yaml api/openapi.yaml
+extends:
+  - [vacuum:oas, all]
+  - [vacuum:owasp, all]
+rules:
+  # Koito's JSON API intentionally uses snake_case property names.
+  camel-case-properties: off
+
+  # The server is mounted at `/` behind a TLS-terminating reverse proxy.
+  oas3-server-trailing-slash: off
+  owasp-security-hosts-https-oas3: off
+
+  # Primary keys are internal SQLite integer autoincrement IDs.
+  owasp-no-numeric-ids: off
+
+  # Rate limiting is applied only to login (and can be disabled), not globally.
+  owasp-rate-limit: off
+  owasp-define-error-responses-429: off
+
+  # Login and logout are intentionally public (`security: []`) endpoints.
+  owasp-protection-global-unsafe: off
+  owasp-protection-global-unsafe-strict: off
+
+  # Public GET endpoints (`/image/...`, `/config`, `/health`) intentionally use `security: []`.
+  owasp-protection-global-safe: off
+
+  # Names, titles and other free-form strings must not be pattern-restricted.
+  owasp-string-restricted: off
+
+  # Repeated standard response descriptions (`Unauthorized.`, `Internal server error.`)
+  # are intentional and useful in generated documentation.
+  description-duplication: off
+
+  # Alias DELETE endpoints intentionally accept an `AliasRequest` JSON body;
+  # changing the contract would break existing clients.
+  no-request-body: off

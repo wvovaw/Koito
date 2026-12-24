@@ -11,7 +11,7 @@ endif
 	web.typecheck web.lint web.test web.test.coverage web.fmt.check \
 	fix go.lint.fix go.fmt.fix web.lint.fix web.fmt.fix \
 	setup deps go.deps web.deps tools tools.check hooks.install doctor \
-	api.gen.ts api.gen.go api.check api.check.go api.check.ts \
+	api.gen.ts api.gen.go api.lint api.check api.check.go api.check.ts \
 	go.dev go.build web.dev web.build docs.dev
 
 # tools live in ./bin, so each keeps its own version
@@ -21,10 +21,12 @@ BIN_DIR := $(CURDIR)/bin
 golangci_lint_version ?= v2.16.0
 lefthook_version ?= v2.3.3
 oapi_codegen_version ?= v2.8.2
+vacuum_version ?= v0.27.0
 
 GOLANGCI_LINT ?= $(BIN_DIR)/golangci-lint
 LEFTHOOK ?= $(BIN_DIR)/lefthook
 OAPI_CODEGEN ?= $(BIN_DIR)/oapi-codegen
+VACUUM ?= $(BIN_DIR)/vacuum
 
 CUSTOM_GCL_SOURCES := .custom-gcl.yml tools/commentlint/go.mod tools/commentlint/go.sum $(filter-out %_test.go,$(wildcard tools/commentlint/*.go))
 CUSTOM_GCL_HASH := $(shell cat $(CUSTOM_GCL_SOURCES) 2>/dev/null | cksum | cut -d' ' -f1)
@@ -66,7 +68,7 @@ doctor: ## check the local environment before working
 
 setup: deps tools hooks.install ## go modules, web packages, tools and git hooks
 deps: go.deps web.deps ## install go modules and web packages
-tools: ## install golangci-lint (custom, with commentlint plugin), lefthook and oapi-codegen into ./bin
+tools: ## install golangci-lint (custom, with commentlint plugin), lefthook, oapi-codegen and vacuum into ./bin
 
 go.deps: ## download go modules
 	@go mod download
@@ -90,6 +92,7 @@ tools:
 	fi
 	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
 	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
+	@GOBIN=$(BIN_DIR) go install github.com/daveshanley/vacuum@$(vacuum_version)
 
 tools.check:
 	@command -v $(GOLANGCI_LINT) >/dev/null || { \
@@ -104,7 +107,7 @@ hooks.install: ## install lefthook git hooks
 # ---------------------------------------------------------------------------
 ### checks: read-only, mirrors the CI jobs
 # ---------------------------------------------------------------------------
-check: go.check web.check fmt.check api.check ## run every check
+check: go.check web.check fmt.check api.check api.lint ## run every check
 go.check: go.vet go.lint go.commentlint.test go.test ## go: vet, lint (incl. comments), plugin tests, tests
 web.check: web.typecheck web.lint web.test.coverage ## web: typecheck, lint (incl. JS/TS comments), tests with coverage thresholds
 fmt.check: go.fmt.check web.fmt.check ## go + web: formatting only
@@ -166,6 +169,10 @@ api.gen.ts: ## generate OpenAPI TypeScript types (writes schema.d.ts)
 api.gen.go: ## generate Go OpenAPI models and embedded spec (writes openapi.gen.go)
 	@test -x $(OAPI_CODEGEN) || { echo "oapi-codegen not found: run 'make tools'"; exit 1; }
 	$(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/openapi.yaml
+
+api.lint: ## vacuum lint OpenAPI spec (project ruleset in api/vacuum.yaml)
+	@test -x $(VACUUM) || { echo "vacuum not found: run 'make tools'"; exit 1; }
+	$(VACUUM) lint api/openapi.yaml
 
 api.check: api.check.go api.check.ts ## check generated API files match spec (read-only)
 api.check.go: ## check Go OpenAPI generated files for drift (read-only)
