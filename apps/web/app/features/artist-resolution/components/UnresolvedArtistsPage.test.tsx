@@ -322,7 +322,11 @@ describe("UnresolvedArtistsPage", () => {
     expect(within(cards[0]).queryByLabelText("MusicBrainz ID for Kanye West")).not.toBeInTheDocument();
 
     await user.click(within(cards[1]).getByRole("button", { name: "Review" }));
-    expect(within(cards[1]).getByText("Multiple MusicBrainz artists match this name.")).toBeInTheDocument();
+    expect(
+      within(cards[1]).getByText(
+        "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
+      ),
+    ).toBeInTheDocument();
     expect(within(cards[1]).getByText("No MusicBrainz ID set")).toBeInTheDocument();
     const placeboInput = within(cards[1]).getByLabelText("MusicBrainz ID for Placebo");
     expect(placeboInput).toHaveValue("");
@@ -342,6 +346,55 @@ describe("UnresolvedArtistsPage", () => {
 
     await user.click(within(cards[3]).getByRole("button", { name: "Review" }));
     expect(within(cards[3]).getByText("This artist still needs a MusicBrainz ID or country.")).toBeInTheDocument();
+  });
+
+  it("labels pending background resolution separately from manual review", async () => {
+    const primus = artist(105, "Primus", {
+      listen_count: 550,
+      musicbrainz_id: "84dc4f23-c0b8-4fe1-bbca-a3993ddc8fc2",
+      resolution_status: "pending",
+    });
+    const legacyCountry = artist(106, "Legacy Country", {
+      country: "US",
+      resolution_status: "pending",
+    });
+    const searching = artist(107, "Searching Artist", {
+      resolution_status: "pending",
+    });
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () =>
+        HttpResponse.json(pageResponse([primus, legacyCountry, searching])),
+      ),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Primus" })).toBeInTheDocument();
+    const cards = screen.getAllByRole("article");
+    for (const card of cards) {
+      expect(within(card).getByText("Pending")).toBeInTheDocument();
+      expect(within(card).queryByText("Needs review")).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText("Needs review")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(cards[0]).getByRole("button", { name: "Review" }));
+    expect(
+      within(cards[0]).getByText(
+        "MusicBrainz ID saved; waiting for the background lookup to fetch this artist's country.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(cards[1]).getByRole("button", { name: "Review" }));
+    expect(
+      within(cards[1]).getByText(
+        "Country is set; waiting for the background lookup to find this artist's MusicBrainz ID.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(cards[2]).getByRole("button", { name: "Review" }));
+    expect(
+      within(cards[2]).getByText("Waiting for the background lookup to search MusicBrainz for this artist."),
+    ).toBeInTheDocument();
   });
 
   it("saves a valid MBID, invalidates queries and refreshes the list", async () => {
