@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -102,6 +103,11 @@ type fakeAnalyticsRepository struct {
 	unresolvedArtists     *db.PaginatedResponse[db.RankedItem[*models.Artist]]
 	unresolvedArtistsErr  error
 	unresolvedArtistsOpts *db.GetUnresolvedArtistsOpts
+
+	resolutionCandidates       []models.ArtistResolutionCandidate
+	resolutionCandidatesAt     *time.Time
+	resolutionCandidatesErr    error
+	resolutionCandidatesArtist int32
 
 	listens     *db.PaginatedResponse[*models.Listen]
 	listensErr  error
@@ -273,6 +279,11 @@ func (r *fakeAnalyticsRepository) GetUnresolvedArtistsPaginated(_ context.Contex
 	return r.unresolvedArtists, r.unresolvedArtistsErr
 }
 
+func (r *fakeAnalyticsRepository) GetArtistResolutionCandidates(_ context.Context, artistID int32) ([]models.ArtistResolutionCandidate, *time.Time, error) {
+	r.resolutionCandidatesArtist = artistID
+	return r.resolutionCandidates, r.resolutionCandidatesAt, r.resolutionCandidatesErr
+}
+
 func (r *fakeAnalyticsRepository) GetListensPaginated(_ context.Context, opts db.GetItemsOpts) (*db.PaginatedResponse[*models.Listen], error) {
 	r.listensOpts = &opts
 	return r.listens, r.listensErr
@@ -436,6 +447,46 @@ func TestAnalyticsServiceItemReads(t *testing.T) {
 	assert.ErrorIs(t, err, wantErr)
 	_, err = failingSvc.GetArtistsForTrack(ctx, 1)
 	assert.ErrorIs(t, err, wantErr)
+}
+
+func TestAnalyticsServiceArtistResolutionCandidates(t *testing.T) {
+	ctx := context.Background()
+	fetchedAt := time.Unix(1760000000, 0).UTC()
+	candidates := []models.ArtistResolutionCandidate{{
+		MbzID: uuid.MustParse("c7bee23e-f9bb-4dee-b1e3-5d49f81cde11"),
+		Name:  "Motorama",
+		Score: 100,
+	}}
+	repo := &fakeAnalyticsRepository{
+		resolutionCandidates:   candidates,
+		resolutionCandidatesAt: &fetchedAt,
+	}
+	svc := newAnalyticsForTest(repo, nil, nil)
+
+	got, gotFetchedAt, err := svc.GetArtistResolutionCandidates(ctx, 42)
+	require.NoError(t, err)
+	assert.Equal(t, candidates, got)
+	require.NotNil(t, gotFetchedAt)
+	assert.Equal(t, fetchedAt, *gotFetchedAt)
+	assert.Equal(t, int32(42), repo.resolutionCandidatesArtist)
+
+	repo.resolutionCandidates = []models.ArtistResolutionCandidate{}
+	repo.resolutionCandidatesAt = nil
+	got, gotFetchedAt, err = svc.GetArtistResolutionCandidates(ctx, 43)
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
+	assert.Nil(t, gotFetchedAt)
+	assert.Equal(t, int32(43), repo.resolutionCandidatesArtist)
+
+	repo.resolutionCandidatesErr = fmt.Errorf("lookup candidates: %w", db.ErrNotFound)
+	_, _, err = svc.GetArtistResolutionCandidates(ctx, 44)
+	assert.ErrorIs(t, err, application.ErrNotFound)
+
+	boom := errors.New("db down")
+	repo.resolutionCandidatesErr = fmt.Errorf("lookup candidates: %w", boom)
+	_, _, err = svc.GetArtistResolutionCandidates(ctx, 45)
+	assert.ErrorIs(t, err, boom)
 }
 
 func TestAnalyticsServiceInterest(t *testing.T) {

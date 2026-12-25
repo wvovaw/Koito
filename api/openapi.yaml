@@ -864,6 +864,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/resolution-candidates:
+    get:
+      operationId: getArtistResolutionCandidates
+      tags:
+        - artists
+      summary: Get artist resolution candidates
+      description: |
+        Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+        requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+        otherwise 401.
+
+        Returns the saved MusicBrainz search candidate snapshot for the artist from
+        SQLite. Read-only: this endpoint does not contact MusicBrainz. `candidates` is
+        `[]` when no candidates have been saved. `fetched_at` is the Unix timestamp
+        (seconds) of the last successful snapshot fetch, or `null` when no snapshot
+        has been fetched yet.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+        - {}
+      x-koito-auth-mode: login-gate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Saved resolution candidates and snapshot fetch timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtistResolutionCandidatesResponse'
+        "400":
+          description: Invalid artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized when LoginGate is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Artist not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /apis/web/v1/artist/{id}/merge:
     post:
       operationId: mergeArtists
@@ -4655,6 +4717,128 @@ components:
         unknown_artist_count: 0
         pending_artist_count: 0
         country_backfill_active: false
+    ArtistResolutionCandidate:
+      type: object
+      description: MusicBrainz search match saved in an artist resolution candidate snapshot.
+      required:
+        - musicbrainz_id
+        - name
+        - disambiguation
+        - country
+        - area
+        - type
+        - gender
+        - begin_date
+        - end_date
+        - ended
+        - score
+        - aliases
+      properties:
+        musicbrainz_id:
+          type: string
+          format: uuid
+          description: MusicBrainz artist ID.
+        name:
+          type: string
+          description: Artist name returned by MusicBrainz.
+        disambiguation:
+          type:
+            - string
+            - "null"
+          description: Disambiguation comment; null when absent.
+        country:
+          type:
+            - string
+            - "null"
+          description: ISO 3166-1 alpha-2 country code; null when absent.
+        area:
+          type:
+            - string
+            - "null"
+          description: Area name; null when absent.
+        type:
+          type:
+            - string
+            - "null"
+          description: MusicBrainz artist type, for example `Person` or `Group`; null when absent.
+        gender:
+          type:
+            - string
+            - "null"
+          description: MusicBrainz gender for persons; null for groups or when absent.
+        begin_date:
+          type:
+            - string
+            - "null"
+          description: Begin date string from MusicBrainz; null when absent.
+        end_date:
+          type:
+            - string
+            - "null"
+          description: End date string from MusicBrainz; null when absent.
+        ended:
+          type: boolean
+          description: Whether MusicBrainz marks the artist as ended.
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: MusicBrainz search relevance score.
+        aliases:
+          type: array
+          description: Candidate aliases; always `[]` when there are none.
+          default: []
+          items:
+            type: string
+      example:
+        musicbrainz_id: c7bee23e-f9bb-4dee-b1e3-5d49f81cde11
+        name: Motorama
+        disambiguation: Russian band
+        country: RU
+        area: Russia
+        type: Group
+        gender: null
+        begin_date: '2006'
+        end_date: null
+        ended: false
+        score: 100
+        aliases: []
+    ArtistResolutionCandidatesResponse:
+      type: object
+      description: Saved MusicBrainz resolution candidates and snapshot fetch timestamp.
+      required:
+        - candidates
+        - fetched_at
+      properties:
+        candidates:
+          type: array
+          description: Saved candidates ordered by MusicBrainz search position; always `[]` when there are none.
+          items:
+            $ref: '#/components/schemas/ArtistResolutionCandidate'
+        fetched_at:
+          type:
+            - integer
+            - "null"
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+          description: Unix timestamp in seconds of the last successful snapshot fetch; null when no snapshot has been fetched yet.
+      example:
+        candidates:
+        - musicbrainz_id: c7bee23e-f9bb-4dee-b1e3-5d49f81cde11
+          name: Motorama
+          disambiguation: Russian band
+          country: RU
+          area: Russia
+          type: Group
+          gender: null
+          begin_date: '2006'
+          end_date: null
+          ended: false
+          score: 100
+          aliases: []
+        fetched_at: 1760000000
     InterestBucket:
       type: object
       description: Listen count for one interest bucket time range.

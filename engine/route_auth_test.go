@@ -73,6 +73,8 @@ func TestRouteAuth_ProtectedRoutesRequireAuth(t *testing.T) {
 		target string
 	}{
 		{name: "login gate read", method: http.MethodGet, target: "/apis/web/v1/artist/1"},
+		{name: "login gate unresolved read", method: http.MethodGet, target: "/apis/web/v1/artists/unresolved"},
+		{name: "login gate resolution candidates read", method: http.MethodGet, target: "/apis/web/v1/artist/1/resolution-candidates"},
 		{name: "export", method: http.MethodGet, target: "/apis/web/v1/export"},
 		{name: "purge data", method: http.MethodDelete, target: "/apis/web/v1/data"},
 		{name: "api keys", method: http.MethodGet, target: "/apis/web/v1/user/apikeys"},
@@ -122,6 +124,10 @@ func TestRouteAuth_LoginGate(t *testing.T) {
 		rec := doRouteRequest(r, http.MethodGet, "/apis/web/v1/artist/1", "")
 		require.NotEqual(t, http.StatusUnauthorized, rec.Code)
 		require.Equal(t, http.StatusNotFound, rec.Code)
+
+		rec = doRouteRequest(r, http.MethodGet, "/apis/web/v1/artist/1/resolution-candidates", "")
+		require.NotEqual(t, http.StatusUnauthorized, rec.Code)
+		require.Equal(t, http.StatusNotFound, rec.Code)
 	})
 
 	t.Run("on rejects unauthenticated read", func(t *testing.T) {
@@ -129,6 +135,9 @@ func TestRouteAuth_LoginGate(t *testing.T) {
 		r, _, _ := newRouteAuthTest(t)
 
 		rec := doRouteRequest(r, http.MethodGet, "/apis/web/v1/artist/1", "")
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+
+		rec = doRouteRequest(r, http.MethodGet, "/apis/web/v1/artist/1/resolution-candidates", "")
 		require.Equal(t, http.StatusUnauthorized, rec.Code)
 	})
 

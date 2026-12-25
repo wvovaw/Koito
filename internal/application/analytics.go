@@ -70,6 +70,10 @@ func (s *AnalyticsService) GetArtistAliases(ctx context.Context, id int32) ([]mo
 	return s.Repository.GetAllArtistAliases(ctx, id)
 }
 
+func (s *AnalyticsService) GetArtistResolutionCandidates(ctx context.Context, id int32) ([]models.ArtistResolutionCandidate, *time.Time, error) {
+	return s.Repository.GetArtistResolutionCandidates(ctx, id)
+}
+
 func (s *AnalyticsService) GetAlbum(ctx context.Context, id int32) (*models.Album, error) {
 	return s.Repository.GetAlbum(ctx, db.GetAlbumOpts{ID: id})
 }
