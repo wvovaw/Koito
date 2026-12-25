@@ -309,6 +309,11 @@ func (s *Sqlite) UpdateArtist(ctx context.Context, opts db.UpdateArtistOpts) err
 			return err
 		}
 	}
+	if opts.ResolutionCandidates != nil {
+		if err := updateArtistResolutionCandidatesTx(ctx, tx, opts.ID, *opts.ResolutionCandidates); err != nil {
+			return fmt.Errorf("UpdateArtist: resolution candidates: %w", err)
+		}
+	}
 	return tx.Commit()
 }
 

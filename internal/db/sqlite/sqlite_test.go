@@ -15,7 +15,7 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
-const latestMigrationVersion = 6
+const latestMigrationVersion = 7
 
 func TestNewUsesConfigDir(t *testing.T) {
 	dir := t.TempDir()
