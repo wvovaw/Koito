@@ -16,7 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const openAPIOperationCount = 69
+const openAPIOperationCount = 70
 
 var publicOpenAPIOperations = []string{
 	"GET /image/{image_id}/{filename}",
@@ -75,6 +75,7 @@ var loginGateOpenAPIOperations = []string{
 	"GET /apis/web/v1/artist/{id}",
 	"GET /apis/web/v1/artist/{id}/aliases",
 	"GET /apis/web/v1/artist/{id}/interest",
+	"GET /apis/web/v1/artist/{id}/resolution-candidates",
 	"GET /apis/web/v1/album/{id}",
 	"GET /apis/web/v1/album/{id}/artists",
 	"GET /apis/web/v1/album/{id}/aliases",

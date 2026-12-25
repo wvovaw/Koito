@@ -91,6 +91,105 @@ func TestMapArtist(t *testing.T) {
 	})
 }
 
+func TestMapArtistResolutionCandidates(t *testing.T) {
+	mbid := uuid.MustParse("c7bee23e-f9bb-4dee-b1e3-5d49f81cde11")
+	fetchedAt := time.Unix(1760000000, 0).UTC()
+
+	t.Run("full snapshot", func(t *testing.T) {
+		got := dto.MapArtistResolutionCandidates([]models.ArtistResolutionCandidate{{
+			MbzID:          mbid,
+			Name:           "Motorama",
+			Disambiguation: "Russian band",
+			Country:        "RU",
+			Area:           "Russia",
+			Type:           "Group",
+			Gender:         "Male",
+			BeginDate:      "2006",
+			EndDate:        "2020",
+			Ended:          true,
+			Score:          100,
+			Aliases:        []string{"Моторама"},
+			Position:       3,
+		}}, &fetchedAt)
+
+		require.NotNil(t, got.FetchedAt)
+		assert.Equal(t, int64(1760000000), *got.FetchedAt)
+		require.Len(t, got.Candidates, 1)
+		candidate := got.Candidates[0]
+		assert.Equal(t, mbid, candidate.MbzID)
+		assert.Equal(t, "Motorama", candidate.Name)
+		require.NotNil(t, candidate.Disambiguation)
+		assert.Equal(t, "Russian band", *candidate.Disambiguation)
+		require.NotNil(t, candidate.Country)
+		assert.Equal(t, "RU", *candidate.Country)
+		require.NotNil(t, candidate.Area)
+		assert.Equal(t, "Russia", *candidate.Area)
+		require.NotNil(t, candidate.Type)
+		assert.Equal(t, "Group", *candidate.Type)
+		require.NotNil(t, candidate.Gender)
+		assert.Equal(t, "Male", *candidate.Gender)
+		require.NotNil(t, candidate.BeginDate)
+		assert.Equal(t, "2006", *candidate.BeginDate)
+		require.NotNil(t, candidate.EndDate)
+		assert.Equal(t, "2020", *candidate.EndDate)
+		assert.True(t, candidate.Ended)
+		assert.Equal(t, int32(100), candidate.Score)
+		assert.Equal(t, []string{"Моторама"}, candidate.Aliases)
+
+		body, err := json.Marshal(got)
+		require.NoError(t, err)
+		var raw map[string]any
+		require.NoError(t, json.Unmarshal(body, &raw))
+		assert.Equal(t, float64(1760000000), raw["fetched_at"])
+		candidates, ok := raw["candidates"].([]any)
+		require.True(t, ok)
+		require.Len(t, candidates, 1)
+		rawCandidate := candidates[0].(map[string]any)
+		assert.Equal(t, "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11", rawCandidate["musicbrainz_id"])
+		assert.NotContains(t, rawCandidate, "position")
+	})
+
+	t.Run("empty snapshot and nullable fields", func(t *testing.T) {
+		got := dto.MapArtistResolutionCandidates(nil, nil)
+		assert.Nil(t, got.FetchedAt)
+		assert.NotNil(t, got.Candidates)
+		assert.Empty(t, got.Candidates)
+
+		body, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.JSONEq(t, `{"candidates":[],"fetched_at":null}`, string(body))
+
+		got = dto.MapArtistResolutionCandidates([]models.ArtistResolutionCandidate{{
+			MbzID: mbid,
+			Name:  "Motorama",
+		}}, &fetchedAt)
+		require.Len(t, got.Candidates, 1)
+		assert.Nil(t, got.Candidates[0].Disambiguation)
+		assert.Nil(t, got.Candidates[0].Country)
+		assert.Nil(t, got.Candidates[0].Area)
+		assert.Nil(t, got.Candidates[0].Type)
+		assert.Nil(t, got.Candidates[0].Gender)
+		assert.Nil(t, got.Candidates[0].BeginDate)
+		assert.Nil(t, got.Candidates[0].EndDate)
+		assert.NotNil(t, got.Candidates[0].Aliases)
+		assert.Empty(t, got.Candidates[0].Aliases)
+
+		body, err = json.Marshal(got)
+		require.NoError(t, err)
+		var raw map[string]any
+		require.NoError(t, json.Unmarshal(body, &raw))
+		candidate := raw["candidates"].([]any)[0].(map[string]any)
+		assert.Nil(t, candidate["disambiguation"])
+		assert.Nil(t, candidate["country"])
+		assert.Nil(t, candidate["area"])
+		assert.Nil(t, candidate["type"])
+		assert.Nil(t, candidate["gender"])
+		assert.Nil(t, candidate["begin_date"])
+		assert.Nil(t, candidate["end_date"])
+		assert.Equal(t, []any{}, candidate["aliases"])
+	})
+}
+
 func TestMapAlbum(t *testing.T) {
 	t.Run("maps artists and nullable fields", func(t *testing.T) {
 		src := &models.Album{
