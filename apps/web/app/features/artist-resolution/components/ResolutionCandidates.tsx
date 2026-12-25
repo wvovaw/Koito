@@ -27,7 +27,8 @@ function candidateLocation(candidate: ArtistResolutionCandidate): string {
   if (!candidate.country) return "No country on MusicBrainz";
   const name = countryName(candidate.country);
   const flag = countryFlag(candidate.country);
-  return candidate.area && candidate.area !== name ? `${flag} ${name} · ${candidate.area}` : `${flag} ${name}`;
+  const label = flag ? `${flag} ${name}` : name;
+  return candidate.area && candidate.area !== name ? `${label} · ${candidate.area}` : label;
 }
 
 function candidateMeta(candidate: ArtistResolutionCandidate): string {
@@ -126,7 +127,7 @@ function CandidatesMessage({ title, children }: { title: string; children: React
 
 function CandidateSkeleton() {
   return (
-    <div aria-label="Loading MusicBrainz candidates" className="flex flex-col gap-1.5">
+    <div role="status" aria-label="Loading MusicBrainz candidates" className="flex flex-col gap-1.5">
       {SKELETON_KEYS.map((key) => (
         <div key={key} className="flex items-start gap-2.5 rounded-md border border-border bg-bg-secondary p-2.5">
           <Skeleton tone="base" className="h-11 w-11 shrink-0" />
@@ -143,17 +144,13 @@ function CandidateSkeleton() {
 
 interface ResolutionCandidatesProps {
   artistId: number;
-  enabled: boolean;
   saving: boolean;
   savingMbid: string | null;
   onSave: (mbid: string) => void;
 }
 
-export function ResolutionCandidates({ artistId, enabled, saving, savingMbid, onSave }: ResolutionCandidatesProps) {
-  const query = useQuery({
-    ...artistResolutionCandidatesQueryOptions(artistId),
-    enabled,
-  });
+export function ResolutionCandidates({ artistId, saving, savingMbid, onSave }: ResolutionCandidatesProps) {
+  const query = useQuery(artistResolutionCandidatesQueryOptions(artistId));
 
   const activeSavingMbid = saving ? savingMbid : null;
 

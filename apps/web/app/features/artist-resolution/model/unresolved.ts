@@ -103,6 +103,7 @@ export function musicBrainzSearchUrl(name: string): string {
 }
 
 export function countryFlag(code: string): string {
+  if (!/^[A-Za-z]{2}$/.test(code)) return "";
   return String.fromCodePoint(
     ...code
       .toUpperCase()
