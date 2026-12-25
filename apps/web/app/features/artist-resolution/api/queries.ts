@@ -1,10 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { apiClient, unwrap, type PaginatedArtistsResponse } from "~/shared/api/client";
+import {
+  apiClient,
+  unwrap,
+  type ArtistResolutionCandidatesResponse,
+  type PaginatedArtistsResponse,
+} from "~/shared/api/client";
 
 import type { UnresolvedArtistsQuery } from "./keys";
 
-import { unresolvedArtistsKeys } from "./keys";
+import { artistResolutionCandidatesKeys, unresolvedArtistsKeys } from "./keys";
 
 export function unresolvedArtistsQueryOptions(query: UnresolvedArtistsQuery) {
   return queryOptions<PaginatedArtistsResponse>({
@@ -26,5 +31,18 @@ export function unresolvedArtistsQueryOptions(query: UnresolvedArtistsQuery) {
         }),
       );
     },
+  });
+}
+
+export function artistResolutionCandidatesQueryOptions(artistId: number) {
+  return queryOptions<ArtistResolutionCandidatesResponse>({
+    queryKey: artistResolutionCandidatesKeys.artist(artistId),
+    queryFn: async ({ signal }): Promise<ArtistResolutionCandidatesResponse> =>
+      unwrap(
+        await apiClient.GET("/apis/web/v1/artist/{id}/resolution-candidates", {
+          params: { path: { id: artistId } },
+          signal,
+        }),
+      ),
   });
 }
