@@ -79,10 +79,11 @@ func TestGetArtist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if artist.Name != "Queen" || artist.Disambiguation != "British rock band" || artist.Type != "Group" || artist.CountryCode() != "GB" ||
-		artist.LifeSpan != (MusicBrainzLifeSpan{Begin: "1970", End: "", Ended: false}) {
-		t.Fatalf("unexpected artist: %+v", artist)
-	}
+	require.Equal(t, "Queen", artist.Name)
+	require.Equal(t, "British rock band", artist.Disambiguation)
+	require.Equal(t, "Group", artist.Type)
+	require.Equal(t, "GB", artist.CountryCode())
+	require.Equal(t, MusicBrainzLifeSpan{Begin: "1970", End: "", Ended: false}, artist.LifeSpan)
 	if n := requests.Load(); n != 1 {
 		t.Fatalf("expected 1 request, got %d", n)
 	}
@@ -111,18 +112,20 @@ func TestSearchArtists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artists) != 1 {
-		t.Fatalf("unexpected artists: %+v", artists)
-	}
+	require.Len(t, artists, 1)
 	artist := artists[0]
-	if artist.ID != "0383dadf-2a4e-4d10-a46a-e9e041da8eb3" || artist.Name != "Queen" ||
-		artist.Disambiguation != "British rock band" || artist.CountryCode() != "GB" ||
-		artist.Area.Name != "United Kingdom" || artist.Type != "Group" ||
-		artist.LifeSpan != (MusicBrainzLifeSpan{Begin: "1970", End: "1991", Ended: true}) ||
-		artist.Score != 100 || len(artist.Aliases) != 2 ||
-		artist.Aliases[0].Name != "Queen" || artist.Aliases[1].Name != "クイーン" {
-		t.Fatalf("unexpected artist: %+v", artist)
-	}
+	require.Equal(t, "0383dadf-2a4e-4d10-a46a-e9e041da8eb3", artist.ID)
+	require.Equal(t, "Queen", artist.Name)
+	require.Equal(t, "British rock band", artist.Disambiguation)
+	require.Equal(t, "GB", artist.CountryCode())
+	require.Equal(t, "United Kingdom", artist.Area.Name)
+	require.Equal(t, "Group", artist.Type)
+	require.Equal(t, MusicBrainzLifeSpan{Begin: "1970", End: "1991", Ended: true}, artist.LifeSpan)
+	require.Equal(t, 100, artist.Score)
+	require.Equal(t, []MusicBrainzArtistAlias{
+		{Name: "Queen", Primary: true},
+		{Name: "クイーン", Primary: true},
+	}, artist.Aliases)
 	if n := requests.Load(); n != 1 {
 		t.Fatalf("expected 1 request, got %d", n)
 	}
