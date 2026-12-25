@@ -25,6 +25,7 @@ import (
 	migrations_sqlite "github.com/gabehf/koito/db/migrations_sqlite"
 	"github.com/gabehf/koito/imagecache"
 	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/images"
@@ -84,7 +85,7 @@ func (f *integrationResolutionMBZ) GetArtist(_ context.Context, id uuid.UUID) (*
 	f.getArtistIDs = append(f.getArtistIDs, id)
 	artist, ok := f.artists[id]
 	if !ok {
-		return nil, fmt.Errorf("musicbrainz artist %s not found", id)
+		return nil, fmt.Errorf("musicbrainz artist %s: %w", id, ports.ErrMusicBrainzNotFound)
 	}
 	return artist, nil
 }
@@ -200,7 +201,7 @@ func (e *integrationCandidatesEnv) do(method, target, body string) *httptest.Res
 func (e *integrationCandidatesEnv) requireNoErrorLogs() {
 	e.t.Helper()
 	logs := e.logBuf.String()
-	assert.NotContains(e.t, logs, `"level":"error"`, "unexpected error logs: %s", logs)
+	require.NotContains(e.t, logs, `"level":"error"`, "unexpected error logs: %s", logs)
 }
 
 func newIntegrationMBZArtist(id, name, disambiguation, country, area, artistType, gender, beginDate, endDate string, ended bool, score int, aliases ...string) *mbz.MusicBrainzArtist {
@@ -261,6 +262,7 @@ func TestIntegrationArtistResolutionCandidatesMigrationFromV6(t *testing.T) {
 	dbPath := filepath.Join(dir, "koito.db")
 	sqldb, err := sql.Open("sqlite", dbPath)
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqldb.Close() })
 	sqldb.SetMaxOpenConns(1)
 	provider, err := goose.NewProvider(
 		goose.DialectSQLite3,
@@ -329,9 +331,28 @@ func TestIntegrationArtistResolutionCandidatesMigrationFromV6(t *testing.T) {
 		assert.Zero(t, countIntegrationResolutionCandidates(t, store, id))
 	}
 
-	var names int
-	require.NoError(t, store.QueryRow(`SELECT COUNT(*) FROM artist_aliases`).Scan(&names))
-	assert.Equal(t, 4, names)
+	var aliasCount int
+	require.NoError(t, store.QueryRow(`SELECT COUNT(*) FROM artist_aliases`).Scan(&aliasCount))
+	assert.Equal(t, 4, aliasCount)
+
+	type aliasRow struct {
+		alias   string
+		source  string
+		primary int
+	}
+	expectedAliases := map[int32]aliasRow{
+		1: {alias: "Existing Resolved", source: "Canonical", primary: 1},
+		2: {alias: "Existing Pending", source: "Canonical", primary: 1},
+		3: {alias: "Existing Ambiguous", source: "Canonical", primary: 1},
+		4: {alias: "Existing NotFound", source: "Canonical", primary: 1},
+	}
+	for id, expected := range expectedAliases {
+		var got aliasRow
+		require.NoError(t, store.QueryRow(
+			`SELECT alias, source, is_primary FROM artist_aliases WHERE artist_id = ?`, id,
+		).Scan(&got.alias, &got.source, &got.primary))
+		assert.Equal(t, expected, got, "artist %d alias", id)
+	}
 }
 
 func TestIntegrationArtistResolutionCandidatesLifecycle(t *testing.T) {
@@ -583,11 +604,14 @@ func TestIntegrationArtistResolutionCandidatesLifecycle(t *testing.T) {
 
 	rec = env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d/resolution-candidates", legacyEmpty.ID), "")
 	require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
-	var emptyResp dto.ArtistResolutionCandidatesResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &emptyResp))
-	require.NotNil(t, emptyResp.FetchedAt)
-	assert.Empty(t, emptyResp.Candidates)
-	assert.Equal(t, legacyEmptyRow.fetchedAt.Int64, *emptyResp.FetchedAt)
+	var emptyRaw struct {
+		Candidates json.RawMessage `json:"candidates"`
+		FetchedAt  *int64          `json:"fetched_at"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &emptyRaw))
+	assert.JSONEq(t, `[]`, string(emptyRaw.Candidates))
+	require.NotNil(t, emptyRaw.FetchedAt)
+	assert.Equal(t, legacyEmptyRow.fetchedAt.Int64, *emptyRaw.FetchedAt)
 	assert.Equal(t, searchesBeforeGet, fake.totalSearches())
 	assert.Equal(t, getArtistsBeforeGet, fake.getArtistCount())
 	env.requireNoErrorLogs()
@@ -618,6 +642,36 @@ func TestIntegrationArtistResolutionCandidatesLifecycle(t *testing.T) {
 	assert.JSONEq(t, `{"candidates":[],"fetched_at":null}`, rec.Body.String())
 	assert.Equal(t, searchesBeforeGet, fake.totalSearches())
 	assert.Equal(t, 1, fake.getArtistCount())
+
+	noCountryID := uuid.MustParse("12121212-1212-4121-8121-121212121212")
+	noCountryMatch := newIntegrationMBZArtist(
+		noCountryID.String(), "Legacy Ambiguous", "No country", "", "", "Group", "", "", "", false, 90,
+	)
+	fake.addArtist(noCountryMatch)
+
+	rec = env.do(http.MethodPatch, fmt.Sprintf("/apis/web/v1/artist/%d", legacyAmbiguous.ID), fmt.Sprintf(`{"mbid":%q}`, noCountryID.String()))
+	require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+	env.requireNoErrorLogs()
+
+	assert.Equal(t, 2, fake.getArtistCount())
+	assert.Equal(t, []uuid.UUID{matchOneID, noCountryID}, fake.getArtistIDList())
+	assert.Equal(t, searchesBeforeGet, fake.totalSearches())
+
+	noCountryRow := readIntegrationArtistResolution(t, env.store, legacyAmbiguous.ID)
+	assert.Equal(t, noCountryID.String(), noCountryRow.mbzID.String)
+	assert.False(t, noCountryRow.country.Valid)
+	assert.False(t, noCountryRow.countrySource.Valid)
+	assert.Equal(t, "needs_review", noCountryRow.status)
+	assert.Equal(t, "no_country", noCountryRow.reason.String)
+	assert.False(t, noCountryRow.fetchedAt.Valid)
+	assert.Zero(t, countIntegrationResolutionCandidates(t, env.store, legacyAmbiguous.ID))
+
+	rec = env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d/resolution-candidates", legacyAmbiguous.ID), "")
+	require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+	assert.JSONEq(t, `{"candidates":[],"fetched_at":null}`, rec.Body.String())
+	assert.Equal(t, searchesBeforeGet, fake.totalSearches())
+	assert.Equal(t, 2, fake.getArtistCount())
+	env.requireNoErrorLogs()
 
 	rec = env.do(http.MethodGet, "/apis/web/v1/artist/999999/resolution-candidates", "")
 	assert.Equal(t, http.StatusNotFound, rec.Code)
