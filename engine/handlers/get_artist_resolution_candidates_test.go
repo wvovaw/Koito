@@ -127,6 +127,9 @@ func TestGetArtistResolutionCandidatesHandler(t *testing.T) {
 	t.Run("returns empty snapshot with null fetched timestamp", func(t *testing.T) {
 		store := newArtistCountriesTestDB(t)
 		addCountryArtist(t, store, 2, "Ambiguous", nil)
+		require.NoError(t, store.Exec(
+			`UPDATE artists SET resolution_status = 'needs_review', resolution_reason = 'ambiguous' WHERE id = 2`,
+		))
 
 		rec := get(newRouter(t, store), "/artist/2/resolution-candidates")
 		require.Equal(t, http.StatusOK, rec.Code)
