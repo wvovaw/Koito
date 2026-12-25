@@ -316,6 +316,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apis/web/v1/artist/{id}/resolution-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get artist resolution candidates
+         * @description Login-gated read: public when `KOITO_LOGIN_GATE` is disabled; when enabled
+         *     requires the `koito_session` cookie or an API key (`Authorization: Token <key>`),
+         *     otherwise 401.
+         *
+         *     Returns the saved MusicBrainz search candidate snapshot for the artist from
+         *     SQLite. Read-only: this endpoint does not contact MusicBrainz. `candidates` is
+         *     `[]` when no candidates have been saved. `fetched_at` is the Unix timestamp
+         *     (seconds) of the last successful snapshot fetch, or `null` when no snapshot
+         *     has been fetched yet.
+         */
+        get: operations["getArtistResolutionCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apis/web/v1/artist/{id}/merge": {
         parameters: {
             query?: never;
@@ -2046,6 +2074,89 @@ export interface components {
             country_backfill_active: boolean;
         };
         /**
+         * @description MusicBrainz search match saved in an artist resolution candidate snapshot.
+         * @example {
+         *       "musicbrainz_id": "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11",
+         *       "name": "Motorama",
+         *       "disambiguation": "Russian band",
+         *       "country": "RU",
+         *       "area": "Russia",
+         *       "type": "Group",
+         *       "gender": null,
+         *       "begin_date": "2006",
+         *       "end_date": null,
+         *       "ended": false,
+         *       "score": 100,
+         *       "aliases": []
+         *     }
+         */
+        ArtistResolutionCandidate: {
+            /**
+             * Format: uuid
+             * @description MusicBrainz artist ID.
+             */
+            musicbrainz_id: string;
+            /** @description Artist name returned by MusicBrainz. */
+            name: string;
+            /** @description Disambiguation comment; null when absent. */
+            disambiguation: string | null;
+            /** @description ISO 3166-1 alpha-2 country code; null when absent. */
+            country: string | null;
+            /** @description Area name; null when absent. */
+            area: string | null;
+            /** @description MusicBrainz artist type, for example `Person` or `Group`; null when absent. */
+            type: string | null;
+            /** @description MusicBrainz gender for persons; null for groups or when absent. */
+            gender: string | null;
+            /** @description Begin date string from MusicBrainz; null when absent. */
+            begin_date: string | null;
+            /** @description End date string from MusicBrainz; null when absent. */
+            end_date: string | null;
+            /** @description Whether MusicBrainz marks the artist as ended. */
+            ended: boolean;
+            /**
+             * Format: int32
+             * @description MusicBrainz search relevance score.
+             */
+            score: number;
+            /**
+             * @description Candidate aliases; always `[]` when there are none.
+             * @default []
+             */
+            aliases: string[];
+        };
+        /**
+         * @description Saved MusicBrainz resolution candidates and snapshot fetch timestamp.
+         * @example {
+         *       "candidates": [
+         *         {
+         *           "musicbrainz_id": "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11",
+         *           "name": "Motorama",
+         *           "disambiguation": "Russian band",
+         *           "country": "RU",
+         *           "area": "Russia",
+         *           "type": "Group",
+         *           "gender": null,
+         *           "begin_date": "2006",
+         *           "end_date": null,
+         *           "ended": false,
+         *           "score": 100,
+         *           "aliases": []
+         *         }
+         *       ],
+         *       "fetched_at": 1760000000
+         *     }
+         */
+        ArtistResolutionCandidatesResponse: {
+            /** @description Saved candidates ordered by MusicBrainz search position; always `[]` when there are none. */
+            candidates: components["schemas"]["ArtistResolutionCandidate"][];
+            /**
+             * Format: int64
+             * @description Unix timestamp in seconds of the last successful snapshot fetch; null when no snapshot has been fetched yet.
+             */
+            fetched_at: number | null;
+        };
+        /**
          * @description Listen count for one interest bucket time range.
          * @example {
          *       "bucket_start": "2024-01-01T00:00:00Z",
@@ -3694,6 +3805,65 @@ export interface operations {
                 };
             };
             /** @description Internal server error. Currently includes raw store error text (`failed to retrieve interest: ...`) until T73. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getArtistResolutionCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Artist ID. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved resolution candidates and snapshot fetch timestamp. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistResolutionCandidatesResponse"];
+                };
+            };
+            /** @description Invalid artist ID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized when LoginGate is enabled. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artist not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal server error. */
             500: {
                 headers: {
                     [name: string]: unknown;

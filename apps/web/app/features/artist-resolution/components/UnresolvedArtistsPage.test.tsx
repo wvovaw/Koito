@@ -4,7 +4,13 @@ import { http, HttpResponse } from "msw";
 import { createRoutesStub, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Artist, ImageList, PaginatedArtistsResponse } from "~/shared/api/client";
+import type {
+  Artist,
+  ArtistResolutionCandidate,
+  ArtistResolutionCandidatesResponse,
+  ImageList,
+  PaginatedArtistsResponse,
+} from "~/shared/api/client";
 
 import { server } from "../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../test/render";
@@ -66,6 +72,31 @@ function pageResponse(items: Artist[], overrides: Partial<PaginatedArtistsRespon
     current_page: 1,
     ...overrides,
   };
+}
+
+function candidate(overrides: Partial<ArtistResolutionCandidate> = {}): ArtistResolutionCandidate {
+  return {
+    musicbrainz_id: "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11",
+    name: "Placebo",
+    disambiguation: "UK alternative rock band",
+    country: "GB",
+    area: "United Kingdom",
+    type: "Group",
+    gender: null,
+    begin_date: "1994",
+    end_date: null,
+    ended: false,
+    score: 100,
+    aliases: [],
+    ...overrides,
+  };
+}
+
+function candidatesResponse(
+  candidates: ArtistResolutionCandidate[],
+  fetched_at: number | null = 1760000000,
+): ArtistResolutionCandidatesResponse {
+  return { candidates, fetched_at };
 }
 
 function PageHost() {
@@ -324,10 +355,13 @@ describe("UnresolvedArtistsPage", () => {
     await user.click(within(cards[1]).getByRole("button", { name: "Review" }));
     expect(
       within(cards[1]).getByText(
-        "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
+        "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Choose the right candidate below or paste its MusicBrainz ID manually.",
       ),
     ).toBeInTheDocument();
     expect(within(cards[1]).getByText("No MusicBrainz ID set")).toBeInTheDocument();
+    const manualSummary = within(cards[1]).getByText("Paste MusicBrainz ID manually");
+    await user.click(manualSummary);
+    expect(manualSummary.closest("details")).toHaveAttribute("open");
     const placeboInput = within(cards[1]).getByLabelText("MusicBrainz ID for Placebo");
     expect(placeboInput).toHaveValue("");
 
@@ -490,5 +524,344 @@ describe("UnresolvedArtistsPage", () => {
     await user.click(within(card).getByRole("button", { name: "Save MBID" }));
 
     expect(await within(card).findByRole("alert")).toHaveTextContent(/Network error/);
+  });
+
+  it("fetches candidates only for expanded ambiguous artists and renders variant A cards without images", async () => {
+    const candidateRequests: URL[] = [];
+    const imageRequests: URL[] = [];
+    const shapedCandidates = [
+      candidate({ aliases: ["placeo", "プラシーボ", "Placebo UK"] }),
+      candidate({
+        musicbrainz_id: "81b9963b-7ff7-47f7-9afb-fe454d8db43c",
+        disambiguation: "70s Belgian jazz/funk band led by Marc Moulin",
+        country: "BE",
+        area: "Belgium",
+        begin_date: "1971",
+        end_date: "1976",
+        ended: true,
+        score: 75,
+      }),
+      candidate({
+        musicbrainz_id: "42bc8760-1d32-43f2-b8c9-73b0d075341f",
+        disambiguation: "rockabilly from Argentina",
+        country: "AR",
+        area: "Buenos Aires",
+        type: null,
+        begin_date: null,
+        ended: true,
+        score: 93,
+      }),
+      candidate({
+        musicbrainz_id: "595e4e41-ff42-45f3-944e-78eb8d0dd7da",
+        disambiguation: null,
+        country: null,
+        area: null,
+        type: null,
+        begin_date: null,
+        ended: false,
+        score: 89,
+      }),
+      candidate({
+        musicbrainz_id: "993e33cc-e787-4290-80f3-abb0b1566f7c",
+        disambiguation: "UK wave band of 1980s",
+        country: "FR",
+        area: null,
+        type: "Person",
+        gender: "female",
+        begin_date: null,
+        end_date: "1985",
+        ended: true,
+        score: 70,
+        aliases: ["a"],
+      }),
+      candidate({
+        musicbrainz_id: "0f5e1e6d-3a2b-4c7d-8e9f-0a1b2c3d4e5f",
+        disambiguation: "Unrecognized country code",
+        country: "X",
+        area: "Somewhere",
+        begin_date: "2000",
+        score: 60,
+      }),
+    ];
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () =>
+        HttpResponse.json(pageResponse([kanye, placebo, poshlaja, legacy])),
+      ),
+      http.get("*/image/*", ({ request }) => {
+        imageRequests.push(new URL(request.url));
+        return new HttpResponse(null, { status: 404 });
+      }),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", ({ request }) => {
+        candidateRequests.push(new URL(request.url));
+        return HttpResponse.json(candidatesResponse(shapedCandidates));
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const cards = screen.getAllByRole("article");
+    const user = userEvent.setup();
+
+    await user.click(within(cards[0]).getByRole("button", { name: "Review" }));
+    expect(within(cards[0]).getByText("Why it needs review")).toBeInTheDocument();
+    expect(candidateRequests).toHaveLength(0);
+
+    await user.click(within(cards[2]).getByRole("button", { name: "Review" }));
+    await user.click(within(cards[3]).getByRole("button", { name: "Review" }));
+    expect(candidateRequests).toHaveLength(0);
+
+    await user.click(within(cards[1]).getByRole("button", { name: "Review" }));
+    await waitFor(() => expect(candidateRequests).toHaveLength(1));
+
+    const placeboCard = cards[1];
+    expect(candidateRequests[0].pathname).toBe("/apis/web/v1/artist/102/resolution-candidates");
+    const items = await within(placeboCard).findAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(placeboCard.querySelectorAll("img")).toHaveLength(0);
+    expect(within(placeboCard).queryAllByRole("img")).toHaveLength(0);
+
+    const summary = within(placeboCard).getByText("Paste MusicBrainz ID manually");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+
+    const first = items[0];
+    expect(within(first).getByText("PL")).toBeInTheDocument();
+    expect(within(first).getByText("Placebo")).toBeInTheDocument();
+    expect(within(first).getByText("Group")).toBeInTheDocument();
+    expect(within(first).getByText("UK alternative rock band")).toBeInTheDocument();
+    expect(within(first).getByText("🇬🇧 United Kingdom · 1994–")).toBeInTheDocument();
+    expect(within(first).getByText("Also known as: placeo, プラシーボ +1 more")).toBeInTheDocument();
+    expect(within(first).getByText("MBZ score 100")).toBeInTheDocument();
+    expect(within(first).getByText("c7bee23e…")).toBeInTheDocument();
+    expect(within(first).getByRole("link", { name: /Open on MusicBrainz/ })).toHaveAttribute(
+      "href",
+      "https://musicbrainz.org/artist/c7bee23e-f9bb-4dee-b1e3-5d49f81cde11",
+    );
+    expect(within(first).getByRole("button", { name: "Use this artist" })).toBeEnabled();
+
+    const second = items[1];
+    expect(within(second).getByText("🇧🇪 Belgium · 1971–1976")).toBeInTheDocument();
+    expect(within(second).getByText("MBZ score 75")).toBeInTheDocument();
+    expect(within(second).queryByText(/Also known as/)).not.toBeInTheDocument();
+
+    const third = items[2];
+    expect(within(third).getByText("🇦🇷 Argentina · Buenos Aires · Ended")).toBeInTheDocument();
+    expect(within(third).queryByText("Group")).not.toBeInTheDocument();
+
+    const fourth = items[3];
+    expect(within(fourth).getByText("No disambiguation")).toBeInTheDocument();
+    expect(within(fourth).getByText("No country on MusicBrainz · Years unknown")).toBeInTheDocument();
+
+    const fifth = items[4];
+    expect(within(fifth).getByText("Person · female")).toBeInTheDocument();
+    expect(within(fifth).getByText("🇫🇷 France · –1985")).toBeInTheDocument();
+    expect(within(fifth).getByText("Also known as: a")).toBeInTheDocument();
+
+    const sixth = items[5];
+    expect(within(sixth).getByText("X · Somewhere · 2000–")).toBeInTheDocument();
+
+    await user.click(within(placeboCard).getByRole("button", { name: "Close" }));
+    expect(within(placeboCard).queryByText("UK alternative rock band")).not.toBeInTheDocument();
+    expect(candidateRequests).toHaveLength(1);
+    expect(imageRequests).toHaveLength(0);
+  });
+
+  it("shows a candidate loading skeleton while the snapshot request is pending", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const candidateRequests: URL[] = [];
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([placebo]))),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", async ({ request }) => {
+        candidateRequests.push(new URL(request.url));
+        await gate;
+        return HttpResponse.json(candidatesResponse([candidate()]));
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    expect(within(card).getByRole("status", { name: "Loading MusicBrainz candidates" })).toBeInTheDocument();
+    await waitFor(() => expect(candidateRequests).toHaveLength(1));
+
+    release();
+    expect(await within(card).findByText("UK alternative rock band")).toBeInTheDocument();
+    expect(within(card).queryByLabelText("Loading MusicBrainz candidates")).not.toBeInTheDocument();
+  });
+
+  it("shows a candidate load error and retries", async () => {
+    let attempts = 0;
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([placebo]))),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json({ error: "candidates unavailable" }, { status: 500 });
+        }
+        return HttpResponse.json(candidatesResponse([candidate()]));
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    expect(await within(card).findByText("Error: candidates unavailable")).toBeInTheDocument();
+    expect(within(card).queryByText("UK alternative rock band")).not.toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "Retry" }));
+    expect(await within(card).findByText("UK alternative rock band")).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
+  it("explains that candidates are still being collected for an empty unfetched snapshot", async () => {
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([placebo]))),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", () => HttpResponse.json(candidatesResponse([], null))),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    expect(await within(card).findByText("Candidates are still being collected")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "MusicBrainz candidates for this artist are being fetched in the background. Check back later.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state for a fetched snapshot with no candidates", async () => {
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([placebo]))),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", () =>
+        HttpResponse.json(candidatesResponse([], 1760000000)),
+      ),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    expect(await within(card).findByText("No MusicBrainz candidates saved")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "The last snapshot did not contain any exact-name matches. Paste a MusicBrainz ID below if you know it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("uses a chosen candidate MBID with saving state, notice, close and invalidation", async () => {
+    let items = [placebo, poshlaja];
+    let patchBody: unknown;
+    let patchPath = "";
+    let getRequests = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chosen = candidate({
+      musicbrainz_id: "81b9963b-7ff7-47f7-9afb-fe454d8db43c",
+      disambiguation: "70s Belgian jazz/funk band led by Marc Moulin",
+      country: "BE",
+      area: "Belgium",
+      begin_date: "1971",
+      end_date: "1976",
+      ended: true,
+      score: 75,
+    });
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => {
+        getRequests += 1;
+        return HttpResponse.json(pageResponse(items));
+      }),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", () =>
+        HttpResponse.json(candidatesResponse([candidate(), chosen])),
+      ),
+      http.patch("*/apis/web/v1/artist/:id", async ({ request }) => {
+        patchPath = new URL(request.url).pathname;
+        patchBody = await request.json();
+        await gate;
+        items = items.filter((item) => item.id !== placebo.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const { queryClient } = renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    const listItems = await within(card).findAllByRole("listitem");
+    await user.click(within(listItems[1]).getByRole("button", { name: "Use this artist" }));
+
+    await waitFor(() => expect(patchBody).toEqual({ mbid: chosen.musicbrainz_id }));
+    expect(patchPath).toBe("/apis/web/v1/artist/102");
+    expect(within(listItems[1]).getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(within(listItems[0]).getByRole("button", { name: "Use this artist" })).toBeDisabled();
+    expect(within(card).getByLabelText("MusicBrainz ID for Placebo")).toBeDisabled();
+    const savingButtons = within(card).getAllByRole("button", { name: "Saving…" });
+    expect(savingButtons).toHaveLength(2);
+    for (const button of savingButtons) {
+      expect(button).toBeDisabled();
+    }
+
+    release();
+    expect(await screen.findByText("Saved MusicBrainz ID for Placebo.")).toBeInTheDocument();
+    await waitFor(() => expect(getRequests).toBe(2));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Placebo" })).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Poshlaja Molli" })).toBeInTheDocument();
+    expect(screen.queryByText("Set MusicBrainz ID")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["artist-resolution-candidates", 102] });
+    });
+  });
+
+  it("shows candidate save errors in the dossier and re-enables controls", async () => {
+    const candidateRequests: unknown[] = [];
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([placebo]))),
+      http.get("*/apis/web/v1/artist/:id/resolution-candidates", () =>
+        HttpResponse.json(
+          candidatesResponse([candidate(), candidate({ musicbrainz_id: "81b9963b-7ff7-47f7-9afb-fe454d8db43c" })]),
+        ),
+      ),
+      http.patch("*/apis/web/v1/artist/:id", async ({ request }) => {
+        candidateRequests.push(await request.json());
+        return HttpResponse.json({ error: "failed to update artist" }, { status: 500 });
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Placebo" })).toBeInTheDocument();
+    const card = screen.getAllByRole("article")[0];
+    const user = userEvent.setup();
+
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    const listItems = await within(card).findAllByRole("listitem");
+    await user.click(within(listItems[0]).getByRole("button", { name: "Use this artist" }));
+
+    expect(await within(card).findByRole("alert")).toHaveTextContent("failed to update artist");
+    expect(candidateRequests).toEqual([{ mbid: "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11" }]);
+    expect(within(listItems[0]).getByRole("button", { name: "Use this artist" })).toBeEnabled();
+    expect(within(listItems[1]).getByRole("button", { name: "Use this artist" })).toBeEnabled();
+    expect(within(card).getByLabelText("MusicBrainz ID for Placebo")).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "Save MBID" })).toBeEnabled();
+    expect(within(card).getByRole("link", { name: "Placebo" })).toBeInTheDocument();
   });
 });

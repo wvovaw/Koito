@@ -50,6 +50,7 @@ func bindRoutes(
 			r.Get("/artist/{id}", handlers.GetArtistHandler(app.Analytics))
 			r.Get("/artist/{id}/aliases", handlers.GetArtistAliasesHandler(app.Analytics))
 			r.Get("/artist/{id}/interest", handlers.GetArtistInterestHandler(app.Analytics))
+			r.Get("/artist/{id}/resolution-candidates", handlers.GetArtistResolutionCandidatesHandler(app.Analytics))
 
 			r.Get("/album/{id}", handlers.GetAlbumHandler(app.Analytics))
 			r.Get("/album/{id}/artists", handlers.GetArtistsForAlbumHandler(app.Analytics))

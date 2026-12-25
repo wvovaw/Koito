@@ -1,6 +1,7 @@
 import type {
   Album,
   Artist,
+  ArtistResolutionCandidatesResponse,
   Config,
   ImageList,
   ListenActivityResponse,
@@ -51,6 +52,11 @@ const image = (name: string): ImageList => ({
   large: `/image/large/${name}`,
   xl: `/image/xl/${name}`,
 });
+
+export const emptyResolutionCandidatesFixture: ArtistResolutionCandidatesResponse = {
+  candidates: [],
+  fetched_at: null,
+};
 
 export const artistAlpha: Artist = {
   id: 1,

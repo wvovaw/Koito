@@ -51,6 +51,26 @@ type Artist struct {
 	models.ArtistResolution
 }
 
+type ArtistResolutionCandidate struct {
+	MbzID          uuid.UUID `json:"musicbrainz_id"`
+	Name           string    `json:"name"`
+	Disambiguation *string   `json:"disambiguation"`
+	Country        *string   `json:"country"`
+	Area           *string   `json:"area"`
+	Type           *string   `json:"type"`
+	Gender         *string   `json:"gender"`
+	BeginDate      *string   `json:"begin_date"`
+	EndDate        *string   `json:"end_date"`
+	Ended          bool      `json:"ended"`
+	Score          int32     `json:"score"`
+	Aliases        []string  `json:"aliases"`
+}
+
+type ArtistResolutionCandidatesResponse struct {
+	Candidates []ArtistResolutionCandidate `json:"candidates"`
+	FetchedAt  *int64                      `json:"fetched_at"`
+}
+
 type Album struct {
 	ID             int32          `json:"id"`
 	MbzID          *uuid.UUID     `json:"musicbrainz_id"`
@@ -169,6 +189,45 @@ func cloneResolutionReason(reason *models.ArtistResolutionReason) *models.Artist
 
 func MapArtists(src []*models.Artist) []Artist {
 	return mapSlice(src, MapArtist)
+}
+
+func MapArtistResolutionCandidate(src models.ArtistResolutionCandidate) ArtistResolutionCandidate {
+	aliases := make([]string, len(src.Aliases))
+	copy(aliases, src.Aliases)
+	return ArtistResolutionCandidate{
+		MbzID:          src.MbzID,
+		Name:           src.Name,
+		Disambiguation: nullableString(src.Disambiguation),
+		Country:        nullableString(src.Country),
+		Area:           nullableString(src.Area),
+		Type:           nullableString(src.Type),
+		Gender:         nullableString(src.Gender),
+		BeginDate:      nullableString(src.BeginDate),
+		EndDate:        nullableString(src.EndDate),
+		Ended:          src.Ended,
+		Score:          int32(src.Score),
+		Aliases:        aliases,
+	}
+}
+
+func MapArtistResolutionCandidates(src []models.ArtistResolutionCandidate, fetchedAt *time.Time) ArtistResolutionCandidatesResponse {
+	var fetchedAtUnix *int64
+	if fetchedAt != nil {
+		v := fetchedAt.Unix()
+		fetchedAtUnix = &v
+	}
+	return ArtistResolutionCandidatesResponse{
+		Candidates: mapSlice(src, MapArtistResolutionCandidate),
+		FetchedAt:  fetchedAtUnix,
+	}
+}
+
+func nullableString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	v := value
+	return &v
 }
 
 func MapAlbum(src *models.Album) Album {

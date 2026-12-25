@@ -15,17 +15,25 @@ type MusicBrainzArea struct {
 	Iso3166_1Codes []string `json:"iso-3166-1-codes"`
 }
 
+type MusicBrainzLifeSpan struct {
+	Begin string `json:"begin"`
+	End   string `json:"end"`
+	Ended bool   `json:"ended"`
+}
+
 type MusicBrainzArtist struct {
-	ID        string                   `json:"id"`
-	Name      string                   `json:"name"`
-	SortName  string                   `json:"sort_name"`
-	Gender    string                   `json:"gender"`
-	Type      string                   `json:"type"`
-	Country   string                   `json:"country"`
-	Area      MusicBrainzArea          `json:"area"`
-	BeginArea MusicBrainzArea          `json:"begin-area"`
-	Aliases   []MusicBrainzArtistAlias `json:"aliases"`
-	Score     int                      `json:"score"`
+	ID             string                   `json:"id"`
+	Name           string                   `json:"name"`
+	SortName       string                   `json:"sort_name"`
+	Disambiguation string                   `json:"disambiguation"`
+	LifeSpan       MusicBrainzLifeSpan      `json:"life-span"`
+	Gender         string                   `json:"gender"`
+	Type           string                   `json:"type"`
+	Country        string                   `json:"country"`
+	Area           MusicBrainzArea          `json:"area"`
+	BeginArea      MusicBrainzArea          `json:"begin-area"`
+	Aliases        []MusicBrainzArtistAlias `json:"aliases"`
+	Score          int                      `json:"score"`
 }
 
 var (
