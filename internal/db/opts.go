@@ -102,13 +102,20 @@ type UpdateTrackOpts struct {
 	RemoveArtists []int32
 }
 
+type ResolutionCandidatesUpdate struct {
+	Candidates []models.ArtistResolutionCandidate
+	FetchedAt  time.Time
+	Clear      bool
+}
+
 type UpdateArtistOpts struct {
-	ID            int32
-	MusicBrainzID uuid.UUID
-	Image         uuid.UUID
-	ImageSrc      string
-	Country       models.ArtistCountry
-	Resolution    models.ArtistResolution
+	ID                   int32
+	MusicBrainzID        uuid.UUID
+	Image                uuid.UUID
+	ImageSrc             string
+	Country              models.ArtistCountry
+	Resolution           models.ArtistResolution
+	ResolutionCandidates *ResolutionCandidatesUpdate
 }
 
 type GetArtistsByCountryOpts struct {

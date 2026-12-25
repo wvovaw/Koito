@@ -51,6 +51,22 @@ type ArtistCountry struct {
 	Source  InformationSource `json:"-"`
 }
 
+type ArtistResolutionCandidate struct {
+	MbzID          uuid.UUID
+	Name           string
+	Disambiguation string
+	Country        string
+	Area           string
+	Type           string
+	Gender         string
+	BeginDate      string
+	EndDate        string
+	Ended          bool
+	Score          int
+	Aliases        []string
+	Position       int
+}
+
 type Artist struct {
 	ID           int32      `json:"id"`
 	MbzID        *uuid.UUID `json:"musicbrainz_id"`

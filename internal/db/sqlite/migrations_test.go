@@ -247,7 +247,7 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 				(5, '', 'Search')`)
 		require.NoError(t, err)
 
-		results, err := provider.Up(ctx)
+		results, err := provider.UpTo(ctx, 6)
 		require.NoError(t, err)
 		require.Len(t, results, 1)
 		require.Equal(t, int64(6), migrationVersion(t, provider))
@@ -280,10 +280,66 @@ func TestMigrationsStepwiseUpgradePreservesData(t *testing.T) {
 		_, err = db.Exec(`UPDATE artists SET resolution_reason = 'bogus' WHERE id = 1`)
 		require.ErrorContains(t, err, "CHECK constraint failed")
 
-		results, err = provider.Up(ctx)
+		results, err = provider.UpTo(ctx, 6)
 		require.NoError(t, err)
 		assert.Empty(t, results)
 		require.Equal(t, int64(6), migrationVersion(t, provider))
+	})
+
+	t.Run("version 007 adds resolution candidates without altering artists", func(t *testing.T) {
+		type artistRow struct {
+			id            int32
+			mbzID         sql.NullString
+			country       sql.NullString
+			countrySource sql.NullString
+			status        string
+			reason        sql.NullString
+		}
+		readArtists := func(t *testing.T) []artistRow {
+			t.Helper()
+			rows, err := db.Query(`
+				SELECT id, musicbrainz_id, country, country_source, resolution_status, resolution_reason
+				FROM artists ORDER BY id`)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, rows.Close()) }()
+			var out []artistRow
+			for rows.Next() {
+				var r artistRow
+				require.NoError(t, rows.Scan(&r.id, &r.mbzID, &r.country, &r.countrySource, &r.status, &r.reason))
+				out = append(out, r)
+			}
+			require.NoError(t, rows.Err())
+			return out
+		}
+		before := readArtists(t)
+		require.NotEmpty(t, before)
+
+		results, err := provider.Up(ctx)
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		require.Equal(t, int64(7), migrationVersion(t, provider))
+		requireColumn(t, db, "artists", "resolution_candidates_fetched_at", true)
+		requireObjectExists(t, db, "table", "artist_resolution_candidates", true)
+		requireObjectExists(t, db, "index", "idx_artist_resolution_candidates_artist_position", true)
+		assert.Equal(t, before, readArtists(t))
+
+		var fetched sql.NullInt64
+		require.NoError(t, db.QueryRow(`SELECT resolution_candidates_fetched_at FROM artists WHERE id = 1`).Scan(&fetched))
+		assert.False(t, fetched.Valid)
+
+		_, err = db.Exec(`
+			INSERT INTO artist_resolution_candidates (artist_id, position, mbid, name, aliases_json, fetched_at)
+			VALUES (1, 0, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Candidate', '[]', 100)`)
+		require.NoError(t, err)
+		_, err = db.Exec(`
+			INSERT INTO artist_resolution_candidates (artist_id, position, mbid, name, aliases_json, fetched_at)
+			VALUES (1, 1, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Duplicate', '[]', 100)`)
+		require.ErrorContains(t, err, "UNIQUE constraint failed")
+
+		results, err = provider.Up(ctx)
+		require.NoError(t, err)
+		assert.Empty(t, results)
+		require.Equal(t, int64(7), migrationVersion(t, provider))
 	})
 }
 
@@ -292,11 +348,11 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 	db, provider := openMigrationTestDB(t)
 	_, err := provider.Up(ctx)
 	require.NoError(t, err)
-	require.Equal(t, int64(6), migrationVersion(t, provider))
+	require.Equal(t, int64(7), migrationVersion(t, provider))
 
 	_, err = db.Exec(`
 		INSERT INTO users(id, username, password) VALUES (1, 'alice', x'00');
-		INSERT INTO artists(id, musicbrainz_id, country, country_source, resolution_status) VALUES (1, '11111111-1111-1111-1111-111111111111', 'US', 'MusicBrainz', 'resolved');
+		INSERT INTO artists(id, musicbrainz_id, country, country_source, resolution_status, resolution_candidates_fetched_at) VALUES (1, '11111111-1111-1111-1111-111111111111', 'US', 'MusicBrainz', 'resolved', 100);
 		INSERT INTO artist_aliases(artist_id, alias, source, is_primary) VALUES (1, 'Artist', 'Canonical', 1);
 		INSERT INTO releases(id) VALUES (1);
 		INSERT INTO release_aliases(release_id, alias, source, is_primary) VALUES (1, 'Release', 'Canonical', 1);
@@ -311,8 +367,44 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 			display_artist, display_title, display_album,
 			target_track_id, origin, enabled, created_at
 		) VALUES ('old', 'track', '', 'old', 'track', '', 1, 'manual', 1, 100);
+		INSERT INTO artist_resolution_candidates (
+			artist_id, position, mbid, name, disambiguation, country, area, type,
+			gender, begin_date, end_date, ended, score, aliases_json, fetched_at
+		) VALUES (
+			1, 0, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Candidate', 'Russian band', 'RU',
+			'Russia', 'Group', 'Male', '2006', '2010', 1, 100, '["Alias"]', 100
+		);
 	`)
 	require.NoError(t, err)
+
+	t.Run("down to 6 drops resolution candidates", func(t *testing.T) {
+		_, err := provider.DownTo(ctx, 6)
+		require.NoError(t, err)
+		require.Equal(t, int64(6), migrationVersion(t, provider))
+		requireColumn(t, db, "artists", "resolution_candidates_fetched_at", false)
+		requireObjectExists(t, db, "table", "artist_resolution_candidates", false)
+		requireObjectExists(t, db, "index", "idx_artist_resolution_candidates_artist_position", false)
+		requireColumn(t, db, "artists", "resolution_status", true)
+		requireColumn(t, db, "artists", "resolution_reason", true)
+
+		var country sql.NullString
+		var status string
+		require.NoError(t, db.QueryRow(`SELECT country, resolution_status FROM artists WHERE id = 1`).Scan(&country, &status))
+		assert.Equal(t, "US", country.String)
+		assert.Equal(t, "resolved", status)
+
+		_, err = provider.Up(ctx)
+		require.NoError(t, err)
+		require.Equal(t, int64(7), migrationVersion(t, provider))
+		requireColumn(t, db, "artists", "resolution_candidates_fetched_at", true)
+		requireObjectExists(t, db, "table", "artist_resolution_candidates", true)
+		var fetched sql.NullInt64
+		require.NoError(t, db.QueryRow(`SELECT resolution_candidates_fetched_at FROM artists WHERE id = 1`).Scan(&fetched))
+		assert.False(t, fetched.Valid)
+		var candidates int
+		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM artist_resolution_candidates`).Scan(&candidates))
+		assert.Zero(t, candidates)
+	})
 
 	t.Run("down to 5 drops resolution columns", func(t *testing.T) {
 		_, err := provider.DownTo(ctx, 5)
@@ -320,6 +412,8 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 		require.Equal(t, int64(5), migrationVersion(t, provider))
 		requireColumn(t, db, "artists", "resolution_status", false)
 		requireColumn(t, db, "artists", "resolution_reason", false)
+		requireColumn(t, db, "artists", "resolution_candidates_fetched_at", false)
+		requireObjectExists(t, db, "table", "artist_resolution_candidates", false)
 		requireColumn(t, db, "artists", "country", true)
 		requireColumn(t, db, "artists", "country_source", true)
 
@@ -329,7 +423,7 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 		_, err = provider.Up(ctx)
 		require.NoError(t, err)
-		require.Equal(t, int64(6), migrationVersion(t, provider))
+		require.Equal(t, int64(7), migrationVersion(t, provider))
 		var status string
 		require.NoError(t, db.QueryRow(`SELECT resolution_status FROM artists WHERE id = 1`).Scan(&status))
 		assert.Equal(t, "resolved", status)
@@ -354,7 +448,7 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 		_, err = provider.Up(ctx)
 		require.NoError(t, err)
-		require.Equal(t, int64(6), migrationVersion(t, provider))
+		require.Equal(t, int64(7), migrationVersion(t, provider))
 		requireColumn(t, db, "artists", "country", true)
 		var country sql.NullString
 		require.NoError(t, db.QueryRow(`SELECT country FROM artists WHERE id = 1`).Scan(&country))
@@ -376,7 +470,7 @@ func TestMigrationsDownAndBackUpPreserveData(t *testing.T) {
 
 		_, err = provider.Up(ctx)
 		require.NoError(t, err)
-		require.Equal(t, int64(6), migrationVersion(t, provider))
+		require.Equal(t, int64(7), migrationVersion(t, provider))
 		var redirects int
 		require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM track_redirects`).Scan(&redirects))
 		assert.Zero(t, redirects)
@@ -555,7 +649,9 @@ func TestMigration002UpgradesLegacySchemaWithoutUnique(t *testing.T) {
 
 	var version int64
 	require.NoError(t, store.QueryRow(`SELECT MAX(version_id) FROM goose_db_version`).Scan(&version))
-	assert.Equal(t, int64(6), version)
+	assert.Equal(t, int64(7), version)
+	requireColumn(t, store.db, "artists", "resolution_candidates_fetched_at", true)
+	requireObjectExists(t, store.db, "table", "artist_resolution_candidates", true)
 
 	var pendingArtists int
 	require.NoError(t, store.QueryRow(`SELECT COUNT(*) FROM artists WHERE resolution_status = 'pending'`).Scan(&pendingArtists))
