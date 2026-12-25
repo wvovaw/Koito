@@ -52,7 +52,7 @@ app/routes.ts, app/routes/*  →  app/features/*  →  app/shared/*
 ### Контроль на frontend
 
 - `apps/web/oxlint.config.ts` задаёт `no-restricted-imports` для `app/shared/**`, `app/features/**`, `app/routes/**` (тесты `*.test.*`/`*.spec.*` исключены). Запуск — `make web.lint` (входит в `make web.check` и `make check`).
-- Смежные ограничения oxlint: запрет сырого `fetch` вне `app/shared/api/client.ts` и тестов, запрет `console` вне `app/shared/lib/logger.ts`; правила комментариев описаны в [`testing.md`](testing.md).
+- Смежные ограничения oxlint: запрет сырого `fetch` вне `app/shared/api/client.ts` и тестов, запрет `console` вне `app/shared/lib/logger.ts`; правила комментариев описаны в [`quality-gates.md`](quality-gates.md).
 
 ## Общие проверки границ
 
