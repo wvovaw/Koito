@@ -18,6 +18,7 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -52,6 +53,10 @@ type failingContractStore struct {
 
 func (f failingContractStore) GetArtist(context.Context, db.GetArtistOpts) (*models.Artist, error) {
 	return nil, errors.New("store unavailable")
+}
+
+func (f failingContractStore) GetArtistResolutionCandidates(context.Context, int32) ([]models.ArtistResolutionCandidate, *time.Time, error) {
+	return nil, nil, errors.New("store unavailable")
 }
 
 func newOpenAPIContractRouter(t *testing.T) routers.Router {
@@ -228,6 +233,7 @@ func TestOpenAPIContractReads(t *testing.T) {
 		{name: "artist nullable", target: fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID)},
 		{name: "artist aliases", target: fmt.Sprintf("/apis/web/v1/artist/%d/aliases", env.artist.ID)},
 		{name: "artist interest", target: fmt.Sprintf("/apis/web/v1/artist/%d/interest?buckets=2", env.artist.ID)},
+		{name: "artist resolution candidates", target: fmt.Sprintf("/apis/web/v1/artist/%d/resolution-candidates", env.artist.ID)},
 		{name: "album", target: fmt.Sprintf("/apis/web/v1/album/%d", env.album.ID)},
 		{name: "album artists", target: fmt.Sprintf("/apis/web/v1/album/%d/artists", env.album.ID)},
 		{name: "album aliases", target: fmt.Sprintf("/apis/web/v1/album/%d/aliases", env.album.ID)},
@@ -320,6 +326,55 @@ func TestOpenAPIContractPaginationAndNullable(t *testing.T) {
 		require.NoError(t, json.Unmarshal(redirectsRec.Body.Bytes(), &redirects))
 		assert.NotNil(t, redirects)
 		assert.Empty(t, redirects)
+	})
+
+	t.Run("artist resolution candidates snapshot", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, newOpenAPIContractRouter(t), nil)
+		mbid := uuid.MustParse("c7bee23e-f9bb-4dee-b1e3-5d49f81cde11")
+		fetchedAt := time.Unix(1760000000, 0).UTC()
+		require.NoError(t, env.store.UpdateArtist(context.Background(), db.UpdateArtistOpts{
+			ID: env.artist.ID,
+			ResolutionCandidates: &db.ResolutionCandidatesUpdate{
+				Candidates: []models.ArtistResolutionCandidate{{
+					MbzID:          mbid,
+					Name:           "Motorama",
+					Disambiguation: "Russian band",
+					Country:        "RU",
+					Area:           "Russia",
+					Type:           "Group",
+					BeginDate:      "2006",
+					Score:          100,
+				}},
+				FetchedAt: fetchedAt,
+			},
+		}))
+
+		rec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d/resolution-candidates", env.artist.ID), "")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		var resp koitoopenapi.ArtistResolutionCandidatesResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+		require.NotNil(t, resp.FetchedAt)
+		assert.Equal(t, int64(1760000000), *resp.FetchedAt)
+		require.Len(t, resp.Candidates, 1)
+		candidate := resp.Candidates[0]
+		assert.Equal(t, mbid.String(), candidate.MusicbrainzId.String())
+		assert.Equal(t, "Motorama", candidate.Name)
+		require.NotNil(t, candidate.Disambiguation)
+		assert.Equal(t, "Russian band", *candidate.Disambiguation)
+		require.NotNil(t, candidate.Country)
+		assert.Equal(t, "RU", *candidate.Country)
+		require.NotNil(t, candidate.Area)
+		assert.Equal(t, "Russia", *candidate.Area)
+		require.NotNil(t, candidate.Type)
+		assert.Equal(t, "Group", *candidate.Type)
+		assert.Nil(t, candidate.Gender)
+		require.NotNil(t, candidate.BeginDate)
+		assert.Equal(t, "2006", *candidate.BeginDate)
+		assert.Nil(t, candidate.EndDate)
+		assert.False(t, candidate.Ended)
+		assert.Equal(t, int32(100), candidate.Score)
+		assert.NotNil(t, candidate.Aliases)
+		assert.Empty(t, candidate.Aliases)
 	})
 }
 
@@ -425,6 +480,11 @@ func TestOpenAPIContractErrors(t *testing.T) {
 				target: "/apis/web/v1/artist/not-a-number",
 			},
 			{
+				name:   "invalid resolution candidates path id",
+				method: http.MethodGet,
+				target: "/apis/web/v1/artist/not-a-number/resolution-candidates",
+			},
+			{
 				name:   "invalid limit query",
 				method: http.MethodGet,
 				target: "/apis/web/v1/top/artists?limit=0",
@@ -492,6 +552,7 @@ func TestOpenAPIContractErrors(t *testing.T) {
 			body   string
 		}{
 			{name: "artist", method: http.MethodGet, target: "/apis/web/v1/artist/999999"},
+			{name: "artist resolution candidates", method: http.MethodGet, target: "/apis/web/v1/artist/999999/resolution-candidates"},
 			{name: "album", method: http.MethodGet, target: "/apis/web/v1/album/999999"},
 			{name: "track", method: http.MethodGet, target: "/apis/web/v1/track/999999"},
 			{
@@ -523,6 +584,11 @@ func TestOpenAPIContractErrors(t *testing.T) {
 			return failingContractStore{Sqlite: store}
 		})
 		rec := env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d", env.artist.ID), "")
+		require.Equal(t, http.StatusInternalServerError, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		assert.NotContains(t, rec.Body.String(), "store unavailable")
+
+		rec = env.do(http.MethodGet, fmt.Sprintf("/apis/web/v1/artist/%d/resolution-candidates", env.artist.ID), "")
 		require.Equal(t, http.StatusInternalServerError, rec.Code, "body: %s", rec.Body.String())
 		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 		assert.NotContains(t, rec.Body.String(), "store unavailable")
