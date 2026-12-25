@@ -73,6 +73,8 @@ func TestBuildApplicationWiresGraph(t *testing.T) {
 	assert.Same(t, store, app.Catalog.TxManager)
 	assert.Same(t, uow, app.Catalog.UnitOfWork)
 	assert.NotNil(t, app.Catalog.BackfillState)
+	assert.NotNil(t, app.Catalog.CandidateBackfillState)
+	assert.NotSame(t, app.Catalog.BackfillState, app.Catalog.CandidateBackfillState)
 
 	assert.Same(t, store, app.Stats.Repository)
 	assert.Same(t, cache, app.Stats.Cache)

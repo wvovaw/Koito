@@ -75,13 +75,18 @@ func TestNewCatalogServiceStoresDeps(t *testing.T) {
 	assert.Equal(t, time.Unix(123, 0).UTC(), svc.Clock.Now())
 	assert.Equal(t, tx, svc.TxManager)
 	assert.NotNil(t, svc.BackfillState)
+	assert.NotNil(t, svc.CandidateBackfillState)
+	assert.NotSame(t, svc.BackfillState, svc.CandidateBackfillState)
 
 	customState := application.NewArtistResolutionBackfillState()
+	customCandidateState := application.NewArtistResolutionBackfillState()
 	svcWithState := application.NewCatalogService(application.CatalogDeps{
-		Repository:    repo,
-		BackfillState: customState,
+		Repository:             repo,
+		BackfillState:          customState,
+		CandidateBackfillState: customCandidateState,
 	})
 	assert.Same(t, customState, svcWithState.BackfillState)
+	assert.Same(t, customCandidateState, svcWithState.CandidateBackfillState)
 
 	called := false
 	require.NoError(t, svc.TxManager.WithinTx(context.Background(), func(context.Context) error {

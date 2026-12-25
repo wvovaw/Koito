@@ -240,19 +240,25 @@ func artistResolutionFields(mbid uuid.UUID, country string, source db.Informatio
 func artistResolutionUpdate(id int32, mbid uuid.UUID, country string, source db.InformationSource) db.UpdateArtistOpts {
 	countryOpts, resolution := artistResolutionFields(mbid, country, source)
 	return db.UpdateArtistOpts{
-		ID:            id,
-		MusicBrainzID: mbid,
-		Country:       countryOpts,
-		Resolution:    resolution,
+		ID:                   id,
+		MusicBrainzID:        mbid,
+		Country:              countryOpts,
+		Resolution:           resolution,
+		ResolutionCandidates: clearResolutionCandidates(),
 	}
 }
 
 func artistPendingUpdate(id int32, mbid uuid.UUID) db.UpdateArtistOpts {
 	return db.UpdateArtistOpts{
-		ID:            id,
-		MusicBrainzID: mbid,
-		Resolution:    models.ArtistResolution{Status: models.ArtistResolutionPending},
+		ID:                   id,
+		MusicBrainzID:        mbid,
+		Resolution:           models.ArtistResolution{Status: models.ArtistResolutionPending},
+		ResolutionCandidates: clearResolutionCandidates(),
 	}
+}
+
+func clearResolutionCandidates() *db.ResolutionCandidatesUpdate {
+	return &db.ResolutionCandidatesUpdate{Clear: true}
 }
 
 func artistCountryFor(country string, source db.InformationSource) models.ArtistCountry {

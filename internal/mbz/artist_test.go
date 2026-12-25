@@ -18,7 +18,7 @@ import (
 	"github.com/gabehf/koito/queue"
 )
 
-const queenFixture = `{"name":"Queen","area":{"id":"8a754a16-0027-3a29-b6d7-2b40ea0481ed","iso-3166-1-codes":["GB"],"name":"United Kingdom","sort-name":"United Kingdom","type":null,"type-id":null,"disambiguation":""},"id":"0383dadf-2a4e-4d10-a46a-e9e041da8eb3","type":"Group","country":"GB","begin-area":{"id":"f03d09b3-39dc-4083-afd6-159e3f0d462f","name":"London","sort-name":"London","type":null,"type-id":null,"disambiguation":"Greater London"},"aliases":[{"name":"Queen","sort-name":"Queen","primary":true,"type":"Artist name","locale":"en"},{"name":"クイーン","sort-name":"クイーン","primary":true,"type":"Artist name","locale":"ja"},{"name":"Old Name","sort-name":"Old Name","primary":false,"type":"Artist name","locale":"en"}]}`
+const queenFixture = `{"name":"Queen","disambiguation":"British rock band","life-span":{"begin":"1970","end":"","ended":false},"area":{"id":"8a754a16-0027-3a29-b6d7-2b40ea0481ed","iso-3166-1-codes":["GB"],"name":"United Kingdom","sort-name":"United Kingdom","type":null,"type-id":null,"disambiguation":""},"id":"0383dadf-2a4e-4d10-a46a-e9e041da8eb3","type":"Group","country":"GB","begin-area":{"id":"f03d09b3-39dc-4083-afd6-159e3f0d462f","name":"London","sort-name":"London","type":null,"type-id":null,"disambiguation":"Greater London"},"aliases":[{"name":"Queen","sort-name":"Queen","primary":true,"type":"Artist name","locale":"en"},{"name":"クイーン","sort-name":"クイーン","primary":true,"type":"Artist name","locale":"ja"},{"name":"Old Name","sort-name":"Old Name","primary":false,"type":"Artist name","locale":"en"}]}`
 
 func TestCountryCode(t *testing.T) {
 	tests := []struct {
@@ -79,7 +79,8 @@ func TestGetArtist(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if artist.Name != "Queen" || artist.Type != "Group" || artist.CountryCode() != "GB" {
+	if artist.Name != "Queen" || artist.Disambiguation != "British rock band" || artist.Type != "Group" || artist.CountryCode() != "GB" ||
+		artist.LifeSpan != (MusicBrainzLifeSpan{Begin: "1970", End: "", Ended: false}) {
 		t.Fatalf("unexpected artist: %+v", artist)
 	}
 	if n := requests.Load(); n != 1 {
@@ -95,7 +96,7 @@ func TestSearchArtists(t *testing.T) {
 		if r.URL.Path != "/ws/2/artist" || q.Get("query") != `artist:"Queen"` || q.Get("fmt") != "json" || q.Get("limit") != "10" {
 			t.Errorf("unexpected request URL: %s?%s", r.URL.Path, r.URL.RawQuery)
 		}
-		w.Write([]byte(`{"artists":[{"id":"0383dadf-2a4e-4d10-a46a-e9e041da8eb3","name":"Queen","country":"GB","score":100}],"count":1}`))
+		w.Write([]byte(`{"artists":[{"id":"0383dadf-2a4e-4d10-a46a-e9e041da8eb3","name":"Queen","disambiguation":"British rock band","country":"GB","area":{"name":"United Kingdom","iso-3166-1-codes":["GB"]},"type":"Group","life-span":{"begin":"1970","end":"1991","ended":true},"aliases":[{"name":"Queen","primary":true},{"name":"クイーン","primary":true}],"score":100}],"count":1}`))
 	}))
 	defer srv.Close()
 
@@ -110,8 +111,17 @@ func TestSearchArtists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(artists) != 1 || artists[0].ID != "0383dadf-2a4e-4d10-a46a-e9e041da8eb3" || artists[0].Name != "Queen" || artists[0].CountryCode() != "GB" || artists[0].Score != 100 {
+	if len(artists) != 1 {
 		t.Fatalf("unexpected artists: %+v", artists)
+	}
+	artist := artists[0]
+	if artist.ID != "0383dadf-2a4e-4d10-a46a-e9e041da8eb3" || artist.Name != "Queen" ||
+		artist.Disambiguation != "British rock band" || artist.CountryCode() != "GB" ||
+		artist.Area.Name != "United Kingdom" || artist.Type != "Group" ||
+		artist.LifeSpan != (MusicBrainzLifeSpan{Begin: "1970", End: "1991", Ended: true}) ||
+		artist.Score != 100 || len(artist.Aliases) != 2 ||
+		artist.Aliases[0].Name != "Queen" || artist.Aliases[1].Name != "クイーン" {
+		t.Fatalf("unexpected artist: %+v", artist)
 	}
 	if n := requests.Load(); n != 1 {
 		t.Fatalf("expected 1 request, got %d", n)

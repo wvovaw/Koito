@@ -13,35 +13,41 @@ import (
 )
 
 type CatalogDeps struct {
-	Repository    ports.CatalogRepository
-	MusicBrainz   ports.MusicBrainzCaller
-	ImageProvider ports.ImageProvider
-	ImageCache    ports.ImageCache
-	Cache         ports.Cache
-	Clock         ports.Clock
-	TxManager     ports.TxManager
-	UnitOfWork    ports.UnitOfWork
-	BackfillState *ArtistResolutionBackfillState
-	Lifecycle     context.Context
+	Repository             ports.CatalogRepository
+	MusicBrainz            ports.MusicBrainzCaller
+	ImageProvider          ports.ImageProvider
+	ImageCache             ports.ImageCache
+	Cache                  ports.Cache
+	Clock                  ports.Clock
+	TxManager              ports.TxManager
+	UnitOfWork             ports.UnitOfWork
+	BackfillState          *ArtistResolutionBackfillState
+	CandidateBackfillState *ArtistResolutionBackfillState
+	Lifecycle              context.Context
 }
 
 type CatalogService struct {
-	Repository    ports.CatalogRepository
-	MusicBrainz   ports.MusicBrainzCaller
-	ImageProvider ports.ImageProvider
-	ImageCache    ports.ImageCache
-	Cache         ports.Cache
-	Clock         ports.Clock
-	TxManager     ports.TxManager
-	UnitOfWork    ports.UnitOfWork
-	BackfillState *ArtistResolutionBackfillState
-	Lifecycle     context.Context
+	Repository             ports.CatalogRepository
+	MusicBrainz            ports.MusicBrainzCaller
+	ImageProvider          ports.ImageProvider
+	ImageCache             ports.ImageCache
+	Cache                  ports.Cache
+	Clock                  ports.Clock
+	TxManager              ports.TxManager
+	UnitOfWork             ports.UnitOfWork
+	BackfillState          *ArtistResolutionBackfillState
+	CandidateBackfillState *ArtistResolutionBackfillState
+	Lifecycle              context.Context
 }
 
 func NewCatalogService(deps CatalogDeps) *CatalogService {
 	state := deps.BackfillState
 	if state == nil {
 		state = NewArtistResolutionBackfillState()
+	}
+	candidateState := deps.CandidateBackfillState
+	if candidateState == nil {
+		candidateState = NewArtistResolutionBackfillState()
 	}
 	lifecycle := deps.Lifecycle
 	if lifecycle == nil {
@@ -54,16 +60,17 @@ func NewCatalogService(deps CatalogDeps) *CatalogService {
 		}
 	}
 	return &CatalogService{
-		Repository:    deps.Repository,
-		MusicBrainz:   deps.MusicBrainz,
-		ImageProvider: deps.ImageProvider,
-		ImageCache:    deps.ImageCache,
-		Cache:         deps.Cache,
-		Clock:         deps.Clock,
-		TxManager:     deps.TxManager,
-		UnitOfWork:    uow,
-		BackfillState: state,
-		Lifecycle:     lifecycle,
+		Repository:             deps.Repository,
+		MusicBrainz:            deps.MusicBrainz,
+		ImageProvider:          deps.ImageProvider,
+		ImageCache:             deps.ImageCache,
+		Cache:                  deps.Cache,
+		Clock:                  deps.Clock,
+		TxManager:              deps.TxManager,
+		UnitOfWork:             uow,
+		BackfillState:          state,
+		CandidateBackfillState: candidateState,
+		Lifecycle:              lifecycle,
 	}
 }
 
