@@ -22,15 +22,12 @@ func nullableCandidateText(s string) sql.NullString {
 	return sql.NullString{String: s, Valid: true}
 }
 
-func encodeCandidateAliases(aliases []string) (string, error) {
+func encodeCandidateAliases(aliases []string) string {
 	if aliases == nil {
 		aliases = []string{}
 	}
-	b, err := json.Marshal(aliases)
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	b, _ := json.Marshal(aliases)
+	return string(b)
 }
 
 func decodeCandidateAliases(raw sql.NullString) ([]string, error) {
@@ -53,6 +50,9 @@ func updateArtistResolutionCandidatesTx(
 	artistID int32,
 	update db.ResolutionCandidatesUpdate,
 ) error {
+	if !update.Clear && update.FetchedAt.IsZero() {
+		return errors.New("fetched at must be set when saving candidates")
+	}
 	if update.Clear {
 		if _, err := tx.ExecContext(ctx,
 			`DELETE FROM artist_resolution_candidates WHERE artist_id = ?`, artistID); err != nil {
@@ -74,10 +74,7 @@ func updateArtistResolutionCandidatesTx(
 		gender, begin_date, end_date, ended, score, aliases_json, fetched_at
 	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 	for i, candidate := range update.Candidates {
-		aliasesJSON, err := encodeCandidateAliases(candidate.Aliases)
-		if err != nil {
-			return fmt.Errorf("encode aliases: %w", err)
-		}
+		aliasesJSON := encodeCandidateAliases(candidate.Aliases)
 		ended := 0
 		if candidate.Ended {
 			ended = 1

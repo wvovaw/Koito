@@ -280,6 +280,55 @@ func TestUpdateArtistResolutionCandidatesAtomicOnError(t *testing.T) {
 	}, got)
 }
 
+func TestUpdateArtistResolutionCandidatesRejectsZeroFetchedAt(t *testing.T) {
+	s := newArtistCountryTestDB(t)
+	ctx := context.Background()
+	addAmbiguousArtist(t, s, 1, "Artist")
+
+	oldMBID := uuid.MustParse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+	oldFetchedAt := time.Unix(100, 0).UTC()
+	require.NoError(t, s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID: 1,
+		ResolutionCandidates: &db.ResolutionCandidatesUpdate{
+			Candidates: []models.ArtistResolutionCandidate{
+				{MbzID: oldMBID, Name: "Old", Aliases: []string{}},
+			},
+			FetchedAt: oldFetchedAt,
+		},
+	}))
+
+	newMBID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	err := s.UpdateArtist(ctx, db.UpdateArtistOpts{
+		ID:            1,
+		MusicBrainzID: newMBID,
+		Country:       models.ArtistCountry{Country: "US", Source: db.InformationSourceMusicBrainz},
+		Resolution:    models.ArtistResolution{Status: models.ArtistResolutionResolved},
+		ResolutionCandidates: &db.ResolutionCandidatesUpdate{
+			Candidates: []models.ArtistResolutionCandidate{
+				{MbzID: uuid.MustParse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), Name: "New"},
+			},
+		},
+	})
+	require.ErrorContains(t, err, "fetched at must be set")
+
+	country, source, status, reason := artistResolutionState(t, s, 1)
+	require.False(t, country.Valid)
+	require.False(t, source.Valid)
+	require.Equal(t, "needs_review", status)
+	require.Equal(t, "ambiguous", reason.String)
+	var gotMBID sql.NullString
+	require.NoError(t, s.QueryRow(`SELECT musicbrainz_id FROM artists WHERE id = 1`).Scan(&gotMBID))
+	require.False(t, gotMBID.Valid)
+
+	got, gotFetchedAt, err := s.GetArtistResolutionCandidates(ctx, 1)
+	require.NoError(t, err)
+	require.NotNil(t, gotFetchedAt)
+	require.Equal(t, oldFetchedAt, *gotFetchedAt)
+	require.Equal(t, []models.ArtistResolutionCandidate{
+		{MbzID: oldMBID, Name: "Old", Aliases: []string{}, Position: 0},
+	}, got)
+}
+
 func TestDeleteArtistCascadesResolutionCandidates(t *testing.T) {
 	s := newArtistCountryTestDB(t)
 	ctx := context.Background()
