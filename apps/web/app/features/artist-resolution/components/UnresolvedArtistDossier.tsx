@@ -205,13 +205,7 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, savingMbid, er
 
               <div className="flex flex-col gap-1.5">
                 <p className="font-display text-sm font-semibold">MusicBrainz candidates</p>
-                <ResolutionCandidates
-                  artistId={artist.id}
-                  enabled={isOpen && artist.resolution_reason === "ambiguous"}
-                  saving={saving}
-                  savingMbid={savingMbid}
-                  onSave={onSave}
-                />
+                <ResolutionCandidates artistId={artist.id} saving={saving} savingMbid={savingMbid} onSave={onSave} />
               </div>
 
               {error && (
