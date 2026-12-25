@@ -487,20 +487,37 @@ func TestBackfillArtistResolution_ConflictMarksAmbiguousAndContinues(t *testing.
 	require.NoError(t, store.Exec(`INSERT INTO artists (id) VALUES (3)`))
 	require.NoError(t, store.Exec(`INSERT INTO artist_aliases (artist_id, alias, source, is_primary) VALUES (3, 'Later Artist', 'Testing', true)`))
 
-	caller := &mbz.MbzMockCaller{
-		ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
-			"Duplicate Name": {{ID: idA.String(), Name: "Duplicate Name", Country: "US"}},
-			"Later Artist":   {{ID: idB.String(), Name: "Later Artist", Country: "DE"}},
+	caller := &countingSearchCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{
+			ArtistSearches: map[string][]*mbz.MusicBrainzArtist{
+				"Duplicate Name": {{ID: idA.String(), Name: "Duplicate Name", Country: "US"}},
+				"Later Artist":   {{ID: idB.String(), Name: "Later Artist", Country: "DE"}},
+			},
 		},
+		searches: map[string]int{},
 	}
 
 	err := newBackfillCatalogService(store, caller, application.NewArtistResolutionBackfillState()).BackfillArtistResolution(context.Background())
 	require.NoError(t, err)
+	assert.Equal(t, 1, caller.searches["Duplicate Name"])
+	assert.Equal(t, 1, caller.searches["Later Artist"])
 
 	row := artistResolutionByName(t, store, "Duplicate Name")
 	assert.Equal(t, "needs_review", row.Status)
 	assert.Equal(t, "ambiguous", row.Reason.String)
 	assert.False(t, row.MbzID.Valid)
+
+	candidates, fetchedAt := getArtistResolutionCandidates(t, store, 1)
+	require.NotNil(t, fetchedAt)
+	assert.Equal(t, []models.ArtistResolutionCandidate{
+		{
+			MbzID:    idA,
+			Name:     "Duplicate Name",
+			Country:  "US",
+			Aliases:  []string{},
+			Position: 0,
+		},
+	}, candidates)
 
 	row = artistResolutionByName(t, store, "Later Artist")
 	assert.Equal(t, "DE", row.Country.String)
@@ -508,6 +525,9 @@ func TestBackfillArtistResolution_ConflictMarksAmbiguousAndContinues(t *testing.
 	assert.Equal(t, "resolved", row.Status)
 	assert.False(t, row.Reason.Valid)
 	assert.Equal(t, idB.String(), row.MbzID.String)
+	candidates, fetchedAt = getArtistResolutionCandidates(t, store, 3)
+	assert.Nil(t, fetchedAt)
+	assert.Empty(t, candidates)
 }
 
 func TestBackfillArtistResolution_CanceledContext(t *testing.T) {

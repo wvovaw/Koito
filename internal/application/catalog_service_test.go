@@ -65,8 +65,9 @@ type fakeMusicBrainz struct {
 	getReleaseTitles func(context.Context, uuid.UUID) ([]string, error)
 	getReleaseGroup  func(context.Context, uuid.UUID) (*ports.MusicBrainzReleaseGroup, error)
 
-	getArtistCalls int
-	getTrackCalls  int
+	getArtistCalls     int
+	getTrackCalls      int
+	searchArtistsCalls int
 }
 
 func (m *fakeMusicBrainz) GetArtist(ctx context.Context, id uuid.UUID) (*ports.MusicBrainzArtist, error) {
@@ -78,6 +79,7 @@ func (m *fakeMusicBrainz) GetArtist(ctx context.Context, id uuid.UUID) (*ports.M
 }
 
 func (m *fakeMusicBrainz) SearchArtists(ctx context.Context, name string) ([]*ports.MusicBrainzArtist, error) {
+	m.searchArtistsCalls++
 	if m.searchArtistsFn == nil {
 		return nil, errors.New("search artists not configured")
 	}
@@ -160,22 +162,23 @@ type fakeCatalogRepository struct {
 	albums  map[int32]*models.Album
 	tracks  map[int32]*models.Track
 
-	redirect        *models.TrackRedirect
-	redirectList    []*models.TrackRedirect
-	countryArtists  []*models.Artist
-	savedListens    []db.SaveListenOpts
-	savedArtists    []db.SaveArtistOpts
-	savedAlbums     []db.SaveAlbumOpts
-	savedTracks     []db.SaveTrackOpts
-	updateArtists   []db.UpdateArtistOpts
-	updateAlbums    []db.UpdateAlbumOpts
-	updateTracks    []db.UpdateTrackOpts
-	albumArtists    map[int32][]int32
-	artistAliases   []string
-	albumAliases    []string
-	trackAliases    []string
-	artistMBIDAdds  []db.UpdateArtistOpts
-	redirectUpdates []struct {
+	redirect         *models.TrackRedirect
+	redirectList     []*models.TrackRedirect
+	countryArtists   []*models.Artist
+	candidateArtists []*models.Artist
+	savedListens     []db.SaveListenOpts
+	savedArtists     []db.SaveArtistOpts
+	savedAlbums      []db.SaveAlbumOpts
+	savedTracks      []db.SaveTrackOpts
+	updateArtists    []db.UpdateArtistOpts
+	updateAlbums     []db.UpdateAlbumOpts
+	updateTracks     []db.UpdateTrackOpts
+	albumArtists     map[int32][]int32
+	artistAliases    []string
+	albumAliases     []string
+	trackAliases     []string
+	artistMBIDAdds   []db.UpdateArtistOpts
+	redirectUpdates  []struct {
 		id      int32
 		enabled bool
 	}
@@ -506,6 +509,20 @@ func (r *fakeCatalogRepository) ArtistsPendingResolution(_ context.Context, from
 	}
 	var out []*models.Artist
 	for _, artist := range r.countryArtists {
+		if artist.ID > from {
+			out = append(out, artist)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (r *fakeCatalogRepository) ArtistsMissingResolutionCandidates(_ context.Context, from int32) ([]*models.Artist, error) {
+	if err := r.record("ArtistsMissingResolutionCandidates"); err != nil {
+		return nil, err
+	}
+	var out []*models.Artist
+	for _, artist := range r.candidateArtists {
 		if artist.ID > from {
 			out = append(out, artist)
 		}

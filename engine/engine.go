@@ -285,6 +285,12 @@ func Run(
 			l.Err(err).Msg("Engine: Failed to backfill artist resolution")
 		}
 	}()
+	l.Info().Msg("Engine: Running artist resolution candidates backfill task")
+	go func() {
+		if err := app.Catalog.BackfillArtistResolutionCandidates(appCtx); err != nil {
+			l.Err(err).Msg("Engine: Failed to backfill artist resolution candidates")
+		}
+	}()
 	l.Info().Msg("Engine: Attempting to fetch missing artist images")
 	go func() {
 		if err := app.Images.FetchMissingArtistImages(appCtx); err != nil {

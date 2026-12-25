@@ -20,6 +20,7 @@ type (
 	MusicBrainzArea         = ports.MusicBrainzArea
 	MusicBrainzArtist       = ports.MusicBrainzArtist
 	MusicBrainzArtistAlias  = ports.MusicBrainzArtistAlias
+	MusicBrainzLifeSpan     = ports.MusicBrainzLifeSpan
 	MusicBrainzReleaseGroup = ports.MusicBrainzReleaseGroup
 	MusicBrainzRelease      = ports.MusicBrainzRelease
 	MusicBrainzArtistCredit = ports.MusicBrainzArtistCredit
