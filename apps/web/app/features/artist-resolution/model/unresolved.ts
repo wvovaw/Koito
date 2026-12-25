@@ -1,4 +1,4 @@
-import type { Artist } from "~/shared/api/client";
+import type { Artist, ArtistResolutionCandidate } from "~/shared/api/client";
 
 export type UnresolvedReason = NonNullable<Artist["resolution_reason"]>;
 export type UnresolvedReasonFilter = "all" | UnresolvedReason;
@@ -21,7 +21,7 @@ const REASON_CONFIG: Record<UnresolvedReason, ReasonConfig> = {
     label: "Ambiguous match",
     className: "bg-warning/15 text-warning",
     detail:
-      "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
+      "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Choose the right candidate below or paste its MusicBrainz ID manually.",
   },
   no_country: {
     label: "No country",
@@ -100,6 +100,29 @@ export function artistInitials(name: string): string {
 
 export function musicBrainzSearchUrl(name: string): string {
   return `https://musicbrainz.org/search?query=${encodeURIComponent(name)}&type=artist&method=indexed`;
+}
+
+export function countryFlag(code: string): string {
+  if (!/^[A-Za-z]{2}$/.test(code)) return "";
+  return String.fromCodePoint(
+    ...code
+      .toUpperCase()
+      .split("")
+      .map((char) => 127397 + char.charCodeAt(0)),
+  );
+}
+
+export function candidateYears(candidate: ArtistResolutionCandidate): string {
+  if (!candidate.begin_date && !candidate.end_date) return candidate.ended ? "Ended" : "Years unknown";
+  if (candidate.begin_date && candidate.end_date) return `${candidate.begin_date}–${candidate.end_date}`;
+  if (candidate.begin_date) return `${candidate.begin_date}–`;
+  return `–${candidate.end_date}`;
+}
+
+export function formatCandidateAliases(aliases: string[], limit = 2): string {
+  const shown = aliases.slice(0, limit).join(", ");
+  const extra = aliases.length - limit;
+  return extra > 0 ? `${shown} +${extra} more` : shown;
 }
 
 export function withReasonSearchParams(params: URLSearchParams, reason: UnresolvedReasonFilter): URLSearchParams {

@@ -4,7 +4,7 @@ import { mediaKeys } from "~/features/media";
 import { worldMapKeys } from "~/features/world-map";
 import { updateMusicBrainzId } from "~/shared/api/operations";
 
-import { unresolvedArtistsKeys } from "./keys";
+import { artistResolutionCandidatesKeys, unresolvedArtistsKeys } from "./keys";
 
 export interface UpdateArtistMbidVariables {
   id: number;
@@ -18,6 +18,7 @@ export function useUpdateArtistMbid() {
     mutationFn: ({ id, mbid }: UpdateArtistMbidVariables) => updateMusicBrainzId("artist", id, mbid),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: unresolvedArtistsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: artistResolutionCandidatesKeys.artist(variables.id) });
       void queryClient.invalidateQueries({ queryKey: worldMapKeys.all });
       void queryClient.invalidateQueries({ queryKey: mediaKeys.artist(variables.id) });
     },

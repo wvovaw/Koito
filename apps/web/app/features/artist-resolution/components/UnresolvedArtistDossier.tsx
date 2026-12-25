@@ -17,6 +17,7 @@ import {
   reasonDetail,
   reasonLabel,
 } from "../model/unresolved";
+import { ResolutionCandidates } from "./ResolutionCandidates";
 
 interface FormProps {
   artistName: string;
@@ -110,14 +111,16 @@ interface Props {
   artist: Artist;
   isOpen: boolean;
   saving: boolean;
+  savingMbid: string | null;
   error: string | null;
   onToggle: () => void;
   onSave: (mbid: string) => void;
 }
 
-export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggle, onSave }: Props) {
+export function UnresolvedArtistDossier({ artist, isOpen, saving, savingMbid, error, onToggle, onSave }: Props) {
   const panelId = `artist-dossier-${artist.id}`;
   const hasMeta = Boolean(artist.country || artist.musicbrainz_id);
+  const isAmbiguous = artist.resolution_reason === "ambiguous";
 
   return (
     <article
@@ -193,55 +196,113 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, error, onToggl
 
       {isOpen && (
         <div id={panelId} className="border-t border-border bg-bg/40 px-3 py-3">
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <div className="flex flex-col gap-2.5 text-xs">
-              <div>
+          {isAmbiguous ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5 text-xs">
                 <p className="font-medium text-fg-secondary">Why it needs review</p>
                 <p className="mt-0.5 text-fg-secondary">{reasonDetail(artist)}</p>
               </div>
-              <div>
-                <p className="font-medium text-fg-secondary">MusicBrainz ID</p>
-                <div className="mt-1 flex items-start gap-1.5">
-                  {artist.musicbrainz_id ? (
-                    <>
-                      <MbzIcon size={13} />
-                      <code className="break-all font-mono text-[11px] text-fg-secondary">{artist.musicbrainz_id}</code>
-                    </>
-                  ) : (
-                    <span className="text-fg-tertiary">No MusicBrainz ID set</span>
-                  )}
-                </div>
+
+              <div className="flex flex-col gap-1.5">
+                <p className="font-display text-sm font-semibold">MusicBrainz candidates</p>
+                <ResolutionCandidates artistId={artist.id} saving={saving} savingMbid={savingMbid} onSave={onSave} />
               </div>
-              <div className="flex flex-wrap gap-3 text-[11px] sm:text-xs">
-                <Link
-                  to={mediaPath("Artist", artist.id)}
-                  className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
-                >
+
+              {error && (
+                <p role="alert" className="text-[11px] text-error">
+                  {error}
+                </p>
+              )}
+
+              <details className="border-t border-border pt-2.5">
+                <summary className="cursor-pointer text-[11px] font-medium text-fg-secondary">
+                  Paste MusicBrainz ID manually
+                </summary>
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <p className="text-xs font-medium">Set MusicBrainz ID</p>
+                  <MbidForm
+                    key={`${artist.id}:${artist.musicbrainz_id ?? "none"}`}
+                    artistName={artist.name}
+                    initialValue={artist.musicbrainz_id ?? ""}
+                    saving={saving}
+                    serverError={null}
+                    onSave={onSave}
+                  />
+                </div>
+              </details>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-secondary sm:text-xs">
+                <Link to={mediaPath("Artist", artist.id)} className="inline-flex items-center gap-1 hover:text-primary">
                   Open artist page
                   <ArrowUpRight size={12} />
                 </Link>
                 <MusicBrainzSearchLink
                   artistName={artist.name}
-                  className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
+                  className="inline-flex items-center gap-1 hover:text-primary"
                 >
                   Search on MusicBrainz
                   <ArrowUpRight size={12} />
                 </MusicBrainzSearchLink>
+                {artist.musicbrainz_id ? (
+                  <code className="break-all font-mono text-[11px] text-fg-tertiary">{artist.musicbrainz_id}</code>
+                ) : (
+                  <span className="text-fg-tertiary">No MusicBrainz ID set</span>
+                )}
               </div>
             </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+              <div className="flex flex-col gap-2.5 text-xs">
+                <div>
+                  <p className="font-medium text-fg-secondary">Why it needs review</p>
+                  <p className="mt-0.5 text-fg-secondary">{reasonDetail(artist)}</p>
+                </div>
+                <div>
+                  <p className="font-medium text-fg-secondary">MusicBrainz ID</p>
+                  <div className="mt-1 flex items-start gap-1.5">
+                    {artist.musicbrainz_id ? (
+                      <>
+                        <MbzIcon size={13} />
+                        <code className="break-all font-mono text-[11px] text-fg-secondary">
+                          {artist.musicbrainz_id}
+                        </code>
+                      </>
+                    ) : (
+                      <span className="text-fg-tertiary">No MusicBrainz ID set</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3 text-[11px] sm:text-xs">
+                  <Link
+                    to={mediaPath("Artist", artist.id)}
+                    className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
+                  >
+                    Open artist page
+                    <ArrowUpRight size={12} />
+                  </Link>
+                  <MusicBrainzSearchLink
+                    artistName={artist.name}
+                    className="inline-flex items-center gap-1 text-fg-secondary hover:text-primary"
+                  >
+                    Search on MusicBrainz
+                    <ArrowUpRight size={12} />
+                  </MusicBrainzSearchLink>
+                </div>
+              </div>
 
-            <div className="flex flex-col gap-1.5">
-              <p className="text-xs font-medium">Set MusicBrainz ID</p>
-              <MbidForm
-                key={`${artist.id}:${artist.musicbrainz_id ?? "none"}`}
-                artistName={artist.name}
-                initialValue={artist.musicbrainz_id ?? ""}
-                saving={saving}
-                serverError={error}
-                onSave={onSave}
-              />
+              <div className="flex flex-col gap-1.5">
+                <p className="text-xs font-medium">Set MusicBrainz ID</p>
+                <MbidForm
+                  key={`${artist.id}:${artist.musicbrainz_id ?? "none"}`}
+                  artistName={artist.name}
+                  initialValue={artist.musicbrainz_id ?? ""}
+                  saving={saving}
+                  serverError={error}
+                  onSave={onSave}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </article>

@@ -29,10 +29,10 @@ export default defineConfig({
         "**/*.test.{ts,tsx}",
       ],
       thresholds: {
-        statements: 95,
-        branches: 88,
+        statements: 96,
+        branches: 89,
         functions: 94,
-        lines: 96,
+        lines: 97,
       },
     },
   },
