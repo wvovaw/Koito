@@ -82,6 +82,7 @@ export function UnresolvedArtistsPage() {
   const total = artistsQuery.data?.total_record_count ?? 0;
   const hasFilters = qParam.trim() !== "" || reason !== "all";
   const pendingId = updateMutation.isPending ? updateMutation.variables?.id : undefined;
+  const pendingMbid = updateMutation.isPending ? updateMutation.variables?.mbid : undefined;
   const errorId = updateMutation.isError && updateMutation.variables ? updateMutation.variables.id : undefined;
 
   const selectReason = (nextReason: UnresolvedReasonFilter) => {
@@ -235,6 +236,7 @@ export function UnresolvedArtistsPage() {
                     artist={artist}
                     isOpen={openId === artist.id}
                     saving={pendingId === artist.id}
+                    savingMbid={pendingId === artist.id ? (pendingMbid ?? null) : null}
                     error={errorId === artist.id ? errorMessage(updateMutation.error) : null}
                     onToggle={() => toggleArtist(artist.id)}
                     onSave={(mbid) => saveMbid(artist, mbid)}

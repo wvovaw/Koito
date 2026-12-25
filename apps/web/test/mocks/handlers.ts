@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 
 import {
   configFixture,
+  emptyResolutionCandidatesFixture,
   firstActivityFixture,
   githubReleaseFixture,
   listenActivityFixture,
@@ -30,4 +31,5 @@ export const handlers = [
   http.get("*/apis/web/v1/now-playing", () => HttpResponse.json(nowPlayingFixture)),
   http.get("*/apis/web/v1/summary", () => HttpResponse.json(rewindStatsFixture)),
   http.get("*/apis/web/v1/search", () => HttpResponse.json(searchResponseFixture)),
+  http.get("*/apis/web/v1/artist/:id/resolution-candidates", () => HttpResponse.json(emptyResolutionCandidatesFixture)),
 ];

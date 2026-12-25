@@ -11,3 +11,7 @@ export const unresolvedArtistsKeys = {
   all: ["unresolved-artists"] as const,
   list: (query: UnresolvedArtistsQuery) => ["unresolved-artists", query] as const,
 };
+
+export const artistResolutionCandidatesKeys = {
+  artist: (artistId: number) => ["artist-resolution-candidates", artistId] as const,
+};

@@ -1,6 +1,8 @@
 import type {
   Album,
   Artist,
+  ArtistResolutionCandidate,
+  ArtistResolutionCandidatesResponse,
   Config,
   ImageList,
   ListenActivityResponse,
@@ -51,6 +53,31 @@ const image = (name: string): ImageList => ({
   large: `/image/large/${name}`,
   xl: `/image/xl/${name}`,
 });
+
+export const resolutionCandidateFixture: ArtistResolutionCandidate = {
+  musicbrainz_id: "c7bee23e-f9bb-4dee-b1e3-5d49f81cde11",
+  name: "Motorama",
+  disambiguation: "Russian band",
+  country: "RU",
+  area: "Russia",
+  type: "Group",
+  gender: null,
+  begin_date: "2006",
+  end_date: null,
+  ended: false,
+  score: 100,
+  aliases: [],
+};
+
+export const resolutionCandidatesFixture: ArtistResolutionCandidatesResponse = {
+  candidates: [resolutionCandidateFixture],
+  fetched_at: 1760000000,
+};
+
+export const emptyResolutionCandidatesFixture: ArtistResolutionCandidatesResponse = {
+  candidates: [],
+  fetched_at: null,
+};
 
 export const artistAlpha: Artist = {
   id: 1,
