@@ -355,7 +355,7 @@ describe("UnresolvedArtistsPage", () => {
     await user.click(within(cards[1]).getByRole("button", { name: "Review" }));
     expect(
       within(cards[1]).getByText(
-        "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
+        "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Choose the right candidate below or paste its MusicBrainz ID manually.",
       ),
     ).toBeInTheDocument();
     expect(within(cards[1]).getByText("No MusicBrainz ID set")).toBeInTheDocument();

@@ -21,7 +21,7 @@ const REASON_CONFIG: Record<UnresolvedReason, ReasonConfig> = {
     label: "Ambiguous match",
     className: "bg-warning/15 text-warning",
     detail:
-      "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Pick the right artist and paste its MusicBrainz ID.",
+      "MusicBrainz has more than one possible match, or the matching artist is already assigned to another artist. Choose the right candidate below or paste its MusicBrainz ID manually.",
   },
   no_country: {
     label: "No country",
