@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   go:
     name: Go
@@ -29,6 +33,22 @@ jobs:
             bin/golangci-lint
             bin/.golangci-lint.hash
           key: custom-golangci-lint-${{ runner.os }}-${{ hashFiles('.custom-gcl.yml', 'tools/commentlint/**', 'Makefile') }}
+          restore-keys: |
+            custom-golangci-lint-${{ runner.os }}-
+
+      - name: Cache Go tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            bin/lefthook
+            bin/.lefthook.version
+            bin/oapi-codegen
+            bin/.oapi-codegen.version
+            bin/vacuum
+            bin/.vacuum.version
+          key: go-tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+          restore-keys: |
+            go-tools-${{ runner.os }}-
 
       - name: Install tools
         run: make tools.go

@@ -72,4 +72,4 @@ make md.lint.fix          # rumdl auto-fix Markdown
 - `web-coverage` — `apps/web/coverage/` после `make web.test.coverage` (пороги блокируют job);
 - `go-coverage` — `coverage.out` после `make go.test` с `-coverprofile`.
 
-Custom `bin/golangci-lint` в CI кэшируется по ключу из `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile`; при промахе его пересобирает `make tools`.
+Custom `bin/golangci-lint` в CI кэшируется по ключу из `.custom-gcl.yml`, `tools/commentlint/**` и `Makefile` (с `restore-keys` на предыдущую версию кэша); остальные Go-инструменты (`lefthook`, `oapi-codegen`, `vacuum`) кэшируются отдельным кэшем по `Makefile` и `go.mod`. `make tools.go` идемпотентен: переустанавливает бинарник, только если он отсутствует или маркер версии рядом с ним не совпадает, поэтому при попадании в кэш установка инструментов занимает секунды. Устаревшие запуски CI отменяются через `concurrency`, а `docker.yml` переиспользует слои сборки через BuildKit-кэш GitHub Actions.
