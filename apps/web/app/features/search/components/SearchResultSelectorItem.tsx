@@ -21,8 +21,8 @@ export default function SearchResultSelectorItem(props: Props) {
       onClick={props.onClick}
     >
       <Image src={props.img} size={75} alt={props.text} />
-      <div className="flex justify-between items-center w-full">
-        <div className="flex flex-col items-start text-start">
+      <div className="flex min-w-0 flex-1 items-center justify-between">
+        <div className="flex min-w-0 flex-1 flex-col items-start text-start wrap-anywhere">
           {props.text}
           {props.subtext ? (
             <>
@@ -34,7 +34,7 @@ export default function SearchResultSelectorItem(props: Props) {
           )}
         </div>
         {props.active ? (
-          <div className="px-2">
+          <div className="shrink-0 px-2">
             <Check size={24} />
           </div>
         ) : (

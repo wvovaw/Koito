@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
-
 import { ImageOff } from "lucide-react";
+import { useState, type CSSProperties } from "react";
 
 const MISSING_IMAGE_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -20,7 +19,7 @@ export function ImagePlaceholder({ alt, size, className = "", style }: Placehold
     <div
       role="img"
       aria-label={alt}
-      className={`flex items-center justify-center bg-bg-secondary text-fg-tertiary rounded-base border border-border ${className}`.trim()}
+      className={`flex shrink-0 items-center justify-center bg-bg-secondary text-fg-tertiary rounded-base border border-border ${className}`.trim()}
       style={{ ...(size ? { width: size, height: size } : {}), ...style }}
     >
       <ImageOff aria-hidden="true" className="w-1/3 max-w-16 h-auto" strokeWidth={1.5} />
@@ -29,7 +28,7 @@ export function ImagePlaceholder({ alt, size, className = "", style }: Placehold
 }
 
 interface Props {
-  size: number;
+  size?: number;
   src: string;
   alt: string;
   className?: string;
@@ -39,20 +38,24 @@ interface Props {
 }
 
 export default function Image(props: Props) {
-  if (!hasImage(props.src)) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  if (!hasImage(props.src) || failedSrc === props.src) {
     return <ImagePlaceholder alt={props.alt} size={props.size} className={props.className} />;
   }
 
-  const classes = "rounded-base border border-border " + props.className;
+  const classes = `shrink-0 rounded-base border border-border ${props.className ?? ""}`.trim();
+  const dimensions = props.size === undefined ? undefined : { height: props.size, width: props.size };
   return (
     <img
       src={props.src}
       className={classes}
       alt={props.alt}
-      style={{ height: props.size, width: props.size }}
+      style={dimensions}
       loading={props.lazy ? "lazy" : undefined}
       srcSet={props.srcset}
       sizes={props.sizes}
+      onError={() => setFailedSrc(props.src)}
     />
   );
 }
