@@ -94,9 +94,27 @@ tools.go:
 	else \
 		echo "golangci-lint $(golangci_lint_version) custom build up to date"; \
 	fi
-	@GOBIN=$(BIN_DIR) go install github.com/evilmartians/lefthook/v2@$(lefthook_version)
-	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN=$(BIN_DIR) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version)
-	@GOBIN=$(BIN_DIR) go install github.com/daveshanley/vacuum@$(vacuum_version)
+	@want='$(lefthook_version)-$(GO_TOOLCHAIN)'; \
+	if [ ! -x '$(LEFTHOOK)' ] || [ "$$(cat '$(BIN_DIR)/.lefthook.version' 2>/dev/null)" != "$$want" ]; then \
+		GOBIN='$(BIN_DIR)' go install github.com/evilmartians/lefthook/v2@$(lefthook_version) && \
+		printf '%s' "$$want" > '$(BIN_DIR)/.lefthook.version'; \
+	else \
+		echo "lefthook $(lefthook_version) up to date"; \
+	fi
+	@want='$(oapi_codegen_version)-$(GO_TOOLCHAIN)'; \
+	if [ ! -x '$(OAPI_CODEGEN)' ] || [ "$$(cat '$(BIN_DIR)/.oapi-codegen.version' 2>/dev/null)" != "$$want" ]; then \
+		GOTOOLCHAIN=$(GO_TOOLCHAIN) GOBIN='$(BIN_DIR)' go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(oapi_codegen_version) && \
+		printf '%s' "$$want" > '$(BIN_DIR)/.oapi-codegen.version'; \
+	else \
+		echo "oapi-codegen $(oapi_codegen_version) up to date"; \
+	fi
+	@want='$(vacuum_version)-$(GO_TOOLCHAIN)'; \
+	if [ ! -x '$(VACUUM)' ] || [ "$$(cat '$(BIN_DIR)/.vacuum.version' 2>/dev/null)" != "$$want" ]; then \
+		GOBIN='$(BIN_DIR)' go install github.com/daveshanley/vacuum@$(vacuum_version) && \
+		printf '%s' "$$want" > '$(BIN_DIR)/.vacuum.version'; \
+	else \
+		echo "vacuum $(vacuum_version) up to date"; \
+	fi
 
 tools.rumdl:
 	@mkdir -p $(BIN_DIR)

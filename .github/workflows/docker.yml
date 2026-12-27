@@ -71,3 +71,5 @@ jobs:
             NODE_VERSION=${{ steps.toolchain.outputs.node }}
             GO_VERSION=${{ steps.toolchain.outputs.go }}
           platforms: linux/amd64,linux/arm64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
