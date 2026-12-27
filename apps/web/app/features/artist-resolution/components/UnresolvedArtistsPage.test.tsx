@@ -56,6 +56,8 @@ const poshlaja = artist(104, "Poshlaja Molli", {
   resolution_reason: "not_found",
 });
 
+const poshlayaExisting = { id: 201, name: "Пошлая Молли" };
+
 const legacy = artist(103, "Legacy Artist", {
   listen_count: 100,
   country: "US",
@@ -506,6 +508,143 @@ describe("UnresolvedArtistsPage", () => {
     expect(await within(card).findByRole("alert")).toHaveTextContent(error);
     expect(within(card).getByRole("button", { name: "Save MBID" })).toBeEnabled();
     expect(within(card).getByRole("link", { name: "Placebo" })).toBeInTheDocument();
+  });
+
+  it("offers to merge the duplicate artist when the MBID belongs to an existing artist", async () => {
+    let items = [poshlaja];
+    let mergePath = "";
+    let mergeBody: unknown;
+    let releaseMerge!: () => void;
+    const mergeGate = new Promise<void>((resolve) => {
+      releaseMerge = resolve;
+    });
+    let getRequests = 0;
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => {
+        getRequests += 1;
+        return HttpResponse.json(pageResponse(items));
+      }),
+      http.patch("*/apis/web/v1/artist/:id", () =>
+        HttpResponse.json(
+          { error: "musicbrainz id already in use", existing_artist: poshlayaExisting },
+          { status: 409 },
+        ),
+      ),
+      http.post("*/apis/web/v1/artist/:id/merge", async ({ request }) => {
+        mergePath = new URL(request.url).pathname;
+        mergeBody = await request.json();
+        await mergeGate;
+        items = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const { queryClient } = renderPage();
+    expect(await screen.findByRole("link", { name: "Poshlaja Molli" })).toBeInTheDocument();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const user = userEvent.setup();
+
+    const card = screen.getAllByRole("article")[0];
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    await user.type(
+      within(card).getByLabelText("MusicBrainz ID for Poshlaja Molli"),
+      "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+    await user.click(within(card).getByRole("button", { name: "Save MBID" }));
+
+    expect(await within(card).findByText(/This MusicBrainz ID already belongs to/)).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Пошлая Молли" })).toHaveAttribute("href", "/artist/201");
+    expect(
+      within(card).getByText(
+        "Is “Poshlaja Molli” accidentally an alias of “Пошлая Молли”? Confirming will merge it into Пошлая Молли and add “Poshlaja Molli” as an alias.",
+      ),
+    ).toBeInTheDocument();
+
+    const mergeButton = within(card).getByRole("button", { name: "Yes, merge into Пошлая Молли" });
+    await user.click(mergeButton);
+
+    await waitFor(() => expect(mergeBody).toEqual({ merge_from_id: 104, replace_image: false }));
+    expect(mergePath).toBe("/apis/web/v1/artist/201/merge");
+    expect(within(card).getByRole("button", { name: "Merging…" })).toBeDisabled();
+    expect(within(card).getByRole("button", { name: "No, keep separate" })).toBeDisabled();
+
+    releaseMerge();
+    expect(await screen.findByText("Merged Poshlaja Molli into Пошлая Молли.")).toBeInTheDocument();
+    await waitFor(() => expect(getRequests).toBe(2));
+    expect(screen.queryByRole("link", { name: "Poshlaja Molli" })).not.toBeInTheDocument();
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith());
+  });
+
+  it("keeps the duplicate artist when the user declines the merge prompt", async () => {
+    let mergeRequests = 0;
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([poshlaja]))),
+      http.patch("*/apis/web/v1/artist/:id", () =>
+        HttpResponse.json(
+          { error: "musicbrainz id already in use", existing_artist: poshlayaExisting },
+          { status: 409 },
+        ),
+      ),
+      http.post("*/apis/web/v1/artist/:id/merge", () => {
+        mergeRequests += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Poshlaja Molli" })).toBeInTheDocument();
+    const user = userEvent.setup();
+
+    const card = screen.getAllByRole("article")[0];
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    await user.type(
+      within(card).getByLabelText("MusicBrainz ID for Poshlaja Molli"),
+      "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+    await user.click(within(card).getByRole("button", { name: "Save MBID" }));
+    expect(await within(card).findByRole("button", { name: "No, keep separate" })).toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "No, keep separate" }));
+
+    expect(within(card).getByRole("alert")).toHaveTextContent(
+      "MusicBrainz ID was not saved. It already belongs to Пошлая Молли.",
+    );
+    expect(within(card).getByRole("link", { name: "Пошлая Молли" })).toHaveAttribute("href", "/artist/201");
+    expect(within(card).queryByRole("button", { name: /Yes, merge/ })).not.toBeInTheDocument();
+    expect(mergeRequests).toBe(0);
+    expect(within(card).getByRole("link", { name: "Poshlaja Molli" })).toBeInTheDocument();
+  });
+
+  it("shows merge errors and keeps the conflict prompt available", async () => {
+    server.use(
+      http.get("*/apis/web/v1/artists/unresolved", () => HttpResponse.json(pageResponse([poshlaja]))),
+      http.patch("*/apis/web/v1/artist/:id", () =>
+        HttpResponse.json(
+          { error: "musicbrainz id already in use", existing_artist: poshlayaExisting },
+          { status: 409 },
+        ),
+      ),
+      http.post("*/apis/web/v1/artist/:id/merge", () => HttpResponse.json({ error: "merge failed" }, { status: 500 })),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Poshlaja Molli" })).toBeInTheDocument();
+    const user = userEvent.setup();
+
+    const card = screen.getAllByRole("article")[0];
+    await user.click(within(card).getByRole("button", { name: "Review" }));
+    await user.type(
+      within(card).getByLabelText("MusicBrainz ID for Poshlaja Molli"),
+      "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    );
+    await user.click(within(card).getByRole("button", { name: "Save MBID" }));
+    const mergeButton = await within(card).findByRole("button", { name: "Yes, merge into Пошлая Молли" });
+
+    await user.click(mergeButton);
+
+    expect(await within(card).findByRole("alert")).toHaveTextContent("merge failed");
+    expect(within(card).getByRole("button", { name: "Yes, merge into Пошлая Молли" })).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "No, keep separate" })).toBeEnabled();
   });
 
   it("shows a network error when saving an MBID fails to reach the server", async () => {

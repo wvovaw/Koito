@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { mediaKeys } from "~/features/media";
 import { worldMapKeys } from "~/features/world-map";
-import { updateMusicBrainzId } from "~/shared/api/operations";
+import { mergeArtists, updateMusicBrainzId } from "~/shared/api/operations";
 
 import { artistResolutionCandidatesKeys, unresolvedArtistsKeys } from "./keys";
 
@@ -21,6 +21,22 @@ export function useUpdateArtistMbid() {
       void queryClient.invalidateQueries({ queryKey: artistResolutionCandidatesKeys.artist(variables.id) });
       void queryClient.invalidateQueries({ queryKey: worldMapKeys.all });
       void queryClient.invalidateQueries({ queryKey: mediaKeys.artist(variables.id) });
+    },
+  });
+}
+
+export interface MergeArtistVariables {
+  fromId: number;
+  toId: number;
+}
+
+export function useMergeArtist() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ fromId, toId }: MergeArtistVariables) => mergeArtists(fromId, toId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
     },
   });
 }

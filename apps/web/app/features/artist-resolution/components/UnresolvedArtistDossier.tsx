@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronDown, Save, Search } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import type { Artist } from "~/shared/api/client";
+import type { Artist, SimpleArtist } from "~/shared/api/client";
 
 import MbzIcon from "~/components/icons/MbzIcon";
 import { mediaPath } from "~/features/media";
@@ -107,17 +107,40 @@ function MusicBrainzSearchLink({ artistName, className, title, ariaLabel, childr
   );
 }
 
+interface ConflictInfo {
+  existing: SimpleArtist;
+  declined: boolean;
+}
+
 interface Props {
   artist: Artist;
   isOpen: boolean;
   saving: boolean;
   savingMbid: string | null;
   error: string | null;
+  conflict: ConflictInfo | null;
+  merging: boolean;
+  mergeError: string | null;
+  onConfirmMerge: () => void;
+  onCancelConflict: () => void;
   onToggle: () => void;
   onSave: (mbid: string) => void;
 }
 
-export function UnresolvedArtistDossier({ artist, isOpen, saving, savingMbid, error, onToggle, onSave }: Props) {
+export function UnresolvedArtistDossier({
+  artist,
+  isOpen,
+  saving,
+  savingMbid,
+  error,
+  conflict,
+  merging,
+  mergeError,
+  onConfirmMerge,
+  onCancelConflict,
+  onToggle,
+  onSave,
+}: Props) {
   const panelId = `artist-dossier-${artist.id}`;
   const hasMeta = Boolean(artist.country || artist.musicbrainz_id);
   const isAmbiguous = artist.resolution_reason === "ambiguous";
@@ -196,6 +219,56 @@ export function UnresolvedArtistDossier({ artist, isOpen, saving, savingMbid, er
 
       {isOpen && (
         <div id={panelId} className="border-t border-border bg-bg/40 px-3 py-3">
+          {conflict &&
+            (conflict.declined ? (
+              <p
+                role="alert"
+                className="mb-3 rounded-md border border-error/40 bg-error/10 px-3 py-2 text-xs text-error"
+              >
+                MusicBrainz ID was not saved. It already belongs to{" "}
+                <Link to={mediaPath("Artist", conflict.existing.id)} className="underline hover:text-primary">
+                  {conflict.existing.name}
+                </Link>
+                .
+              </p>
+            ) : (
+              <div className="mb-3 flex flex-col gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5 text-xs">
+                <p className="font-medium">
+                  This MusicBrainz ID already belongs to{" "}
+                  <Link to={mediaPath("Artist", conflict.existing.id)} className="underline hover:text-primary">
+                    {conflict.existing.name}
+                  </Link>
+                  .
+                </p>
+                <p className="text-fg-secondary">
+                  Is “{artist.name}” accidentally an alias of “{conflict.existing.name}”? Confirming will merge it into{" "}
+                  {conflict.existing.name} and add “{artist.name}” as an alias.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={merging}
+                    onClick={onConfirmMerge}
+                    className="inline-flex h-7 items-center justify-center rounded-md bg-primary px-2.5 text-xs font-medium text-bg transition-colors hover:bg-primary-dim disabled:opacity-50"
+                  >
+                    {merging ? "Merging…" : `Yes, merge into ${conflict.existing.name}`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={merging}
+                    onClick={onCancelConflict}
+                    className="inline-flex h-7 items-center justify-center rounded-md border border-border px-2.5 text-xs text-fg-secondary transition-colors hover:border-fg-tertiary hover:text-fg disabled:opacity-50"
+                  >
+                    No, keep separate
+                  </button>
+                </div>
+                {mergeError && (
+                  <p role="alert" className="text-[11px] text-error">
+                    {mergeError}
+                  </p>
+                )}
+              </div>
+            ))}
           {isAmbiguous ? (
             <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-0.5 text-xs">

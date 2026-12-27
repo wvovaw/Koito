@@ -815,7 +815,15 @@ func TestMergeArtists(t *testing.T) {
 			gotTo, err := s.GetArtist(ctx, db.GetArtistOpts{ID: to.ID})
 			require.NoError(t, err)
 			assert.Equal(t, "To", gotTo.Name)
-			assert.Equal(t, []string{"To"}, gotTo.Aliases)
+			assert.ElementsMatch(t, []string{"To", "From", "From Alias"}, gotTo.Aliases)
+			aliases, err := s.GetAllArtistAliases(ctx, to.ID)
+			require.NoError(t, err)
+			byName := aliasMap(aliases)
+			require.Len(t, byName, 3)
+			assert.True(t, byName["To"].Primary)
+			assert.Equal(t, "Canonical", byName["To"].Source)
+			assert.False(t, byName["From"].Primary)
+			assert.False(t, byName["From Alias"].Primary)
 			assert.Equal(t, int64(3), gotTo.ListenCount)
 			wantImage := toImage
 			if tt.useFromImage {
@@ -851,6 +859,149 @@ func TestMergeArtists(t *testing.T) {
 			assert.Equal(t, 3, count)
 		})
 	}
+}
+
+func TestMergeArtistsCopiesAliasesWithDedupAndKeepsTargetPrimary(t *testing.T) {
+	s := newCatalogTestDB(t)
+	ctx := context.Background()
+
+	from, err := s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name: "poshlaja molly", Aliases: []string{"Shared Alias", "Source Alias"},
+	})
+	require.NoError(t, err)
+	to, err := s.SaveArtist(ctx, db.SaveArtistOpts{
+		Name: "Пошлая Молли", Aliases: []string{"Shared Alias", "Target Alias"},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.Exec(
+		`UPDATE artist_aliases SET source = 'Manual' WHERE artist_id = ? AND alias = 'Shared Alias'`,
+		from.ID,
+	))
+
+	require.NoError(t, s.MergeArtists(ctx, from.ID, to.ID, false))
+
+	got, err := s.GetArtist(ctx, db.GetArtistOpts{ID: to.ID})
+	require.NoError(t, err)
+	assert.Equal(t, "Пошлая Молли", got.Name)
+	assert.ElementsMatch(t, []string{
+		"Пошлая Молли", "poshlaja molly", "Shared Alias", "Source Alias", "Target Alias",
+	}, got.Aliases)
+
+	aliases, err := s.GetAllArtistAliases(ctx, to.ID)
+	require.NoError(t, err)
+	byName := aliasMap(aliases)
+	require.Len(t, byName, 5)
+	assert.True(t, byName["Пошлая Молли"].Primary)
+	assert.Equal(t, "Canonical", byName["Пошлая Молли"].Source)
+	assert.False(t, byName["poshlaja molly"].Primary)
+	assert.Equal(t, "Canonical", byName["poshlaja molly"].Source)
+	assert.Equal(t, "MusicBrainz", byName["Shared Alias"].Source)
+	assert.False(t, byName["Shared Alias"].Primary)
+	count, err := s.Count(
+		`SELECT COUNT(*) FROM artist_aliases WHERE artist_id = ? AND alias = 'Shared Alias'`, to.ID,
+	)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+}
+
+func TestMergeArtistsPreservesPrimaryAssociations(t *testing.T) {
+	s := newCatalogTestDB(t)
+	ctx := context.Background()
+	require.NoError(t, s.Exec(`INSERT INTO users(id, username, password) VALUES (1, 'one', x'00')`))
+
+	from, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "From"})
+	require.NoError(t, err)
+	to, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "To"})
+	require.NoError(t, err)
+	third, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Third"})
+	require.NoError(t, err)
+
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Shared Album", ArtistIDs: []int32{from.ID}})
+	require.NoError(t, err)
+	sharedTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title: "From Primary", AlbumID: album.ID, ArtistIDs: []int32{from.ID, to.ID},
+	})
+	require.NoError(t, err)
+	thirdPrimaryTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title: "Third Primary", AlbumID: album.ID, ArtistIDs: []int32{from.ID, to.ID, third.ID},
+	})
+	require.NoError(t, err)
+	require.NoError(t, s.Exec(
+		`UPDATE artist_tracks SET is_primary = 0 WHERE track_id = ? AND artist_id IN (?, ?, ?)`,
+		thirdPrimaryTrack.ID, from.ID, to.ID, third.ID,
+	))
+	require.NoError(t, s.Exec(
+		`UPDATE artist_tracks SET is_primary = 1 WHERE track_id = ? AND artist_id = ?`,
+		thirdPrimaryTrack.ID, third.ID,
+	))
+	require.NoError(t, s.Exec(`UPDATE artist_releases SET is_primary = 0 WHERE release_id = ?`, album.ID))
+	require.NoError(t, s.Exec(
+		`UPDATE artist_releases SET is_primary = 1 WHERE release_id = ? AND artist_id = ?`, album.ID, from.ID,
+	))
+	require.NoError(t, s.Exec(
+		`UPDATE artist_tracks SET is_primary = 1 WHERE track_id = ? AND artist_id = ?`,
+		thirdPrimaryTrack.ID, from.ID,
+	))
+
+	require.NoError(t, s.MergeArtists(ctx, from.ID, to.ID, false))
+
+	var sharedPrimary int
+	require.NoError(t, s.QueryRow(
+		`SELECT is_primary FROM artist_tracks WHERE artist_id = ? AND track_id = ?`, to.ID, sharedTrack.ID,
+	).Scan(&sharedPrimary))
+	assert.Equal(t, 1, sharedPrimary)
+
+	var thirdPrimary int
+	require.NoError(t, s.QueryRow(
+		`SELECT is_primary FROM artist_tracks WHERE artist_id = ? AND track_id = ?`, third.ID, thirdPrimaryTrack.ID,
+	).Scan(&thirdPrimary))
+	assert.Equal(t, 1, thirdPrimary)
+	require.NoError(t, s.QueryRow(
+		`SELECT is_primary FROM artist_tracks WHERE artist_id = ? AND track_id = ?`, to.ID, thirdPrimaryTrack.ID,
+	).Scan(&sharedPrimary))
+	assert.Equal(t, 0, sharedPrimary, "target must not become a second primary when another primary exists")
+
+	var releasePrimary int
+	require.NoError(t, s.QueryRow(
+		`SELECT is_primary FROM artist_releases WHERE artist_id = ? AND release_id = ?`, to.ID, album.ID,
+	).Scan(&releasePrimary))
+	assert.Equal(t, 1, releasePrimary)
+}
+
+func TestMergeArtistsPreservesUnlistenedSourceAlbumsAndTracks(t *testing.T) {
+	s := newCatalogTestDB(t)
+	ctx := context.Background()
+
+	from, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "From"})
+	require.NoError(t, err)
+	to, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "To"})
+	require.NoError(t, err)
+
+	album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Only From Album", ArtistIDs: []int32{from.ID}})
+	require.NoError(t, err)
+	track, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+		Title: "Only From Track", AlbumID: album.ID, ArtistIDs: []int32{from.ID}, Duration: 40,
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, s.MergeArtists(ctx, from.ID, to.ID, false))
+
+	exists, err := s.RowExists(`SELECT EXISTS (SELECT 1 FROM releases WHERE id = ?)`, album.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	exists, err = s.RowExists(`SELECT EXISTS (SELECT 1 FROM tracks WHERE id = ?)`, track.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	count, err := s.Count(
+		`SELECT COUNT(*) FROM artist_tracks WHERE artist_id = ? AND track_id = ?`, to.ID, track.ID,
+	)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+	count, err = s.Count(
+		`SELECT COUNT(*) FROM artist_releases WHERE artist_id = ? AND release_id = ?`, to.ID, album.ID,
+	)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
 }
 
 func TestMergeArtistsRollsBackOnFailure(t *testing.T) {

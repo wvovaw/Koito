@@ -46,6 +46,16 @@ describe("Sidebar prefetch", () => {
     expect(prefetch).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["artist-countries", ""] }));
 
     prefetch.mockClear();
+    expect(screen.getByRole("link", { name: "Unknown artists" })).toHaveAttribute("href", "/artists/unresolved");
+    fireEvent.mouseEnter(screen.getByRole("link", { name: "Unknown artists" }));
+    act(() => vi.advanceTimersByTime(100));
+    expect(prefetch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: ["unresolved-artists", { q: "", reason: "all", page: 1, limit: 20 }],
+      }),
+    );
+
+    prefetch.mockClear();
     fireEvent.mouseEnter(screen.getByRole("link", { name: "Rewind" }));
     act(() => vi.advanceTimersByTime(100));
     expect(prefetch).toHaveBeenCalledWith(expect.objectContaining({ queryKey: expect.arrayContaining(["summary"]) }));

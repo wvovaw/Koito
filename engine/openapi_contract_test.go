@@ -438,6 +438,30 @@ func TestOpenAPIContractMutations(t *testing.T) {
 		assert.Empty(t, rec.Body.String())
 	})
 
+	t.Run("update artist mbid conflict returns existing artist", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		mbid := uuid.New()
+		require.NoError(t, env.store.UpdateArtist(context.Background(), db.UpdateArtistOpts{
+			ID:            env.artist.ID,
+			MusicBrainzID: mbid,
+		}))
+		other, err := env.store.SaveArtist(context.Background(), db.SaveArtistOpts{Name: "Duplicate Artist"})
+		require.NoError(t, err)
+
+		rec := env.do(
+			http.MethodPatch,
+			fmt.Sprintf("/apis/web/v1/artist/%d", other.ID),
+			`{"mbid":"`+mbid.String()+`"}`,
+		)
+		require.Equal(t, http.StatusConflict, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+		var conflict koitoopenapi.ArtistMbidConflict
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &conflict))
+		assert.Equal(t, "musicbrainz id already in use", conflict.Error)
+		assert.Equal(t, env.artist.ID, conflict.ExistingArtist.Id)
+		assert.Equal(t, env.artist.Name, conflict.ExistingArtist.Name)
+	})
+
 	t.Run("delete artist returns 204", func(t *testing.T) {
 		env := newOpenAPIContractEnv(t, specRouter, nil)
 		rec := env.do(

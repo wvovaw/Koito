@@ -590,6 +590,9 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 }
 
 func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage bool) error {
+	if fromId == toId {
+		return errors.New("MergeArtists: source and target artists must differ")
+	}
 	tx, err := s.beginTx(ctx)
 	if err != nil {
 		return fmt.Errorf("MergeArtists: BeginTx: %w", err)
@@ -619,6 +622,41 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 	}
 
 	if _, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO artist_aliases (artist_id, alias, source, is_primary)
+		SELECT ?, alias, source, 0 FROM artist_aliases WHERE artist_id = ?`, toId, fromId); err != nil {
+		return fmt.Errorf("MergeArtists: copy aliases: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE artist_tracks SET is_primary = 1
+		WHERE artist_id = ? AND is_primary = 0
+		  AND track_id IN (
+			SELECT track_id FROM artist_tracks WHERE artist_id = ? AND is_primary = 1
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM artist_tracks other
+			WHERE other.track_id = artist_tracks.track_id
+			  AND other.artist_id NOT IN (?, ?)
+			  AND other.is_primary = 1
+		  )`, toId, fromId, fromId, toId); err != nil {
+		return fmt.Errorf("MergeArtists: preserve track primary: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE artist_releases SET is_primary = 1
+		WHERE artist_id = ? AND is_primary = 0
+		  AND release_id IN (
+			SELECT release_id FROM artist_releases WHERE artist_id = ? AND is_primary = 1
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM artist_releases other
+			WHERE other.release_id = artist_releases.release_id
+			  AND other.artist_id NOT IN (?, ?)
+			  AND other.is_primary = 1
+		  )`, toId, fromId, fromId, toId); err != nil {
+		return fmt.Errorf("MergeArtists: preserve release primary: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM artist_tracks WHERE artist_id = ? AND track_id IN (
 			SELECT track_id FROM artist_tracks WHERE artist_id = ?
 		)`, fromId, toId); err != nil {
@@ -640,9 +678,6 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM artists WHERE id = ?`, fromId); err != nil {
 		return fmt.Errorf("MergeArtists: delete from: %w", err)
-	}
-	if err := cleanOrphanedEntries(ctx, tx); err != nil {
-		return fmt.Errorf("MergeArtists: clean: %w", err)
 	}
 	return tx.Commit()
 }

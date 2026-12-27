@@ -104,4 +104,5 @@ func TestArtistErrorConsistency(t *testing.T) {
 	require.ErrorIs(t, s.SetPrimaryTrackArtist(ctx, 999, first.ID, true), db.ErrNotFound)
 	require.ErrorIs(t, s.MergeArtists(ctx, 999, first.ID, false), db.ErrNotFound)
 	require.ErrorIs(t, s.MergeArtists(ctx, first.ID, 999, false), db.ErrNotFound)
+	require.Error(t, s.MergeArtists(ctx, first.ID, first.ID, false))
 }

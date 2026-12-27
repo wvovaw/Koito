@@ -77,8 +77,7 @@ describe("WorldMap", () => {
     await user.click(screen.getByRole("button", { name: "Unknown — 3 artists" }));
     expect(onSelect).toHaveBeenCalledWith("unknown");
 
-    const reviewLink = screen.getByRole("link", { name: "Review unknown artists" });
-    expect(reviewLink).toHaveAttribute("href", "/artists/unresolved");
+    expect(screen.queryByRole("link", { name: "Review unknown artists" })).not.toBeInTheDocument();
 
     const extra = screen.getByRole("link", { name: "Soviet Union — 1 artist" });
     expect(extra).toHaveAttribute("href", "/world-map?period=week&country=SU");

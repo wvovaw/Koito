@@ -9,6 +9,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/transport/http/dto"
 	"github.com/gabehf/koito/internal/transport/http/httperr"
 )
 
@@ -75,6 +76,17 @@ func UpdateArtistHandler(svc *application.CatalogService) http.HandlerFunc {
 			l.Error().Err(err).Msg("UpdateArtistHandler: Failed to update artist")
 			if errors.Is(err, application.ErrMusicBrainzArtistNotFound) {
 				return httperr.BadRequest("musicbrainz artist not found")
+			}
+			var conflict *application.ArtistMbidConflictError
+			if errors.As(err, &conflict) && conflict.Artist != nil {
+				httperr.WriteJSON(w, http.StatusConflict, dto.ArtistMbidConflict{
+					Error: "musicbrainz id already in use",
+					ExistingArtist: dto.SimpleArtist{
+						ID:   conflict.Artist.ID,
+						Name: conflict.Artist.Name,
+					},
+				})
+				return nil
 			}
 			return mutationError(err, "artist not found", "musicbrainz id already in use", "failed to update artist")
 		}

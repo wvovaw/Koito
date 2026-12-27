@@ -1,4 +1,4 @@
-import type { Artist, ArtistResolutionCandidate } from "~/shared/api/client";
+import { ApiError, type Artist, type ArtistResolutionCandidate, type SimpleArtist } from "~/shared/api/client";
 
 export type UnresolvedReason = NonNullable<Artist["resolution_reason"]>;
 export type UnresolvedReasonFilter = "all" | UnresolvedReason;
@@ -52,6 +52,17 @@ export function parseReasonFilter(value: string | null): UnresolvedReasonFilter 
 export function normalizePage(value: string | null): number {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+export function parseArtistMbidConflict(error: unknown): SimpleArtist | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const body = error.body;
+  if (!body || typeof body !== "object" || !("existing_artist" in body)) return null;
+  const existing = (body as { existing_artist?: unknown }).existing_artist;
+  if (!existing || typeof existing !== "object") return null;
+  const { id, name } = existing as { id?: unknown; name?: unknown };
+  if (typeof id !== "number" || typeof name !== "string" || name.trim() === "") return null;
+  return { id, name };
 }
 
 export function reasonLabel(artist: Artist): string {

@@ -251,6 +251,9 @@ export interface paths {
          *     found or invalid, the request returns 400 and the MBID is not saved. On
          *     transient MusicBrainz failures, the MBID is saved with
          *     `resolution_status=pending` and resolution is retried in the background.
+         *     If the MBID already belongs to another artist, the request returns 409
+         *     with the existing owner in `existing_artist` and does not change either
+         *     artist.
          */
         patch: operations["updateArtist"];
         trace?: never;
@@ -357,7 +360,12 @@ export interface paths {
          * Merge artists
          * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
          *     Merges artist `merge_from_id` into the path artist `id`; `replace_image`
-         *     controls whether the source image replaces the target image.
+         *     controls whether the source image replaces the target image. Source
+         *     aliases are copied to the target as non-primary aliases (deduplicated
+         *     without replacing the target primary alias). Source tracks and albums
+         *     are moved to the target, preserving unlistened entries and primary
+         *     credits on shared tracks and albums; listens and aggregate statistics
+         *     are preserved and listens on shared tracks are not double-counted.
          */
         post: operations["mergeArtists"];
         delete?: never;
@@ -1663,6 +1671,24 @@ export interface components {
              * @enum {string}
              */
             resolution_reason?: "not_found" | "ambiguous" | "no_country";
+        };
+        /**
+         * @description Error response for an artist MusicBrainz ID update that conflicts with another artist.
+         * @example {
+         *       "error": "musicbrainz id already in use",
+         *       "existing_artist": {
+         *         "id": 1,
+         *         "name": "Example Artist"
+         *       }
+         *     }
+         */
+        ArtistMbidConflict: {
+            /**
+             * @description Human-readable error message.
+             * @example musicbrainz id already in use
+             */
+            error: string;
+            existing_artist: components["schemas"]["SimpleArtist"];
         };
         /**
          * @description Album with artists, image URLs and aggregate listen statistics.
@@ -3586,6 +3612,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artist not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description MusicBrainz ID is already assigned to another artist. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistMbidConflict"];
                 };
             };
             /** @description Internal server error. */

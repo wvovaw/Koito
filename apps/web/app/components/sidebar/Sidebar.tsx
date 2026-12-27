@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Earth, History, Home } from "lucide-react";
+import { ArrowLeftRight, Earth, History, Home, UserSearch } from "lucide-react";
 
+import { UNRESOLVED_PAGE_SIZE, unresolvedArtistsQueryOptions } from "~/features/artist-resolution";
 import { redirectsQueryOptions } from "~/features/redirects";
 import { parseParams, rewindSummaryQueryOptions } from "~/features/rewind";
 import { artistCountriesQueryOptions } from "~/features/world-map";
@@ -82,6 +83,20 @@ export default function Sidebar() {
           onIntent={() => void queryClient.prefetchQuery(redirectsQueryOptions)}
         >
           <ArrowLeftRight size={iconSize} />
+        </SidebarItem>
+        <SidebarItem
+          space={10}
+          to="/artists/unresolved"
+          name="Unknown artists"
+          onClick={() => {}}
+          modal={<></>}
+          onIntent={() =>
+            void queryClient.prefetchQuery(
+              unresolvedArtistsQueryOptions({ q: "", reason: "all", page: 1, limit: UNRESOLVED_PAGE_SIZE }),
+            )
+          }
+        >
+          <UserSearch size={iconSize} />
         </SidebarItem>
         <SidebarSettings size={iconSize} />
       </div>
