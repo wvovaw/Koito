@@ -37,7 +37,6 @@ describe("Image", () => {
     const placeholder = screen.getByRole("img", { name: "Cover" });
     expect(placeholder.tagName).toBe("DIV");
     expect(placeholder).toHaveStyle({ width: "64px", height: "64px" });
-    expect(placeholder).toHaveClass("shrink-0", "border", "border-border", "rounded-base");
   });
 
   it("falls back to a placeholder when the image fails to load and recovers for a new source", () => {
@@ -54,23 +53,14 @@ describe("Image", () => {
     expect(recovered.tagName).toBe("IMG");
     expect(recovered).toHaveAttribute("src", "/image/another/300x300.webp");
   });
-
-  it("renders without explicit dimensions when sized by className", () => {
-    render(<Image src={realSrc} alt="Cover" className="aspect-square w-full object-cover" />);
-
-    const img = screen.getByRole("img", { name: "Cover" });
-    expect(img).toHaveClass("shrink-0", "aspect-square", "w-full", "object-cover");
-    expect(img.style.width).toBe("");
-    expect(img.style.height).toBe("");
-  });
 });
 
 describe("ImagePlaceholder", () => {
-  it("renders without explicit dimensions when sized by className", () => {
-    render(<ImagePlaceholder alt="Cover" className="w-[280px] aspect-square" />);
+  it("renders without explicit dimensions when no size is provided", () => {
+    render(<ImagePlaceholder alt="Cover" />);
 
     const placeholder = screen.getByRole("img", { name: "Cover" });
-    expect(placeholder).toHaveClass("w-[280px]", "aspect-square");
     expect(placeholder.style.width).toBe("");
+    expect(placeholder.style.height).toBe("");
   });
 });

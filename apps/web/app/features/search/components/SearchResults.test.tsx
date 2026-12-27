@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub, useParams } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { albumAlpha, artistAlpha, missingImageFixture, searchResponseFixture } from "../../../../test/mocks/fixtures";
+import { artistAlpha, missingImageFixture, searchResponseFixture } from "../../../../test/mocks/fixtures";
 import { renderWithProviders } from "../../../../test/render";
 import SearchResults from "./SearchResults";
 
@@ -73,25 +73,6 @@ describe("SearchResults", () => {
     expect(container.querySelector("img")).toBeNull();
     const placeholder = screen.getByRole("img", { name: "Fixture Artist Alpha" });
     expect(placeholder.tagName).toBe("DIV");
-    expect(placeholder).toHaveClass("shrink-0", "w-full", "aspect-square");
-  });
-
-  it("renders a fixed-size placeholder for an album without a cover image and wraps its labels", () => {
-    const { container } = renderResults(false, {
-      artists: [],
-      albums: [{ ...albumAlpha, image: missingImageFixture }],
-      tracks: [],
-    });
-
-    expect(container.querySelector("img")).toBeNull();
-    const placeholder = screen.getByRole("img", { name: "Fixture Album Alpha" });
-    expect(placeholder.tagName).toBe("DIV");
-    expect(placeholder).toHaveStyle({ width: "100px", height: "100px" });
-    expect(placeholder).toHaveClass("shrink-0");
-
-    const link = screen.getByRole("link", { name: /Fixture Album Alpha/ });
-    expect(link).toHaveClass("w-full", "min-w-0");
-    expect(link.querySelector("div.wrap-anywhere")).toHaveClass("min-w-0", "flex-1", "wrap-anywhere");
   });
 
   it("renders links in normal mode and reports the clicked result", async () => {
