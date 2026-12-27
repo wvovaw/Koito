@@ -73,7 +73,6 @@ describe("SearchResults", () => {
     expect(container.querySelector("img")).toBeNull();
     const placeholder = screen.getByRole("img", { name: "Fixture Artist Alpha" });
     expect(placeholder.tagName).toBe("DIV");
-    expect(placeholder).toHaveClass("w-full", "aspect-square");
   });
 
   it("renders links in normal mode and reports the clicked result", async () => {

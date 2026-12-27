@@ -36,4 +36,5 @@
 - [ ] I have not and will not use an LLM to write any part of this PR description or PR comments.
 
 ## Screenshots (if applicable)
-<!-- Add screenshots or screen recordings to help the reviewer understand the UI changes. -->
+<!-- Attach real before/after images that render in the PR. Do not reference local paths like /tmp/... or files only on your machine; upload attachments or use URLs from an assets branch. -->
+- [ ] For UI changes: before/after screenshots are attached and visible in the PR (not local paths)

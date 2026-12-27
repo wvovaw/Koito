@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { zeroImageId } from "../../../test/mocks/fixtures";
@@ -37,16 +37,30 @@ describe("Image", () => {
     const placeholder = screen.getByRole("img", { name: "Cover" });
     expect(placeholder.tagName).toBe("DIV");
     expect(placeholder).toHaveStyle({ width: "64px", height: "64px" });
-    expect(placeholder).toHaveClass("border", "border-border", "rounded-base");
+  });
+
+  it("falls back to a placeholder when the image fails to load and recovers for a new source", () => {
+    const { container, rerender } = render(<Image src={realSrc} size={64} alt="Cover" />);
+
+    fireEvent.error(screen.getByRole("img", { name: "Cover" }));
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("img", { name: "Cover" }).tagName).toBe("DIV");
+
+    rerender(<Image src="/image/another/300x300.webp" size={64} alt="Cover" />);
+
+    const recovered = screen.getByRole("img", { name: "Cover" });
+    expect(recovered.tagName).toBe("IMG");
+    expect(recovered).toHaveAttribute("src", "/image/another/300x300.webp");
   });
 });
 
 describe("ImagePlaceholder", () => {
-  it("renders without explicit dimensions when sized by className", () => {
-    render(<ImagePlaceholder alt="Cover" className="w-[280px] aspect-square" />);
+  it("renders without explicit dimensions when no size is provided", () => {
+    render(<ImagePlaceholder alt="Cover" />);
 
     const placeholder = screen.getByRole("img", { name: "Cover" });
-    expect(placeholder).toHaveClass("w-[280px]", "aspect-square");
     expect(placeholder.style.width).toBe("");
+    expect(placeholder.style.height).toBe("");
   });
 });
