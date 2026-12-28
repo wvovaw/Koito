@@ -562,6 +562,12 @@ func TestOpenAPIContractErrors(t *testing.T) {
 				target: "/apis/web/v1/user/apikeys/not-a-number",
 				body:   `{"label":"renamed"}`,
 			},
+			{
+				name:   "merge artist into itself",
+				method: http.MethodPost,
+				target: fmt.Sprintf("/apis/web/v1/artist/%d/merge", env.artist.ID),
+				body:   fmt.Sprintf(`{"merge_from_id":%d}`, env.artist.ID),
+			},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

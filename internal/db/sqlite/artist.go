@@ -654,7 +654,7 @@ func mergeArtistAssociationsTx(ctx context.Context, tx querier, table, refColumn
 
 func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool) error {
 	if fromId == toId {
-		return errors.New("MergeArtists: source and target artists must differ")
+		return fmt.Errorf("%w: MergeArtists: source and target artists must differ", db.ErrInvalidInput)
 	}
 	tx, err := s.beginTx(ctx)
 	if err != nil {

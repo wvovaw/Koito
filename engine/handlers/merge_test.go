@@ -274,3 +274,23 @@ func TestMergeArtistsHandlerForwardsTransferMbid(t *testing.T) {
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	assert.Equal(t, "source artist has no musicbrainz id to transfer", responseError(t, rec))
 }
+
+func TestMergeArtistsHandlerRejectsSelfMerge(t *testing.T) {
+	store := &recordingMergeArtistStore{}
+	r := chi.NewRouter()
+	r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(newTestCatalogService(store, nil)))
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/artist/7/merge",
+		strings.NewReader(`{"merge_from_id":7}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "source and target artists must differ", responseError(t, rec))
+	assert.Zero(t, store.mergeArtistsC)
+}

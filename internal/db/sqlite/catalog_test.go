@@ -1105,6 +1105,47 @@ func TestMergeArtistsTransferMbidRequiresSourceMbid(t *testing.T) {
 	assert.Nil(t, gotTarget.MbzID)
 }
 
+func TestMergeArtistsRejectsSelfMergeWithoutChanges(t *testing.T) {
+	s, from, to, ids, _, _ := seedMergeArtists(t)
+	ctx := context.Background()
+
+	beforeAliases, err := s.GetAllArtistAliases(ctx, from.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, beforeAliases)
+	beforeTracks, err := s.Count(`SELECT COUNT(*) FROM artist_tracks WHERE artist_id = ?`, from.ID)
+	require.NoError(t, err)
+	beforeReleases, err := s.Count(`SELECT COUNT(*) FROM artist_releases WHERE artist_id = ?`, from.ID)
+	require.NoError(t, err)
+
+	err = s.MergeArtists(ctx, from.ID, from.ID, true, true)
+	require.ErrorIs(t, err, db.ErrInvalidInput)
+	assert.Contains(t, err.Error(), "source and target artists must differ")
+
+	gotFrom, err := s.GetArtist(ctx, db.GetArtistOpts{ID: from.ID})
+	require.NoError(t, err)
+	assert.Equal(t, "From", gotFrom.Name)
+	assert.ElementsMatch(t, []string{"From", "From Alias"}, gotFrom.Aliases)
+	gotTo, err := s.GetArtist(ctx, db.GetArtistOpts{ID: to.ID})
+	require.NoError(t, err)
+	assert.Equal(t, "To", gotTo.Name)
+	afterAliases, err := s.GetAllArtistAliases(ctx, from.ID)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, beforeAliases, afterAliases)
+	afterTracks, err := s.Count(`SELECT COUNT(*) FROM artist_tracks WHERE artist_id = ?`, from.ID)
+	require.NoError(t, err)
+	assert.Equal(t, beforeTracks, afterTracks)
+	afterReleases, err := s.Count(`SELECT COUNT(*) FROM artist_releases WHERE artist_id = ?`, from.ID)
+	require.NoError(t, err)
+	assert.Equal(t, beforeReleases, afterReleases)
+	artists, err := s.GetArtistsForTrack(ctx, ids["onlyFrom"])
+	require.NoError(t, err)
+	require.Len(t, artists, 1)
+	assert.Equal(t, from.ID, artists[0].ID)
+	count, err := s.Count(`SELECT COUNT(*) FROM listens`)
+	require.NoError(t, err)
+	assert.Equal(t, 3, count)
+}
+
 func TestMergeArtistsRollsBackOnFailure(t *testing.T) {
 	s, from, to, ids, _, toImage := seedMergeArtists(t)
 	ctx := context.Background()

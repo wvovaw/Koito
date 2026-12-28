@@ -36,6 +36,11 @@ func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 			return err
 		}
 
+		if body.MergeFromID == toId {
+			l.Debug().Msg("MergeArtistsHandler: Source and target artists must differ")
+			return httperr.BadRequest("source and target artists must differ")
+		}
+
 		l.Debug().Msgf("MergeArtistsHandler: Merging artists from ID %d to ID %d", body.MergeFromID, toId)
 
 		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage, body.TransferMbid)

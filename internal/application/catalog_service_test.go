@@ -1216,6 +1216,18 @@ func TestCatalogServiceAssociateArtistsMBIDMappingFallback(t *testing.T) {
 	})
 }
 
+func TestCatalogServiceMergeArtistsRejectsSelfMerge(t *testing.T) {
+	repo := newFakeCatalogRepository()
+	cache := newFakeCache()
+	svc := application.NewCatalogService(application.CatalogDeps{Repository: repo, Cache: cache})
+
+	err := svc.MergeArtists(context.Background(), 3, 3, false, false)
+	require.ErrorIs(t, err, application.ErrInvalidInput)
+	assert.Contains(t, err.Error(), "source and target artists must differ")
+	assert.Zero(t, repo.calls["MergeArtists"])
+	assert.Zero(t, cache.deletedCount)
+}
+
 func TestCatalogServiceMergeTracksReturnsConflictCount(t *testing.T) {
 	repo := newFakeCatalogRepository()
 	repo.mergeTrackConflicts = 3

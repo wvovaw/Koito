@@ -104,5 +104,7 @@ func TestArtistErrorConsistency(t *testing.T) {
 	require.ErrorIs(t, s.SetPrimaryTrackArtist(ctx, 999, first.ID, true), db.ErrNotFound)
 	require.ErrorIs(t, s.MergeArtists(ctx, 999, first.ID, false, false), db.ErrNotFound)
 	require.ErrorIs(t, s.MergeArtists(ctx, first.ID, 999, false, false), db.ErrNotFound)
-	require.Error(t, s.MergeArtists(ctx, first.ID, first.ID, false, false))
+	selfErr := s.MergeArtists(ctx, first.ID, first.ID, false, false)
+	require.ErrorIs(t, selfErr, db.ErrInvalidInput)
+	assert.Contains(t, selfErr.Error(), "source and target artists must differ")
 }

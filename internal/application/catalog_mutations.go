@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/gabehf/koito/internal/db"
@@ -9,6 +10,9 @@ import (
 )
 
 func (s *CatalogService) MergeArtists(ctx context.Context, fromID, toID int32, replaceImage, transferMbid bool) error {
+	if fromID == toID {
+		return fmt.Errorf("%w: source and target artists must differ", ErrInvalidInput)
+	}
 	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
 		return s.Repository.MergeArtists(ctx, fromID, toID, replaceImage, transferMbid)
 	}); err != nil {
