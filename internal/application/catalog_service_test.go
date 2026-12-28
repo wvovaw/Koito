@@ -301,7 +301,7 @@ func (r *fakeCatalogRepository) SetPrimaryTrackArtist(_ context.Context, _ int32
 	return r.record("SetPrimaryTrackArtist")
 }
 
-func (r *fakeCatalogRepository) MergeArtists(_ context.Context, _, _ int32, _ bool) error {
+func (r *fakeCatalogRepository) MergeArtists(_ context.Context, _, _ int32, _, _ bool) error {
 	return r.record("MergeArtists")
 }
 
@@ -880,7 +880,7 @@ func TestCatalogServiceMutationsInvalidateCacheAndPropagateErrors(t *testing.T) 
 			call:    "MergeArtists",
 			failure: "MergeArtists",
 			mutation: func(svc *application.CatalogService) error {
-				return svc.MergeArtists(ctx, 1, 2, true)
+				return svc.MergeArtists(ctx, 1, 2, true, false)
 			},
 		},
 		{

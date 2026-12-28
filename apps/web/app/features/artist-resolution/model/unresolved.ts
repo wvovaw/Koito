@@ -2,6 +2,7 @@ import { ApiError, type Artist, type ArtistResolutionCandidate, type SimpleArtis
 
 export type UnresolvedReason = NonNullable<Artist["resolution_reason"]>;
 export type UnresolvedReasonFilter = "all" | UnresolvedReason;
+export type ConflictMergeDirection = "current-into-existing" | "existing-into-current";
 
 export const UNRESOLVED_PAGE_SIZE = 20;
 

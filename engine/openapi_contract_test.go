@@ -462,6 +462,32 @@ func TestOpenAPIContractMutations(t *testing.T) {
 		assert.Equal(t, env.artist.Name, conflict.ExistingArtist.Name)
 	})
 
+	t.Run("merge artist transfers musicbrainz id", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		mbid := uuid.New()
+		require.NoError(t, env.store.UpdateArtist(context.Background(), db.UpdateArtistOpts{
+			ID:            env.artist.ID,
+			MusicBrainzID: mbid,
+		}))
+		target, err := env.store.SaveArtist(context.Background(), db.SaveArtistOpts{Name: "Main Artist"})
+		require.NoError(t, err)
+
+		rec := env.do(
+			http.MethodPost,
+			fmt.Sprintf("/apis/web/v1/artist/%d/merge", target.ID),
+			fmt.Sprintf(`{"merge_from_id":%d,"transfer_mbid":true}`, env.artist.ID),
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+
+		got, err := env.store.GetArtist(context.Background(), db.GetArtistOpts{ID: target.ID})
+		require.NoError(t, err)
+		require.NotNil(t, got.MbzID)
+		assert.Equal(t, mbid, *got.MbzID)
+		_, err = env.store.GetArtist(context.Background(), db.GetArtistOpts{ID: env.artist.ID})
+		require.ErrorIs(t, err, db.ErrNotFound)
+	})
+
 	t.Run("delete artist returns 204", func(t *testing.T) {
 		env := newOpenAPIContractEnv(t, specRouter, nil)
 		rec := env.do(

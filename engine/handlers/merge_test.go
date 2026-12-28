@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/gabehf/koito/engine/handlers"
 	"github.com/gabehf/koito/internal/application/ports"
+	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 )
 
@@ -24,7 +26,7 @@ type failingMergeArtistStore struct {
 	err error
 }
 
-func (s failingMergeArtistStore) MergeArtists(context.Context, int32, int32, bool) error {
+func (s failingMergeArtistStore) MergeArtists(context.Context, int32, int32, bool, bool) error {
 	return s.err
 }
 
@@ -100,8 +102,8 @@ type okMergeStore struct {
 	ports.CatalogRepository
 }
 
-func (okMergeStore) MergeArtists(context.Context, int32, int32, bool) error { return nil }
-func (okMergeStore) MergeAlbums(context.Context, int32, int32, bool) error  { return nil }
+func (okMergeStore) MergeArtists(context.Context, int32, int32, bool, bool) error { return nil }
+func (okMergeStore) MergeAlbums(context.Context, int32, int32, bool) error        { return nil }
 
 func TestMergeHandlersValidation(t *testing.T) {
 	tests := []struct {
@@ -213,4 +215,62 @@ func countListens(t *testing.T, store *sqlite.Sqlite, where string) uint32 {
 	count, err := store.Count(`SELECT COUNT(*) FROM listens WHERE ` + where)
 	require.NoError(t, err)
 	return uint32(count)
+}
+
+type recordingMergeArtistStore struct {
+	ports.CatalogRepository
+	fromID        int32
+	toID          int32
+	replaceImage  bool
+	transferMbid  bool
+	mergeArtistsC int
+	err           error
+}
+
+func (s *recordingMergeArtistStore) MergeArtists(
+	_ context.Context, fromID, toID int32, replaceImage, transferMbid bool,
+) error {
+	s.mergeArtistsC++
+	s.fromID = fromID
+	s.toID = toID
+	s.replaceImage = replaceImage
+	s.transferMbid = transferMbid
+	return s.err
+}
+
+func TestMergeArtistsHandlerForwardsTransferMbid(t *testing.T) {
+	store := &recordingMergeArtistStore{}
+	r := chi.NewRouter()
+	r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(newTestCatalogService(store, nil)))
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/artist/1/merge",
+		strings.NewReader(`{"merge_from_id":2,"replace_image":true,"transfer_mbid":true}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	assert.Equal(t, 1, store.mergeArtistsC)
+	assert.Equal(t, int32(2), store.fromID)
+	assert.Equal(t, int32(1), store.toID)
+	assert.True(t, store.replaceImage)
+	assert.True(t, store.transferMbid)
+
+	invalid := &recordingMergeArtistStore{err: fmt.Errorf("transfer: %w", db.ErrInvalidInput)}
+	r = chi.NewRouter()
+	r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(newTestCatalogService(invalid, nil)))
+	req = httptest.NewRequest(
+		http.MethodPost,
+		"/artist/1/merge",
+		strings.NewReader(`{"merge_from_id":2,"transfer_mbid":true}`),
+	)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "source artist has no musicbrainz id to transfer", responseError(t, rec))
 }

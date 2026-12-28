@@ -28,13 +28,14 @@ export function useUpdateArtistMbid() {
 export interface MergeArtistVariables {
   fromId: number;
   toId: number;
+  transferMbid?: boolean;
 }
 
 export function useMergeArtist() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ fromId, toId }: MergeArtistVariables) => mergeArtists(fromId, toId),
+    mutationFn: ({ fromId, toId, transferMbid }: MergeArtistVariables) => mergeArtists(fromId, toId, { transferMbid }),
     onSuccess: () => {
       void queryClient.invalidateQueries();
     },

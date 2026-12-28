@@ -16,6 +16,7 @@ import {
   reasonClass,
   reasonDetail,
   reasonLabel,
+  type ConflictMergeDirection,
 } from "../model/unresolved";
 import { ResolutionCandidates } from "./ResolutionCandidates";
 
@@ -119,9 +120,9 @@ interface Props {
   savingMbid: string | null;
   error: string | null;
   conflict: ConflictInfo | null;
-  merging: boolean;
+  merging: ConflictMergeDirection | null;
   mergeError: string | null;
-  onConfirmMerge: () => void;
+  onConfirmMerge: (direction: ConflictMergeDirection) => void;
   onCancelConflict: () => void;
   onToggle: () => void;
   onSave: (mbid: string) => void;
@@ -232,7 +233,7 @@ export function UnresolvedArtistDossier({
                 .
               </p>
             ) : (
-              <div className="mb-3 flex flex-col gap-2 rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5 text-xs">
+              <div className="mb-3 flex flex-col gap-2.5 rounded-md border border-warning/50 bg-warning/10 px-3 py-2.5 text-xs">
                 <p className="font-medium">
                   This MusicBrainz ID already belongs to{" "}
                   <Link to={mediaPath("Artist", conflict.existing.id)} className="underline hover:text-primary">
@@ -241,21 +242,48 @@ export function UnresolvedArtistDossier({
                   .
                 </p>
                 <p className="text-fg-secondary">
-                  Is “{artist.name}” accidentally an alias of “{conflict.existing.name}”? Confirming will merge it into{" "}
-                  {conflict.existing.name} and add “{artist.name}” as an alias.
+                  Choose which artist to keep. The other artist is merged into it and added as an alias; albums, tracks,
+                  plays, and credits are preserved.
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5 rounded-md border border-border bg-bg-secondary p-2.5">
+                    <p className="font-display text-sm font-semibold">{conflict.existing.name}</p>
+                    <p className="text-[11px] leading-snug text-fg-secondary">
+                      Existing artist. Keep it and merge {artist.name} into it as an alias.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={merging !== null}
+                      onClick={() => onConfirmMerge("current-into-existing")}
+                      className="mt-auto inline-flex min-h-7 items-center justify-center rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-bg transition-colors hover:bg-primary-dim disabled:opacity-50"
+                    >
+                      {merging === "current-into-existing"
+                        ? "Merging…"
+                        : `Keep ${conflict.existing.name} & merge ${artist.name}`}
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-1.5 rounded-md border border-border bg-bg-secondary p-2.5">
+                    <p className="font-display text-sm font-semibold">{artist.name}</p>
+                    <p className="text-[11px] leading-snug text-fg-secondary">
+                      Current artist. Keep it, move the MusicBrainz ID and data from {conflict.existing.name} into it,
+                      and add {conflict.existing.name} as an alias.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={merging !== null}
+                      onClick={() => onConfirmMerge("existing-into-current")}
+                      className="mt-auto inline-flex min-h-7 items-center justify-center rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-bg transition-colors hover:bg-primary-dim disabled:opacity-50"
+                    >
+                      {merging === "existing-into-current"
+                        ? "Merging…"
+                        : `Keep ${artist.name} & merge ${conflict.existing.name}`}
+                    </button>
+                  </div>
+                </div>
+                <div>
                   <button
                     type="button"
-                    disabled={merging}
-                    onClick={onConfirmMerge}
-                    className="inline-flex h-7 items-center justify-center rounded-md bg-primary px-2.5 text-xs font-medium text-bg transition-colors hover:bg-primary-dim disabled:opacity-50"
-                  >
-                    {merging ? "Merging…" : `Yes, merge into ${conflict.existing.name}`}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={merging}
+                    disabled={merging !== null}
                     onClick={onCancelConflict}
                     className="inline-flex h-7 items-center justify-center rounded-md border border-border px-2.5 text-xs text-fg-secondary transition-colors hover:border-fg-tertiary hover:text-fg disabled:opacity-50"
                   >

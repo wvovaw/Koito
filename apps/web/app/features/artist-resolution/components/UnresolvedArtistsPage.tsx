@@ -21,6 +21,7 @@ import {
   withPageSearchParams,
   withReasonSearchParams,
   withSearchQueryParams,
+  type ConflictMergeDirection,
   type UnresolvedReasonFilter,
 } from "../model/unresolved";
 import { UnresolvedArtistDossier } from "./UnresolvedArtistDossier";
@@ -147,17 +148,22 @@ export function UnresolvedArtistsPage() {
     );
   };
 
-  const confirmMerge = (artist: Artist) => {
+  const confirmMerge = (artist: Artist, direction: ConflictMergeDirection) => {
     if (!conflict) return;
     const { artistId, existing } = conflict;
+    const mergeIntoCurrent = direction === "existing-into-current";
+    const fromId = mergeIntoCurrent ? existing.id : artistId;
+    const toId = mergeIntoCurrent ? artistId : existing.id;
+    const fromName = mergeIntoCurrent ? existing.name : artist.name;
+    const toName = mergeIntoCurrent ? artist.name : existing.name;
     setNotice("");
     mergeMutation.mutate(
-      { fromId: artistId, toId: existing.id },
+      { fromId, toId, transferMbid: mergeIntoCurrent },
       {
         onSuccess: () => {
           setConflict(null);
           setOpenId(null);
-          setNotice(`Merged ${artist.name} into ${existing.name}.`);
+          setNotice(`Merged ${fromName} into ${toName}.`);
         },
       },
     );
@@ -277,6 +283,12 @@ export function UnresolvedArtistsPage() {
               <div className="flex flex-col gap-2">
                 {items.map(({ item: artist }) => {
                   const artistConflict = conflict?.artistId === artist.id ? conflict : null;
+                  const mergingDirection =
+                    artistConflict && mergeMutation.isPending
+                      ? mergeMutation.variables?.transferMbid
+                        ? "existing-into-current"
+                        : "current-into-existing"
+                      : null;
                   return (
                     <UnresolvedArtistDossier
                       key={artist.id}
@@ -286,9 +298,9 @@ export function UnresolvedArtistsPage() {
                       savingMbid={pendingId === artist.id ? (pendingMbid ?? null) : null}
                       error={artistConflict || errorId !== artist.id ? null : errorMessage(updateMutation.error)}
                       conflict={artistConflict}
-                      merging={artistConflict !== null && mergeMutation.isPending}
+                      merging={mergingDirection}
                       mergeError={artistConflict && mergeMutation.isError ? errorMessage(mergeMutation.error) : null}
-                      onConfirmMerge={() => confirmMerge(artist)}
+                      onConfirmMerge={(direction) => confirmMerge(artist, direction)}
                       onCancelConflict={declineConflict}
                       onToggle={() => toggleArtist(artist.id)}
                       onSave={(mbid) => saveMbid(artist, mbid)}

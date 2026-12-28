@@ -589,7 +589,7 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 	return tx.Commit()
 }
 
-func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage bool) error {
+func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool) error {
 	if fromId == toId {
 		return errors.New("MergeArtists: source and target artists must differ")
 	}
@@ -618,6 +618,36 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 				image, imageSrc, toId); err != nil {
 				return fmt.Errorf("MergeArtists: update image: %w", err)
 			}
+		}
+	}
+
+	if transferMbid {
+		var mbid, country, countrySource, resolutionReason sql.NullString
+		var resolutionStatus string
+		if err := tx.QueryRowContext(ctx,
+			`SELECT musicbrainz_id, country, country_source, resolution_status, resolution_reason FROM artists WHERE id = ?`,
+			fromId,
+		).Scan(&mbid, &country, &countrySource, &resolutionStatus, &resolutionReason); err != nil {
+			return fmt.Errorf("MergeArtists: fetch musicbrainz state: %w", err)
+		}
+		if !mbid.Valid || strings.TrimSpace(mbid.String) == "" {
+			return fmt.Errorf("MergeArtists: source artist has no musicbrainz id: %w", db.ErrInvalidInput)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE artists SET musicbrainz_id = NULL WHERE id = ?`, fromId); err != nil {
+			return fmt.Errorf("MergeArtists: clear source musicbrainz id: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE artists
+			SET musicbrainz_id = ?, country = ?, country_source = ?, resolution_status = ?, resolution_reason = ?,
+			    resolution_candidates_fetched_at = NULL
+			WHERE id = ?`,
+			mbid, country, countrySource, resolutionStatus, resolutionReason, toId); err != nil {
+			return wrapWriteError(err, "MergeArtists: transfer musicbrainz id")
+		}
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM artist_resolution_candidates WHERE artist_id = ?`, toId); err != nil {
+			return fmt.Errorf("MergeArtists: clear target resolution candidates: %w", err)
 		}
 	}
 

@@ -366,6 +366,9 @@ export interface paths {
          *     are moved to the target, preserving unlistened entries and primary
          *     credits on shared tracks and albums; listens and aggregate statistics
          *     are preserved and listens on shared tracks are not double-counted.
+         *     When `transfer_mbid` is true, the source artist's MusicBrainz ID and
+         *     country/resolution state are moved to the target before the source is
+         *     deleted; the request returns 400 if the source has no MusicBrainz ID.
          */
         post: operations["mergeArtists"];
         delete?: never;
@@ -2417,7 +2420,8 @@ export interface components {
          * @description Source artist for a merge and image replacement option.
          * @example {
          *       "merge_from_id": 2,
-         *       "replace_image": false
+         *       "replace_image": false,
+         *       "transfer_mbid": false
          *     }
          */
         MergeArtistRequest: {
@@ -2431,6 +2435,11 @@ export interface components {
              * @default false
              */
             replace_image: boolean;
+            /**
+             * @description Move the source artist's MusicBrainz ID and country/resolution state to the target before deleting the source.
+             * @default false
+             */
+            transfer_mbid: boolean;
         };
         /**
          * @description Source album for a merge and image replacement option.
@@ -3942,7 +3951,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid artist ID, invalid JSON body, or missing/invalid `merge_from_id`. */
+            /** @description Invalid artist ID, invalid JSON body, missing/invalid `merge_from_id`, or `transfer_mbid` requested for a source without a MusicBrainz ID. */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -65,9 +65,30 @@ describe("merges", () => {
     await expect(merge(3, 9)).resolves.toBeUndefined();
     await expect(merge(4, 9, { replaceImage: true })).resolves.toBeUndefined();
 
+    const transferField = type === "artist" ? { transfer_mbid: false } : {};
+
     expect(calls).toEqual([
-      { id: "9", body: { merge_from_id: 3, replace_image: false } },
-      { id: "9", body: { merge_from_id: 4, replace_image: true } },
+      { id: "9", body: { merge_from_id: 3, replace_image: false, ...transferField } },
+      { id: "9", body: { merge_from_id: 4, replace_image: true, ...transferField } },
+    ]);
+  });
+
+  it("forwards transferMbid for artist merges", async () => {
+    const calls: Array<{ id: string; body: unknown }> = [];
+    server.use(
+      http.post("*/apis/web/v1/artist/:id/merge", async ({ request, params }) => {
+        calls.push({ id: String(params.id), body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(mergeArtists(5, 9, { transferMbid: true })).resolves.toBeUndefined();
+
+    expect(calls).toEqual([
+      {
+        id: "9",
+        body: { merge_from_id: 5, replace_image: false, transfer_mbid: true },
+      },
     ]);
   });
 

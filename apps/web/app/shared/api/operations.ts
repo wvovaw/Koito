@@ -3,6 +3,7 @@ import { apiClient, unwrap, type Alias, type ImageUploadRequest, type TrackMerge
 export type MergeOptions = {
   replaceImage?: boolean;
   createRedirect?: boolean;
+  transferMbid?: boolean;
 };
 export type MergeResult = TrackMergeConflictResponse | undefined;
 export type MergeFunc = (from: number, to: number, options?: MergeOptions) => Promise<MergeResult>;
@@ -32,7 +33,11 @@ export async function mergeArtists(from: number, to: number, options?: MergeOpti
   return unwrap(
     await apiClient.POST("/apis/web/v1/artist/{id}/merge", {
       params: { path: { id: to } },
-      body: { merge_from_id: from, replace_image: options?.replaceImage ?? false },
+      body: {
+        merge_from_id: from,
+        replace_image: options?.replaceImage ?? false,
+        transfer_mbid: options?.transferMbid ?? false,
+      },
     }),
   );
 }

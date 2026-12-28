@@ -24,7 +24,7 @@ type ArtistRepository interface {
 	SetPrimaryTrackArtist(ctx context.Context, id int32, artistId int32, value bool) error
 	DeleteArtist(ctx context.Context, id int32) error
 	DeleteArtistAlias(ctx context.Context, id int32, alias string) error
-	MergeArtists(ctx context.Context, fromId, toId int32, replaceImage bool) error
+	MergeArtists(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool) error
 	SearchArtists(ctx context.Context, q string) ([]*models.Artist, error)
 	CountArtists(ctx context.Context, timeframe db.Timeframe) (int64, error)
 	CountNewArtists(ctx context.Context, timeframe db.Timeframe) (int64, error)
