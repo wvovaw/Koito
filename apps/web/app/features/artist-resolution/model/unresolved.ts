@@ -55,15 +55,18 @@ export function normalizePage(value: string | null): number {
   return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
+function isSimpleArtist(value: unknown): value is SimpleArtist {
+  if (typeof value !== "object" || value === null) return false;
+  const artist = value as Partial<SimpleArtist>;
+  return typeof artist.id === "number" && typeof artist.name === "string" && artist.name.trim() !== "";
+}
+
 export function parseArtistMbidConflict(error: unknown): SimpleArtist | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const body = error.body;
-  if (!body || typeof body !== "object" || !("existing_artist" in body)) return null;
-  const existing = (body as { existing_artist?: unknown }).existing_artist;
-  if (!existing || typeof existing !== "object") return null;
-  const { id, name } = existing as { id?: unknown; name?: unknown };
-  if (typeof id !== "number" || typeof name !== "string" || name.trim() === "") return null;
-  return { id, name };
+  const body = error.body as { existing_artist?: unknown } | null | undefined;
+  const existing = body?.existing_artist;
+  if (!isSimpleArtist(existing)) return null;
+  return { id: existing.id, name: existing.name };
 }
 
 export function reasonLabel(artist: Artist): string {

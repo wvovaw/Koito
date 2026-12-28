@@ -589,6 +589,69 @@ func (s *Sqlite) SetPrimaryTrackArtist(ctx context.Context, id int32, artistId i
 	return tx.Commit()
 }
 
+type artistMbidState struct {
+	mbid             sql.NullString
+	country          sql.NullString
+	countrySource    sql.NullString
+	resolutionStatus string
+	resolutionReason sql.NullString
+}
+
+func readArtistMbidStateTx(ctx context.Context, tx querier, artistID int32) (artistMbidState, error) {
+	var state artistMbidState
+	if err := tx.QueryRowContext(ctx,
+		`SELECT musicbrainz_id, country, country_source, resolution_status, resolution_reason FROM artists WHERE id = ?`,
+		artistID,
+	).Scan(&state.mbid, &state.country, &state.countrySource, &state.resolutionStatus, &state.resolutionReason); err != nil {
+		return state, fmt.Errorf("fetch musicbrainz state: %w", err)
+	}
+	if !state.mbid.Valid || strings.TrimSpace(state.mbid.String) == "" {
+		return state, fmt.Errorf("source artist has no musicbrainz id: %w", db.ErrInvalidInput)
+	}
+	return state, nil
+}
+
+func applyArtistMbidStateTx(ctx context.Context, tx querier, artistID int32, state artistMbidState) error {
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE artists
+		SET musicbrainz_id = ?, country = ?, country_source = ?, resolution_status = ?, resolution_reason = ?,
+		    resolution_candidates_fetched_at = NULL
+		WHERE id = ?`,
+		state.mbid, state.country, state.countrySource, state.resolutionStatus, state.resolutionReason, artistID); err != nil {
+		return wrapWriteError(err, "update")
+	}
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM artist_resolution_candidates WHERE artist_id = ?`, artistID); err != nil {
+		return fmt.Errorf("clear resolution candidates: %w", err)
+	}
+	return nil
+}
+
+func mergeArtistAssociationsTx(ctx context.Context, tx querier, table, refColumn string, fromID, toID int32) error {
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE `+table+` SET is_primary = 1
+		WHERE artist_id = ? AND is_primary = 0
+		  AND `+refColumn+` IN (
+			SELECT `+refColumn+` FROM `+table+` WHERE artist_id = ? AND is_primary = 1
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM `+table+` other
+			WHERE other.`+refColumn+` = `+table+`.`+refColumn+`
+			  AND other.artist_id NOT IN (?, ?)
+			  AND other.is_primary = 1
+		  )`, toID, fromID, fromID, toID); err != nil {
+		return fmt.Errorf("preserve primary: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE OR IGNORE `+table+` SET artist_id = ? WHERE artist_id = ?`, toID, fromID); err != nil {
+		return fmt.Errorf("move: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE artist_id = ?`, fromID); err != nil {
+		return fmt.Errorf("delete conflicts: %w", err)
+	}
+	return nil
+}
+
 func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool) error {
 	if fromId == toId {
 		return errors.New("MergeArtists: source and target artists must differ")
@@ -621,33 +684,11 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 		}
 	}
 
+	var mbidState artistMbidState
 	if transferMbid {
-		var mbid, country, countrySource, resolutionReason sql.NullString
-		var resolutionStatus string
-		if err := tx.QueryRowContext(ctx,
-			`SELECT musicbrainz_id, country, country_source, resolution_status, resolution_reason FROM artists WHERE id = ?`,
-			fromId,
-		).Scan(&mbid, &country, &countrySource, &resolutionStatus, &resolutionReason); err != nil {
-			return fmt.Errorf("MergeArtists: fetch musicbrainz state: %w", err)
-		}
-		if !mbid.Valid || strings.TrimSpace(mbid.String) == "" {
-			return fmt.Errorf("MergeArtists: source artist has no musicbrainz id: %w", db.ErrInvalidInput)
-		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE artists SET musicbrainz_id = NULL WHERE id = ?`, fromId); err != nil {
-			return fmt.Errorf("MergeArtists: clear source musicbrainz id: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE artists
-			SET musicbrainz_id = ?, country = ?, country_source = ?, resolution_status = ?, resolution_reason = ?,
-			    resolution_candidates_fetched_at = NULL
-			WHERE id = ?`,
-			mbid, country, countrySource, resolutionStatus, resolutionReason, toId); err != nil {
-			return wrapWriteError(err, "MergeArtists: transfer musicbrainz id")
-		}
-		if _, err := tx.ExecContext(ctx,
-			`DELETE FROM artist_resolution_candidates WHERE artist_id = ?`, toId); err != nil {
-			return fmt.Errorf("MergeArtists: clear target resolution candidates: %w", err)
+		mbidState, err = readArtistMbidStateTx(ctx, tx, fromId)
+		if err != nil {
+			return fmt.Errorf("MergeArtists: %w", err)
 		}
 	}
 
@@ -656,58 +697,19 @@ func (s *Sqlite) MergeArtists(ctx context.Context, fromId, toId int32, replaceIm
 		SELECT ?, alias, source, 0 FROM artist_aliases WHERE artist_id = ?`, toId, fromId); err != nil {
 		return fmt.Errorf("MergeArtists: copy aliases: %w", err)
 	}
-
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE artist_tracks SET is_primary = 1
-		WHERE artist_id = ? AND is_primary = 0
-		  AND track_id IN (
-			SELECT track_id FROM artist_tracks WHERE artist_id = ? AND is_primary = 1
-		  )
-		  AND NOT EXISTS (
-			SELECT 1 FROM artist_tracks other
-			WHERE other.track_id = artist_tracks.track_id
-			  AND other.artist_id NOT IN (?, ?)
-			  AND other.is_primary = 1
-		  )`, toId, fromId, fromId, toId); err != nil {
-		return fmt.Errorf("MergeArtists: preserve track primary: %w", err)
+	if err := mergeArtistAssociationsTx(ctx, tx, "artist_tracks", "track_id", fromId, toId); err != nil {
+		return fmt.Errorf("MergeArtists: tracks: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE artist_releases SET is_primary = 1
-		WHERE artist_id = ? AND is_primary = 0
-		  AND release_id IN (
-			SELECT release_id FROM artist_releases WHERE artist_id = ? AND is_primary = 1
-		  )
-		  AND NOT EXISTS (
-			SELECT 1 FROM artist_releases other
-			WHERE other.release_id = artist_releases.release_id
-			  AND other.artist_id NOT IN (?, ?)
-			  AND other.is_primary = 1
-		  )`, toId, fromId, fromId, toId); err != nil {
-		return fmt.Errorf("MergeArtists: preserve release primary: %w", err)
-	}
-
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM artist_tracks WHERE artist_id = ? AND track_id IN (
-			SELECT track_id FROM artist_tracks WHERE artist_id = ?
-		)`, fromId, toId); err != nil {
-		return fmt.Errorf("MergeArtists: delete conflicting tracks: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM artist_releases WHERE artist_id = ? AND release_id IN (
-			SELECT release_id FROM artist_releases WHERE artist_id = ?
-		)`, fromId, toId); err != nil {
-		return fmt.Errorf("MergeArtists: delete conflicting releases: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE artist_tracks SET artist_id = ? WHERE artist_id = ?`, toId, fromId); err != nil {
-		return fmt.Errorf("MergeArtists: update tracks: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE artist_releases SET artist_id = ? WHERE artist_id = ?`, toId, fromId); err != nil {
-		return fmt.Errorf("MergeArtists: update releases: %w", err)
+	if err := mergeArtistAssociationsTx(ctx, tx, "artist_releases", "release_id", fromId, toId); err != nil {
+		return fmt.Errorf("MergeArtists: releases: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM artists WHERE id = ?`, fromId); err != nil {
-		return fmt.Errorf("MergeArtists: delete from: %w", err)
+		return fmt.Errorf("MergeArtists: delete source: %w", err)
+	}
+	if transferMbid {
+		if err := applyArtistMbidStateTx(ctx, tx, toId, mbidState); err != nil {
+			return fmt.Errorf("MergeArtists: transfer musicbrainz id: %w", err)
+		}
 	}
 	return tx.Commit()
 }

@@ -8,7 +8,7 @@ interface Props {
   to?: string;
   onClick: () => void;
   children: React.ReactNode;
-  modal: React.ReactNode;
+  modal?: React.ReactNode;
   keyHint?: React.ReactNode;
   space?: number;
   externalLink?: boolean;

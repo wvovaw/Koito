@@ -46,7 +46,7 @@ export default function Sidebar() {
       <div className="flex gap-4 sm:flex-col">
         <SidebarSearch size={iconSize} />
         <div className="hidden sm:flex"></div>
-        <SidebarItem space={10} to="/" name="Home" onClick={() => {}} modal={<></>}>
+        <SidebarItem space={10} to="/" name="Home" onClick={() => {}}>
           <Home size={iconSize} />
         </SidebarItem>
         <SidebarItem
@@ -54,7 +54,6 @@ export default function Sidebar() {
           to="/world-map"
           name="World map"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => void queryClient.prefetchQuery(artistCountriesQueryOptions(""))}
         >
           <Earth size={iconSize} />
@@ -64,7 +63,6 @@ export default function Sidebar() {
           to="/rewind"
           name="Rewind"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => {
             const { year, month } = parseParams(new URLSearchParams());
             void queryClient.prefetchQuery(rewindSummaryQueryOptions(year, month));
@@ -79,7 +77,6 @@ export default function Sidebar() {
           to="/redirects"
           name="Redirects"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => void queryClient.prefetchQuery(redirectsQueryOptions)}
         >
           <ArrowLeftRight size={iconSize} />
@@ -89,7 +86,6 @@ export default function Sidebar() {
           to="/artists/unresolved"
           name="Unknown artists"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() =>
             void queryClient.prefetchQuery(
               unresolvedArtistsQueryOptions({ q: "", reason: "all", page: 1, limit: UNRESOLVED_PAGE_SIZE }),
