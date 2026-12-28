@@ -36,5 +36,5 @@
 - [ ] I have not and will not use an LLM to write any part of this PR description or PR comments.
 
 ## Screenshots (if applicable)
-<!-- Attach real before/after images that render in the PR. Do not reference local paths like /tmp/... or files only on your machine; upload attachments or use URLs from an assets branch. -->
+<!-- Attach real before/after images that render in the PR using native GitHub attachments: `gh pr edit <number> --attach ./before.png --attach ./after.png` (also available for `gh pr create` and `gh pr comment`). Reference the file in the body (for example `![alt](./before.png)`); gh rewrites it to the uploaded asset URL. Do not reference local paths like /tmp/... or files only on your machine, do not link to raw.githubusercontent.com, and do not create a separate branch just for screenshots/assets. -->
 - [ ] For UI changes: before/after screenshots are attached and visible in the PR (not local paths)
