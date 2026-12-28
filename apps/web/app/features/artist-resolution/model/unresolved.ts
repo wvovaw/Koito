@@ -1,7 +1,8 @@
-import type { Artist, ArtistResolutionCandidate } from "~/shared/api/client";
+import { ApiError, type Artist, type ArtistResolutionCandidate, type SimpleArtist } from "~/shared/api/client";
 
 export type UnresolvedReason = NonNullable<Artist["resolution_reason"]>;
 export type UnresolvedReasonFilter = "all" | UnresolvedReason;
+export type ConflictMergeDirection = "current-into-existing" | "existing-into-current";
 
 export const UNRESOLVED_PAGE_SIZE = 20;
 
@@ -52,6 +53,20 @@ export function parseReasonFilter(value: string | null): UnresolvedReasonFilter 
 export function normalizePage(value: string | null): number {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+function isSimpleArtist(value: unknown): value is SimpleArtist {
+  if (typeof value !== "object" || value === null) return false;
+  const artist = value as Partial<SimpleArtist>;
+  return typeof artist.id === "number" && typeof artist.name === "string" && artist.name.trim() !== "";
+}
+
+export function parseArtistMbidConflict(error: unknown): SimpleArtist | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const body = error.body as { existing_artist?: unknown } | null | undefined;
+  const existing = body?.existing_artist;
+  if (!isSimpleArtist(existing)) return null;
+  return { id: existing.id, name: existing.name };
 }
 
 export function reasonLabel(artist: Artist): string {

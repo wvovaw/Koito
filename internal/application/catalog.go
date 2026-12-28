@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -133,6 +134,11 @@ func (s *CatalogService) UpdateArtist(ctx context.Context, id int32, mbid uuid.U
 		}
 	}
 	if err := s.Repository.UpdateArtist(ctx, opts); err != nil {
+		if errors.Is(err, ErrConflict) {
+			if owner, lookupErr := s.Repository.GetArtist(ctx, db.GetArtistOpts{MusicBrainzID: mbid}); lookupErr == nil && owner != nil {
+				return &ArtistMbidConflictError{Artist: owner}
+			}
+		}
 		return err
 	}
 	s.invalidateStats()

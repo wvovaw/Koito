@@ -22,6 +22,11 @@ type SimpleArtist struct {
 	Name string `json:"name"`
 }
 
+type ArtistMbidConflict struct {
+	Error          string       `json:"error"`
+	ExistingArtist SimpleArtist `json:"existing_artist"`
+}
+
 type SimpleTrack struct {
 	ID      int32          `json:"id"`
 	Title   string         `json:"title"`

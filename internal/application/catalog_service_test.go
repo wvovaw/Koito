@@ -301,7 +301,7 @@ func (r *fakeCatalogRepository) SetPrimaryTrackArtist(_ context.Context, _ int32
 	return r.record("SetPrimaryTrackArtist")
 }
 
-func (r *fakeCatalogRepository) MergeArtists(_ context.Context, _, _ int32, _ bool) error {
+func (r *fakeCatalogRepository) MergeArtists(_ context.Context, _, _ int32, _, _ bool) error {
 	return r.record("MergeArtists")
 }
 
@@ -880,7 +880,7 @@ func TestCatalogServiceMutationsInvalidateCacheAndPropagateErrors(t *testing.T) 
 			call:    "MergeArtists",
 			failure: "MergeArtists",
 			mutation: func(svc *application.CatalogService) error {
-				return svc.MergeArtists(ctx, 1, 2, true)
+				return svc.MergeArtists(ctx, 1, 2, true, false)
 			},
 		},
 		{
@@ -1214,6 +1214,18 @@ func TestCatalogServiceAssociateArtistsMBIDMappingFallback(t *testing.T) {
 		})
 		require.ErrorIs(t, err, sentinel)
 	})
+}
+
+func TestCatalogServiceMergeArtistsRejectsSelfMerge(t *testing.T) {
+	repo := newFakeCatalogRepository()
+	cache := newFakeCache()
+	svc := application.NewCatalogService(application.CatalogDeps{Repository: repo, Cache: cache})
+
+	err := svc.MergeArtists(context.Background(), 3, 3, false, false)
+	require.ErrorIs(t, err, application.ErrInvalidInput)
+	assert.Contains(t, err.Error(), "source and target artists must differ")
+	assert.Zero(t, repo.calls["MergeArtists"])
+	assert.Zero(t, cache.deletedCount)
 }
 
 func TestCatalogServiceMergeTracksReturnsConflictCount(t *testing.T) {

@@ -168,6 +168,33 @@ func TestUpdateArtistHandlerBranches(t *testing.T) {
 	})
 }
 
+func TestUpdateArtistHandlerReportsMbidConflictOwner(t *testing.T) {
+	store := newCatalogCRUDStore(t)
+	caller := &patchArtistCaller{
+		MbzMockCaller: &mbz.MbzMockCaller{},
+		respond: func(_ int, id uuid.UUID) (*mbz.MusicBrainzArtist, error) {
+			return &mbz.MusicBrainzArtist{ID: id.String(), Name: "Artist", Country: "US"}, nil
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	r := newPatchArtistRouterWithStore(store, caller, application.NewArtistResolutionBackfillState(), ctx)
+	mbid := "11111111-1111-1111-1111-111111111111"
+
+	rec := doCatalogRequest(r, http.MethodPatch, "/artist/1", `{"mbid":"`+mbid+`"}`)
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+
+	rec = doCatalogRequest(r, http.MethodPatch, "/artist/2", `{"mbid":"`+mbid+`"}`)
+	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	assert.JSONEq(t, `{"error":"musicbrainz id already in use","existing_artist":{"id":1,"name":"Artist"}}`, rec.Body.String())
+
+	country, _, status, _, storedMbid := readArtistResolution(t, store, 2)
+	assert.False(t, country.Valid)
+	assert.Equal(t, "pending", status)
+	assert.False(t, storedMbid.Valid)
+}
+
 func readArtistResolution(t *testing.T, store interface {
 	QueryRow(query string, args ...any) *sql.Row
 }, id int32) (sql.NullString, sql.NullString, string, sql.NullString, sql.NullString) {

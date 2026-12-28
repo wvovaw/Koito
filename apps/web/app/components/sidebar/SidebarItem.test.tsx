@@ -54,7 +54,7 @@ describe("SidebarItem", () => {
     vi.useFakeTimers();
     const onIntent = vi.fn();
     renderWithRouter(() => (
-      <SidebarItem name="Intent" onClick={vi.fn()} onIntent={onIntent} modal={null}>
+      <SidebarItem name="Intent" onClick={vi.fn()} onIntent={onIntent}>
         <span>Icon</span>
       </SidebarItem>
     ));

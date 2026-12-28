@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -19,6 +20,7 @@ func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 		body, err := decodeBody[struct {
 			MergeFromID  int32 `json:"merge_from_id"`
 			ReplaceImage bool  `json:"replace_image"`
+			TransferMbid bool  `json:"transfer_mbid"`
 		}](r, "request body is invalid or missing")
 		if err != nil {
 			l.Debug().AnErr("error", err).Msg("MergeArtistsHandler: request body invalid or missing")
@@ -34,11 +36,19 @@ func MergeArtistsHandler(svc *application.CatalogService) http.HandlerFunc {
 			return err
 		}
 
+		if body.MergeFromID == toId {
+			l.Debug().Msg("MergeArtistsHandler: Source and target artists must differ")
+			return httperr.BadRequest("source and target artists must differ")
+		}
+
 		l.Debug().Msgf("MergeArtistsHandler: Merging artists from ID %d to ID %d", body.MergeFromID, toId)
 
-		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage)
+		err = svc.MergeArtists(r.Context(), body.MergeFromID, toId, body.ReplaceImage, body.TransferMbid)
 		if err != nil {
 			l.Err(err).Msg("MergeArtistsHandler: Failed to merge artists")
+			if errors.Is(err, application.ErrInvalidInput) {
+				return httperr.BadRequest("source artist has no musicbrainz id to transfer")
+			}
 			return mutationError(err, "artist not found", "artist conflict", "failed to merge artists")
 		}
 

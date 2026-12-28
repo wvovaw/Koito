@@ -3,23 +3,25 @@ import { Search, SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { Artist } from "~/shared/api/client";
+import type { Artist, SimpleArtist } from "~/shared/api/client";
 
 import { Card } from "~/shared/ui/Card";
 import { Skeleton } from "~/shared/ui/Skeleton";
 
-import { useUpdateArtistMbid } from "../api/mutations";
+import { useMergeArtist, useUpdateArtistMbid } from "../api/mutations";
 import { unresolvedArtistsQueryOptions } from "../api/queries";
 import {
   clearFilterSearchParams,
   formatArtistCount,
   normalizePage,
+  parseArtistMbidConflict,
   parseReasonFilter,
   REASON_FILTER_OPTIONS,
   UNRESOLVED_PAGE_SIZE,
   withPageSearchParams,
   withReasonSearchParams,
   withSearchQueryParams,
+  type ConflictMergeDirection,
   type UnresolvedReasonFilter,
 } from "../model/unresolved";
 import { UnresolvedArtistDossier } from "./UnresolvedArtistDossier";
@@ -54,6 +56,11 @@ export function UnresolvedArtistsPage() {
 
   const [openId, setOpenId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [conflict, setConflict] = useState<{
+    artistId: number;
+    existing: SimpleArtist;
+    declined: boolean;
+  } | null>(null);
 
   const artistsQuery = useQuery(
     unresolvedArtistsQueryOptions({
@@ -64,6 +71,7 @@ export function UnresolvedArtistsPage() {
     }),
   );
   const updateMutation = useUpdateArtistMbid();
+  const mergeMutation = useMergeArtist();
 
   const navigateWithParams = (params: URLSearchParams) => {
     navigate(buildPageUrl(location.pathname, params), { replace: false });
@@ -87,32 +95,42 @@ export function UnresolvedArtistsPage() {
 
   const selectReason = (nextReason: UnresolvedReasonFilter) => {
     setNotice("");
+    setConflict(null);
     updateMutation.reset();
+    mergeMutation.reset();
     const nextParams = withReasonSearchParams(new URLSearchParams(location.search), nextReason);
     navigateWithParams(nextParams);
   };
 
   const clearFilters = () => {
     setNotice("");
+    setConflict(null);
     updateMutation.reset();
+    mergeMutation.reset();
     setSearch("");
     navigateWithParams(clearFilterSearchParams(new URLSearchParams(location.search)));
   };
 
   const setPage = (nextPage: number) => {
     setNotice("");
+    setConflict(null);
+    mergeMutation.reset();
     const nextParams = withPageSearchParams(new URLSearchParams(location.search), nextPage);
     navigateWithParams(nextParams);
   };
 
   const toggleArtist = (id: number) => {
     setNotice("");
+    setConflict(null);
     updateMutation.reset();
+    mergeMutation.reset();
     setOpenId((current) => (current === id ? null : id));
   };
 
   const saveMbid = (artist: Artist, mbid: string) => {
     setNotice("");
+    setConflict(null);
+    mergeMutation.reset();
     updateMutation.mutate(
       { id: artist.id, mbid },
       {
@@ -120,8 +138,41 @@ export function UnresolvedArtistsPage() {
           setNotice(`Saved MusicBrainz ID for ${artist.name}.`);
           setOpenId(null);
         },
+        onError: (error) => {
+          const existing = parseArtistMbidConflict(error);
+          if (existing) {
+            setConflict({ artistId: artist.id, existing, declined: false });
+          }
+        },
       },
     );
+  };
+
+  const confirmMerge = (artist: Artist, direction: ConflictMergeDirection) => {
+    if (!conflict) return;
+    const { artistId, existing } = conflict;
+    const mergeIntoCurrent = direction === "existing-into-current";
+    const fromId = mergeIntoCurrent ? existing.id : artistId;
+    const toId = mergeIntoCurrent ? artistId : existing.id;
+    const fromName = mergeIntoCurrent ? existing.name : artist.name;
+    const toName = mergeIntoCurrent ? artist.name : existing.name;
+    setNotice("");
+    mergeMutation.mutate(
+      { fromId, toId, transferMbid: mergeIntoCurrent },
+      {
+        onSuccess: () => {
+          setConflict(null);
+          setOpenId(null);
+          setNotice(`Merged ${fromName} into ${toName}.`);
+        },
+      },
+    );
+  };
+
+  const declineConflict = () => {
+    setConflict((current) => (current ? { ...current, declined: true } : null));
+    updateMutation.reset();
+    mergeMutation.reset();
   };
 
   return (
@@ -230,18 +281,32 @@ export function UnresolvedArtistsPage() {
           {!artistsQuery.isPending && !artistsQuery.isError && items.length > 0 && (
             <>
               <div className="flex flex-col gap-2">
-                {items.map(({ item: artist }) => (
-                  <UnresolvedArtistDossier
-                    key={artist.id}
-                    artist={artist}
-                    isOpen={openId === artist.id}
-                    saving={pendingId === artist.id}
-                    savingMbid={pendingId === artist.id ? (pendingMbid ?? null) : null}
-                    error={errorId === artist.id ? errorMessage(updateMutation.error) : null}
-                    onToggle={() => toggleArtist(artist.id)}
-                    onSave={(mbid) => saveMbid(artist, mbid)}
-                  />
-                ))}
+                {items.map(({ item: artist }) => {
+                  const artistConflict = conflict?.artistId === artist.id ? conflict : null;
+                  const mergingDirection =
+                    artistConflict && mergeMutation.isPending
+                      ? mergeMutation.variables?.transferMbid
+                        ? "existing-into-current"
+                        : "current-into-existing"
+                      : null;
+                  return (
+                    <UnresolvedArtistDossier
+                      key={artist.id}
+                      artist={artist}
+                      isOpen={openId === artist.id}
+                      saving={pendingId === artist.id}
+                      savingMbid={pendingId === artist.id ? (pendingMbid ?? null) : null}
+                      error={artistConflict || errorId !== artist.id ? null : errorMessage(updateMutation.error)}
+                      conflict={artistConflict}
+                      merging={mergingDirection}
+                      mergeError={artistConflict && mergeMutation.isError ? errorMessage(mergeMutation.error) : null}
+                      onConfirmMerge={(direction) => confirmMerge(artist, direction)}
+                      onCancelConflict={declineConflict}
+                      onToggle={() => toggleArtist(artist.id)}
+                      onSave={(mbid) => saveMbid(artist, mbid)}
+                    />
+                  );
+                })}
               </div>
               <nav aria-label="Pagination" className="flex items-center justify-center gap-2 pt-1">
                 <button

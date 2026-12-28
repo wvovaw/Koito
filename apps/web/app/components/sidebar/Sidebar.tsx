@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Earth, History, Home } from "lucide-react";
+import { ArrowLeftRight, Earth, History, Home, UserSearch } from "lucide-react";
 
+import { UNRESOLVED_PAGE_SIZE, unresolvedArtistsQueryOptions } from "~/features/artist-resolution";
 import { redirectsQueryOptions } from "~/features/redirects";
 import { parseParams, rewindSummaryQueryOptions } from "~/features/rewind";
 import { artistCountriesQueryOptions } from "~/features/world-map";
@@ -45,7 +46,7 @@ export default function Sidebar() {
       <div className="flex gap-4 sm:flex-col">
         <SidebarSearch size={iconSize} />
         <div className="hidden sm:flex"></div>
-        <SidebarItem space={10} to="/" name="Home" onClick={() => {}} modal={<></>}>
+        <SidebarItem space={10} to="/" name="Home" onClick={() => {}}>
           <Home size={iconSize} />
         </SidebarItem>
         <SidebarItem
@@ -53,7 +54,6 @@ export default function Sidebar() {
           to="/world-map"
           name="World map"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => void queryClient.prefetchQuery(artistCountriesQueryOptions(""))}
         >
           <Earth size={iconSize} />
@@ -63,7 +63,6 @@ export default function Sidebar() {
           to="/rewind"
           name="Rewind"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => {
             const { year, month } = parseParams(new URLSearchParams());
             void queryClient.prefetchQuery(rewindSummaryQueryOptions(year, month));
@@ -78,10 +77,22 @@ export default function Sidebar() {
           to="/redirects"
           name="Redirects"
           onClick={() => {}}
-          modal={<></>}
           onIntent={() => void queryClient.prefetchQuery(redirectsQueryOptions)}
         >
           <ArrowLeftRight size={iconSize} />
+        </SidebarItem>
+        <SidebarItem
+          space={10}
+          to="/artists/unresolved"
+          name="Unknown artists"
+          onClick={() => {}}
+          onIntent={() =>
+            void queryClient.prefetchQuery(
+              unresolvedArtistsQueryOptions({ q: "", reason: "all", page: 1, limit: UNRESOLVED_PAGE_SIZE }),
+            )
+          }
+        >
+          <UserSearch size={iconSize} />
         </SidebarItem>
         <SidebarSettings size={iconSize} />
       </div>
