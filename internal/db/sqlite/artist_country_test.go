@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/db"
@@ -478,6 +479,89 @@ func TestGetArtistsByCountryPaginated(t *testing.T) {
 	require.Equal(t, "Gamma", resp.Items[0].Item.Name)
 	require.Equal(t, int64(1), resp.Items[0].Rank)
 	require.Equal(t, int64(4), resp.Items[0].Item.ListenCount)
+}
+
+func TestArtistListFiltersCaseInsensitive(t *testing.T) {
+	allTime := db.Timeframe{Period: db.PeriodAllTime}
+
+	t.Run("artists by country", func(t *testing.T) {
+		s := newArtistCountryTestDB(t)
+		ctx := context.Background()
+
+		addTestArtist(t, s, 1, "пошлая луна", "GB", "MusicBrainz")
+		addTestTrack(t, s, 101, 1)
+		addTestListen(t, s, 101, 100)
+		addTestArtist(t, s, 2, "ГРОМ", "GB", "MusicBrainz")
+		addTestTrack(t, s, 102, 2)
+		addTestListen(t, s, 102, 100)
+		addTestArtist(t, s, 3, "ALPHA", "GB", "MusicBrainz")
+		addTestTrack(t, s, 103, 3)
+		addTestListen(t, s, 103, 100)
+		addTestArtist(t, s, 4, "Другой", "GB", "MusicBrainz")
+		addTestTrack(t, s, 104, 4)
+		addTestListen(t, s, 104, 100)
+
+		for _, tc := range []struct {
+			query    string
+			wantName string
+		}{
+			{"ПОШЛАЯ", "пошлая луна"},
+			{"пошлая", "пошлая луна"},
+			{"ПОШЛ", "пошлая луна"},
+			{"гром", "ГРОМ"},
+			{"ГРОМ", "ГРОМ"},
+			{"alpha", "ALPHA"},
+			{"ALPHA", "ALPHA"},
+			{"alp", "ALPHA"},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				resp, err := s.GetArtistsByCountryPaginated(ctx, db.GetArtistsByCountryOpts{
+					GetItemsOpts: db.GetItemsOpts{Limit: 0, Page: 1, Timeframe: allTime},
+					Country:      "GB",
+					Query:        tc.query,
+				})
+				require.NoError(t, err)
+				require.Len(t, resp.Items, 1)
+				assert.Equal(t, tc.wantName, resp.Items[0].Item.Name)
+				assert.Equal(t, int64(1), resp.TotalCount)
+			})
+		}
+	})
+
+	t.Run("unresolved artists", func(t *testing.T) {
+		s := newArtistCountryTestDB(t)
+		ctx := context.Background()
+
+		addTestArtist(t, s, 1, "пошлая ночь", nil, nil)
+		addTestArtist(t, s, 2, "ГРОМ", nil, nil)
+		addTestArtist(t, s, 3, "ALPHA", nil, nil)
+		addTestArtist(t, s, 4, "Другой", nil, nil)
+
+		for _, tc := range []struct {
+			query    string
+			wantName string
+		}{
+			{"ПОШЛАЯ", "пошлая ночь"},
+			{"пошлая", "пошлая ночь"},
+			{"ПОШЛ", "пошлая ночь"},
+			{"гром", "ГРОМ"},
+			{"ГРОМ", "ГРОМ"},
+			{"alpha", "ALPHA"},
+			{"ALPHA", "ALPHA"},
+			{"alp", "ALPHA"},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				resp, err := s.GetUnresolvedArtistsPaginated(ctx, db.GetUnresolvedArtistsOpts{
+					GetItemsOpts: db.GetItemsOpts{Page: 1},
+					Query:        tc.query,
+				})
+				require.NoError(t, err)
+				require.Len(t, resp.Items, 1)
+				assert.Equal(t, tc.wantName, resp.Items[0].Item.Name)
+				assert.Equal(t, int64(1), resp.TotalCount)
+			})
+		}
+	})
 }
 
 func TestGetUnresolvedArtistsPaginated(t *testing.T) {

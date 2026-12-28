@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	modernsqlite "modernc.org/sqlite"
 
 	"github.com/gabehf/koito/internal/application"
 	"github.com/gabehf/koito/internal/application/ports"
@@ -25,7 +24,12 @@ type countingDriver struct {
 }
 
 func (d *countingDriver) Open(name string) (driver.Conn, error) {
-	conn, err := (&modernsqlite.Driver{}).Open(name)
+	base, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = base.Close() }()
+	conn, err := base.Driver().Open(name)
 	if err != nil {
 		return nil, err
 	}

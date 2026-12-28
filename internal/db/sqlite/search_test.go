@@ -12,6 +12,189 @@ import (
 	"github.com/gabehf/koito/internal/db"
 )
 
+func TestFuzzyScoreCaseInsensitive(t *testing.T) {
+	tests := []struct {
+		name   string
+		query  string
+		target string
+		want   float64
+	}{
+		{name: "cyrillic uppercase query", query: "ПОШЛАЯ", target: "Пошлая", want: 1},
+		{name: "cyrillic lowercase query", query: "пошлая", target: "Пошлая", want: 1},
+		{name: "cyrillic uppercase target", query: "пошлая", target: "ПОШЛАЯ", want: 1},
+		{name: "latin uppercase query", query: "ALPHA", target: "Alpha", want: 1},
+		{name: "latin lowercase query", query: "alpha", target: "Alpha", want: 1},
+		{name: "latin uppercase target", query: "alpha", target: "ALPHA", want: 1},
+		{name: "exact", query: "Alpha", target: "Alpha", want: 1},
+		{name: "diacritics and case", query: "CAFE", target: "Café", want: 1},
+		{name: "case folded expansion", query: "STRASSE", target: "Straße", want: 1},
+		{name: "no match", query: "zeta", target: "Alpha", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.InDelta(t, tt.want, fuzzyScore(tt.query, tt.target), 1e-9)
+		})
+	}
+
+	require.Positive(t, fuzzyScore("пошл", "Пошлая"))
+	assert.Equal(t, fuzzyScore("пошл", "Пошлая"), fuzzyScore("ПОШЛ", "Пошлая"))
+	require.Positive(t, fuzzyScore("alp", "Alpha"))
+	assert.Equal(t, fuzzyScore("alp", "Alpha"), fuzzyScore("ALP", "Alpha"))
+	assert.Equal(t, fuzzyScore("a", "Alpha"), fuzzyScore("A", "alpha"))
+
+	exact := fuzzyScore("alpha", "Alpha")
+	partial := fuzzyScore("alp", "Alpha")
+	weak := fuzzyScore("a", "Alpha")
+	require.Greater(t, exact, partial)
+	require.Greater(t, partial, weak)
+	require.Greater(t, fuzzyScore("Alpha", "Alpha"), fuzzyScore("Alpha", "Alpha Deluxe"))
+}
+
+func TestSearchCaseInsensitive(t *testing.T) {
+	t.Run("artists", func(t *testing.T) {
+		s := newCatalogTestDB(t)
+		ctx := context.Background()
+
+		lowerArtist, err := s.SaveArtist(ctx, db.SaveArtistOpts{
+			Name: "пошлая", Aliases: []string{"тихий омут"},
+		})
+		require.NoError(t, err)
+		_, err = s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Пошлая Группа"})
+		require.NoError(t, err)
+		upperArtist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "ГРОМ"})
+		require.NoError(t, err)
+		latinArtist, err := s.SaveArtist(ctx, db.SaveArtistOpts{
+			Name: "ALPHA", Aliases: []string{"QUEEN"},
+		})
+		require.NoError(t, err)
+
+		for _, tc := range []struct {
+			query  string
+			wantID int32
+		}{
+			{"ПОШЛАЯ", lowerArtist.ID},
+			{"пошлая", lowerArtist.ID},
+			{"ПОШЛ", lowerArtist.ID},
+			{"тихий омут", lowerArtist.ID},
+			{"ТИХИЙ ОМУТ", lowerArtist.ID},
+			{"гром", upperArtist.ID},
+			{"ГРОМ", upperArtist.ID},
+			{"alpha", latinArtist.ID},
+			{"ALPHA", latinArtist.ID},
+			{"alp", latinArtist.ID},
+			{"queen", latinArtist.ID},
+			{"QUEEN", latinArtist.ID},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				got, err := s.SearchArtists(ctx, tc.query)
+				require.NoError(t, err)
+				require.NotEmpty(t, got)
+				assert.Equal(t, tc.wantID, got[0].ID)
+			})
+		}
+	})
+
+	t.Run("albums", func(t *testing.T) {
+		s := newCatalogTestDB(t)
+		ctx := context.Background()
+		artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist"})
+		require.NoError(t, err)
+
+		lowerAlbum, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title: "пошлая луна", ArtistIDs: []int32{artist.ID}, Aliases: []string{"тихий омут"},
+		})
+		require.NoError(t, err)
+		exactAlbum, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title: "Пошлая", ArtistIDs: []int32{artist.ID},
+		})
+		require.NoError(t, err)
+		upperAlbum, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title: "ГРОМ", ArtistIDs: []int32{artist.ID},
+		})
+		require.NoError(t, err)
+		latinAlbum, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title: "Café Noir", ArtistIDs: []int32{artist.ID}, Aliases: []string{"QUEEN"},
+		})
+		require.NoError(t, err)
+
+		for _, tc := range []struct {
+			query  string
+			wantID int32
+		}{
+			{"ПОШЛАЯ", exactAlbum.ID},
+			{"пошлая", exactAlbum.ID},
+			{"ПОШЛ", exactAlbum.ID},
+			{"тихий омут", lowerAlbum.ID},
+			{"ТИХИЙ ОМУТ", lowerAlbum.ID},
+			{"гром", upperAlbum.ID},
+			{"ГРОМ", upperAlbum.ID},
+			{"café noir", latinAlbum.ID},
+			{"CAFÉ NOIR", latinAlbum.ID},
+			{"queen", latinAlbum.ID},
+			{"QUEEN", latinAlbum.ID},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				got, err := s.SearchAlbums(ctx, tc.query)
+				require.NoError(t, err)
+				require.NotEmpty(t, got)
+				assert.Equal(t, tc.wantID, got[0].ID)
+			})
+		}
+	})
+
+	t.Run("tracks", func(t *testing.T) {
+		s := newCatalogTestDB(t)
+		ctx := context.Background()
+		artist, err := s.SaveArtist(ctx, db.SaveArtistOpts{Name: "Artist"})
+		require.NoError(t, err)
+		album, err := s.SaveAlbum(ctx, db.SaveAlbumOpts{Title: "Album", ArtistIDs: []int32{artist.ID}})
+		require.NoError(t, err)
+
+		lowerTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+			Title: "пошлая песня", AlbumID: album.ID, ArtistIDs: []int32{artist.ID},
+			Aliases: []string{"тихий омут"},
+		})
+		require.NoError(t, err)
+		exactTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+			Title: "Пошлая", AlbumID: album.ID, ArtistIDs: []int32{artist.ID},
+		})
+		require.NoError(t, err)
+		upperTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+			Title: "ГРОМ", AlbumID: album.ID, ArtistIDs: []int32{artist.ID},
+		})
+		require.NoError(t, err)
+		latinTrack, err := s.SaveTrack(ctx, db.SaveTrackOpts{
+			Title: "Café Noir", AlbumID: album.ID, ArtistIDs: []int32{artist.ID},
+			Aliases: []string{"QUEEN"},
+		})
+		require.NoError(t, err)
+
+		for _, tc := range []struct {
+			query  string
+			wantID int32
+		}{
+			{"ПОШЛАЯ", exactTrack.ID},
+			{"пошлая", exactTrack.ID},
+			{"ПОШЛ", exactTrack.ID},
+			{"тихий омут", lowerTrack.ID},
+			{"ТИХИЙ ОМУТ", lowerTrack.ID},
+			{"гром", upperTrack.ID},
+			{"ГРОМ", upperTrack.ID},
+			{"café noir", latinTrack.ID},
+			{"CAFÉ NOIR", latinTrack.ID},
+			{"queen", latinTrack.ID},
+			{"QUEEN", latinTrack.ID},
+		} {
+			t.Run(tc.query, func(t *testing.T) {
+				got, err := s.SearchTracks(ctx, tc.query)
+				require.NoError(t, err)
+				require.NotEmpty(t, got)
+				assert.Equal(t, tc.wantID, got[0].ID)
+			})
+		}
+	})
+}
+
 func TestSearchArtists(t *testing.T) {
 	s := newCatalogTestDB(t)
 	ctx := context.Background()

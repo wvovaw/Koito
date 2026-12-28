@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"unicode/utf8"
 
 	"github.com/lithammer/fuzzysearch/fuzzy"
 
@@ -12,14 +13,23 @@ import (
 )
 
 func fuzzyScore(query, target string) float64 {
-	if query == target {
+	foldedQuery := foldSearchText(query)
+	foldedTarget := foldSearchText(target)
+	if foldedQuery == foldedTarget {
 		return 1.0
 	}
-	rank := fuzzy.RankMatchNormalized(query, target)
+	if foldedQuery == "" {
+		return 0
+	}
+	rank := fuzzy.RankMatchNormalized(foldedQuery, foldedTarget)
 	if rank < 0 {
 		return 0
 	}
-	return float64(rank) / float64(len(target)+1)
+	score := 1 - float64(rank)/float64(utf8.RuneCountInString(foldedTarget)+1)
+	if score < 0 {
+		return 0
+	}
+	return score
 }
 
 func sliceTopN[T any](candidates []T, scoreOf func(T) float64, n int) []T {
@@ -38,9 +48,9 @@ func (s *Sqlite) SearchArtists(ctx context.Context, q string) (out []*models.Art
 		FROM artist_aliases aa
 		JOIN artists_with_name awn ON aa.artist_id = awn.id
 		JOIN artists a ON a.id = awn.id
-		WHERE aa.alias LIKE ? OR aa.alias LIKE ?
+		WHERE INSTR(unicode_fold(aa.alias), ?) > 0
 		LIMIT 50`,
-		q+"%", "%"+q+"%",
+		foldSearchText(q),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("SearchArtists: %w", err)
@@ -85,9 +95,9 @@ func (s *Sqlite) SearchAlbums(ctx context.Context, q string) (out []*models.Albu
 		SELECT DISTINCT r.id, r.title, r.musicbrainz_id, r.image, r.various_artists
 		FROM release_aliases ra
 		JOIN releases_with_title r ON ra.release_id = r.id
-		WHERE ra.alias LIKE ? OR ra.alias LIKE ?
+		WHERE INSTR(unicode_fold(ra.alias), ?) > 0
 		LIMIT 50`,
-		q+"%", "%"+q+"%",
+		foldSearchText(q),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("SearchAlbums: %w", err)
