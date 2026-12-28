@@ -583,9 +583,9 @@ func (s *Sqlite) SearchTracks(ctx context.Context, q string) (out []*models.Trac
 		FROM track_aliases ta
 		JOIN tracks_with_title t ON ta.track_id = t.id
 		JOIN releases r ON t.release_id = r.id
-		WHERE ta.alias LIKE ? OR ta.alias LIKE ?
+		WHERE INSTR(unicode_fold(ta.alias), ?) > 0
 		LIMIT 50`,
-		q+"%", "%"+q+"%",
+		foldSearchText(q),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("SearchTracks: %w", err)

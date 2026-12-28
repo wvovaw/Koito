@@ -66,7 +66,7 @@ func (s *Sqlite) GetArtistCountryCounts(ctx context.Context, timeframe db.Timefr
 		JOIN artists a ON a.id = at2.artist_id
 		JOIN artists_with_name awn ON awn.id = at2.artist_id
 		WHERE l.listened_at BETWEEN ? AND ?
-		  AND LOWER(awn.name) <> 'various artists'
+		  AND unicode_fold(awn.name) <> 'various artists'
 		GROUP BY a.country
 		ORDER BY COUNT(DISTINCT at2.artist_id) DESC, a.country ASC`,
 		t1.Unix(), t2.Unix())
@@ -147,7 +147,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 	} else {
 		args = append(args, opts.Country)
 	}
-	args = append(args, opts.Query, opts.Query)
+	args = append(args, foldSearchText(opts.Query))
 
 	query := `
 		WITH ArtistCounts AS (
@@ -158,7 +158,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 			JOIN artists_with_name awn ON awn.id = at2.artist_id
 			WHERE l.listened_at BETWEEN ? AND ?
 			  AND ` + countryCond + `
-			  AND LOWER(awn.name) <> 'various artists'
+			  AND unicode_fold(awn.name) <> 'various artists'
 			GROUP BY at2.artist_id
 		),
 		RankedArtists AS (
@@ -171,7 +171,7 @@ func (s *Sqlite) GetArtistsByCountryPaginated(ctx context.Context, opts db.GetAr
 			       COUNT(*) OVER () AS total_count
 			FROM RankedArtists r
 			JOIN artists_with_name awn ON awn.id = r.artist_id
-			WHERE (? = '' OR INSTR(LOWER(awn.name), LOWER(?)) > 0)
+			WHERE INSTR(unicode_fold(awn.name), ?) > 0
 			ORDER BY r.rank, r.artist_id
 			LIMIT ? OFFSET ?
 		)
@@ -216,7 +216,7 @@ func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetU
 			        WHERE at2.artist_id = a.id) AS listen_count
 			FROM artists a
 			JOIN artists_with_name awn ON awn.id = a.id
-			WHERE LOWER(awn.name) <> 'various artists'
+			WHERE unicode_fold(awn.name) <> 'various artists'
 			  AND (a.resolution_status <> 'resolved' OR a.musicbrainz_id IS NULL OR a.country IS NULL)
 		),
 		Ranked AS (
@@ -226,7 +226,7 @@ func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetU
 		Filtered AS (
 			SELECT r.*, COUNT(*) OVER () AS total_count
 			FROM Ranked r
-			WHERE (? = '' OR INSTR(LOWER(r.name), LOWER(?)) > 0)
+			WHERE INSTR(unicode_fold(r.name), ?) > 0
 			  AND (? = '' OR r.resolution_reason = ?)
 			ORDER BY r.listen_count DESC, r.artist_id ASC
 			LIMIT ? OFFSET ?
@@ -236,7 +236,7 @@ func (s *Sqlite) GetUnresolvedArtistsPaginated(ctx context.Context, opts db.GetU
 		FROM Filtered
 		ORDER BY listen_count DESC, artist_id ASC`
 
-	args := []any{opts.Query, opts.Query, reason, reason}
+	args := []any{foldSearchText(opts.Query), reason, reason}
 	return s.queryPaginatedArtists(ctx, "GetUnresolvedArtistsPaginated", query, args, opts.Limit, opts.Page,
 		func(rows *sql.Rows, totalCount *int64) (db.RankedItem[*models.Artist], error) {
 			var a models.Artist
