@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import { albumAlpha, artistAlpha } from "../../../../../../test/mocks/fixtures";
+import { albumAlpha, artistAlpha, trackAlpha } from "../../../../../../test/mocks/fixtures";
 import { server } from "../../../../../../test/mocks/server";
 import { renderWithProviders } from "../../../../../../test/render";
 import EditModal from "./EditModal";
@@ -25,6 +25,7 @@ describe("EditModal", () => {
     expect(screen.getByRole("heading", { name: "Mark as Various Artists" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Artist Manager" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Update MusicBrainz ID" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Swap Title and Artist" })).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
@@ -37,11 +38,13 @@ describe("EditModal", () => {
     server.use(
       http.get("*/apis/web/v1/track/20/aliases", () => HttpResponse.json([])),
       http.get("*/apis/web/v1/track/20/artists", () => HttpResponse.json([artistAlpha])),
+      http.get("*/apis/web/v1/track/20", () => HttpResponse.json(trackAlpha)),
       http.get("*/apis/web/v1/artist/7/aliases", () => HttpResponse.json([])),
     );
 
     const { unmount } = renderWithProviders(<EditModal open setOpen={setOpen} type="track" id={20} />);
     expect(await screen.findByRole("heading", { name: "Artist Manager" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Swap Title and Artist" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Mark as Various Artists" })).not.toBeInTheDocument();
     unmount();
 
@@ -49,6 +52,7 @@ describe("EditModal", () => {
     expect(await screen.findByRole("heading", { name: "Alias Manager" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Artist Manager" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Mark as Various Artists" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Swap Title and Artist" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Update MusicBrainz ID" })).toBeInTheDocument();
   });
 });

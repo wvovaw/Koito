@@ -795,6 +795,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apis/web/v1/track/{id}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap a track's title and primary artist
+         * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
+         *
+         *     Atomically swaps the track's primary title and primary artist: the old
+         *     primary title becomes a new artist (matched by exact alias or created
+         *     without a MusicBrainz ID) and becomes the track's primary artist, while
+         *     the old primary artist name becomes the track's new primary title. The
+         *     old artist is detached from this track and removed only if it has no
+         *     other tracks; listens stay on the same track ID.
+         *
+         *     A track redirect from the old artist/title signature (any album) to
+         *     this same track is created or updated with origin `swap`. An existing
+         *     disabled redirect stays disabled.
+         *
+         *     By default the track's MusicBrainz ID is reset to `null`; pass
+         *     `clear_mbid: false` to keep it. When the track has multiple artists,
+         *     only the primary artist is swapped and the others stay attached as
+         *     non-primary.
+         */
+        post: operations["swapTrackTitleArtist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apis/web/v1/track/{id}/aliases/primary": {
         parameters: {
             query?: never;
@@ -2506,6 +2542,19 @@ export interface components {
              */
             mbid?: string;
             is_various_artists?: boolean;
+        };
+        /**
+         * @description Options for swapping a track's title and primary artist.
+         * @example {
+         *       "clear_mbid": true
+         *     }
+         */
+        SwapTrackRequest: {
+            /**
+             * @description Reset the track's MusicBrainz ID to `null`; defaults to `true`.
+             * @default true
+             */
+            clear_mbid: boolean;
         };
         /**
          * @description MusicBrainz ID to assign to a track.
@@ -5280,6 +5329,68 @@ export interface operations {
                 };
             };
             /** @description Internal server error with a generic `Error` body (no internal error details). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    swapTrackTitleArtist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Track ID. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** @description Optional swap options; an empty body uses the defaults. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SwapTrackRequest"];
+            };
+        };
+        responses: {
+            /** @description Track title and primary artist swapped. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid track ID, invalid JSON body, missing primary title/artist, or identical title and primary artist. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Track not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal server error. */
             500: {
                 headers: {
                     [name: string]: unknown;

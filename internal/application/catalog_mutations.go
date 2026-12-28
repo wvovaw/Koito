@@ -45,6 +45,19 @@ func (s *CatalogService) MergeTracks(ctx context.Context, fromID, toID int32, cr
 	return conflicts, nil
 }
 
+func (s *CatalogService) SwapTrackTitleArtist(ctx context.Context, id int32, clearMBID bool) error {
+	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
+		return s.Repository.SwapTrackTitleArtist(ctx, db.SwapTrackTitleArtistOpts{
+			ID:        id,
+			ClearMBID: clearMBID,
+		})
+	}); err != nil {
+		return err
+	}
+	s.invalidateStats()
+	return nil
+}
+
 func (s *CatalogService) DeleteListen(ctx context.Context, userID, trackID int32, listenedAt time.Time) error {
 	if err := s.Repository.DeleteListen(ctx, userID, trackID, listenedAt); err != nil {
 		return err

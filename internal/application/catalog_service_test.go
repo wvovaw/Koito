@@ -173,6 +173,7 @@ type fakeCatalogRepository struct {
 	updateArtists    []db.UpdateArtistOpts
 	updateAlbums     []db.UpdateAlbumOpts
 	updateTracks     []db.UpdateTrackOpts
+	swapTracks       []db.SwapTrackTitleArtistOpts
 	albumArtists     map[int32][]int32
 	artistAliases    []string
 	albumAliases     []string
@@ -455,6 +456,14 @@ func (r *fakeCatalogRepository) UpdateTrack(_ context.Context, opts db.UpdateTra
 			t.Duration = opts.Duration
 		}
 	}
+	return nil
+}
+
+func (r *fakeCatalogRepository) SwapTrackTitleArtist(_ context.Context, opts db.SwapTrackTitleArtistOpts) error {
+	if err := r.record("SwapTrackTitleArtist"); err != nil {
+		return err
+	}
+	r.swapTracks = append(r.swapTracks, opts)
 	return nil
 }
 
@@ -901,6 +910,14 @@ func TestCatalogServiceMutationsInvalidateCacheAndPropagateErrors(t *testing.T) 
 			},
 		},
 		{
+			name:    "swap track title artist",
+			call:    "SwapTrackTitleArtist",
+			failure: "SwapTrackTitleArtist",
+			mutation: func(svc *application.CatalogService) error {
+				return svc.SwapTrackTitleArtist(ctx, 1, true)
+			},
+		},
+		{
 			name:    "delete listen",
 			call:    "DeleteListen",
 			failure: "DeleteListen",
@@ -1237,6 +1254,18 @@ func TestCatalogServiceMergeTracksReturnsConflictCount(t *testing.T) {
 	conflicts, err := svc.MergeTracks(context.Background(), 1, 2, false)
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), conflicts)
+	assert.Equal(t, 1, cache.deletedCount)
+}
+
+func TestCatalogServiceSwapTrackTitleArtistForwardsOptions(t *testing.T) {
+	repo := newFakeCatalogRepository()
+	cache := newFakeCache()
+	svc := application.NewCatalogService(application.CatalogDeps{Repository: repo, Cache: cache})
+
+	require.NoError(t, svc.SwapTrackTitleArtist(context.Background(), 7, false))
+
+	require.Len(t, repo.swapTracks, 1)
+	assert.Equal(t, db.SwapTrackTitleArtistOpts{ID: 7, ClearMBID: false}, repo.swapTracks[0])
 	assert.Equal(t, 1, cache.deletedCount)
 }
 

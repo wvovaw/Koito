@@ -16,7 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const openAPIOperationCount = 70
+const openAPIOperationCount = 71
 
 var publicOpenAPIOperations = []string{
 	"GET /image/{image_id}/{filename}",
@@ -51,6 +51,7 @@ var sessionOrAPIKeyOpenAPIOperations = []string{
 	"DELETE /apis/web/v1/track/{id}/aliases",
 	"DELETE /apis/web/v1/track/{id}/artists/{artist_id}",
 	"POST /apis/web/v1/track/{id}/merge",
+	"POST /apis/web/v1/track/{id}/swap",
 	"POST /apis/web/v1/track/{id}/aliases",
 	"POST /apis/web/v1/track/{id}/artists",
 	"PATCH /apis/web/v1/track/{id}",
@@ -347,7 +348,7 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 	})
 
 	t.Run("session or api key operations", func(t *testing.T) {
-		require.Len(t, sessionOrAPIKeyOpenAPIOperations, 37)
+		require.Len(t, sessionOrAPIKeyOpenAPIOperations, 38)
 		for _, key := range sessionOrAPIKeyOpenAPIOperations {
 			op, ok := ops[key]
 			require.True(t, ok, "missing SessionOrAPIKey operation %s", key)

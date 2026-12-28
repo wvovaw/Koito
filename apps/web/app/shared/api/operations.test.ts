@@ -15,6 +15,7 @@ import {
   replaceImage,
   setPrimaryAlias,
   submitListen,
+  swapTrackTitleArtist,
   updateMusicBrainzId,
 } from "./operations";
 
@@ -111,6 +112,27 @@ describe("merges", () => {
     expect(calls).toEqual([
       { id: "21", body: { merge_from_id: 20, create_redirect: false } },
       { id: "21", body: { merge_from_id: 22, create_redirect: true } },
+    ]);
+  });
+});
+
+describe("swapTrackTitleArtist", () => {
+  it("swaps a track title and primary artist with clear_mbid defaulting to true", async () => {
+    const calls: Array<{ path: string; body: unknown }> = [];
+    server.use(
+      http.post("*/apis/web/v1/track/:id/swap", async ({ request, params }) => {
+        calls.push({ path: new URL(request.url).pathname, body: await request.json() });
+        expect(params.id).toBe("20");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(swapTrackTitleArtist(20)).resolves.toBeUndefined();
+    await expect(swapTrackTitleArtist(20, { clearMbid: false })).resolves.toBeUndefined();
+
+    expect(calls).toEqual([
+      { path: "/apis/web/v1/track/20/swap", body: { clear_mbid: true } },
+      { path: "/apis/web/v1/track/20/swap", body: { clear_mbid: false } },
     ]);
   });
 });

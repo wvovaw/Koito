@@ -488,6 +488,29 @@ func TestOpenAPIContractMutations(t *testing.T) {
 		require.ErrorIs(t, err, db.ErrNotFound)
 	})
 
+	t.Run("swap track title and artist returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(http.MethodPost, fmt.Sprintf("/apis/web/v1/track/%d/swap", env.track.ID), "")
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+
+		got, err := env.store.GetTrack(context.Background(), db.GetTrackOpts{ID: env.track.ID})
+		require.NoError(t, err)
+		assert.Equal(t, "Contract Artist", got.Title)
+		require.Len(t, got.Artists, 1)
+		assert.Equal(t, "Contract Track", got.Artists[0].Name)
+		assert.Nil(t, got.MbzID)
+	})
+
+	t.Run("swap missing track returns 404", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		rec := env.do(http.MethodPost, "/apis/web/v1/track/999999/swap", "")
+		require.Equal(t, http.StatusNotFound, rec.Code, "body: %s", rec.Body.String())
+		var body koitoopenapi.Error
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.Equal(t, "track not found", body.Error)
+	})
+
 	t.Run("delete artist returns 204", func(t *testing.T) {
 		env := newOpenAPIContractEnv(t, specRouter, nil)
 		rec := env.do(

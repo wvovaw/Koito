@@ -64,6 +64,7 @@ type TrackStore interface {
 	SaveTrack(ctx context.Context, opts SaveTrackOpts) (*models.Track, error)
 	SaveTrackAliases(ctx context.Context, id int32, aliases []string, source string) error
 	UpdateTrack(ctx context.Context, opts UpdateTrackOpts) error
+	SwapTrackTitleArtist(ctx context.Context, opts SwapTrackTitleArtistOpts) error
 	SetPrimaryTrackAlias(ctx context.Context, id int32, alias string) error
 	DeleteTrack(ctx context.Context, id int32) error
 	DeleteTrackAlias(ctx context.Context, id int32, alias string) error

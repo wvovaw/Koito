@@ -3,6 +3,7 @@ import { Modal } from "~/shared/ui/Modal";
 import AliasManager from "./AliasManager";
 import ArtistManager from "./ArtistManager";
 import SetVariousArtists from "./SetVariousArtist";
+import SwapTitleArtist from "./SwapTitleArtist";
 import UpdateMbzID from "./UpdateMbzID";
 
 interface Props {
@@ -29,6 +30,7 @@ export default function EditModal({ open, setOpen, type, id }: Props) {
           </>
         )}
         {type !== "artist" && <ArtistManager id={id} type={type} />}
+        {type === "track" && <SwapTitleArtist id={id} />}
         <UpdateMbzID type={type} id={id} />
       </div>
     </Modal>

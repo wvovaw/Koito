@@ -51,6 +51,15 @@ export async function mergeTracks(from: number, to: number, options?: MergeOptio
   );
 }
 
+export async function swapTrackTitleArtist(id: number, options?: { clearMbid?: boolean }) {
+  return unwrap(
+    await apiClient.POST("/apis/web/v1/track/{id}/swap", {
+      params: { path: { id } },
+      body: { clear_mbid: options?.clearMbid ?? true },
+    }),
+  );
+}
+
 export async function deleteListen(id: number) {
   return unwrap(await apiClient.DELETE("/apis/web/v1/listens/{id}", { params: { path: { id } } }));
 }

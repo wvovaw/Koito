@@ -123,6 +123,7 @@ func bindRoutes(
 			r.Delete("/track/{id}/aliases", handlers.DeleteTrackAliasHandler(app.Catalog))
 			r.Delete("/track/{id}/artists/{artist_id}", handlers.DeleteTrackArtistHandler(app.Catalog))
 			r.Post("/track/{id}/merge", handlers.MergeTracksHandler(app.Catalog))
+			r.Post("/track/{id}/swap", handlers.SwapTrackTitleArtistHandler(app.Catalog))
 			r.Post("/track/{id}/aliases", handlers.CreateTrackAliasHandler(app.Catalog))
 			r.Post("/track/{id}/artists", handlers.AddTrackArtistsHandler(app.Catalog))
 			r.Patch("/track/{id}", handlers.UpdateTrackHandler(app.Catalog))

@@ -102,6 +102,11 @@ type UpdateTrackOpts struct {
 	RemoveArtists []int32
 }
 
+type SwapTrackTitleArtistOpts struct {
+	ID        int32
+	ClearMBID bool
+}
+
 type ResolutionCandidatesUpdate struct {
 	Candidates []models.ArtistResolutionCandidate
 	FetchedAt  time.Time
