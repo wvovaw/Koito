@@ -370,8 +370,42 @@ export interface paths {
          *     country/resolution state are moved to the target before the source is
          *     deleted; the request returns 400 if the source has no MusicBrainz ID or
          *     if `merge_from_id` equals the target artist ID.
+         *
+         *     Optional `album_merges` applies explicit album merge selections from the
+         *     artist merge preview. Each selection is validated against the computed
+         *     preview: `album_ids` must match a preview pair or component, and
+         *     `target_album_id` must be part of `album_ids` and equal the preview's
+         *     `suggested_target_id`. When `album_merges` is omitted or empty, the
+         *     classic artist merge behavior is used unchanged. The response remains
+         *     204 with an empty body.
          */
         post: operations["mergeArtists"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apis/web/v1/artist/{id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview an artist merge
+         * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
+         *     Returns a read-only merge preview for merging artist `merge_from_id`
+         *     (source) into the path artist `id` (target). The preview uses
+         *     `mode: artist_merge`, sets `scope.source_artist_id` and
+         *     `scope.target_artist_id`, and returns albums, candidate pairs and merge
+         *     components across both artists' releases. Tiers are `A`, `B`, `C`, `D`
+         *     or `hidden`.
+         */
+        get: operations["previewArtistMerge"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -561,10 +595,41 @@ export interface paths {
         /**
          * Merge albums
          * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
-         *     Merges album `merge_from_id` into the path album `id`; `replace_image`
-         *     controls whether the source image replaces the target image.
+         *     Merges album `merge_from_id` into the path album `id` using the release
+         *     merge engine; `replace_image` controls whether the source image replaces
+         *     the target image. Matched tracks are combined, unmatched/bonus tracks move
+         *     to the target, aliases and redirects are updated, and listens are moved
+         *     according to the merge plan. Returns 400 when `merge_from_id` equals the
+         *     target album ID or the merge input is invalid. The response remains 204
+         *     with an empty body.
          */
         post: operations["mergeAlbums"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/apis/web/v1/album/{id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview an album merge
+         * @description Requires a session cookie or an API key (`Authorization: Token <key>`).
+         *     Returns a read-only merge preview for merging album `merge_from_id`
+         *     (source) into the path album `id` (target). The preview uses
+         *     `mode: album_merge`, sets `scope.source_album_id` and
+         *     `scope.target_album_id`, and always returns a manual pair and component
+         *     for the two albums, even when the pair is low-confidence with
+         *     `tier: hidden`. Tiers are `A`, `B`, `C`, `D` or `hidden`.
+         */
+        get: operations["previewAlbumMerge"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2418,11 +2483,20 @@ export interface components {
             alias: string;
         };
         /**
-         * @description Source artist for a merge and image replacement option.
+         * @description Source artist for a merge, image replacement option, and optional explicit album merge selections.
          * @example {
          *       "merge_from_id": 2,
          *       "replace_image": false,
-         *       "transfer_mbid": false
+         *       "transfer_mbid": false,
+         *       "album_merges": [
+         *         {
+         *           "album_ids": [
+         *             10,
+         *             11
+         *           ],
+         *           "target_album_id": 11
+         *         }
+         *       ]
          *     }
          */
         MergeArtistRequest: {
@@ -2441,6 +2515,13 @@ export interface components {
              * @default false
              */
             transfer_mbid: boolean;
+            /**
+             * @description Optional explicit album merges from the artist merge preview. Omitted
+             *     or empty preserves the classic artist merge. Each selection must match
+             *     a preview pair or component and use its `suggested_target_id` as
+             *     `target_album_id`.
+             */
+            album_merges?: components["schemas"]["AlbumMergeSelection"][];
         };
         /**
          * @description Source album for a merge and image replacement option.
@@ -2479,6 +2560,374 @@ export interface components {
              * @default false
              */
             create_redirect: boolean;
+        };
+        /**
+         * @description Explicit album merge selection validated against the artist merge preview pair or component.
+         * @example {
+         *       "album_ids": [
+         *         10,
+         *         11
+         *       ],
+         *       "target_album_id": 11
+         *     }
+         */
+        AlbumMergeSelection: {
+            /** @description All album IDs participating in this merge (a preview pair or all members of a preview component). */
+            album_ids: number[];
+            /**
+             * Format: int32
+             * @description Target album ID; must be in `album_ids` and equal the preview's `suggested_target_id`.
+             */
+            target_album_id: number;
+        };
+        /**
+         * @description Scope of a merge preview. Artist merge previews include artist IDs; album merge previews include album IDs.
+         * @example {
+         *       "source_artist_id": 1,
+         *       "target_artist_id": 2
+         *     }
+         */
+        MergePreviewScope: {
+            /**
+             * Format: int32
+             * @description Source artist ID for an artist merge preview.
+             */
+            source_artist_id?: number;
+            /**
+             * Format: int32
+             * @description Target artist ID for an artist merge preview.
+             */
+            target_artist_id?: number;
+            /**
+             * Format: int32
+             * @description Source album ID for an album merge preview.
+             */
+            source_album_id?: number;
+            /**
+             * Format: int32
+             * @description Target album ID for an album merge preview.
+             */
+            target_album_id?: number;
+        };
+        /**
+         * @description Warning attached to a merge preview pair, component or merge plan.
+         * @example {
+         *       "code": "different_mbid",
+         *       "message": "albums have different MBIDs"
+         *     }
+         */
+        MergePreviewWarning: {
+            /**
+             * @description Stable warning code.
+             * @enum {string}
+             */
+            code: "different_mbid" | "different_track_mbid" | "multi_artist" | "edition" | "different_edition" | "transliteration" | "listen_conflicts" | "transitive_merge";
+            /** @description Human-readable warning message. */
+            message: string;
+        };
+        /**
+         * @description Track summary included in a merge preview album, merge plan or unmatched track list.
+         * @example {
+         *       "id": 100,
+         *       "title": "Example Track",
+         *       "musicbrainz_id": "33333333-3333-3333-3333-333333333333",
+         *       "duration": 180,
+         *       "aliases": [],
+         *       "artists": [
+         *         {
+         *           "id": 1,
+         *           "name": "Example Artist"
+         *         }
+         *       ],
+         *       "listen_count": 10
+         *     }
+         */
+        MergePreviewTrack: {
+            /** Format: int32 */
+            id: number;
+            title: string;
+            /**
+             * Format: uuid
+             * @description MusicBrainz recording ID; null when unknown.
+             */
+            musicbrainz_id: string | null;
+            /**
+             * Format: int32
+             * @description Track duration in seconds.
+             */
+            duration: number;
+            /** @description Non-primary track aliases. */
+            aliases: string[];
+            artists: components["schemas"]["SimpleArtist"][];
+            /** Format: int64 */
+            listen_count: number;
+        };
+        /**
+         * @description Album summary included in a merge preview.
+         * @example {
+         *       "id": 10,
+         *       "title": "Example Album",
+         *       "musicbrainz_id": "22222222-2222-2222-2222-222222222222",
+         *       "image": {
+         *         "xs": "/image/11111111-1111-1111-1111-111111111111/64x64.webp",
+         *         "small": "/image/11111111-1111-1111-1111-111111111111/128x128.webp",
+         *         "medium": "/image/11111111-1111-1111-1111-111111111111/300x300.webp",
+         *         "large": "/image/11111111-1111-1111-1111-111111111111/640x640.webp",
+         *         "xl": "/image/11111111-1111-1111-1111-111111111111/1000x1000.webp"
+         *       },
+         *       "artists": [
+         *         {
+         *           "id": 1,
+         *           "name": "Example Artist"
+         *         }
+         *       ],
+         *       "aliases": [],
+         *       "listen_count": 10,
+         *       "tracks": []
+         *     }
+         */
+        MergePreviewAlbum: {
+            /** Format: int32 */
+            id: number;
+            title: string;
+            /**
+             * Format: uuid
+             * @description MusicBrainz release ID; null when unknown.
+             */
+            musicbrainz_id: string | null;
+            image: components["schemas"]["ImageList"];
+            artists: components["schemas"]["SimpleArtist"][];
+            /** @description Non-primary album aliases. */
+            aliases: string[];
+            /** Format: int64 */
+            listen_count: number;
+            tracks: components["schemas"]["MergePreviewTrack"][];
+        };
+        /**
+         * @description Matched source and target track pair inside a merge preview.
+         * @example {
+         *       "source_track_id": 100,
+         *       "target_track_id": 200,
+         *       "source_title": "Example Track",
+         *       "target_title": "Example Track"
+         *     }
+         */
+        MergePreviewMatchedTrack: {
+            /** Format: int32 */
+            source_track_id: number;
+            /** Format: int32 */
+            target_track_id: number;
+            source_title: string;
+            target_title: string;
+        };
+        /**
+         * @description Track redirect planned by an album merge preview.
+         * @example {
+         *       "source_artist": "example artist",
+         *       "source_title": "example track",
+         *       "source_album": "example album",
+         *       "display_artist": "Example Artist",
+         *       "display_title": "Example Track",
+         *       "display_album": "Example Album",
+         *       "target_track_id": 200
+         *     }
+         */
+        MergePreviewRedirect: {
+            /** @description Normalized source artist signature. */
+            source_artist: string;
+            /** @description Normalized source title signature. */
+            source_title: string;
+            /** @description Normalized source album signature; omitted when empty. */
+            source_album?: string;
+            /** @description Original display artist for the redirect. */
+            display_artist: string;
+            /** @description Original display title for the redirect. */
+            display_title: string;
+            /** @description Original display album for the redirect. */
+            display_album: string;
+            /** Format: int32 */
+            target_track_id: number;
+        };
+        /**
+         * @description Planned merge of one source album into one target album, including counts and planned operations.
+         * @example {
+         *       "source_album_id": 10,
+         *       "target_album_id": 11,
+         *       "matched_tracks": [],
+         *       "unmatched_source_tracks": [],
+         *       "unmatched_target_tracks": [],
+         *       "listens_to_transfer": 0,
+         *       "listen_conflicts": 0,
+         *       "aliases_to_preserve": [],
+         *       "redirects": [],
+         *       "warnings": []
+         *     }
+         */
+        MergePreviewAlbumMerge: {
+            /** Format: int32 */
+            source_album_id: number;
+            /** Format: int32 */
+            target_album_id: number;
+            matched_tracks: components["schemas"]["MergePreviewMatchedTrack"][];
+            unmatched_source_tracks: components["schemas"]["MergePreviewTrack"][];
+            unmatched_target_tracks: components["schemas"]["MergePreviewTrack"][];
+            /** Format: int64 */
+            listens_to_transfer: number;
+            /** Format: int64 */
+            listen_conflicts: number;
+            aliases_to_preserve: string[];
+            redirects: components["schemas"]["MergePreviewRedirect"][];
+            warnings: components["schemas"]["MergePreviewWarning"][];
+        };
+        /**
+         * @description Candidate pairing of two albums with score details and planned merge operations.
+         * @example {
+         *       "source_album_id": 10,
+         *       "target_album_id": 11,
+         *       "confidence": 100,
+         *       "tier": "A",
+         *       "preselected": true,
+         *       "title_match": "raw",
+         *       "title_bonus": 12,
+         *       "track_match": "exact_multitrack",
+         *       "track_score": 0.92,
+         *       "suggested_target_id": 11,
+         *       "primary_title": "Example Album",
+         *       "alternative_titles": [],
+         *       "matched_tracks": [],
+         *       "unmatched_source_tracks": [],
+         *       "unmatched_target_tracks": [],
+         *       "listens_to_transfer": 0,
+         *       "listen_conflicts": 0,
+         *       "aliases_to_preserve": [],
+         *       "redirects": [],
+         *       "warnings": []
+         *     }
+         */
+        MergePreviewPair: {
+            /** Format: int32 */
+            source_album_id: number;
+            /** Format: int32 */
+            target_album_id: number;
+            /**
+             * Format: int32
+             * @description Pair confidence score from 0 to 100.
+             */
+            confidence: number;
+            /**
+             * @description Confidence tier; `hidden` is used for manual album merge previews of low-confidence pairs.
+             * @enum {string}
+             */
+            tier: "A" | "B" | "C" | "D" | "hidden";
+            /** @description Whether the pair is selected by default. */
+            preselected: boolean;
+            /**
+             * @description Title matching method that produced the title bonus.
+             * @enum {string}
+             */
+            title_match: "raw" | "n1" | "n2" | "n3" | "base" | "fuzzy_hi" | "fuzzy_mid" | "none";
+            /**
+             * Format: int32
+             * @description Score bonus contributed by the title match.
+             */
+            title_bonus: number;
+            /**
+             * @description Track matching classification.
+             * @enum {string}
+             */
+            track_match: "exact_multitrack" | "exact_single" | "containment" | "single_subset" | "jaccard" | "partial_overlap" | "small_overlap" | "disjoint" | "none";
+            /**
+             * Format: float
+             * @description Track similarity score.
+             */
+            track_score: number;
+            /**
+             * Format: int32
+             * @description Suggested target album ID for this pair.
+             */
+            suggested_target_id: number;
+            primary_title: string;
+            alternative_titles: string[];
+            matched_tracks: components["schemas"]["MergePreviewMatchedTrack"][];
+            unmatched_source_tracks: components["schemas"]["MergePreviewTrack"][];
+            unmatched_target_tracks: components["schemas"]["MergePreviewTrack"][];
+            /** Format: int64 */
+            listens_to_transfer: number;
+            /** Format: int64 */
+            listen_conflicts: number;
+            aliases_to_preserve: string[];
+            redirects: components["schemas"]["MergePreviewRedirect"][];
+            warnings: components["schemas"]["MergePreviewWarning"][];
+        };
+        /**
+         * @description Connected component of albums that can be merged together, with combined plan details.
+         * @example {
+         *       "album_ids": [
+         *         10,
+         *         11
+         *       ],
+         *       "suggested_target_id": 11,
+         *       "primary_title": "Example Album",
+         *       "alternative_titles": [],
+         *       "confidence": 100,
+         *       "tier": "A",
+         *       "preselected": true,
+         *       "warnings": [],
+         *       "merges": [],
+         *       "listens_to_transfer": 0,
+         *       "listen_conflicts": 0,
+         *       "unmatched_track_count": 0
+         *     }
+         */
+        MergePreviewComponent: {
+            album_ids: number[];
+            /** Format: int32 */
+            suggested_target_id: number;
+            primary_title: string;
+            alternative_titles: string[];
+            /** Format: int32 */
+            confidence: number;
+            /**
+             * @description Weakest confidence tier in the component; `hidden` for a manual low-confidence album merge.
+             * @enum {string}
+             */
+            tier: "A" | "B" | "C" | "D" | "hidden";
+            preselected: boolean;
+            warnings: components["schemas"]["MergePreviewWarning"][];
+            merges: components["schemas"]["MergePreviewAlbumMerge"][];
+            /** Format: int64 */
+            listens_to_transfer: number;
+            /** Format: int64 */
+            listen_conflicts: number;
+            /** Format: int32 */
+            unmatched_track_count: number;
+        };
+        /**
+         * @description Read-only release duplicate preview for an artist merge or a manual album merge.
+         * @example {
+         *       "mode": "artist_merge",
+         *       "scope": {
+         *         "source_artist_id": 1,
+         *         "target_artist_id": 2
+         *       },
+         *       "albums": [],
+         *       "pairs": [],
+         *       "components": []
+         *     }
+         */
+        MergePreview: {
+            /**
+             * @description Preview mode; `artist_merge` compares two artists' albums and `album_merge` evaluates the manual album pair.
+             * @enum {string}
+             */
+            mode: "artist_merge" | "album_merge";
+            scope: components["schemas"]["MergePreviewScope"];
+            /** @description Albums involved in any pair or component. */
+            albums: components["schemas"]["MergePreviewAlbum"][];
+            /** @description Candidate album pairs with score details. */
+            pairs: components["schemas"]["MergePreviewPair"][];
+            /** @description Connected merge components with combined plans. */
+            components: components["schemas"]["MergePreviewComponent"][];
         };
         /**
          * @description MusicBrainz ID to assign to an artist.
@@ -3938,7 +4387,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description Source artist ID and image replacement option. */
+        /** @description Source artist ID, image replacement option, and optional explicit album merge selections. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MergeArtistRequest"];
@@ -3952,7 +4401,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid artist ID, invalid JSON body, missing/invalid `merge_from_id`, `merge_from_id` equal to the target artist ID, or `transfer_mbid` requested for a source without a MusicBrainz ID. */
+            /**
+             * @description Invalid artist ID, invalid JSON body, missing/invalid `merge_from_id`,
+             *     `merge_from_id` equal to the target artist ID, `transfer_mbid` requested
+             *     for a source without a MusicBrainz ID, or an invalid `album_merges`
+             *     selection (malformed, overlapping, duplicate, missing the target album,
+             *     unknown in the preview, or using a target other than the preview's
+             *     `suggested_target_id`).
+             */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3963,6 +4419,86 @@ export interface operations {
             };
             /** @description Unauthorized. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Source or target artist not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artist merge conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal server error with a generic `Error` body (no internal error details). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewArtistMerge: {
+        parameters: {
+            query: {
+                /** @description Source artist ID; must be positive and differ from the path artist ID. */
+                merge_from_id: number;
+            };
+            header?: never;
+            path: {
+                /** @description Target artist ID. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artist merge preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreview"];
+                };
+            };
+            /** @description Invalid artist ID, missing/invalid `merge_from_id`, or `merge_from_id` equal to the path artist ID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Source or target artist not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4548,7 +5084,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Invalid album ID, invalid JSON body, or missing/invalid `merge_from_id`. */
+            /** @description Invalid album ID, invalid JSON body, missing/invalid `merge_from_id`, `merge_from_id` equal to the target album ID, or invalid merge input. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4559,6 +5095,86 @@ export interface operations {
             };
             /** @description Unauthorized. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Source or target album not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Album merge conflict (for example tracks remain on the source album). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal server error with a generic `Error` body (no internal error details). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewAlbumMerge: {
+        parameters: {
+            query: {
+                /** @description Source album ID; must be positive and differ from the path album ID. */
+                merge_from_id: number;
+            };
+            header?: never;
+            path: {
+                /** @description Target album ID. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Album merge preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePreview"];
+                };
+            };
+            /** @description Invalid album ID, missing/invalid `merge_from_id`, or `merge_from_id` equal to the path album ID. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Source or target album not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

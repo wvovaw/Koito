@@ -42,7 +42,7 @@ func BuildPreview(options PreviewOptions) Preview {
 		Components: []ComponentPreview{},
 	}
 
-	var evaluated []PairPreview
+	evaluated := make([]PairPreview, 0)
 	switch options.Mode {
 	case ModeAlbumMerge:
 		source := byID[options.SourceAlbumID]

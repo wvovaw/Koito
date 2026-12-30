@@ -513,6 +513,191 @@ func TestOpenAPIContractMutations(t *testing.T) {
 	})
 }
 
+func TestOpenAPIContractMergePreview(t *testing.T) {
+	specRouter := newOpenAPIContractRouter(t)
+
+	t.Run("artist merge preview schema", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		ctx := context.Background()
+		sourceArtist, err := env.store.SaveArtist(ctx, db.SaveArtistOpts{Name: "Contract Source"})
+		require.NoError(t, err)
+		sourceAlbum, err := env.store.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title:     env.album.Title,
+			ArtistIDs: []int32{sourceArtist.ID},
+		})
+		require.NoError(t, err)
+		_, err = env.store.SaveTrack(ctx, db.SaveTrackOpts{
+			Title:     env.track.Title,
+			AlbumID:   sourceAlbum.ID,
+			ArtistIDs: []int32{sourceArtist.ID},
+			Duration:  env.track.Duration,
+		})
+		require.NoError(t, err)
+
+		rec := env.do(
+			http.MethodGet,
+			fmt.Sprintf(
+				"/apis/web/v1/artist/%d/merge-preview?merge_from_id=%d",
+				env.artist.ID, sourceArtist.ID,
+			),
+			"",
+		)
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+
+		var preview koitoopenapi.MergePreview
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &preview))
+		assert.Equal(t, koitoopenapi.ArtistMerge, preview.Mode)
+		require.NotNil(t, preview.Scope.SourceArtistId)
+		assert.Equal(t, sourceArtist.ID, *preview.Scope.SourceArtistId)
+		require.NotNil(t, preview.Scope.TargetArtistId)
+		assert.Equal(t, env.artist.ID, *preview.Scope.TargetArtistId)
+		assert.Nil(t, preview.Scope.SourceAlbumId)
+		assert.Nil(t, preview.Scope.TargetAlbumId)
+		require.NotNil(t, preview.Albums)
+		assert.NotEmpty(t, preview.Albums)
+		require.NotNil(t, preview.Pairs)
+		assert.NotEmpty(t, preview.Pairs)
+		require.NotNil(t, preview.Components)
+		assert.NotEmpty(t, preview.Components)
+	})
+
+	t.Run("album merge preview includes hidden manual pair", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		ctx := context.Background()
+		sourceAlbum, err := env.store.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title:     "Preview Source Album",
+			ArtistIDs: []int32{env.artist.ID},
+		})
+		require.NoError(t, err)
+		_, err = env.store.SaveTrack(ctx, db.SaveTrackOpts{
+			Title:     "Preview Source Track",
+			AlbumID:   sourceAlbum.ID,
+			ArtistIDs: []int32{env.artist.ID},
+		})
+		require.NoError(t, err)
+
+		rec := env.do(
+			http.MethodGet,
+			fmt.Sprintf(
+				"/apis/web/v1/album/%d/merge-preview?merge_from_id=%d",
+				env.album.ID, sourceAlbum.ID,
+			),
+			"",
+		)
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+
+		var preview koitoopenapi.MergePreview
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &preview))
+		assert.Equal(t, koitoopenapi.AlbumMerge, preview.Mode)
+		require.NotNil(t, preview.Scope.SourceAlbumId)
+		assert.Equal(t, sourceAlbum.ID, *preview.Scope.SourceAlbumId)
+		require.NotNil(t, preview.Scope.TargetAlbumId)
+		assert.Equal(t, env.album.ID, *preview.Scope.TargetAlbumId)
+		assert.Nil(t, preview.Scope.SourceArtistId)
+		assert.Nil(t, preview.Scope.TargetArtistId)
+		require.Len(t, preview.Pairs, 1)
+		assert.Equal(t, koitoopenapi.MergePreviewPairTierHidden, preview.Pairs[0].Tier)
+		require.Len(t, preview.Components, 1)
+		assert.Equal(t, koitoopenapi.MergePreviewComponentTierHidden, preview.Components[0].Tier)
+	})
+
+	t.Run("preview validation and auth responses", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		artistTarget := fmt.Sprintf("/apis/web/v1/artist/%d/merge-preview", env.artist.ID)
+		albumTarget := fmt.Sprintf("/apis/web/v1/album/%d/merge-preview", env.album.ID)
+
+		tests := []struct {
+			name       string
+			anonymous  bool
+			method     string
+			target     string
+			wantStatus int
+		}{
+			{name: "artist missing merge_from_id", method: http.MethodGet, target: artistTarget, wantStatus: http.StatusBadRequest},
+			{name: "artist equal ids", method: http.MethodGet, target: fmt.Sprintf("%s?merge_from_id=%d", artistTarget, env.artist.ID), wantStatus: http.StatusBadRequest},
+			{name: "artist missing target", method: http.MethodGet, target: "/apis/web/v1/artist/999999/merge-preview?merge_from_id=1", wantStatus: http.StatusNotFound},
+			{name: "artist unauthorized", anonymous: true, method: http.MethodGet, target: fmt.Sprintf("%s?merge_from_id=999999", artistTarget), wantStatus: http.StatusUnauthorized},
+			{name: "album missing merge_from_id", method: http.MethodGet, target: albumTarget, wantStatus: http.StatusBadRequest},
+			{name: "album equal ids", method: http.MethodGet, target: fmt.Sprintf("%s?merge_from_id=%d", albumTarget, env.album.ID), wantStatus: http.StatusBadRequest},
+			{name: "album missing target", method: http.MethodGet, target: "/apis/web/v1/album/999999/merge-preview?merge_from_id=1", wantStatus: http.StatusNotFound},
+			{name: "album unauthorized", anonymous: true, method: http.MethodGet, target: fmt.Sprintf("%s?merge_from_id=999999", albumTarget), wantStatus: http.StatusUnauthorized},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				var rec *httptest.ResponseRecorder
+				if tc.anonymous {
+					rec = env.doAnonymous(tc.method, tc.target, "")
+				} else {
+					rec = env.do(tc.method, tc.target, "")
+				}
+				require.Equal(t, tc.wantStatus, rec.Code, "body: %s", rec.Body.String())
+				assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+			})
+		}
+	})
+
+	t.Run("artist merge with album_merges returns 204", func(t *testing.T) {
+		env := newOpenAPIContractEnv(t, specRouter, nil)
+		ctx := context.Background()
+		targetArtist, err := env.store.SaveArtist(ctx, db.SaveArtistOpts{Name: "Contract Target"})
+		require.NoError(t, err)
+		targetAlbum, err := env.store.SaveAlbum(ctx, db.SaveAlbumOpts{
+			Title:     env.album.Title,
+			ArtistIDs: []int32{targetArtist.ID},
+		})
+		require.NoError(t, err)
+		targetTrack, err := env.store.SaveTrack(ctx, db.SaveTrackOpts{
+			Title:     env.track.Title,
+			AlbumID:   targetAlbum.ID,
+			ArtistIDs: []int32{targetArtist.ID},
+			Duration:  env.track.Duration,
+		})
+		require.NoError(t, err)
+		now := time.Now().UTC().Truncate(time.Second)
+		for _, listenedAt := range []time.Time{now.Add(-3 * time.Hour), now.Add(-27 * time.Hour)} {
+			require.NoError(t, env.store.SaveListen(ctx, db.SaveListenOpts{
+				TrackID: targetTrack.ID,
+				Time:    listenedAt,
+				UserID:  env.user.ID,
+				Client:  "contract",
+			}))
+		}
+
+		previewRec := env.do(
+			http.MethodGet,
+			fmt.Sprintf(
+				"/apis/web/v1/artist/%d/merge-preview?merge_from_id=%d",
+				targetArtist.ID, env.artist.ID,
+			),
+			"",
+		)
+		require.Equal(t, http.StatusOK, previewRec.Code, "body: %s", previewRec.Body.String())
+		var preview koitoopenapi.MergePreview
+		require.NoError(t, json.Unmarshal(previewRec.Body.Bytes(), &preview))
+		require.Len(t, preview.Pairs, 1)
+		pair := preview.Pairs[0]
+		require.Equal(t, targetAlbum.ID, pair.SuggestedTargetId)
+
+		body := fmt.Sprintf(
+			`{"merge_from_id":%d,"album_merges":[{"album_ids":[%d,%d],"target_album_id":%d}]}`,
+			env.artist.ID, pair.SourceAlbumId, pair.TargetAlbumId, pair.TargetAlbumId,
+		)
+		rec := env.do(
+			http.MethodPost,
+			fmt.Sprintf("/apis/web/v1/artist/%d/merge", targetArtist.ID),
+			body,
+		)
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+		assert.Empty(t, rec.Body.String())
+
+		_, err = env.store.GetArtist(ctx, db.GetArtistOpts{ID: env.artist.ID})
+		require.ErrorIs(t, err, db.ErrNotFound)
+		_, err = env.store.GetArtist(ctx, db.GetArtistOpts{ID: targetArtist.ID})
+		require.NoError(t, err)
+	})
+}
+
 func TestOpenAPIContractErrors(t *testing.T) {
 	specRouter := newOpenAPIContractRouter(t)
 

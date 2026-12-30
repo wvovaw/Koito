@@ -104,6 +104,7 @@ func bindRoutes(
 
 			r.Delete("/artist/{id}", handlers.DeleteArtistHandler(app.Catalog))
 			r.Delete("/artist/{id}/aliases", handlers.DeleteArtistAliasHandler(app.Catalog))
+			r.Get("/artist/{id}/merge-preview", handlers.PreviewArtistMergeHandler(app.Catalog))
 			r.Post("/artist/{id}/merge", handlers.MergeArtistsHandler(app.Catalog))
 			r.Post("/artist/{id}/aliases", handlers.CreateArtistAliasHandler(app.Catalog))
 			r.Patch("/artist/{id}", handlers.UpdateArtistHandler(app.Catalog))
@@ -112,6 +113,7 @@ func bindRoutes(
 
 			r.Delete("/album/{id}", handlers.DeleteAlbumHandler(app.Catalog))
 			r.Delete("/album/{id}/aliases", handlers.DeleteAlbumAliasHandler(app.Catalog))
+			r.Get("/album/{id}/merge-preview", handlers.PreviewAlbumMergeHandler(app.Catalog))
 			r.Post("/album/{id}/merge", handlers.MergeAlbumsHandler(app.Catalog))
 			r.Post("/album/{id}/aliases", handlers.CreateAlbumAliasHandler(app.Catalog))
 			r.Patch("/album/{id}", handlers.UpdateAlbumHandler(app.Catalog))

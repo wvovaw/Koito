@@ -28,6 +28,8 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "get artist aliases", method: http.MethodGet, target: "/apis/web/v1/artist/1/aliases", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "get artist interest", method: http.MethodGet, target: "/apis/web/v1/artist/1/interest?buckets=2", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "artist resolution candidates", method: http.MethodGet, target: "/apis/web/v1/artist/1/resolution-candidates", anonWant: http.StatusOK, authWant: http.StatusOK},
+		{name: "preview artist merge", method: http.MethodGet, target: "/apis/web/v1/artist/999999/merge-preview?merge_from_id=999998", anonWant: http.StatusUnauthorized, authWant: http.StatusNotFound},
+		{name: "preview album merge", method: http.MethodGet, target: "/apis/web/v1/album/999999/merge-preview?merge_from_id=999998", anonWant: http.StatusUnauthorized, authWant: http.StatusNotFound},
 		{name: "get album", method: http.MethodGet, target: "/apis/web/v1/album/1", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "get album artists", method: http.MethodGet, target: "/apis/web/v1/album/1/artists", anonWant: http.StatusOK, authWant: http.StatusOK},
 		{name: "get album aliases", method: http.MethodGet, target: "/apis/web/v1/album/1/aliases", anonWant: http.StatusOK, authWant: http.StatusOK},
@@ -92,7 +94,7 @@ func TestRouteSmoke_AllRoutes(t *testing.T) {
 		{name: "lbz submit listens", method: http.MethodPost, target: "/apis/listenbrainz/1/submit-listens", body: `{}`, anonWant: http.StatusUnauthorized, authWant: http.StatusBadRequest},
 		{name: "lbz validate token", method: http.MethodGet, target: "/apis/listenbrainz/1/validate-token", anonWant: http.StatusUnauthorized, authWant: http.StatusOK},
 	}
-	require.Len(t, tests, 70)
+	require.Len(t, tests, 72)
 
 	sharedEnv := newIntegrationEnv(t)
 	sharedEnv.submitListenFixtures()

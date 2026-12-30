@@ -39,6 +39,12 @@ func (s failingMergeAlbumStore) MergeAlbums(context.Context, int32, int32, bool)
 	return s.err
 }
 
+func (s failingMergeAlbumStore) MergeAlbumsWithResult(
+	context.Context, int32, int32, bool,
+) (db.AlbumMergeResult, error) {
+	return db.AlbumMergeResult{}, s.err
+}
+
 type failingMergeTrackStore struct {
 	ports.CatalogRepository
 	err error
@@ -104,6 +110,16 @@ type okMergeStore struct {
 
 func (okMergeStore) MergeArtists(context.Context, int32, int32, bool, bool) error { return nil }
 func (okMergeStore) MergeAlbums(context.Context, int32, int32, bool) error        { return nil }
+func (okMergeStore) MergeAlbumsWithResult(
+	context.Context, int32, int32, bool,
+) (db.AlbumMergeResult, error) {
+	return db.AlbumMergeResult{}, nil
+}
+func (okMergeStore) MergeArtistsWithAlbumMerges(
+	context.Context, int32, int32, bool, bool, []db.AlbumMergeSelection,
+) (db.ArtistMergeResult, error) {
+	return db.ArtistMergeResult{}, nil
+}
 
 func TestMergeHandlersValidation(t *testing.T) {
 	tests := []struct {
@@ -219,12 +235,14 @@ func countListens(t *testing.T, store *sqlite.Sqlite, where string) uint32 {
 
 type recordingMergeArtistStore struct {
 	ports.CatalogRepository
-	fromID        int32
-	toID          int32
-	replaceImage  bool
-	transferMbid  bool
-	mergeArtistsC int
-	err           error
+	fromID                       int32
+	toID                         int32
+	replaceImage                 bool
+	transferMbid                 bool
+	mergeArtistsC                int
+	mergeArtistsWithAlbumMergesC int
+	albumMerges                  []db.AlbumMergeSelection
+	err                          error
 }
 
 func (s *recordingMergeArtistStore) MergeArtists(
@@ -236,6 +254,18 @@ func (s *recordingMergeArtistStore) MergeArtists(
 	s.replaceImage = replaceImage
 	s.transferMbid = transferMbid
 	return s.err
+}
+
+func (s *recordingMergeArtistStore) MergeArtistsWithAlbumMerges(
+	_ context.Context, fromID, toID int32, replaceImage, transferMbid bool, selections []db.AlbumMergeSelection,
+) (db.ArtistMergeResult, error) {
+	s.mergeArtistsWithAlbumMergesC++
+	s.fromID = fromID
+	s.toID = toID
+	s.replaceImage = replaceImage
+	s.transferMbid = transferMbid
+	s.albumMerges = selections
+	return db.ArtistMergeResult{}, s.err
 }
 
 func TestMergeArtistsHandlerForwardsTransferMbid(t *testing.T) {
@@ -254,6 +284,7 @@ func TestMergeArtistsHandlerForwardsTransferMbid(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, rec.Code)
 	assert.Equal(t, 1, store.mergeArtistsC)
+	assert.Zero(t, store.mergeArtistsWithAlbumMergesC)
 	assert.Equal(t, int32(2), store.fromID)
 	assert.Equal(t, int32(1), store.toID)
 	assert.True(t, store.replaceImage)

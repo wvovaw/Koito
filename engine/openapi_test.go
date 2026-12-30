@@ -16,7 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const openAPIOperationCount = 70
+const openAPIOperationCount = 72
 
 var publicOpenAPIOperations = []string{
 	"GET /image/{image_id}/{filename}",
@@ -34,6 +34,7 @@ var listenBrainzOpenAPIOperations = []string{
 var sessionOrAPIKeyOpenAPIOperations = []string{
 	"DELETE /apis/web/v1/artist/{id}",
 	"DELETE /apis/web/v1/artist/{id}/aliases",
+	"GET /apis/web/v1/artist/{id}/merge-preview",
 	"POST /apis/web/v1/artist/{id}/merge",
 	"POST /apis/web/v1/artist/{id}/aliases",
 	"PATCH /apis/web/v1/artist/{id}",
@@ -41,6 +42,7 @@ var sessionOrAPIKeyOpenAPIOperations = []string{
 	"PATCH /apis/web/v1/artist/{id}/aliases/primary",
 	"DELETE /apis/web/v1/album/{id}",
 	"DELETE /apis/web/v1/album/{id}/aliases",
+	"GET /apis/web/v1/album/{id}/merge-preview",
 	"POST /apis/web/v1/album/{id}/merge",
 	"POST /apis/web/v1/album/{id}/aliases",
 	"PATCH /apis/web/v1/album/{id}",
@@ -347,7 +349,7 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 	})
 
 	t.Run("session or api key operations", func(t *testing.T) {
-		require.Len(t, sessionOrAPIKeyOpenAPIOperations, 37)
+		require.Len(t, sessionOrAPIKeyOpenAPIOperations, 39)
 		for _, key := range sessionOrAPIKeyOpenAPIOperations {
 			op, ok := ops[key]
 			require.True(t, ok, "missing SessionOrAPIKey operation %s", key)
@@ -426,6 +428,50 @@ func TestOpenAPISpecMatchesRoutes(t *testing.T) {
 		createResp := createOp["responses"].(map[string]any)["201"].(map[string]any)
 		createSchema := resolveOpenAPIObject(t, spec, createResp["content"].(map[string]any)["application/json"].(map[string]any)["schema"])
 		assert.Contains(t, createSchema["properties"], "key")
+	})
+
+	t.Run("merge preview contract", func(t *testing.T) {
+		for path, wantOperationID := range map[string]string{
+			"GET /apis/web/v1/artist/{id}/merge-preview": "previewArtistMerge",
+			"GET /apis/web/v1/album/{id}/merge-preview":  "previewAlbumMerge",
+		} {
+			op, ok := ops[path]
+			require.True(t, ok, "missing operation %s", path)
+			assert.Equal(t, wantOperationID, op["operationId"], "%s operationId", path)
+			responses, ok := op["responses"].(map[string]any)
+			require.True(t, ok, "%s responses must be an object", path)
+			for _, code := range []string{"200", "400", "401", "404", "500"} {
+				assert.Contains(t, responses, code, "%s must document %s", path, code)
+			}
+		}
+
+		schemas, ok := spec["components"].(map[string]any)["schemas"].(map[string]any)
+		require.True(t, ok)
+		for _, name := range []string{
+			"MergePreview",
+			"MergePreviewScope",
+			"MergePreviewAlbum",
+			"MergePreviewTrack",
+			"MergePreviewMatchedTrack",
+			"MergePreviewRedirect",
+			"MergePreviewWarning",
+			"MergePreviewAlbumMerge",
+			"MergePreviewPair",
+			"MergePreviewComponent",
+			"AlbumMergeSelection",
+		} {
+			assert.Contains(t, schemas, name)
+		}
+		pairProps := schemas["MergePreviewPair"].(map[string]any)["properties"].(map[string]any)
+		assert.Contains(t, pairProps["tier"].(map[string]any)["enum"], "hidden")
+		componentProps := schemas["MergePreviewComponent"].(map[string]any)["properties"].(map[string]any)
+		assert.Contains(t, componentProps["tier"].(map[string]any)["enum"], "hidden")
+		mergeArtistProps := schemas["MergeArtistRequest"].(map[string]any)["properties"].(map[string]any)
+		assert.Contains(t, mergeArtistProps, "album_merges")
+		for _, field := range []string{"albums", "pairs", "components", "scope", "mode"} {
+			previewProps := schemas["MergePreview"].(map[string]any)["properties"].(map[string]any)
+			assert.Contains(t, previewProps, field)
+		}
 	})
 
 	t.Run("deprecated delete listens", func(t *testing.T) {

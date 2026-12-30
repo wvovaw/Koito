@@ -960,6 +960,14 @@ paths:
         country/resolution state are moved to the target before the source is
         deleted; the request returns 400 if the source has no MusicBrainz ID or
         if `merge_from_id` equals the target artist ID.
+
+        Optional `album_merges` applies explicit album merge selections from the
+        artist merge preview. Each selection is validated against the computed
+        preview: `album_ids` must match a preview pair or component, and
+        `target_album_id` must be part of `album_ids` and equal the preview's
+        `suggested_target_id`. When `album_merges` is omitted or empty, the
+        classic artist merge behavior is used unchanged. The response remains
+        204 with an empty body.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -974,7 +982,7 @@ paths:
             minimum: 1
             maximum: 2147483647
       requestBody:
-        description: Source artist ID and image replacement option.
+        description: Source artist ID, image replacement option, and optional explicit album merge selections.
         required: true
         content:
           application/json:
@@ -984,13 +992,98 @@ paths:
         "204":
           description: Artists merged.
         "400":
-          description: Invalid artist ID, invalid JSON body, missing/invalid `merge_from_id`, `merge_from_id` equal to the target artist ID, or `transfer_mbid` requested for a source without a MusicBrainz ID.
+          description: |
+            Invalid artist ID, invalid JSON body, missing/invalid `merge_from_id`,
+            `merge_from_id` equal to the target artist ID, `transfer_mbid` requested
+            for a source without a MusicBrainz ID, or an invalid `album_merges`
+            selection (malformed, overlapping, duplicate, missing the target album,
+            unknown in the preview, or using a target other than the preview's
+            `suggested_target_id`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Source or target artist not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: Artist merge conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error with a generic `Error` body (no internal error details).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/artist/{id}/merge-preview:
+    get:
+      operationId: previewArtistMerge
+      tags:
+        - artists
+      summary: Preview an artist merge
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Returns a read-only merge preview for merging artist `merge_from_id`
+        (source) into the path artist `id` (target). The preview uses
+        `mode: artist_merge`, sets `scope.source_artist_id` and
+        `scope.target_artist_id`, and returns albums, candidate pairs and merge
+        components across both artists' releases. Tiers are `A`, `B`, `C`, `D`
+        or `hidden`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Target artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - name: merge_from_id
+          in: query
+          required: true
+          description: Source artist ID; must be positive and differ from the path artist ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Artist merge preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergePreview'
+        "400":
+          description: Invalid artist ID, missing/invalid `merge_from_id`, or `merge_from_id` equal to the path artist ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Source or target artist not found.
           content:
             application/json:
               schema:
@@ -1543,8 +1636,13 @@ paths:
       summary: Merge albums
       description: |
         Requires a session cookie or an API key (`Authorization: Token <key>`).
-        Merges album `merge_from_id` into the path album `id`; `replace_image`
-        controls whether the source image replaces the target image.
+        Merges album `merge_from_id` into the path album `id` using the release
+        merge engine; `replace_image` controls whether the source image replaces
+        the target image. Matched tracks are combined, unmatched/bonus tracks move
+        to the target, aliases and redirects are updated, and listens are moved
+        according to the merge plan. Returns 400 when `merge_from_id` equals the
+        target album ID or the merge input is invalid. The response remains 204
+        with an empty body.
       security:
         - cookieAuth: []
         - apiKeyAuth: []
@@ -1569,13 +1667,92 @@ paths:
         "204":
           description: Albums merged.
         "400":
-          description: Invalid album ID, invalid JSON body, or missing/invalid `merge_from_id`.
+          description: Invalid album ID, invalid JSON body, missing/invalid `merge_from_id`, `merge_from_id` equal to the target album ID, or invalid merge input.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Source or target album not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: Album merge conflict (for example tracks remain on the source album).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal server error with a generic `Error` body (no internal error details).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /apis/web/v1/album/{id}/merge-preview:
+    get:
+      operationId: previewAlbumMerge
+      tags:
+        - albums
+      summary: Preview an album merge
+      description: |
+        Requires a session cookie or an API key (`Authorization: Token <key>`).
+        Returns a read-only merge preview for merging album `merge_from_id`
+        (source) into the path album `id` (target). The preview uses
+        `mode: album_merge`, sets `scope.source_album_id` and
+        `scope.target_album_id`, and always returns a manual pair and component
+        for the two albums, even when the pair is low-confidence with
+        `tier: hidden`. Tiers are `A`, `B`, `C`, `D` or `hidden`.
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Target album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        - name: merge_from_id
+          in: query
+          required: true
+          description: Source album ID; must be positive and differ from the path album ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+      responses:
+        "200":
+          description: Album merge preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergePreview'
+        "400":
+          description: Invalid album ID, missing/invalid `merge_from_id`, or `merge_from_id` equal to the path album ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Source or target album not found.
           content:
             application/json:
               schema:
@@ -5218,7 +5395,7 @@ components:
         alias: Example Alias
     MergeArtistRequest:
       type: object
-      description: Source artist for a merge and image replacement option.
+      description: Source artist for a merge, image replacement option, and optional explicit album merge selections.
       required:
         - merge_from_id
       properties:
@@ -5236,10 +5413,24 @@ components:
           type: boolean
           default: false
           description: Move the source artist's MusicBrainz ID and country/resolution state to the target before deleting the source.
+        album_merges:
+          type: array
+          description: |
+            Optional explicit album merges from the artist merge preview. Omitted
+            or empty preserves the classic artist merge. Each selection must match
+            a preview pair or component and use its `suggested_target_id` as
+            `target_album_id`.
+          items:
+            $ref: '#/components/schemas/AlbumMergeSelection'
       example:
         merge_from_id: 2
         replace_image: false
         transfer_mbid: false
+        album_merges:
+          - album_ids:
+              - 10
+              - 11
+            target_album_id: 11
     MergeAlbumRequest:
       type: object
       description: Source album for a merge and image replacement option.
@@ -5278,6 +5469,634 @@ components:
       example:
         merge_from_id: 2
         create_redirect: true
+    AlbumMergeSelection:
+      type: object
+      description: Explicit album merge selection validated against the artist merge preview pair or component.
+      required:
+        - album_ids
+        - target_album_id
+      properties:
+        album_ids:
+          type: array
+          minItems: 2
+          description: All album IDs participating in this merge (a preview pair or all members of a preview component).
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        target_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Target album ID; must be in `album_ids` and equal the preview's `suggested_target_id`.
+      example:
+        album_ids:
+          - 10
+          - 11
+        target_album_id: 11
+    MergePreviewScope:
+      type: object
+      description: Scope of a merge preview. Artist merge previews include artist IDs; album merge previews include album IDs.
+      properties:
+        source_artist_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Source artist ID for an artist merge preview.
+        target_artist_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Target artist ID for an artist merge preview.
+        source_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Source album ID for an album merge preview.
+        target_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Target album ID for an album merge preview.
+      example:
+        source_artist_id: 1
+        target_artist_id: 2
+    MergePreviewWarning:
+      type: object
+      description: Warning attached to a merge preview pair, component or merge plan.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - different_mbid
+            - different_track_mbid
+            - multi_artist
+            - edition
+            - different_edition
+            - transliteration
+            - listen_conflicts
+            - transitive_merge
+          description: Stable warning code.
+        message:
+          type: string
+          description: Human-readable warning message.
+      example:
+        code: different_mbid
+        message: albums have different MBIDs
+    MergePreviewTrack:
+      type: object
+      description: Track summary included in a merge preview album, merge plan or unmatched track list.
+      required:
+        - id
+        - title
+        - musicbrainz_id
+        - duration
+        - aliases
+        - artists
+        - listen_count
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        title:
+          type: string
+        musicbrainz_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz recording ID; null when unknown.
+        duration:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: Track duration in seconds.
+        aliases:
+          type: array
+          description: Non-primary track aliases.
+          items:
+            type: string
+        artists:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimpleArtist'
+        listen_count:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+      example:
+        id: 100
+        title: Example Track
+        musicbrainz_id: 33333333-3333-3333-3333-333333333333
+        duration: 180
+        aliases: []
+        artists:
+          - id: 1
+            name: Example Artist
+        listen_count: 10
+    MergePreviewAlbum:
+      type: object
+      description: Album summary included in a merge preview.
+      required:
+        - id
+        - title
+        - musicbrainz_id
+        - image
+        - artists
+        - aliases
+        - listen_count
+        - tracks
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        title:
+          type: string
+        musicbrainz_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: MusicBrainz release ID; null when unknown.
+        image:
+          $ref: '#/components/schemas/ImageList'
+        artists:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimpleArtist'
+        aliases:
+          type: array
+          description: Non-primary album aliases.
+          items:
+            type: string
+        listen_count:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewTrack'
+      example:
+        id: 10
+        title: Example Album
+        musicbrainz_id: 22222222-2222-2222-2222-222222222222
+        image:
+          xs: /image/11111111-1111-1111-1111-111111111111/64x64.webp
+          small: /image/11111111-1111-1111-1111-111111111111/128x128.webp
+          medium: /image/11111111-1111-1111-1111-111111111111/300x300.webp
+          large: /image/11111111-1111-1111-1111-111111111111/640x640.webp
+          xl: /image/11111111-1111-1111-1111-111111111111/1000x1000.webp
+        artists:
+          - id: 1
+            name: Example Artist
+        aliases: []
+        listen_count: 10
+        tracks: []
+    MergePreviewMatchedTrack:
+      type: object
+      description: Matched source and target track pair inside a merge preview.
+      required:
+        - source_track_id
+        - target_track_id
+        - source_title
+        - target_title
+      properties:
+        source_track_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        target_track_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        source_title:
+          type: string
+        target_title:
+          type: string
+      example:
+        source_track_id: 100
+        target_track_id: 200
+        source_title: Example Track
+        target_title: Example Track
+    MergePreviewRedirect:
+      type: object
+      description: Track redirect planned by an album merge preview.
+      required:
+        - source_artist
+        - source_title
+        - display_artist
+        - display_title
+        - display_album
+        - target_track_id
+      properties:
+        source_artist:
+          type: string
+          description: Normalized source artist signature.
+        source_title:
+          type: string
+          description: Normalized source title signature.
+        source_album:
+          type: string
+          description: Normalized source album signature; omitted when empty.
+        display_artist:
+          type: string
+          description: Original display artist for the redirect.
+        display_title:
+          type: string
+          description: Original display title for the redirect.
+        display_album:
+          type: string
+          description: Original display album for the redirect.
+        target_track_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+      example:
+        source_artist: example artist
+        source_title: example track
+        source_album: example album
+        display_artist: Example Artist
+        display_title: Example Track
+        display_album: Example Album
+        target_track_id: 200
+    MergePreviewAlbumMerge:
+      type: object
+      description: Planned merge of one source album into one target album, including counts and planned operations.
+      required:
+        - source_album_id
+        - target_album_id
+        - matched_tracks
+        - unmatched_source_tracks
+        - unmatched_target_tracks
+        - listens_to_transfer
+        - listen_conflicts
+        - aliases_to_preserve
+        - redirects
+        - warnings
+      properties:
+        source_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        target_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        matched_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewMatchedTrack'
+        unmatched_source_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewTrack'
+        unmatched_target_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewTrack'
+        listens_to_transfer:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        listen_conflicts:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        aliases_to_preserve:
+          type: array
+          items:
+            type: string
+        redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewRedirect'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewWarning'
+      example:
+        source_album_id: 10
+        target_album_id: 11
+        matched_tracks: []
+        unmatched_source_tracks: []
+        unmatched_target_tracks: []
+        listens_to_transfer: 0
+        listen_conflicts: 0
+        aliases_to_preserve: []
+        redirects: []
+        warnings: []
+    MergePreviewPair:
+      type: object
+      description: Candidate pairing of two albums with score details and planned merge operations.
+      required:
+        - source_album_id
+        - target_album_id
+        - confidence
+        - tier
+        - preselected
+        - title_match
+        - title_bonus
+        - track_match
+        - track_score
+        - suggested_target_id
+        - primary_title
+        - alternative_titles
+        - matched_tracks
+        - unmatched_source_tracks
+        - unmatched_target_tracks
+        - listens_to_transfer
+        - listen_conflicts
+        - aliases_to_preserve
+        - redirects
+        - warnings
+      properties:
+        source_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        target_album_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        confidence:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+          description: Pair confidence score from 0 to 100.
+        tier:
+          type: string
+          enum:
+            - A
+            - B
+            - C
+            - D
+            - hidden
+          description: Confidence tier; `hidden` is used for manual album merge previews of low-confidence pairs.
+        preselected:
+          type: boolean
+          description: Whether the pair is selected by default.
+        title_match:
+          type: string
+          enum:
+            - raw
+            - n1
+            - n2
+            - n3
+            - base
+            - fuzzy_hi
+            - fuzzy_mid
+            - none
+          description: Title matching method that produced the title bonus.
+        title_bonus:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 12
+          description: Score bonus contributed by the title match.
+        track_match:
+          type: string
+          enum:
+            - exact_multitrack
+            - exact_single
+            - containment
+            - single_subset
+            - jaccard
+            - partial_overlap
+            - small_overlap
+            - disjoint
+            - none
+          description: Track matching classification.
+        track_score:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Track similarity score.
+        suggested_target_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Suggested target album ID for this pair.
+        primary_title:
+          type: string
+        alternative_titles:
+          type: array
+          items:
+            type: string
+        matched_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewMatchedTrack'
+        unmatched_source_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewTrack'
+        unmatched_target_tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewTrack'
+        listens_to_transfer:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        listen_conflicts:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        aliases_to_preserve:
+          type: array
+          items:
+            type: string
+        redirects:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewRedirect'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewWarning'
+      example:
+        source_album_id: 10
+        target_album_id: 11
+        confidence: 100
+        tier: A
+        preselected: true
+        title_match: raw
+        title_bonus: 12
+        track_match: exact_multitrack
+        track_score: 0.92
+        suggested_target_id: 11
+        primary_title: Example Album
+        alternative_titles: []
+        matched_tracks: []
+        unmatched_source_tracks: []
+        unmatched_target_tracks: []
+        listens_to_transfer: 0
+        listen_conflicts: 0
+        aliases_to_preserve: []
+        redirects: []
+        warnings: []
+    MergePreviewComponent:
+      type: object
+      description: Connected component of albums that can be merged together, with combined plan details.
+      required:
+        - album_ids
+        - suggested_target_id
+        - primary_title
+        - alternative_titles
+        - confidence
+        - tier
+        - preselected
+        - warnings
+        - merges
+        - listens_to_transfer
+        - listen_conflicts
+        - unmatched_track_count
+      properties:
+        album_ids:
+          type: array
+          minItems: 2
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+        suggested_target_id:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        primary_title:
+          type: string
+        alternative_titles:
+          type: array
+          items:
+            type: string
+        confidence:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 100
+        tier:
+          type: string
+          enum:
+            - A
+            - B
+            - C
+            - D
+            - hidden
+          description: Weakest confidence tier in the component; `hidden` for a manual low-confidence album merge.
+        preselected:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewWarning'
+        merges:
+          type: array
+          items:
+            $ref: '#/components/schemas/MergePreviewAlbumMerge'
+        listens_to_transfer:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        listen_conflicts:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9223372036854775807
+        unmatched_track_count:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+      example:
+        album_ids:
+          - 10
+          - 11
+        suggested_target_id: 11
+        primary_title: Example Album
+        alternative_titles: []
+        confidence: 100
+        tier: A
+        preselected: true
+        warnings: []
+        merges: []
+        listens_to_transfer: 0
+        listen_conflicts: 0
+        unmatched_track_count: 0
+    MergePreview:
+      type: object
+      description: Read-only release duplicate preview for an artist merge or a manual album merge.
+      required:
+        - mode
+        - scope
+        - albums
+        - pairs
+        - components
+      properties:
+        mode:
+          type: string
+          enum:
+            - artist_merge
+            - album_merge
+          description: Preview mode; `artist_merge` compares two artists' albums and `album_merge` evaluates the manual album pair.
+        scope:
+          $ref: '#/components/schemas/MergePreviewScope'
+        albums:
+          type: array
+          description: Albums involved in any pair or component.
+          items:
+            $ref: '#/components/schemas/MergePreviewAlbum'
+        pairs:
+          type: array
+          description: Candidate album pairs with score details.
+          items:
+            $ref: '#/components/schemas/MergePreviewPair'
+        components:
+          type: array
+          description: Connected merge components with combined plans.
+          items:
+            $ref: '#/components/schemas/MergePreviewComponent'
+      example:
+        mode: artist_merge
+        scope:
+          source_artist_id: 1
+          target_artist_id: 2
+        albums: []
+        pairs: []
+        components: []
     UpdateArtistRequest:
       type: object
       description: MusicBrainz ID to assign to an artist.

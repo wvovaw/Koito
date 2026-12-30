@@ -307,7 +307,7 @@ func TestOpenAPIContractSpecialExport(t *testing.T) {
 
 		var export koitoopenapi.KoitoExport
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &export))
-		assert.Equal(t, koitoopenapi.N1, export.Version)
+		assert.Equal(t, koitoopenapi.KoitoExportVersionN1, export.Version)
 		assert.Equal(t, "contract", export.User)
 		assert.False(t, export.ExportedAt.IsZero())
 		require.Len(t, export.Listens, 2)
