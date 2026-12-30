@@ -18,7 +18,7 @@ import (
 
 type ApplicationStore interface {
 	db.DB
-	ports.ReleaseDuplicateRepository
+	ports.AlbumMergeRepository
 	ports.TxManager
 	UnitOfWork() ports.UnitOfWork
 }

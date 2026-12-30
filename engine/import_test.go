@@ -34,7 +34,7 @@ func prepareImportDir(t *testing.T, fixtures ...string) string {
 
 func runTestImporter(t *testing.T, store interface {
 	db.DB
-	ports.ReleaseDuplicateRepository
+	ports.AlbumMergeRepository
 }, mbzc mbz.MusicBrainzCaller, configDir string) {
 	t.Helper()
 	catalogSvc := application.NewCatalogService(application.CatalogDeps{

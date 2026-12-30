@@ -6,22 +6,22 @@ import (
 	"github.com/gabehf/koito/internal/models"
 )
 
-type ReleaseDuplicateOpts struct {
-	ArtistIDs  []int32
-	ReleaseIDs []int32
+type AlbumMergeDataOpts struct {
+	ArtistIDs []int32
+	AlbumIDs  []int32
 }
 
-type ReleaseDuplicateData struct {
+type AlbumMergeData struct {
 	ID            int32
 	Title         string
 	MusicBrainzID *uuid.UUID
 	Image         models.ImageList
 	Aliases       []string
 	Artists       []models.SimpleArtist
-	Tracks        []ReleaseDuplicateTrackData
+	Tracks        []AlbumMergeTrackData
 }
 
-type ReleaseDuplicateTrackData struct {
+type AlbumMergeTrackData struct {
 	ID            int32
 	Title         string
 	MusicBrainzID *uuid.UUID

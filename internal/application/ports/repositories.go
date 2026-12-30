@@ -137,8 +137,8 @@ type DataRepository interface {
 	PurgeAllData(ctx context.Context) error
 }
 
-type ReleaseDuplicateRepository interface {
-	ListReleaseDuplicates(ctx context.Context, opts db.ReleaseDuplicateOpts) ([]*db.ReleaseDuplicateData, error)
+type AlbumMergeRepository interface {
+	ListAlbumMergeData(ctx context.Context, opts db.AlbumMergeDataOpts) ([]*db.AlbumMergeData, error)
 }
 
 type CatalogRepository interface {
@@ -147,7 +147,7 @@ type CatalogRepository interface {
 	TrackRepository
 	TrackRedirectRepository
 	ListenRepository
-	ReleaseDuplicateRepository
+	AlbumMergeRepository
 	DataRepository
 }
 
