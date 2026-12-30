@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gabehf/koito/internal/application"
+	"github.com/gabehf/koito/internal/application/ports"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/mbz"
@@ -31,7 +32,10 @@ func prepareImportDir(t *testing.T, fixtures ...string) string {
 	return configDir
 }
 
-func runTestImporter(t *testing.T, store db.DB, mbzc mbz.MusicBrainzCaller, configDir string) {
+func runTestImporter(t *testing.T, store interface {
+	db.DB
+	ports.ReleaseDuplicateRepository
+}, mbzc mbz.MusicBrainzCaller, configDir string) {
 	t.Helper()
 	catalogSvc := application.NewCatalogService(application.CatalogDeps{
 		Repository:  store,

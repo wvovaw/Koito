@@ -24,6 +24,7 @@ import (
 
 type stubDB struct {
 	db.DB
+	ports.ReleaseDuplicateRepository
 	ports.TxManager
 	uow ports.UnitOfWork
 }

@@ -18,6 +18,7 @@ import (
 
 type ApplicationStore interface {
 	db.DB
+	ports.ReleaseDuplicateRepository
 	ports.TxManager
 	UnitOfWork() ports.UnitOfWork
 }
