@@ -122,18 +122,14 @@ func redirectArtists(track *analyzedTrack, source *analyzedAlbum) []string {
 	return artists
 }
 
-type redirectDedupeKey struct {
-	sourceArtist  string
-	sourceTitle   string
-	sourceAlbum   string
-	displayArtist string
-	displayTitle  string
-	displayAlbum  string
-	targetTrackID int32
+type redirectUniqueKey struct {
+	sourceArtist string
+	sourceTitle  string
+	sourceAlbum  string
 }
 
 func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []RedirectPreview {
-	seen := make(map[redirectDedupeKey]struct{})
+	seen := make(map[redirectUniqueKey]struct{})
 	redirects := make([]RedirectPreview, 0)
 	sourceAlbum := utils.NormalizeName(source.data.Title)
 	displayAlbum := source.data.Title
@@ -149,14 +145,10 @@ func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []Red
 			normalizedArtist := utils.NormalizeName(artist)
 			for _, title := range titles {
 				normalizedTitle := utils.NormalizeName(title)
-				key := redirectDedupeKey{
-					sourceArtist:  normalizedArtist,
-					sourceTitle:   normalizedTitle,
-					sourceAlbum:   sourceAlbum,
-					displayArtist: artist,
-					displayTitle:  title,
-					displayAlbum:  displayAlbum,
-					targetTrackID: targetID,
+				key := redirectUniqueKey{
+					sourceArtist: normalizedArtist,
+					sourceTitle:  normalizedTitle,
+					sourceAlbum:  sourceAlbum,
 				}
 				if _, ok := seen[key]; ok {
 					continue

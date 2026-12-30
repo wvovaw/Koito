@@ -158,7 +158,7 @@ func parseEditionTitle(raw string) (string, string, string) {
 		content := string(runes[i+1 : j])
 		tokens := canonicalEditionTokens(content)
 		if isProtectedEdition(content) {
-			meaningfulTokens = append(meaningfulTokens, tokens...)
+			meaningfulTokens = append(meaningfulTokens, editionSignatureTokens(tokens)...)
 			base = append(base, ' ')
 			base = append(base, []rune(content)...)
 			base = append(base, ' ')
@@ -172,7 +172,7 @@ func parseEditionTitle(raw string) (string, string, string) {
 			signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
 		}
 		if hasPart || hasMeaningful {
-			meaningfulTokens = append(meaningfulTokens, tokens...)
+			meaningfulTokens = append(meaningfulTokens, editionSignatureTokens(tokens)...)
 		}
 		if strip {
 			base = append(base, ' ')
@@ -202,7 +202,7 @@ func parseEditionTitle(raw string) (string, string, string) {
 		}
 		tokens := canonicalEditionTokens(suffix)
 		if isProtectedEdition(suffix) {
-			meaningfulTokens = append(meaningfulTokens, tokens...)
+			meaningfulTokens = append(meaningfulTokens, editionSignatureTokens(tokens)...)
 			break
 		}
 		if !hasStripMarker(tokens) {
@@ -210,13 +210,13 @@ func parseEditionTitle(raw string) (string, string, string) {
 				signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
 			}
 			if hasPartMarker(tokens) || hasMeaningfulMarker(tokens) {
-				meaningfulTokens = append(meaningfulTokens, tokens...)
+				meaningfulTokens = append(meaningfulTokens, editionSignatureTokens(tokens)...)
 			}
 			break
 		}
 		signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
 		if hasPartMarker(tokens) || hasMeaningfulMarker(tokens) {
-			meaningfulTokens = append(meaningfulTokens, tokens...)
+			meaningfulTokens = append(meaningfulTokens, editionSignatureTokens(tokens)...)
 		}
 		baseString = strings.TrimSpace(baseString[:best])
 	}
@@ -256,43 +256,76 @@ func tokenize(s string) []string {
 	return tokens
 }
 
+var protectedEditionMarkers = map[string]struct{}{
+	"live": {}, "unplugged": {}, "acoustic": {}, "instrumental": {},
+}
+
 func isProtectedEdition(text string) bool {
-	for _, token := range tokenize(text) {
-		switch token {
-		case "live", "unplugged", "acoustic", "instrumental":
-			return true
-		}
-		if strings.HasPrefix(token, "инструментал") || strings.HasPrefix(token, "акустик") {
+	for _, token := range canonicalEditionTokens(text) {
+		if _, ok := protectedEditionMarkers[token]; ok {
 			return true
 		}
 	}
 	return false
 }
 
+var partEditionTokens = map[string]struct{}{
+	"часть": {}, "части": {}, "частью": {}, "частей": {},
+	"частям": {}, "частями": {}, "частях": {},
+	"chast": {}, "chasti": {}, "chastej": {},
+	"part": {}, "parts": {}, "pt": {}, "pts": {},
+}
+
 func canonicalEditionToken(token string) string {
-	switch token {
-	case "часть", "части", "chast", "chasti", "chastej", "pt", "part":
+	if _, ok := partEditionTokens[token]; ok {
 		return "part"
-	case "remastered":
-		return "remaster"
-	case "collectors":
-		return "collector"
-	case "featuring":
-		return "feat"
-	case "издание", "переиздание":
-		return "edition"
-	case "инструментал", "инструментальный":
+	}
+	switch {
+	case strings.HasPrefix(token, "инструментал"):
 		return "instrumental"
-	case "акустика", "акустический", "акустик":
+	case strings.HasPrefix(token, "акустик") || strings.HasPrefix(token, "акустич"):
 		return "acoustic"
-	case "ремикс":
+	case strings.HasPrefix(token, "ремикс") || strings.HasPrefix(token, "remix"):
 		return "remix"
-	case "демо":
+	case strings.HasPrefix(token, "демо") || token == "demo" || token == "demos":
 		return "demo"
-	case "интро":
+	case strings.HasPrefix(token, "интро") || token == "intro" || token == "intros":
 		return "intro"
+	case strings.HasPrefix(token, "лайв") || token == "live":
+		return "live"
+	case strings.HasPrefix(token, "жив") && inSet(token, "живой", "живая", "живое", "живые", "живого", "живую", "живых", "живым", "живом", "живём"):
+		return "live"
+	case strings.HasPrefix(token, "анплагд") || token == "unplugged":
+		return "unplugged"
+	case strings.HasPrefix(token, "ремастер") || token == "remaster" || token == "remastered" || token == "remasters":
+		return "remaster"
+	case strings.HasPrefix(token, "делюкс") || token == "deluxe":
+		return "deluxe"
+	case strings.HasPrefix(token, "издани") || strings.HasPrefix(token, "переиздани") || token == "edition" || token == "editions":
+		return "edition"
+	case strings.HasPrefix(token, "верси") || token == "version" || token == "versions":
+		return "version"
+	case strings.HasPrefix(token, "бонус") || token == "bonus" || token == "bonuses":
+		return "bonus"
+	case strings.HasPrefix(token, "коллекцион") || token == "collector" || token == "collectors":
+		return "collector"
+	case token == "featuring" || token == "feat":
+		return "feat"
+	case token == "anniversary":
+		return "anniversary"
+	case token == "expanded":
+		return "expanded"
 	}
 	return token
+}
+
+func inSet(token string, values ...string) bool {
+	for _, value := range values {
+		if token == value {
+			return true
+		}
+	}
+	return false
 }
 
 func canonicalEditionTokens(text string) []string {

@@ -438,7 +438,7 @@ func TestPreviewTransitiveComponentConsistency(t *testing.T) {
 	}
 }
 
-func TestPreviewRedirectsKeepDistinctRawSources(t *testing.T) {
+func TestPreviewRedirectsCollapseByNormalizedSourceKey(t *testing.T) {
 	source := makeAlbum(300, "Album", []int32{1}, nil,
 		trackSpec{id: 10, title: "Song", aliases: []string{" Song "}},
 	)
@@ -456,13 +456,33 @@ func TestPreviewRedirectsKeepDistinctRawSources(t *testing.T) {
 			redirects = append(redirects, redirect)
 		}
 	}
-	require.Len(t, redirects, 2)
-	displays := []string{redirects[0].DisplayTitle, redirects[1].DisplayTitle}
-	assert.ElementsMatch(t, []string{"Song", " Song "}, displays)
-	for _, redirect := range redirects {
-		assert.Equal(t, "album", redirect.SourceAlbum)
-		assert.Equal(t, "song", redirect.SourceTitle)
-		assert.Equal(t, "Album", redirect.DisplayAlbum)
-		assert.Equal(t, int32(20), redirect.TargetTrackID)
+	require.Len(t, redirects, 1)
+	assert.Equal(t, "album", redirects[0].SourceAlbum)
+	assert.Equal(t, "song", redirects[0].SourceTitle)
+	assert.Equal(t, "Song", redirects[0].DisplayTitle)
+	assert.Equal(t, "Album", redirects[0].DisplayAlbum)
+	assert.Equal(t, int32(20), redirects[0].TargetTrackID)
+}
+
+func TestPreviewRedirectsCollapseDifferentTargetsAfterNormalization(t *testing.T) {
+	source := makeAlbum(300, "Album", []int32{1}, nil,
+		trackSpec{id: 10, title: "Song"},
+		trackSpec{id: 11, title: " song "},
+	)
+	target := makeAlbum(400, "Album", []int32{1}, nil,
+		trackSpec{id: 20, title: "Song"},
+		trackSpec{id: 21, title: "song"},
+	)
+	preview := albumPairPreview(source, target)
+	require.Len(t, preview.Pairs, 1)
+	pair := preview.Pairs[0]
+	var redirects []albummerge.RedirectPreview
+	for _, redirect := range pair.Redirects {
+		if redirect.SourceTitle == "song" {
+			redirects = append(redirects, redirect)
+		}
 	}
+	require.Len(t, redirects, 1)
+	assert.Equal(t, "Song", redirects[0].DisplayTitle)
+	assert.Equal(t, int32(20), redirects[0].TargetTrackID)
 }

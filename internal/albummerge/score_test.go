@@ -622,3 +622,37 @@ func TestProtectedEditionsBlockPreselection(t *testing.T) {
 		assert.False(t, hasWarningCode(pair.Warnings, albummerge.WarningDifferentEdition))
 	})
 }
+
+func TestCanonicalEditionTokenForms(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		target string
+	}{
+		{name: "instrumental adjective", source: "Концерт (инструментальная версия)", target: "Концерт (Instrumental)"},
+		{name: "acoustic adjective", source: "Концерт (акустическая версия)", target: "Концерт (Acoustic)"},
+		{name: "live russian borrowing", source: "Концерт (лайв)", target: "Концерт (Live)"},
+		{name: "remix plural", source: "Song (ремиксы)", target: "Song (Remixes)"},
+		{name: "demo russian", source: "Song (демо)", target: "Song (Demo)"},
+		{name: "intro russian", source: "Song (интро)", target: "Song (Intro)"},
+		{name: "part russian cases", source: "Song (Часть 2)", target: "Song (Part 2)"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			source := makeAlbum(1, tc.source, []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+			target := makeAlbum(2, tc.target, []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+			preview := albumPairPreview(source, target)
+			require.Len(t, preview.Pairs, 1)
+			assert.False(t, hasWarningCode(preview.Pairs[0].Warnings, albummerge.WarningDifferentEdition), tc.name)
+		})
+	}
+
+	t.Run("different Part case still blocks", func(t *testing.T) {
+		source := makeAlbum(1, "Song (первая часть)", []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+		target := makeAlbum(2, "Song (Part 2)", []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+		preview := albumPairPreview(source, target)
+		require.Len(t, preview.Pairs, 1)
+		assert.True(t, hasWarningCode(preview.Pairs[0].Warnings, albummerge.WarningDifferentEdition))
+		assert.False(t, preview.Pairs[0].Preselected)
+	})
+}
