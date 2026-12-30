@@ -13,5 +13,10 @@ export default [
   route("/world-map", "routes/WorldMapPage.tsx"),
   route("/artists/unresolved", "routes/UnresolvedArtistsPage.tsx"),
   route("/redirects", "routes/RedirectsPage.tsx"),
-  ...(import.meta.env.DEV ? [route("/theme-helper", "routes/ThemeHelper.tsx")] : []),
+  ...(import.meta.env.DEV
+    ? [
+        route("/theme-helper", "routes/ThemeHelper.tsx"),
+        route("/prototype/dedup-preview", "routes/Prototype/DedupPreview.tsx"),
+      ]
+    : []),
 ] satisfies RouteConfig;

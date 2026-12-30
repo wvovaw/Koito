@@ -25,6 +25,7 @@ export default defineConfig({
         "app/data/**",
         "app/shared/styles/**",
         "app/components/icons/**",
+        "app/routes/Prototype/**",
         "**/*.d.ts",
         "**/*.test.{ts,tsx}",
       ],
