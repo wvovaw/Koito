@@ -21,7 +21,7 @@ func NormalizeTitle(raw string) TitleKeys {
 	keys.N1 = normalizeN1(raw)
 	keys.N2 = normalizeN2(keys.N1)
 	keys.N3 = normalizeN3(keys.N2)
-	baseRaw, _ := parseEditionTitle(raw)
+	baseRaw, _, _ := parseEditionTitle(raw)
 	baseN1 := normalizeN1(baseRaw)
 	baseN2 := normalizeN2(baseN1)
 	baseN3 := normalizeN3(baseN2)
@@ -125,10 +125,11 @@ func bracketClose(r rune) (rune, bool) {
 	return 0, false
 }
 
-func parseEditionTitle(raw string) (string, string) {
+func parseEditionTitle(raw string) (string, string, string) {
 	runes := []rune(raw)
 	var base []rune
 	var signatureTokens []string
+	var meaningfulTokens []string
 	for i := 0; i < len(runes); {
 		closeR, ok := bracketClose(runes[i])
 		if !ok {
@@ -155,18 +156,23 @@ func parseEditionTitle(raw string) (string, string) {
 			continue
 		}
 		content := string(runes[i+1 : j])
+		tokens := canonicalEditionTokens(content)
 		if isProtectedEdition(content) {
+			meaningfulTokens = append(meaningfulTokens, tokens...)
 			base = append(base, ' ')
 			base = append(base, []rune(content)...)
 			base = append(base, ' ')
 			i = j + 1
 			continue
 		}
-		tokens := canonicalEditionTokens(content)
 		strip := hasStripMarker(tokens)
 		hasPart := hasPartMarker(tokens)
+		hasMeaningful := hasMeaningfulMarker(tokens)
 		if strip || hasPart {
 			signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
+		}
+		if hasPart || hasMeaningful {
+			meaningfulTokens = append(meaningfulTokens, tokens...)
 		}
 		if strip {
 			base = append(base, ' ')
@@ -191,29 +197,43 @@ func parseEditionTitle(raw string) (string, string) {
 			break
 		}
 		suffix := strings.TrimSpace(baseString[best+bestLen:])
-		if suffix == "" || isProtectedEdition(suffix) {
+		if suffix == "" {
 			break
 		}
 		tokens := canonicalEditionTokens(suffix)
+		if isProtectedEdition(suffix) {
+			meaningfulTokens = append(meaningfulTokens, tokens...)
+			break
+		}
 		if !hasStripMarker(tokens) {
 			if hasPartMarker(tokens) {
 				signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
 			}
+			if hasPartMarker(tokens) || hasMeaningfulMarker(tokens) {
+				meaningfulTokens = append(meaningfulTokens, tokens...)
+			}
 			break
 		}
 		signatureTokens = append(signatureTokens, editionSignatureTokens(tokens)...)
+		if hasPartMarker(tokens) || hasMeaningfulMarker(tokens) {
+			meaningfulTokens = append(meaningfulTokens, tokens...)
+		}
 		baseString = strings.TrimSpace(baseString[:best])
 	}
 
-	sort.Strings(signatureTokens)
-	unique := signatureTokens[:0]
-	for _, token := range signatureTokens {
+	return baseString, sortedUniqueTokens(signatureTokens), sortedUniqueTokens(meaningfulTokens)
+}
+
+func sortedUniqueTokens(tokens []string) string {
+	sort.Strings(tokens)
+	unique := tokens[:0]
+	for _, token := range tokens {
 		if len(unique) > 0 && unique[len(unique)-1] == token {
 			continue
 		}
 		unique = append(unique, token)
 	}
-	return baseString, strings.Join(unique, " ")
+	return strings.Join(unique, " ")
 }
 
 func tokenize(s string) []string {
@@ -261,6 +281,16 @@ func canonicalEditionToken(token string) string {
 		return "feat"
 	case "издание", "переиздание":
 		return "edition"
+	case "инструментал", "инструментальный":
+		return "instrumental"
+	case "акустика", "акустический", "акустик":
+		return "acoustic"
+	case "ремикс":
+		return "remix"
+	case "демо":
+		return "demo"
+	case "интро":
+		return "intro"
 	}
 	return token
 }
@@ -297,6 +327,20 @@ func hasPartMarker(tokens []string) bool {
 	return false
 }
 
+var meaningfulEditionMarkers = map[string]struct{}{
+	"remix": {}, "demo": {}, "intro": {}, "part": {}, "live": {},
+	"unplugged": {}, "acoustic": {}, "instrumental": {},
+}
+
+func hasMeaningfulMarker(tokens []string) bool {
+	for _, token := range tokens {
+		if _, ok := meaningfulEditionMarkers[token]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 var editionSignatureDrops = map[string]struct{}{
 	"edition": {}, "version": {},
 }
@@ -313,8 +357,13 @@ func editionSignatureTokens(tokens []string) []string {
 }
 
 func editionSignature(raw string) string {
-	_, signature := parseEditionTitle(raw)
+	_, signature, _ := parseEditionTitle(raw)
 	return signature
+}
+
+func meaningfulEditionSignature(raw string) string {
+	_, _, meaningful := parseEditionTitle(raw)
+	return meaningful
 }
 
 var fuzzyTokenAliases = map[string]string{

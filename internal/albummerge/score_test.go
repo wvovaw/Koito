@@ -181,7 +181,7 @@ func TestPairScoringLevels(t *testing.T) {
 			wantTrackMatch:  albummerge.TrackMatchPartialOverlap,
 		},
 		{
-			name: "exact single with different titles stays partial",
+			name: "exact single with different titles stays disputed",
 			from: func() *dbAlbum {
 				return singleTrackAlbum(1, "Alpha", "Same Song", 0)
 			},
@@ -189,7 +189,7 @@ func TestPairScoringLevels(t *testing.T) {
 				return singleTrackAlbum(2, "Beta", "Same Song", 0)
 			},
 			wantConfidence:  45,
-			wantTier:        albummerge.TierC,
+			wantTier:        albummerge.TierD,
 			wantPreselected: false,
 			wantTitleMatch:  albummerge.TitleMatchNone,
 			wantTrackMatch:  albummerge.TrackMatchExactSingle,
@@ -286,6 +286,34 @@ func TestPairScoringLevels(t *testing.T) {
 			wantTier:        albummerge.TierB,
 			wantPreselected: true,
 			wantTitleMatch:  albummerge.TitleMatchFuzzyHi,
+			wantTrackMatch:  albummerge.TrackMatchExactMultitrack,
+		},
+		{
+			name: "fuzzy high sequence matcher boundary",
+			from: func() *dbAlbum {
+				return makeAlbum(1, "GOD", []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+			},
+			to: func() *dbAlbum {
+				return makeAlbum(2, "Gold", []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+			},
+			wantConfidence:  93,
+			wantTier:        albummerge.TierB,
+			wantPreselected: true,
+			wantTitleMatch:  albummerge.TitleMatchFuzzyHi,
+			wantTrackMatch:  albummerge.TrackMatchExactMultitrack,
+		},
+		{
+			name: "fuzzy uses sequence matcher not lcs",
+			from: func() *dbAlbum {
+				return makeAlbum(1, "aaaaaa", []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+			},
+			to: func() *dbAlbum {
+				return makeAlbum(2, "aabaaa", []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+			},
+			wantConfidence:  88,
+			wantTier:        albummerge.TierB,
+			wantPreselected: true,
+			wantTitleMatch:  albummerge.TitleMatchNone,
 			wantTrackMatch:  albummerge.TrackMatchExactMultitrack,
 		},
 		{
@@ -459,6 +487,9 @@ func TestTrackMBIDMatchingAndWarnings(t *testing.T) {
 		require.Len(t, preview.Pairs, 1)
 		pair := preview.Pairs[0]
 		assert.Equal(t, albummerge.TrackMatchExactMultitrack, pair.TrackMatch)
+		assert.Equal(t, 95, pair.Confidence)
+		assert.Equal(t, albummerge.TierB, pair.Tier)
+		assert.False(t, pair.Preselected)
 		assert.Len(t, pair.MatchedTracks, 2)
 		assert.Empty(t, pair.UnmatchedSourceTracks)
 		assert.Empty(t, pair.UnmatchedTargetTracks)
@@ -505,6 +536,7 @@ func TestTrackMBIDMatchingAndWarnings(t *testing.T) {
 		require.Len(t, preview.Pairs, 1)
 		pair := preview.Pairs[0]
 		assert.Len(t, pair.MatchedTracks, 1)
+		assert.True(t, pair.Preselected)
 		assert.False(t, hasWarningCode(pair.Warnings, albummerge.WarningDifferentTrackMBID))
 	})
 }
@@ -550,5 +582,43 @@ func TestEditionWarningsOnlyForDifferentEditions(t *testing.T) {
 		preview := albumPairPreview(source, target)
 		require.Len(t, preview.Pairs, 1)
 		assert.True(t, hasWarningCode(preview.Pairs[0].Warnings, albummerge.WarningEdition))
+	})
+}
+
+func TestProtectedEditionsBlockPreselection(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		target string
+	}{
+		{name: "live vs studio", source: "Концерт (Live)", target: "Концерт"},
+		{name: "instrumental vs studio", source: "Концерт (Инструментал)", target: "Концерт"},
+		{name: "acoustic vs studio", source: "Концерт (Акустика)", target: "Концерт"},
+		{name: "remix vs original", source: "Song (Remix)", target: "Song"},
+		{name: "part one vs part two", source: "Song (Pt. 1)", target: "Song (Pt. 2)"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			source := makeAlbum(1, tc.source, []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+			target := makeAlbum(2, tc.target, []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+			preview := albumPairPreview(source, target)
+			require.Len(t, preview.Pairs, 1)
+			pair := preview.Pairs[0]
+			assert.False(t, pair.Preselected)
+			assert.Equal(t, albummerge.TierC, pair.Tier)
+			assert.LessOrEqual(t, pair.Confidence, 79)
+			assert.True(t, hasWarningCode(pair.Warnings, albummerge.WarningDifferentEdition))
+		})
+	}
+
+	t.Run("same protected edition does not block", func(t *testing.T) {
+		source := makeAlbum(1, "Концерт (Live)", []int32{1}, nil, tracksWithPrefix(10, "A", "B")...)
+		target := makeAlbum(2, "Концерт (Live)", []int32{1}, nil, tracksWithPrefix(20, "A", "B")...)
+		preview := albumPairPreview(source, target)
+		require.Len(t, preview.Pairs, 1)
+		pair := preview.Pairs[0]
+		assert.True(t, pair.Preselected)
+		assert.Equal(t, albummerge.TierA, pair.Tier)
+		assert.False(t, hasWarningCode(pair.Warnings, albummerge.WarningDifferentEdition))
 	})
 }

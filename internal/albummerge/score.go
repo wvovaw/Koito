@@ -210,7 +210,7 @@ func multiArtistConflict(a, b *analyzedAlbum, opts analyzedOptions) bool {
 	return !sameIDSet(effectiveArtistSet(a, opts), effectiveArtistSet(b, opts))
 }
 
-func pairWarnings(a, b *analyzedAlbum, opts analyzedOptions, titleMatch TitleMatchKind, trackMBIDConflict bool) ([]Warning, bool, bool) {
+func pairWarnings(a, b *analyzedAlbum, opts analyzedOptions, titleMatch TitleMatchKind, trackMBIDConflict bool) ([]Warning, bool, bool, bool) {
 	var warnings []Warning
 	mbidConflict := mbidsConflict(a.data.MusicBrainzID, b.data.MusicBrainzID)
 	if mbidConflict {
@@ -226,10 +226,14 @@ func pairWarnings(a, b *analyzedAlbum, opts analyzedOptions, titleMatch TitleMat
 	if editionSignature(a.data.Title) != editionSignature(b.data.Title) {
 		warnings = append(warnings, Warning{Code: WarningEdition, Message: "albums differ by edition, remaster or deluxe version"})
 	}
+	editionConflict := meaningfulEditionSignature(a.data.Title) != meaningfulEditionSignature(b.data.Title)
+	if editionConflict {
+		warnings = append(warnings, Warning{Code: WarningDifferentEdition, Message: "albums are different editions (live, instrumental, acoustic, remix, demo or part)"})
+	}
 	if titleMatch == TitleMatchN3 {
 		warnings = append(warnings, Warning{Code: WarningTransliteration, Message: "album titles match only after transliteration"})
 	}
-	return uniqueWarnings(warnings), mbidConflict, artistConflict
+	return uniqueWarnings(warnings), mbidConflict, artistConflict, editionConflict
 }
 
 func uniqueWarnings(warnings []Warning) []Warning {
@@ -288,15 +292,15 @@ func scoreAlbumPair(a, b *analyzedAlbum, opts analyzedOptions) scoredPair {
 	if sameN1OrN2 && inter > 0 && confidence < 50 {
 		confidence = 50
 	}
-	warnings, mbidConflict, artistConflict := pairWarnings(a, b, opts, titleKind, matching.mbidConflict)
-	if mbidConflict && confidence > 95 {
+	warnings, mbidConflict, artistConflict, editionConflict := pairWarnings(a, b, opts, titleKind, matching.mbidConflict)
+	if (mbidConflict || matching.mbidConflict) && confidence > 95 {
 		confidence = 95
 	}
-	tier := tierForConfidence(confidence)
-	if trackKind == TrackMatchExactSingle && titleBonus < 10 && tier == TierD {
-		tier = TierC
+	if editionConflict && confidence > 79 {
+		confidence = 79
 	}
-	preselected := (tier == TierA || tier == TierB) && !mbidConflict && !artistConflict
+	tier := tierForConfidence(confidence)
+	preselected := (tier == TierA || tier == TierB) && !mbidConflict && !artistConflict && !matching.mbidConflict && !editionConflict
 	return scoredPair{
 		confidence:  confidence,
 		tier:        tier,

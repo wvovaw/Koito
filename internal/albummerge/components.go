@@ -76,17 +76,10 @@ func buildComponents(byID map[int32]*analyzedAlbum, pairs []PairPreview, opts an
 	for _, root := range roots {
 		members := groups[root]
 		sort.Slice(members, func(i, j int) bool { return members[i].data.ID < members[j].data.ID })
-		target := chooseTarget(members, opts)
-		kept := make([]*analyzedAlbum, 0, len(members))
-		for _, member := range members {
-			if member.data.ID == target.data.ID || hasDirectMergeEdge(member.data.ID, target.data.ID, pairs) {
-				kept = append(kept, member)
-			}
-		}
-		if len(kept) < 2 {
+		if len(members) < 2 {
 			continue
 		}
-		components = append(components, buildComponent(kept, pairs, opts, false))
+		components = append(components, buildComponent(members, pairs, opts, false))
 	}
 	return components
 }
@@ -148,17 +141,28 @@ func buildComponent(members []*analyzedAlbum, pairs []PairPreview, opts analyzed
 	}
 
 	targetState := cloneAlbumWithMutableListens(target)
+	transitiveMerge := false
 	for _, member := range members {
 		if member.data.ID == target.data.ID {
 			continue
 		}
 		baseWarnings := scoreAlbumPair(member, target, opts).warnings
+		if !hasDirectMergeEdge(member.data.ID, target.data.ID, pairs) {
+			transitiveMerge = true
+			baseWarnings = append(baseWarnings, Warning{
+				Code:    WarningTransitiveMerge,
+				Message: "album has no direct mergeable pair with the suggested target",
+			})
+		}
 		merge := buildMergePlan(member, targetState, primaryTitle, baseWarnings)
 		component.Merges = append(component.Merges, merge)
 		component.ListensToTransfer += merge.ListensToTransfer
 		component.ListenConflicts += merge.ListenConflicts
 		component.UnmatchedTrackCount += len(merge.UnmatchedSourceTracks)
 		component.Warnings = append(component.Warnings, merge.Warnings...)
+	}
+	if transitiveMerge {
+		component.Preselected = false
 	}
 	component.Warnings = uniqueWarnings(component.Warnings)
 	if component.AlternativeTitles == nil {

@@ -382,3 +382,87 @@ func TestPreviewAlbumMergeIncludesLowConfidencePair(t *testing.T) {
 	assert.Equal(t, albummerge.TierHidden, preview.Components[0].Tier)
 	assert.Equal(t, int32(2), preview.Components[0].SuggestedTargetID)
 }
+
+func TestPreviewTransitiveComponentConsistency(t *testing.T) {
+	mbidA := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	mbidC := uuid.MustParse("33333333-3333-3333-3333-333333333333")
+	first := makeAlbum(1, "Same", []int32{1}, nil,
+		trackSpec{id: 10, title: "Track A", mbid: &mbidA},
+		trackSpec{id: 11, title: "Track B", mbid: &mbidA},
+	)
+	middle := makeAlbum(2, "Same", []int32{1}, nil,
+		trackSpec{id: 20, title: "Track A"},
+		trackSpec{id: 21, title: "Track B"},
+	)
+	last := makeAlbum(3, "Same", []int32{1}, nil,
+		trackSpec{id: 30, title: "Track A", mbid: &mbidC},
+		trackSpec{id: 31, title: "Track B", mbid: &mbidC},
+	)
+	preview := albummerge.BuildPreview(albummerge.PreviewOptions{
+		Mode:           albummerge.ModeArtistMerge,
+		SourceArtistID: 1,
+		TargetArtistID: 2,
+		Albums:         []*dbAlbum{first, middle, last},
+	})
+	require.Len(t, preview.Pairs, 3)
+	require.Len(t, preview.Components, 1)
+
+	pairAB := findPair(t, preview, 1, 2)
+	assert.Equal(t, albummerge.TierA, pairAB.Tier)
+	assert.True(t, pairAB.Preselected)
+	pairBC := findPair(t, preview, 2, 3)
+	assert.Equal(t, albummerge.TierA, pairBC.Tier)
+	assert.True(t, pairBC.Preselected)
+	pairAC := findPair(t, preview, 1, 3)
+	assert.Equal(t, albummerge.TierD, pairAC.Tier)
+	assert.False(t, pairAC.Preselected)
+	assert.True(t, hasWarningCode(pairAC.Warnings, albummerge.WarningDifferentTrackMBID))
+
+	component := preview.Components[0]
+	assert.Equal(t, []int32{1, 2, 3}, component.AlbumIDs)
+	assert.Equal(t, int32(1), component.SuggestedTargetID)
+	assert.False(t, component.Preselected)
+	assert.True(t, hasWarningCode(component.Warnings, albummerge.WarningTransitiveMerge))
+	require.Len(t, component.Merges, 2)
+	memberSet := make(map[int32]struct{}, len(component.AlbumIDs))
+	for _, id := range component.AlbumIDs {
+		memberSet[id] = struct{}{}
+	}
+	for _, pair := range preview.Pairs {
+		if !pair.Preselected {
+			continue
+		}
+		_, sourceIn := memberSet[pair.SourceAlbumID]
+		_, targetIn := memberSet[pair.TargetAlbumID]
+		assert.True(t, sourceIn && targetIn, "preselected pair %d<->%d is split across components", pair.SourceAlbumID, pair.TargetAlbumID)
+	}
+}
+
+func TestPreviewRedirectsKeepDistinctRawSources(t *testing.T) {
+	source := makeAlbum(300, "Album", []int32{1}, nil,
+		trackSpec{id: 10, title: "Song", aliases: []string{" Song "}},
+	)
+	target := makeAlbum(400, "Album", []int32{1}, nil,
+		trackSpec{id: 20, title: "Song"},
+	)
+	preview := albumPairPreview(source, target)
+	require.Len(t, preview.Pairs, 1)
+	pair := preview.Pairs[0]
+	require.Len(t, pair.MatchedTracks, 1)
+
+	var redirects []albummerge.RedirectPreview
+	for _, redirect := range pair.Redirects {
+		if redirect.SourceTitle == "song" {
+			redirects = append(redirects, redirect)
+		}
+	}
+	require.Len(t, redirects, 2)
+	displays := []string{redirects[0].DisplayTitle, redirects[1].DisplayTitle}
+	assert.ElementsMatch(t, []string{"Song", " Song "}, displays)
+	for _, redirect := range redirects {
+		assert.Equal(t, "album", redirect.SourceAlbum)
+		assert.Equal(t, "song", redirect.SourceTitle)
+		assert.Equal(t, "Album", redirect.DisplayAlbum)
+		assert.Equal(t, int32(20), redirect.TargetTrackID)
+	}
+}

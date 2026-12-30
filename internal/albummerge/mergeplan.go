@@ -2,7 +2,6 @@ package albummerge
 
 import (
 	"sort"
-	"strings"
 
 	"github.com/gabehf/koito/internal/utils"
 )
@@ -123,11 +122,21 @@ func redirectArtists(track *analyzedTrack, source *analyzedAlbum) []string {
 	return artists
 }
 
+type redirectDedupeKey struct {
+	sourceArtist  string
+	sourceTitle   string
+	sourceAlbum   string
+	displayArtist string
+	displayTitle  string
+	displayAlbum  string
+	targetTrackID int32
+}
+
 func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []RedirectPreview {
-	seen := make(map[RedirectPreview]struct{})
+	seen := make(map[redirectDedupeKey]struct{})
 	redirects := make([]RedirectPreview, 0)
 	sourceAlbum := utils.NormalizeName(source.data.Title)
-	displayAlbum := strings.TrimSpace(source.data.Title)
+	displayAlbum := source.data.Title
 	for i := range source.tracks {
 		track := &source.tracks[i]
 		targetID, ok := targetBySource[track.data.ID]
@@ -137,23 +146,31 @@ func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []Red
 		titles := uniqueTitles(append([]string{track.data.Title}, track.data.Aliases...))
 		artists := redirectArtists(track, source)
 		for _, artist := range artists {
-			displayArtist := strings.TrimSpace(artist)
 			normalizedArtist := utils.NormalizeName(artist)
 			for _, title := range titles {
-				redirect := RedirectPreview{
-					SourceArtist:  normalizedArtist,
-					SourceTitle:   utils.NormalizeName(title),
-					SourceAlbum:   sourceAlbum,
-					DisplayArtist: displayArtist,
-					DisplayTitle:  strings.TrimSpace(title),
-					DisplayAlbum:  displayAlbum,
-					TargetTrackID: targetID,
+				normalizedTitle := utils.NormalizeName(title)
+				key := redirectDedupeKey{
+					sourceArtist:  normalizedArtist,
+					sourceTitle:   normalizedTitle,
+					sourceAlbum:   sourceAlbum,
+					displayArtist: artist,
+					displayTitle:  title,
+					displayAlbum:  displayAlbum,
+					targetTrackID: targetID,
 				}
-				if _, ok := seen[redirect]; ok {
+				if _, ok := seen[key]; ok {
 					continue
 				}
-				seen[redirect] = struct{}{}
-				redirects = append(redirects, redirect)
+				seen[key] = struct{}{}
+				redirects = append(redirects, RedirectPreview{
+					SourceArtist:  normalizedArtist,
+					SourceTitle:   normalizedTitle,
+					SourceAlbum:   sourceAlbum,
+					DisplayArtist: artist,
+					DisplayTitle:  title,
+					DisplayAlbum:  displayAlbum,
+					TargetTrackID: targetID,
+				})
 			}
 		}
 	}

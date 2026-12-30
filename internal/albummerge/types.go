@@ -57,8 +57,10 @@ const (
 	WarningDifferentTrackMBID WarningCode = "different_track_mbid"
 	WarningMultiArtist        WarningCode = "multi_artist"
 	WarningEdition            WarningCode = "edition"
+	WarningDifferentEdition   WarningCode = "different_edition"
 	WarningTransliteration    WarningCode = "transliteration"
 	WarningListenConflicts    WarningCode = "listen_conflicts"
+	WarningTransitiveMerge    WarningCode = "transitive_merge"
 )
 
 type Warning struct {
