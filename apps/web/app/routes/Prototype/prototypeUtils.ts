@@ -1,4 +1,4 @@
-import type { DedupCandidate, DedupLevel, MockRelease, TrackStatus } from "./prototypeData";
+import type { DedupCandidate, DedupLevel, DedupWarning, MockRelease, TrackStatus } from "./prototypeData";
 
 export interface MergeSummary {
   selectedCount: number;
@@ -115,6 +115,145 @@ export function trackStatusClass(status: TrackStatus): string {
     case "duplicate":
       return "border-warning/55 bg-warning/10 text-warning";
   }
+}
+
+export const ZONE_ORDER: readonly DedupLevel[] = ["A", "B", "C", "D"];
+
+export interface ZoneMeta {
+  label: string;
+  text: string;
+  border: string;
+  bg: string;
+  activeBorder: string;
+  activeBg: string;
+  chip: string;
+  switchOn: string;
+  stroke: string;
+}
+
+export const ZONE_META: Record<DedupLevel, ZoneMeta> = {
+  A: {
+    label: "уверенно",
+    text: "text-success",
+    border: "border-success/45",
+    bg: "bg-success/[0.07]",
+    activeBorder: "border-success/80",
+    activeBg: "bg-success/[0.13]",
+    chip: "border-success/45 bg-success/10 text-success",
+    switchOn: "bg-success",
+    stroke: "#7ab87a",
+  },
+  B: {
+    label: "вероятно",
+    text: "text-info",
+    border: "border-info/45",
+    bg: "bg-info/[0.06]",
+    activeBorder: "border-info/80",
+    activeBg: "bg-info/[0.13]",
+    chip: "border-info/45 bg-info/10 text-info",
+    switchOn: "bg-info",
+    stroke: "#7aadd4",
+  },
+  C: {
+    label: "частично",
+    text: "text-warning",
+    border: "border-warning/45",
+    bg: "bg-warning/[0.06]",
+    activeBorder: "border-warning/80",
+    activeBg: "bg-warning/[0.12]",
+    chip: "border-warning/45 bg-warning/10 text-warning",
+    switchOn: "bg-warning",
+    stroke: "#e8a840",
+  },
+  D: {
+    label: "спорно / конфликт",
+    text: "text-error",
+    border: "border-error/45",
+    bg: "bg-error/[0.06]",
+    activeBorder: "border-error/80",
+    activeBg: "bg-error/[0.12]",
+    chip: "border-error/45 bg-error/10 text-error",
+    switchOn: "bg-error",
+    stroke: "#d46260",
+  },
+};
+
+export function isBlockedCandidate(candidate: DedupCandidate): boolean {
+  return candidate.warnings.some((warning) => warning.blocksAutoSelect);
+}
+
+export function zoneCandidates(candidates: DedupCandidate[], level: DedupLevel): DedupCandidate[] {
+  return candidates.filter((candidate) => candidate.level === level);
+}
+
+export function zoneEligibleCandidates(candidates: DedupCandidate[], level: DedupLevel): DedupCandidate[] {
+  return zoneCandidates(candidates, level).filter((candidate) => !isBlockedCandidate(candidate));
+}
+
+export function warningShortLabel(warning: DedupWarning): string {
+  const text = `${warning.title} ${warning.detail}`.toLowerCase();
+  switch (warning.kind) {
+    case "mbid":
+      return "разные MBID";
+    case "multiartist":
+      return "мультиартист";
+    case "edition":
+      if (text.includes("remaster") || text.includes("ремастер")) return "ремастер";
+      if (text.includes("deluxe") || text.includes("делюкс")) return "deluxe";
+      return "издание";
+    case "translit":
+      return "транслит";
+    case "partial":
+      return "часть треков";
+    case "disjoint":
+      return "0 общих треков";
+    case "duplicate":
+      return "дубль трека";
+  }
+}
+
+export interface CatalogTotals {
+  releases: number;
+  listens: number;
+}
+
+export function catalogTotals(candidates: DedupCandidate[]): CatalogTotals {
+  return {
+    releases: candidates.reduce((total, candidate) => total + candidate.releases.length, 0),
+    listens: candidates.reduce((total, candidate) => total + totalListensOf(candidate), 0),
+  };
+}
+
+export function catalogAfterTotals(candidates: DedupCandidate[], selected: Set<string>): CatalogTotals {
+  const before = catalogTotals(candidates);
+  const summary = summarize(candidates, selected);
+  return {
+    releases: Math.max(0, before.releases - summary.removedReleases),
+    listens: Math.max(0, before.listens - summary.droppedDuplicates),
+  };
+}
+
+export interface ResultEntry {
+  candidate: DedupCandidate;
+  survivor: MockRelease;
+  finalListens: number;
+}
+
+export function selectedResults(candidates: DedupCandidate[], selected: Set<string>): ResultEntry[] {
+  return candidates
+    .filter((candidate) => selected.has(candidate.id))
+    .map((candidate) => {
+      const survivor = survivorOf(candidate);
+      return {
+        candidate,
+        survivor,
+        finalListens: survivor.listens + transferredListensOf(candidate),
+      };
+    });
+}
+
+export function finalListensOf(candidate: DedupCandidate): number {
+  return survivorOf(candidate).listens + transferredListensOf(candidate);
 }
 
 export function levelTextClass(level: DedupLevel): string {

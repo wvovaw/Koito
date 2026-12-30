@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { AlertTriangle, Lock } from "lucide-react";
+import { useEffect, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { DedupLevel, MockCoverStyle, TrackStatus } from "./prototypeData";
+import type { DedupLevel, DedupWarning, MockCoverStyle } from "./prototypeData";
 
 import { PROTOTYPE_VARIANTS, type PrototypeVariant } from "./prototypeData";
-import { levelBorderClass, trackStatusClass, trackStatusLabel } from "./prototypeUtils";
+import { warningShortLabel } from "./prototypeUtils";
 
 function coverBackground(cover: MockCoverStyle): string {
   switch (cover.pattern) {
@@ -45,7 +46,7 @@ export function MockCover({ cover, alt, size = 40, className = "" }: MockCoverPr
         style={{
           color: cover.accent,
           textShadow: "0 1px 6px rgba(0, 0, 0, 0.45)",
-          fontSize: `${Math.max(10, Math.round(size * 0.27))}px`,
+          fontSize: `${Math.max(9, Math.round(size * 0.28))}px`,
         }}
       >
         {cover.mark}
@@ -59,40 +60,141 @@ export function MockCover({ cover, alt, size = 40, className = "" }: MockCoverPr
   );
 }
 
-interface LevelBadgeProps {
-  level: DedupLevel;
-  confidence: number;
-  className?: string;
-}
-
-export function LevelBadge({ level, confidence, className = "" }: LevelBadgeProps) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold leading-none ${levelBorderClass(level)} ${className}`}
-      title={`Уровень ${level}, уверенность ${confidence}%`}
-    >
-      <span>{level}</span>
-      <span className="opacity-80">{confidence}%</span>
-    </span>
-  );
-}
-
-export function TrackStatusBadge({ status }: { status: TrackStatus }) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${trackStatusClass(status)}`}
-    >
-      {trackStatusLabel(status)}
-    </span>
-  );
-}
-
 export function MockTag({ className = "" }: { className?: string }) {
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warning ${className}`}
     >
       Prototype · mock
+    </span>
+  );
+}
+
+interface ToggleSwitchProps {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+  disabled?: boolean;
+  activeClass?: string;
+  size?: "sm" | "md";
+}
+
+export function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  activeClass = "bg-primary",
+  size = "md",
+}: ToggleSwitchProps) {
+  const trackClass = size === "sm" ? "h-4 w-7" : "h-5 w-9";
+  const thumbClass = size === "sm" ? "h-3 w-3" : "h-4 w-4";
+  const checkedOffset = size === "sm" ? "translate-x-3" : "translate-x-4";
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    onChange();
+  };
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={handleClick}
+      className={`relative inline-flex shrink-0 items-center rounded-full border transition-colors ${trackClass} ${
+        checked ? `${activeClass} border-transparent` : "border-border bg-bg-tertiary/60"
+      } ${disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none block rounded-full bg-bg shadow-sm transition-transform ${thumbClass} ${
+          checked ? checkedOffset : "translate-x-0.5"
+        }`}
+      />
+    </button>
+  );
+}
+
+export function SwitchVisual({
+  checked,
+  activeClass = "bg-primary",
+  size = "sm",
+}: {
+  checked: boolean;
+  activeClass?: string;
+  size?: "sm" | "md";
+}) {
+  const trackClass = size === "sm" ? "h-4 w-7" : "h-5 w-9";
+  const thumbClass = size === "sm" ? "h-3 w-3" : "h-4 w-4";
+  const checkedOffset = size === "sm" ? "translate-x-3" : "translate-x-4";
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none relative inline-flex shrink-0 items-center rounded-full border transition-colors ${trackClass} ${
+        checked ? `${activeClass} border-transparent` : "border-border bg-bg-tertiary/60"
+      }`}
+    >
+      <span
+        className={`block rounded-full bg-bg shadow-sm transition-transform ${thumbClass} ${
+          checked ? checkedOffset : "translate-x-0.5"
+        }`}
+      />
+    </span>
+  );
+}
+
+export function ZoneMark({
+  level,
+  size = "sm",
+  className = "",
+}: {
+  level: DedupLevel;
+  size?: "sm" | "lg";
+  className?: string;
+}) {
+  const dim = size === "lg" ? "h-4 w-4" : "h-3 w-3";
+  if (level === "A") {
+    return <span aria-hidden="true" className={`inline-block shrink-0 rounded-[2px] bg-success ${dim} ${className}`} />;
+  }
+  if (level === "B") {
+    return <span aria-hidden="true" className={`inline-block shrink-0 rounded-full bg-info ${dim} ${className}`} />;
+  }
+  if (level === "C") {
+    return (
+      <span
+        aria-hidden="true"
+        className={`inline-block shrink-0 rotate-45 border-2 border-warning ${dim} ${className}`}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-grid shrink-0 place-items-center rounded-[2px] border-2 border-error text-[9px] font-bold leading-none text-error ${dim} ${className}`}
+    >
+      ×
+    </span>
+  );
+}
+
+export function WarningChips({ warnings, className = "" }: { warnings: DedupWarning[]; className?: string }) {
+  if (warnings.length === 0) return null;
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-1 ${className}`}>
+      {warnings.map((warning) => (
+        <span
+          key={`${warning.kind}-${warning.title}`}
+          title={warning.detail}
+          className="inline-flex items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[9px] font-medium leading-none text-warning"
+        >
+          {warning.blocksAutoSelect ? <Lock size={9} /> : <AlertTriangle size={9} />}
+          {warningShortLabel(warning)}
+        </span>
+      ))}
     </span>
   );
 }

@@ -1,234 +1,339 @@
-import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Disc3 } from "lucide-react";
-import { useId, useState } from "react";
+import { ArrowRight, Check, Lock, Merge } from "lucide-react";
+import { useState } from "react";
 
-import { Button } from "~/shared/ui/Button";
-import { Modal } from "~/shared/ui/Modal";
+import type { DedupCandidate, DedupLevel, MockRelease, PrototypeScenario } from "./prototypeData";
 
-import type { DedupCandidate, PrototypeScenario } from "./prototypeData";
-
-import { getScenarioCandidates, getScenarioInfo, WARNING_KIND_LABEL, type DedupWarning } from "./prototypeData";
-import { LevelBadge, MockCover, MockTag, TrackStatusBadge } from "./PrototypeShared";
+import { getScenarioCandidates, getScenarioInfo } from "./prototypeData";
+import { MockCover, MockTag, SwitchVisual, ToggleSwitch, WarningChips, ZoneMark } from "./PrototypeShared";
 import {
+  catalogAfterTotals,
+  catalogTotals,
   defaultSelectedIds,
   droppedDuplicatesOf,
+  finalListensOf,
+  isBlockedCandidate,
   pluralCount,
   removedReleaseCount,
-  shortMbid,
+  removedReleasesOf,
+  selectedResults,
   summarize,
-  summarySentence,
-  totalListensOf,
+  survivorOf,
   transferredListensOf,
+  ZONE_META,
+  ZONE_ORDER,
+  zoneCandidates,
+  zoneEligibleCandidates,
 } from "./prototypeUtils";
 
-interface Props {
-  scenario: PrototypeScenario;
-  onClose: () => void;
-}
+function ReleaseNode({
+  release,
+  target,
+  selected,
+  tone,
+  finalListens,
+  roomy = false,
+}: {
+  release: MockRelease;
+  target?: boolean;
+  selected: boolean;
+  tone: string;
+  finalListens?: number;
+  roomy?: boolean;
+}) {
+  const listens = target && selected && finalListens !== undefined ? finalListens : release.listens;
 
-function uniqueWarningLabels(warnings: DedupWarning[]): string[] {
-  return [...new Set(warnings.map((warning) => WARNING_KIND_LABEL[warning.kind]))];
-}
-
-function CandidateDetail({ candidate }: { candidate: DedupCandidate }) {
   return (
-    <div className="border-t border-border bg-bg-secondary/45 px-4 py-4">
-      {candidate.edges.length > 1 && (
-        <div className="mb-3 rounded-base border border-border bg-bg px-3 py-2">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-tertiary">Пары в группе</p>
-          <div className="flex flex-col gap-1.5">
-            {candidate.edges.map((edge) => (
-              <div key={`${edge.fromId}-${edge.toId}`} className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="font-mono text-fg-tertiary">
-                  #{edge.fromId} ↔ #{edge.toId}
-                </span>
-                <LevelBadge level={edge.level} confidence={edge.confidence} className="px-1.5 py-0 text-[10px]" />
-                <span className="text-fg-secondary">{edge.note}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+    <span
+      className={`inline-flex items-center rounded-base border ${roomy ? "gap-2 px-2 py-1.5" : "gap-1.5 px-1.5 py-1"} ${
+        target
+          ? selected
+            ? `border-current bg-bg ${tone}`
+            : "border-success/45 bg-bg text-fg"
+          : selected
+            ? "border-dashed border-border bg-bg/45 text-fg-secondary opacity-70"
+            : "border-border bg-bg-secondary/80 text-fg-secondary"
+      }`}
+    >
+      <MockCover cover={release.cover} alt={release.title} size={roomy ? 28 : 20} />
+      <span className="flex flex-col leading-none">
+        <span className={`font-mono font-semibold ${roomy ? "text-[12px]" : "text-[10px]"} ${target ? "" : "text-fg"}`}>
+          #{release.id}
+        </span>
+        <span
+          className={`mt-0.5 whitespace-nowrap leading-none text-fg-tertiary ${roomy ? "text-[10px]" : "text-[8px]"}`}
+        >
+          {release.trackCount}т · {listens}♫
+        </span>
+      </span>
+      {target && (
+        <span
+          className={`ml-0.5 rounded-full border border-current/35 font-semibold uppercase leading-none ${
+            roomy ? "px-1.5 py-1 text-[9px]" : "px-1 py-0.5 text-[8px]"
+          }`}
+        >
+          цель
+        </span>
       )}
+    </span>
+  );
+}
 
-      {candidate.warnings.length > 0 && (
-        <div className="mb-4 flex flex-col gap-2">
-          {candidate.warnings.map((warning) => (
-            <div
-              key={`${warning.kind}-${warning.title}`}
-              className={`flex items-start gap-2.5 rounded-base border px-3 py-2 ${
-                warning.blocksAutoSelect ? "border-warning/70 bg-warning/15" : "border-warning/40 bg-warning/10"
-              }`}
-            >
-              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" />
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-                  <span>{warning.title}</span>
-                  {warning.blocksAutoSelect && (
-                    <span className="rounded-full bg-warning/20 px-1.5 py-0.5 text-[10px] font-medium text-warning">
-                      галочка снята
-                    </span>
-                  )}
-                </p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-fg-secondary">{warning.detail}</p>
-              </div>
-            </div>
+function CandidateNode({
+  candidate,
+  selected,
+  level,
+  onToggle,
+  roomy = false,
+}: {
+  candidate: DedupCandidate;
+  selected: boolean;
+  level: DedupLevel;
+  onToggle: () => void;
+  roomy?: boolean;
+}) {
+  const meta = ZONE_META[level];
+  const survivor = survivorOf(candidate);
+  const sources = removedReleasesOf(candidate);
+  const blocked = isBlockedCandidate(candidate);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={selected}
+      aria-label={`Слить: ${candidate.title}`}
+      title={candidate.reason}
+      onClick={onToggle}
+      className={`group relative flex flex-col rounded-base border text-left transition-all ${
+        roomy ? "min-h-[188px] p-3.5" : "min-h-0 flex-1 p-2.5"
+      } ${
+        selected
+          ? `${meta.activeBorder} ${meta.activeBg}`
+          : blocked
+            ? "border-warning/35 bg-bg/50 hover:border-warning/60"
+            : "border-border bg-bg/55 hover:border-fg-tertiary/60"
+      }`}
+    >
+      <span className="flex shrink-0 items-center gap-2">
+        <span className={`truncate text-xs font-semibold ${selected ? "text-fg" : "text-fg-secondary"}`}>
+          {candidate.shortTitle}
+        </span>
+        {blocked && <Lock size={11} className="shrink-0 text-warning" />}
+        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+          <span className={`text-[9px] uppercase tracking-wide ${selected ? meta.text : "text-fg-tertiary"}`}>
+            {selected ? "в плане" : blocked ? "проверить" : "выкл"}
+          </span>
+          <SwitchVisual checked={selected} activeClass={meta.switchOn} size="sm" />
+        </span>
+      </span>
+
+      <span className={`flex min-h-0 flex-1 items-center ${roomy ? "gap-3 py-3" : "gap-2 py-1.5"}`}>
+        <span className={`flex min-w-0 flex-wrap items-center ${roomy ? "gap-2" : "gap-1.5"}`}>
+          {sources.map((release) => (
+            <ReleaseNode key={release.id} release={release} selected={selected} tone={meta.text} roomy={roomy} />
           ))}
-        </div>
-      )}
+        </span>
+        <ArrowRight size={roomy ? 20 : 15} className={`shrink-0 ${selected ? meta.text : "text-fg-tertiary/45"}`} />
+        <ReleaseNode
+          release={survivor}
+          target
+          selected={selected}
+          tone={meta.text}
+          finalListens={finalListensOf(candidate)}
+          roomy={roomy}
+        />
+      </span>
 
-      <div className="mb-4">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-tertiary">Релизы</p>
-        <div className={`grid gap-2.5 ${candidate.releases.length > 2 ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
-          {candidate.releases.map((release) => {
-            const isSurvivor = release.id === candidate.survivorId;
-            const transferred = Math.max(0, release.listens - release.conflicts);
-            return (
-              <div
-                key={release.id}
-                className={`flex flex-col rounded-base border p-3 ${
-                  isSurvivor ? "border-success/45 bg-success/[0.05]" : "border-border bg-bg"
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  <MockCover cover={release.cover} alt={release.title} size={48} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium leading-snug">{release.title}</p>
-                      <span
-                        className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${
-                          isSurvivor
-                            ? "border-success/50 bg-success/10 text-success"
-                            : "border-warning/45 bg-warning/10 text-warning"
-                        }`}
-                      >
-                        {isSurvivor ? "останется" : "уйдёт"}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-fg-secondary">
-                      {release.artist} · #{release.id}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-fg-secondary">
-                  <span>
-                    Треков:{" "}
-                    <strong className="font-medium text-fg">
-                      {release.uniqueTrackCount
-                        ? `${release.uniqueTrackCount} уник. / ${release.trackCount} записей`
-                        : release.trackCount}
-                    </strong>
-                  </span>
-                  <span>
-                    Прослушиваний: <strong className="font-medium text-fg">{release.listens}</strong>
-                  </span>
-                  <span className="col-span-2">
-                    MBID: <span className="font-mono text-fg-secondary">{shortMbid(release.mbid)}</span>
-                  </span>
-                </div>
-                <div
-                  className={`mt-2 border-t pt-2 text-[11px] ${
-                    isSurvivor ? "border-success/20 text-success" : "border-border text-fg-secondary"
-                  }`}
-                >
-                  {isSurvivor
-                    ? "Цель: треки и прослушивания останутся здесь"
-                    : `Перенесётся ${pluralCount(transferred, "прослушивание", "прослушивания", "прослушиваний")} · отбросится ${pluralCount(release.conflicts, "дубль", "дубля", "дублей")}`}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <WarningChips warnings={candidate.warnings} />
+        <span className="ml-auto flex shrink-0 items-center gap-1 text-[9px] leading-none text-fg-tertiary">
+          <span>−{pluralCount(removedReleaseCount(candidate), "релиз", "релиза", "релизов")}</span>
+          <span>·</span>
+          <span>+{transferredListensOf(candidate)}♫</span>
+          {droppedDuplicatesOf(candidate) > 0 && (
+            <>
+              <span>·</span>
+              <span>−{pluralCount(droppedDuplicatesOf(candidate), "дубль", "дубля", "дублей")}</span>
+            </>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ZonePanel({
+  level,
+  candidates,
+  selected,
+  onToggleCandidate,
+  onToggleZone,
+}: {
+  level: DedupLevel;
+  candidates: DedupCandidate[];
+  selected: Set<string>;
+  onToggleCandidate: (id: string) => void;
+  onToggleZone: (level: DedupLevel) => void;
+}) {
+  const meta = ZONE_META[level];
+  const zoneAll = zoneCandidates(candidates, level);
+  const eligible = zoneEligibleCandidates(candidates, level);
+  const eligibleSelected = eligible.filter((candidate) => selected.has(candidate.id)).length;
+
+  return (
+    <section
+      aria-label={`Зона ${level}: ${meta.label}`}
+      className={`relative flex min-h-0 flex-col overflow-hidden rounded-base border-2 p-3 ${
+        level === "D" ? "border-double" : ""
+      } ${meta.border} ${meta.bg}`}
+      style={
+        level === "D"
+          ? {
+              backgroundImage:
+                "repeating-linear-gradient(135deg, rgba(212, 96, 96, 0.055) 0 1px, transparent 1px 10px)",
+            }
+          : undefined
+      }
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute -bottom-3 right-2 font-display text-[96px] font-bold leading-none opacity-[0.045] ${meta.text}`}
+      >
+        {level}
+      </span>
+      <div className="relative flex shrink-0 items-center gap-2">
+        <ZoneMark level={level} size="lg" />
+        <span className={`font-display text-base font-semibold leading-none ${meta.text}`}>{level}</span>
+        <span className="text-xs font-medium text-fg-secondary">{meta.label}</span>
+        <span className="ml-auto flex items-center gap-1.5">
+          {zoneAll.length === 0 ? (
+            <span className="text-[10px] text-fg-tertiary">нет пар</span>
+          ) : eligible.length === 0 ? (
+            <span className="inline-flex items-center gap-1 text-[10px] text-warning">
+              <Lock size={10} />
+              {zoneAll.some((candidate) => selected.has(candidate.id)) ? "вручную" : "заблокировано"}
+            </span>
+          ) : (
+            <>
+              <span className="text-[10px] text-fg-tertiary">
+                {eligibleSelected}/{eligible.length}
+              </span>
+              <ToggleSwitch
+                checked={eligibleSelected > 0}
+                onChange={() => onToggleZone(level)}
+                activeClass={meta.switchOn}
+                size="sm"
+                label={`Включить зону ${level}`}
+              />
+            </>
+          )}
+        </span>
       </div>
 
-      <div>
-        <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-tertiary">Треки</p>
-          <div className="flex flex-wrap gap-1.5 text-[11px]">
-            <span className="rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-success">
-              Сопоставлено {candidate.matchedTracks}
-            </span>
-            <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">
-              Не сопоставлено {candidate.unmatchedTracks}
-            </span>
-            <span className="rounded-full border border-info/40 bg-info/10 px-2 py-0.5 text-info">
-              Бонус в цели {candidate.bonusTracks}
-            </span>
-            {candidate.duplicateEntries > 0 && (
-              <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">
-                Дублей в источнике {candidate.duplicateEntries}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="max-h-40 overflow-y-auto rounded-base border border-border bg-bg">
-          {candidate.trackRows.map((row) => (
-            <div
-              key={row.key}
-              className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5 text-[11px] last:border-b-0"
-            >
-              <span className="w-11 shrink-0 font-mono text-[10px] text-fg-tertiary">#{row.releaseId}</span>
-              <span
-                className="min-w-0 flex-1 truncate text-fg-secondary"
-                title={row.note ? `${row.title} — ${row.note}` : row.title}
-              >
-                {row.title}
-              </span>
-              <ArrowRight size={12} className="shrink-0 text-fg-tertiary" />
-              <span
-                className={`min-w-0 flex-1 truncate ${row.targetTitle ? "text-fg" : "text-fg-tertiary"}`}
-                title={row.targetTitle ?? "—"}
-              >
-                {row.targetTitle ?? "—"}
-              </span>
-              <TrackStatusBadge status={row.status} />
-            </div>
-          ))}
-        </div>
-        {candidate.unmatchedTracks > 0 && (
-          <p className="mt-1 text-[11px] leading-relaxed text-fg-tertiary">
-            Несопоставленные треки источника ({pluralCount(candidate.unmatchedTracks, "трек", "трека", "треков")})
-            перенесутся в цель как бонус.
-          </p>
+      <div
+        className={`relative mt-2 flex min-h-0 flex-1 flex-col gap-2 ${zoneAll.length === 1 ? "justify-center" : ""}`}
+      >
+        {zoneAll.map((candidate) => (
+          <CandidateNode
+            key={candidate.id}
+            candidate={candidate}
+            selected={selected.has(candidate.id)}
+            level={level}
+            roomy={zoneAll.length === 1}
+            onToggle={() => onToggleCandidate(candidate.id)}
+          />
+        ))}
+        {zoneAll.length === 0 && (
+          <div className="flex flex-1 items-center justify-center text-[11px] text-fg-tertiary/50">—</div>
         )}
-        {candidate.bonusTracks > 0 && (
-          <p className="mt-1 text-[11px] leading-relaxed text-fg-tertiary">
-            Бонус-треки: {pluralCount(candidate.bonusTracks, "трек", "трека", "треков")} есть только в цели и останутся
-            в ней.
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-fg-secondary">
-          <span className="inline-flex items-center gap-1">
-            <Disc3 size={13} className="text-primary" />
-            Удалится {pluralCount(removedReleaseCount(candidate), "релиз", "релиза", "релизов")}
-          </span>
-          <span>
-            Перенесётся{" "}
-            <strong className="font-semibold text-fg">
-              {pluralCount(transferredListensOf(candidate), "прослушивание", "прослушивания", "прослушиваний")}
-            </strong>
-          </span>
-          <span>
-            Отбросится{" "}
-            <strong className="font-semibold text-fg">
-              {pluralCount(droppedDuplicatesOf(candidate), "дубль", "дубля", "дублей")}
-            </strong>
-          </span>
-        </div>
+      </div>
+    </section>
+  );
+}
+
+function FlowGutter({ candidates, selected }: { candidates: DedupCandidate[]; selected: Set<string> }) {
+  const activeByLevel = Object.fromEntries(
+    ZONE_ORDER.map((level) => [
+      level,
+      candidates.some((candidate) => candidate.level === level && selected.has(candidate.id)),
+    ]),
+  ) as Record<DedupLevel, boolean>;
+  const hasAny = ZONE_ORDER.some((level) => activeByLevel[level]);
+  const yByLevel: Record<DedupLevel, number> = { A: 150, B: 240, C: 480, D: 570 };
+
+  return (
+    <div className="relative h-full min-h-0" aria-hidden="true">
+      <svg viewBox="0 0 96 720" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        {ZONE_ORDER.map((level) => (
+          <path
+            key={level}
+            d={`M 0 ${yByLevel[level]} C 26 ${yByLevel[level]}, 28 360, 48 360`}
+            fill="none"
+            stroke={ZONE_META[level].stroke}
+            strokeWidth={activeByLevel[level] ? 3.4 : 1.4}
+            strokeDasharray={activeByLevel[level] ? undefined : "4 5"}
+            opacity={activeByLevel[level] ? 1 : 0.25}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        <path
+          d="M 48 360 L 86 360"
+          fill="none"
+          stroke={hasAny ? "var(--color-primary)" : "var(--color-fg-tertiary)"}
+          strokeWidth={hasAny ? 4 : 1.5}
+          strokeDasharray={hasAny ? undefined : "4 5"}
+          opacity={hasAny ? 1 : 0.28}
+          vectorEffect="non-scaling-stroke"
+        />
+        <polygon
+          points="84,352 96,360 84,368"
+          fill={hasAny ? "var(--color-primary)" : "var(--color-fg-tertiary)"}
+          opacity={hasAny ? 1 : 0.28}
+        />
+      </svg>
+      <div
+        className={`absolute left-1/2 top-1/2 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 bg-bg-secondary shadow-lg ${
+          hasAny ? "border-primary text-primary" : "border-border text-fg-tertiary"
+        }`}
+      >
+        <Merge size={18} />
       </div>
     </div>
   );
 }
 
-export function VariantA({ scenario, onClose }: Props) {
+function DiffStat({ label, before, after }: { label: string; before: number; after: number }) {
+  const changed = before !== after;
+  return (
+    <div className="rounded-base border border-border bg-bg px-3 py-2">
+      <p className="text-[9px] font-semibold uppercase tracking-wide text-fg-tertiary">{label}</p>
+      <p className="mt-1 flex items-baseline gap-1.5 leading-none">
+        <span
+          className={`font-display text-lg font-semibold ${
+            changed ? "text-fg-tertiary line-through decoration-fg-tertiary/50" : "text-fg"
+          }`}
+        >
+          {before}
+        </span>
+        <ArrowRight size={12} className={changed ? "text-primary" : "text-fg-tertiary/40"} />
+        <span className={`font-display text-2xl font-semibold ${changed ? "text-primary" : "text-fg"}`}>{after}</span>
+      </p>
+    </div>
+  );
+}
+
+export function VariantA({ scenario }: { scenario: PrototypeScenario }) {
   const info = getScenarioInfo(scenario);
   const candidates = getScenarioCandidates(scenario);
-  const baseId = useId();
   const [selected, setSelected] = useState<Set<string>>(() => defaultSelectedIds(candidates));
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set([candidates[0].id]));
   const [confirmed, setConfirmed] = useState(false);
 
   const summary = summarize(candidates, selected);
+  const before = catalogTotals(candidates);
+  const after = catalogAfterTotals(candidates, selected);
+  const results = selectedResults(candidates, selected);
 
-  const toggleSelected = (id: string) => {
+  const toggleCandidate = (id: string) => {
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -238,160 +343,161 @@ export function VariantA({ scenario, onClose }: Props) {
     setConfirmed(false);
   };
 
-  const toggleExpanded = (id: string) => {
-    setExpanded((current) => {
+  const toggleZone = (level: DedupLevel) => {
+    const eligible = zoneEligibleCandidates(candidates, level);
+    if (eligible.length === 0) return;
+    setSelected((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const allSelected = eligible.every((candidate) => next.has(candidate.id));
+      for (const candidate of eligible) {
+        if (allSelected) next.delete(candidate.id);
+        else next.add(candidate.id);
+      }
       return next;
     });
+    setConfirmed(false);
   };
 
-  const resetSelection = () => {
+  const reset = () => {
     setSelected(defaultSelectedIds(candidates));
     setConfirmed(false);
   };
 
   return (
-    <Modal isOpen onClose={onClose} maxW={1040} align="top" ariaLabel="Предпросмотр дублей релизов">
-      <div className="flex max-h-[calc(80vh-8rem)] flex-col">
-        <header className="shrink-0 border-b border-border pb-4 pr-8">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto flex h-full w-full max-w-[1500px] flex-col px-5 pb-16 pt-11">
+      <header className="flex shrink-0 items-end justify-between gap-4 pb-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-fg-tertiary">
+            <span>{info.heading}</span>
+            <span className="font-normal normal-case tracking-normal">
+              цель: #{info.to.id} {info.to.title}
+            </span>
             <MockTag />
-            <span className="text-[11px] text-fg-tertiary">mock-данные · ничего не сохраняется</span>
           </div>
-          <h2 className="mt-2 font-display text-2xl font-semibold leading-tight">{info.modalTitle}</h2>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-secondary">
-            <span className="font-medium text-fg">{info.from.title}</span>
-            <span className="text-fg-tertiary">{info.from.meta}</span>
-            <ArrowRight size={13} className="shrink-0 text-primary" />
-            <span className="font-medium text-primary">{info.to.title}</span>
-            <span className="text-fg-tertiary">{info.to.meta}</span>
-          </div>
-        </header>
-
-        <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-fg-tertiary">
+          <h1 className="mt-1 font-display font-semibold" style={{ fontSize: "32px", lineHeight: 1 }}>
+            Что объединить?
+          </h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-3 pb-0.5 text-xs text-fg-secondary">
           <span>
-            Дубли релизов · {pluralCount(candidates.length, "кандидат", "кандидата", "кандидатов")} · выбрано{" "}
-            {selected.size} из {candidates.length}
+            Выбрано <strong className="font-semibold text-fg">{selected.size}</strong> из {candidates.length}
           </span>
-          <span>A/B отмечены заранее, кроме конфликтов MBID и состава артистов; C/D — вручную</span>
+          <button type="button" onClick={reset} className="text-[11px] text-fg-tertiary hover:text-fg">
+            Сброс
+          </button>
+        </div>
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_96px_384px]">
+        <div className="grid min-h-0 grid-cols-2 grid-rows-2 gap-3 pr-3">
+          {ZONE_ORDER.map((level) => (
+            <ZonePanel
+              key={level}
+              level={level}
+              candidates={candidates}
+              selected={selected}
+              onToggleCandidate={toggleCandidate}
+              onToggleZone={toggleZone}
+            />
+          ))}
         </div>
 
-        <div className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-base border border-border bg-bg">
-          <div className="divide-y divide-border">
-            {candidates.map((candidate) => {
-              const isSelected = selected.has(candidate.id);
-              const isExpanded = expanded.has(candidate.id);
-              const panelId = `${baseId}-panel-${candidate.id}`;
-              const warningLabels = uniqueWarningLabels(candidate.warnings);
-              const hasBlockingWarning = candidate.warnings.some((warning) => warning.blocksAutoSelect);
-              const releaseIds = candidate.releases.map((release) => `#${release.id}`).join(" · ");
-              return (
-                <div key={candidate.id} className={isSelected ? "bg-primary/[0.035]" : undefined}>
-                  <div className="flex items-start gap-3 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggleSelected(candidate.id)}
-                      aria-label={`Слить: ${candidate.title}`}
-                      className="mt-1 shrink-0"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => toggleExpanded(candidate.id)}
-                      aria-expanded={isExpanded}
-                      aria-controls={panelId}
-                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
-                    >
-                      <LevelBadge level={candidate.level} confidence={candidate.confidence} className="mt-0.5" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-medium leading-snug">{candidate.title}</span>
-                          {!isSelected && hasBlockingWarning && (
-                            <span className="rounded-full border border-warning/40 bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-warning">
-                              не выбрано автоматически
-                            </span>
-                          )}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-fg-secondary">
-                          {candidate.reason}
-                        </span>
-                        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-fg-tertiary">
-                          <span>{releaseIds}</span>
-                          <span>·</span>
-                          <span>{pluralCount(candidate.releases.length, "релиз", "релиза", "релизов")}</span>
-                          <span>·</span>
-                          <span>
-                            {pluralCount(totalListensOf(candidate), "прослушивание", "прослушивания", "прослушиваний")}
-                          </span>
-                          {warningLabels.map((label) => (
-                            <span
-                              key={label}
-                              className="inline-flex items-center gap-1 rounded-full border border-warning/35 bg-warning/10 px-1.5 py-0.5 text-[10px] leading-none text-warning"
-                            >
-                              <AlertTriangle size={10} />
-                              {label}
-                            </span>
-                          ))}
-                        </span>
-                      </span>
-                      <span className="mt-1 shrink-0 text-fg-tertiary">
-                        {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                      </span>
-                    </button>
-                  </div>
-                  {isExpanded && (
-                    <div id={panelId}>
-                      <CandidateDetail candidate={candidate} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <FlowGutter candidates={candidates} selected={selected} />
 
-        <footer className="mt-4 shrink-0 border-t border-border pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p role="status" className="text-sm font-medium leading-relaxed">
-                {summarySentence(summary)}
+        <aside className="flex min-h-0 flex-col rounded-base border border-border bg-bg-secondary p-4">
+          <div className="flex shrink-0 items-start justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-fg-tertiary">После слияния</p>
+              <p className="mt-1 font-display text-lg font-semibold leading-tight">
+                {selected.size === 0
+                  ? "Пока без изменений"
+                  : `В плане: ${pluralCount(selected.size, "группа", "группы", "групп")}`}
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-tertiary">
-                <span>
-                  Выбрано {selected.size} из {candidates.length}
-                </span>
-                {confirmed && (
-                  <span role="status" className="text-success">
-                    Mock: подтверждение получено, ничего не сохранено.
-                  </span>
-                )}
-              </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={resetSelection}
-                className="px-2 py-1 text-xs text-fg-secondary underline-offset-2 hover:text-fg hover:underline"
-              >
-                Сбросить
-              </button>
-              <Button variant="default" onClick={onClose}>
-                Отмена
-              </Button>
-              <button
-                type="button"
-                onClick={() => setConfirmed(true)}
-                disabled={summary.selectedCount === 0}
-                className="rounded-base bg-primary px-5 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Слить выбранное
-              </button>
+            <div
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${
+                selected.size > 0 ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-fg-tertiary"
+              }`}
+            >
+              <ArrowRight size={16} />
             </div>
           </div>
-        </footer>
+
+          <div className="mt-3 grid shrink-0 grid-cols-2 gap-2">
+            <DiffStat label="Релизы" before={before.releases} after={after.releases} />
+            <DiffStat label="Прослушивания" before={before.listens} after={after.listens} />
+          </div>
+
+          <div className="mt-2 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-fg-tertiary">
+            {summary.selectedCount === 0 ? (
+              <span>Включите группу — изменения появятся здесь</span>
+            ) : (
+              <>
+                <span>−{pluralCount(summary.removedReleases, "релиз", "релиза", "релизов")}</span>
+                <span>·</span>
+                <span>
+                  +{pluralCount(summary.transferredListens, "прослушивание", "прослушивания", "прослушиваний")} переедет
+                </span>
+                <span>·</span>
+                <span>−{pluralCount(summary.droppedDuplicates, "дубль", "дубля", "дублей")} отбросится</span>
+              </>
+            )}
+          </div>
+
+          <div className="mt-3 flex min-h-0 flex-1 flex-col">
+            <p className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-tertiary">Цели</p>
+            <div className="mt-1.5 flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+              {results.map(({ candidate, survivor, finalListens }) => (
+                <div
+                  key={candidate.id}
+                  className="flex shrink-0 items-center gap-2 rounded-base border border-border bg-bg px-2.5 py-1.5"
+                >
+                  <MockCover cover={survivor.cover} alt={survivor.title} size={28} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-medium leading-tight">{survivor.title}</p>
+                    <p className="mt-0.5 text-[9px] leading-none text-fg-tertiary">
+                      #{survivor.id} · {finalListens}♫ · +{transferredListensOf(candidate)}♫
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[8px] font-semibold uppercase leading-none ${
+                      ZONE_META[candidate.level].chip
+                    }`}
+                  >
+                    цель
+                  </span>
+                </div>
+              ))}
+              {results.length === 0 && (
+                <div className="flex flex-1 items-center justify-center rounded-base border border-dashed border-border p-3 text-center text-[11px] text-fg-tertiary">
+                  Ничего не выбрано
+                </div>
+              )}
+            </div>
+            {results.length > 0 && results.length < candidates.length && (
+              <p className="mt-1.5 shrink-0 text-[10px] text-fg-tertiary">
+                Останутся без изменений: {candidates.length - results.length}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setConfirmed(true)}
+            disabled={summary.selectedCount === 0}
+            className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-base bg-primary px-4 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Check size={15} />
+            Слить выбранное
+            {summary.selectedCount > 0 ? ` · ${summary.selectedCount}` : ""}
+          </button>
+          {confirmed && (
+            <p role="status" className="mt-1.5 shrink-0 text-center text-[10px] text-success">
+              Mock: применено, ничего не сохранено.
+            </p>
+          )}
+        </aside>
       </div>
-    </Modal>
+    </div>
   );
 }
