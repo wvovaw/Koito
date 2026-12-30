@@ -78,11 +78,11 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesPreviewComponent(t *testing.T)
 	require.Equal(t, []int32{album4193, album8365, album8617}, component.AlbumIDs)
 	require.Equal(t, album8617, component.SuggestedTargetID)
 
-	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.ReleaseMergeSelection{
+	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.AlbumMergeSelection{
 		{AlbumIDs: component.AlbumIDs, TargetAlbumID: component.SuggestedTargetID},
 	})
 	require.NoError(t, err)
-	require.Len(t, result.ReleaseMerges, 2)
+	require.Len(t, result.AlbumMerges, 2)
 	assert.Equal(t, int64(26), result.ListensTransferred)
 	assert.Zero(t, result.ListenConflicts)
 
@@ -113,9 +113,10 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesPreviewComponent(t *testing.T)
 	assert.False(t, aliasByValue["Грустная девчонка"])
 	assert.False(t, aliasByValue["Target Release Alias"])
 
-	trackCount, err := store.Count(`SELECT COUNT(*) FROM tracks WHERE release_id = ?`, album8617)
+	mergedAlbums, err := store.ListAlbumMergeData(ctx, db.AlbumMergeDataOpts{AlbumIDs: []int32{album8617}})
 	require.NoError(t, err)
-	assert.Equal(t, 6, trackCount)
+	require.Len(t, mergedAlbums, 1)
+	assert.Len(t, mergedAlbums[0].Tracks, 6)
 
 	found, err := store.FindTrackRedirect(ctx, db.FindTrackRedirectOpts{
 		ArtistNames: []string{sourceArtist.Name},
@@ -159,21 +160,20 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesExplicitBlockedPair(t *testing
 	require.False(t, pair.Preselected)
 	require.Equal(t, album6710, pair.SuggestedTargetID)
 
-	_, err = svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.ReleaseMergeSelection{
+	_, err = svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.AlbumMergeSelection{
 		{AlbumIDs: []int32{album3224, album6710}, TargetAlbumID: album3224},
 	})
 	require.ErrorIs(t, err, application.ErrInvalidInput)
-	stillThere, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM releases WHERE id = ?)`, album3224)
+	_, err = store.GetAlbum(ctx, db.GetAlbumOpts{ID: album3224})
 	require.NoError(t, err)
-	assert.True(t, stillThere)
 
-	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.ReleaseMergeSelection{
+	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.AlbumMergeSelection{
 		{AlbumIDs: []int32{album3224, album6710}, TargetAlbumID: album6710},
 	})
 	require.NoError(t, err)
-	require.Len(t, result.ReleaseMerges, 1)
-	assert.Contains(t, result.ReleaseMerges[0].Warnings, string(albummerge.WarningDifferentMBID))
-	assert.True(t, result.ReleaseMerges[0].AlbumMBIDConflict)
+	require.Len(t, result.AlbumMerges, 1)
+	assert.Contains(t, result.AlbumMerges[0].Warnings, string(albummerge.WarningDifferentMBID))
+	assert.True(t, result.AlbumMerges[0].AlbumMBIDConflict)
 
 	gotAlbum, err := store.GetAlbum(ctx, db.GetAlbumOpts{ID: album6710})
 	require.NoError(t, err)
@@ -213,7 +213,7 @@ func TestCatalogServiceMergeAlbumsWithResultUsesNewEngine(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.MatchedTracks)
 	assert.Equal(t, 1, result.MovedTracks)
-	assert.Equal(t, int64(1), result.ListensTransferred)
+	assert.Equal(t, int64(2), result.ListensTransferred)
 	assert.Equal(t, int64(1), result.ListenConflicts)
 
 	_, err = store.GetAlbum(ctx, db.GetAlbumOpts{ID: sourceID})
@@ -222,9 +222,10 @@ func TestCatalogServiceMergeAlbumsWithResultUsesNewEngine(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "New Title", gotAlbum.Title)
 	assert.Equal(t, int64(4), gotAlbum.ListenCount)
-	trackCount, err := store.Count(`SELECT COUNT(*) FROM tracks WHERE release_id = ?`, targetID)
+	mergedAlbums, err := store.ListAlbumMergeData(ctx, db.AlbumMergeDataOpts{AlbumIDs: []int32{targetID}})
 	require.NoError(t, err)
-	assert.Equal(t, 2, trackCount)
+	require.Len(t, mergedAlbums, 1)
+	assert.Len(t, mergedAlbums[0].Tracks, 2)
 	gotTrack, err := store.GetTrack(ctx, db.GetTrackOpts{ID: targetTracks[0]})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), gotTrack.ListenCount)
@@ -257,17 +258,17 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesValidation(t *testing.T) {
 		name       string
 		fromID     int32
 		toID       int32
-		selections []application.ReleaseMergeSelection
+		selections []application.AlbumMergeSelection
 	}{
 		{name: "self merge", fromID: sourceArtist.ID, toID: sourceArtist.ID},
-		{name: "short selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.ReleaseMergeSelection{{AlbumIDs: []int32{sourceID}, TargetAlbumID: sourceID}}},
-		{name: "missing target in selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.ReleaseMergeSelection{{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: 9999}}},
-		{name: "duplicate album in selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.ReleaseMergeSelection{{AlbumIDs: []int32{sourceID, sourceID, targetID}, TargetAlbumID: targetID}}},
-		{name: "overlapping selections", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.ReleaseMergeSelection{
+		{name: "short selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.AlbumMergeSelection{{AlbumIDs: []int32{sourceID}, TargetAlbumID: sourceID}}},
+		{name: "missing target in selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.AlbumMergeSelection{{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: 9999}}},
+		{name: "duplicate album in selection", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.AlbumMergeSelection{{AlbumIDs: []int32{sourceID, sourceID, targetID}, TargetAlbumID: targetID}}},
+		{name: "overlapping selections", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.AlbumMergeSelection{
 			{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: targetID},
 			{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: targetID},
 		}},
-		{name: "wrong suggested target", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.ReleaseMergeSelection{{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: sourceID}}},
+		{name: "wrong suggested target", fromID: sourceArtist.ID, toID: targetArtist.ID, selections: []application.AlbumMergeSelection{{AlbumIDs: []int32{sourceID, targetID}, TargetAlbumID: sourceID}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -281,9 +282,8 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesValidation(t *testing.T) {
 	stillAlbum, err := store.GetAlbum(ctx, db.GetAlbumOpts{ID: sourceID})
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), stillAlbum.ListenCount)
-	targetExists, err := store.RowExists(`SELECT EXISTS (SELECT 1 FROM releases WHERE id = ?)`, targetID)
+	_, err = store.GetAlbum(ctx, db.GetAlbumOpts{ID: targetID})
 	require.NoError(t, err)
-	assert.True(t, targetExists)
 }
 
 func TestCatalogServiceMergeArtistsWithAlbumMergesKeepsTargetSidePrimaryTitle(t *testing.T) {
@@ -308,11 +308,11 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesKeepsTargetSidePrimaryTitle(t 
 	require.Equal(t, sourceAlbum, pair.SuggestedTargetID)
 	require.Equal(t, "Target Title", pair.PrimaryTitle)
 
-	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.ReleaseMergeSelection{
+	result, err := svc.MergeArtistsWithAlbumMerges(ctx, sourceArtist.ID, targetArtist.ID, false, false, []application.AlbumMergeSelection{
 		{AlbumIDs: []int32{sourceAlbum, targetAlbum}, TargetAlbumID: sourceAlbum},
 	})
 	require.NoError(t, err)
-	require.Len(t, result.ReleaseMerges, 1)
+	require.Len(t, result.AlbumMerges, 1)
 	_, err = store.GetAlbum(ctx, db.GetAlbumOpts{ID: targetAlbum})
 	require.ErrorIs(t, err, db.ErrNotFound)
 
@@ -329,4 +329,76 @@ func TestCatalogServiceMergeArtistsWithAlbumMergesKeepsTargetSidePrimaryTitle(t 
 	}
 	assert.True(t, aliasByValue["Target Title"])
 	assert.False(t, aliasByValue["Source Title"])
+}
+
+func TestCatalogServiceMergeRejectsNonPositiveIDs(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		call func(*application.CatalogService) error
+	}{
+		{
+			name: "merge albums zero source",
+			call: func(svc *application.CatalogService) error {
+				return svc.MergeAlbums(ctx, 0, 2, false)
+			},
+		},
+		{
+			name: "merge albums negative target",
+			call: func(svc *application.CatalogService) error {
+				return svc.MergeAlbums(ctx, 2, -1, false)
+			},
+		},
+		{
+			name: "merge albums with result zero source",
+			call: func(svc *application.CatalogService) error {
+				_, err := svc.MergeAlbumsWithResult(ctx, 0, 2, false)
+				return err
+			},
+		},
+		{
+			name: "merge albums with result negative target",
+			call: func(svc *application.CatalogService) error {
+				_, err := svc.MergeAlbumsWithResult(ctx, 2, -1, false)
+				return err
+			},
+		},
+		{
+			name: "merge artists zero source",
+			call: func(svc *application.CatalogService) error {
+				return svc.MergeArtists(ctx, 0, 2, false, false)
+			},
+		},
+		{
+			name: "merge artists negative target",
+			call: func(svc *application.CatalogService) error {
+				return svc.MergeArtists(ctx, 2, -1, false, false)
+			},
+		},
+		{
+			name: "merge artists with album merges zero source",
+			call: func(svc *application.CatalogService) error {
+				_, err := svc.MergeArtistsWithAlbumMerges(ctx, 0, 2, false, false, nil)
+				return err
+			},
+		},
+		{
+			name: "merge artists with album merges negative target",
+			call: func(svc *application.CatalogService) error {
+				_, err := svc.MergeArtistsWithAlbumMerges(ctx, 2, -1, false, false, nil)
+				return err
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newFakeCatalogRepository()
+			cache := newFakeCache()
+			svc := application.NewCatalogService(application.CatalogDeps{Repository: repo, Cache: cache})
+			err := tt.call(svc)
+			require.ErrorIs(t, err, application.ErrInvalidInput)
+			assert.Empty(t, repo.calls)
+			assert.Zero(t, cache.deletedCount)
+		})
+	}
 }

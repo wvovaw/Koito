@@ -51,7 +51,7 @@ type AlbumStore interface {
 	DeleteAlbum(ctx context.Context, id int32) error
 	DeleteAlbumAlias(ctx context.Context, id int32, alias string) error
 	MergeAlbums(ctx context.Context, fromId, toId int32, replaceImage bool) error
-	MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (ReleaseMergeResult, error)
+	MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (AlbumMergeResult, error)
 	SearchAlbums(ctx context.Context, q string) ([]*models.Album, error)
 	CountAlbums(ctx context.Context, timeframe Timeframe) (int64, error)
 	CountNewAlbums(ctx context.Context, timeframe Timeframe) (int64, error)

@@ -15,18 +15,32 @@ import (
 	"github.com/gabehf/koito/internal/utils"
 )
 
-type releaseMergeOptions struct {
-	PrimaryTitle string
-	ReplaceImage bool
+type albumMergeTxOptions struct {
+	PrimaryTitle     string
+	ReplaceImage     bool
+	FillMissingImage bool
+	Mode             albummerge.Mode
+	SourceArtistID   int32
+	TargetArtistID   int32
 }
 
-type validatedReleaseSelection struct {
+type validatedAlbumSelection struct {
 	AlbumIDs      []int32
 	TargetAlbumID int32
 	PrimaryTitle  string
 }
 
-func (s *Sqlite) mergeReleaseImageTx(ctx context.Context, tx querier, table string, fromID, toID int32, replace bool) error {
+type matchedTrackMergeResult struct {
+	ListensTransferred   int64
+	ListenConflicts      int64
+	TrackMBIDTransferred int
+	TrackMBIDConflict    int
+}
+
+func mergeEntityImageTx(ctx context.Context, tx querier, table string, fromID, toID int32, replace, fillMissing bool) error {
+	if !replace && !fillMissing {
+		return nil
+	}
 	var fromImage, fromSource, toImage sql.NullString
 	if err := tx.QueryRowContext(ctx, `SELECT image, image_source FROM `+table+` WHERE id = ?`, fromID).
 		Scan(&fromImage, &fromSource); err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -35,12 +49,14 @@ func (s *Sqlite) mergeReleaseImageTx(ctx context.Context, tx querier, table stri
 	if !fromImage.Valid {
 		return nil
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT image FROM `+table+` WHERE id = ?`, toID).
-		Scan(&toImage); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("fetch target image: %w", err)
-	}
-	if !replace && toImage.Valid {
-		return nil
+	if !replace {
+		if err := tx.QueryRowContext(ctx, `SELECT image FROM `+table+` WHERE id = ?`, toID).
+			Scan(&toImage); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("fetch target image: %w", err)
+		}
+		if toImage.Valid {
+			return nil
+		}
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE `+table+` SET image = ?, image_source = ? WHERE id = ?`,
@@ -55,45 +71,45 @@ func (s *Sqlite) MergeAlbums(ctx context.Context, fromId, toId int32, replaceIma
 	return err
 }
 
-func (s *Sqlite) MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (db.ReleaseMergeResult, error) {
+func (s *Sqlite) MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (db.AlbumMergeResult, error) {
 	if fromId == toId {
-		return db.ReleaseMergeResult{}, fmt.Errorf("%w: MergeAlbums: source and target albums must differ", db.ErrInvalidInput)
+		return db.AlbumMergeResult{}, fmt.Errorf("%w: MergeAlbums: source and target albums must differ", db.ErrInvalidInput)
 	}
 	tx, err := s.beginTx(ctx)
 	if err != nil {
-		return db.ReleaseMergeResult{}, fmt.Errorf("MergeAlbums: BeginTx: %w", err)
+		return db.AlbumMergeResult{}, fmt.Errorf("MergeAlbums: BeginTx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	result, err := s.mergeReleaseTx(ctx, tx, fromId, toId, releaseMergeOptions{ReplaceImage: replaceImage})
+	result, err := s.mergeAlbumTx(ctx, tx, fromId, toId, albumMergeTxOptions{ReplaceImage: replaceImage})
 	if err != nil {
-		return db.ReleaseMergeResult{}, fmt.Errorf("MergeAlbums: %w", err)
+		return db.AlbumMergeResult{}, fmt.Errorf("MergeAlbums: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return db.ReleaseMergeResult{}, fmt.Errorf("MergeAlbums: commit: %w", err)
+		return db.AlbumMergeResult{}, fmt.Errorf("MergeAlbums: commit: %w", err)
 	}
 	return result, nil
 }
 
-func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, targetID int32, opts releaseMergeOptions) (db.ReleaseMergeResult, error) {
-	result := db.ReleaseMergeResult{
+func (s *Sqlite) mergeAlbumTx(ctx context.Context, tx transaction, sourceID, targetID int32, opts albumMergeTxOptions) (db.AlbumMergeResult, error) {
+	result := db.AlbumMergeResult{
 		SourceAlbumID: sourceID,
 		TargetAlbumID: targetID,
 	}
 	if sourceID == targetID {
 		return result, fmt.Errorf("%w: source and target albums must differ", db.ErrInvalidInput)
 	}
-	if err := requireRow(ctx, tx, "releases", sourceID, "merge release: source"); err != nil {
+	if err := requireRow(ctx, tx, "releases", sourceID, "merge album: source"); err != nil {
 		return result, err
 	}
-	if err := requireRow(ctx, tx, "releases", targetID, "merge release: target"); err != nil {
+	if err := requireRow(ctx, tx, "releases", targetID, "merge album: target"); err != nil {
 		return result, err
 	}
 
 	txCtx := withTx(ctx, tx)
 	albums, err := s.ListAlbumMergeData(txCtx, db.AlbumMergeDataOpts{AlbumIDs: []int32{sourceID, targetID}})
 	if err != nil {
-		return result, fmt.Errorf("fetch release data: %w", err)
+		return result, fmt.Errorf("fetch album data: %w", err)
 	}
 	var sourceData, targetData *db.AlbumMergeData
 	for _, album := range albums {
@@ -105,14 +121,19 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 		}
 	}
 	if sourceData == nil || targetData == nil {
-		return result, fmt.Errorf("release data missing: %w", db.ErrNotFound)
+		return result, fmt.Errorf("album data missing: %w", db.ErrNotFound)
 	}
 
 	primaryTitle := opts.PrimaryTitle
 	if strings.TrimSpace(primaryTitle) == "" {
 		primaryTitle = targetData.Title
 	}
-	plan := albummerge.PlanAlbumMerge(sourceData, targetData, primaryTitle)
+	plan := albummerge.PlanAlbumMerge(sourceData, targetData, albummerge.MergePlanOptions{
+		Mode:           opts.Mode,
+		SourceArtistID: opts.SourceArtistID,
+		TargetArtistID: opts.TargetArtistID,
+		PrimaryTitle:   primaryTitle,
+	})
 	result.MatchedTracks = len(plan.MatchedTracks)
 	result.MovedTracks = len(plan.UnmatchedSourceTracks)
 	for _, warning := range plan.Warnings {
@@ -128,7 +149,7 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 			if _, err := tx.ExecContext(ctx,
 				`UPDATE releases SET musicbrainz_id = ? WHERE id = ?`,
 				sourceData.MusicBrainzID.String(), targetID); err != nil {
-				return result, fmt.Errorf("transfer release mbid: %w", err)
+				return result, fmt.Errorf("transfer album mbid: %w", err)
 			}
 			result.AlbumMBIDTransferred = true
 		} else if *sourceData.MusicBrainzID != *targetData.MusicBrainzID {
@@ -136,7 +157,7 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 		}
 	}
 
-	if err := s.mergeReleaseImageTx(ctx, tx, "releases", sourceID, targetID, opts.ReplaceImage); err != nil {
+	if err := mergeEntityImageTx(ctx, tx, "releases", sourceID, targetID, opts.ReplaceImage, opts.FillMissingImage); err != nil {
 		return result, fmt.Errorf("image: %w", err)
 	}
 
@@ -144,7 +165,7 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 		INSERT OR IGNORE INTO release_aliases (release_id, alias, source, is_primary)
 		SELECT ?, alias, source, 0 FROM release_aliases WHERE release_id = ?`,
 		targetID, sourceID); err != nil {
-		return result, fmt.Errorf("copy release aliases: %w", err)
+		return result, fmt.Errorf("copy album aliases: %w", err)
 	}
 
 	var currentPrimary string
@@ -171,6 +192,17 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 		}
 	}
 
+	targetHasPrimary, err := hasPrimaryAssociationTx(ctx, tx, "artist_releases", "release_id", targetID)
+	if err != nil {
+		return result, fmt.Errorf("check album primary artist: %w", err)
+	}
+	var promoteArtistID int32
+	if !targetHasPrimary {
+		promoteArtistID, err = sourcePrimaryAlbumArtistTx(ctx, tx, sourceID)
+		if err != nil {
+			return result, fmt.Errorf("fetch source primary artist: %w", err)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO artist_releases (artist_id, release_id, is_primary)
 		SELECT DISTINCT artist_id, ?, 0 FROM (
@@ -180,7 +212,14 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 			JOIN tracks t ON t.id = at2.track_id
 			WHERE t.release_id = ?
 		)`, targetID, sourceID, sourceID); err != nil {
-		return result, fmt.Errorf("merge release artists: %w", err)
+		return result, fmt.Errorf("merge album artists: %w", err)
+	}
+	if !targetHasPrimary && promoteArtistID != 0 {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE artist_releases SET is_primary = 1 WHERE release_id = ? AND artist_id = ?`,
+			targetID, promoteArtistID); err != nil {
+			return result, fmt.Errorf("promote album primary artist: %w", err)
+		}
 	}
 
 	matched := append([]albummerge.MatchedTrack(nil), plan.MatchedTracks...)
@@ -204,15 +243,21 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 	unmatched := append([]albummerge.TrackPreview(nil), plan.UnmatchedSourceTracks...)
 	sort.Slice(unmatched, func(i, j int) bool { return unmatched[i].ID < unmatched[j].ID })
 	for _, track := range unmatched {
+		var listens int64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM listens WHERE track_id = ?`, track.ID).Scan(&listens); err != nil {
+			return result, fmt.Errorf("count moved track listens: %w", err)
+		}
 		res, err := tx.ExecContext(ctx,
 			`UPDATE tracks SET release_id = ? WHERE id = ? AND release_id = ?`,
 			targetID, track.ID, sourceID)
 		if err != nil {
 			return result, fmt.Errorf("move track %d: %w", track.ID, err)
 		}
-		if err := requireRowAffected(res, "merge release: move track"); err != nil {
+		if err := requireRowAffected(res, "merge album: move track"); err != nil {
 			return result, err
 		}
+		result.ListensTransferred += listens
 	}
 
 	if err := createMergeRedirectsTx(ctx, tx, plan.Redirects); err != nil {
@@ -230,27 +275,62 @@ func (s *Sqlite) mergeReleaseTx(ctx context.Context, tx transaction, sourceID, t
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM releases WHERE id = ?`, sourceID)
 	if err != nil {
-		return result, fmt.Errorf("delete source release: %w", err)
+		return result, fmt.Errorf("delete source album: %w", err)
 	}
-	if err := requireRowAffected(res, "merge release: delete source"); err != nil {
+	if err := requireRowAffected(res, "merge album: delete source"); err != nil {
 		return result, err
 	}
 	return result, nil
 }
 
-func mergeMatchedTrackTx(ctx context.Context, tx querier, sourceID, targetID int32) (db.ReleaseMergeResult, error) {
-	result := db.ReleaseMergeResult{
-		SourceAlbumID: sourceID,
-		TargetAlbumID: targetID,
+func hasPrimaryAssociationTx(ctx context.Context, tx querier, table, refColumn string, id int32) (bool, error) {
+	var exists int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM `+table+` WHERE `+refColumn+` = ? AND is_primary = 1)`, id).
+		Scan(&exists); err != nil {
+		return false, err
 	}
+	return exists == 1, nil
+}
+
+func sourcePrimaryAlbumArtistTx(ctx context.Context, tx querier, releaseID int32) (int32, error) {
+	var artistID int32
+	err := tx.QueryRowContext(ctx,
+		`SELECT artist_id FROM artist_releases WHERE release_id = ? ORDER BY is_primary DESC, artist_id ASC LIMIT 1`,
+		releaseID).Scan(&artistID)
+	if err == nil {
+		return artistID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	err = tx.QueryRowContext(ctx, `
+		SELECT at2.artist_id FROM artist_tracks at2
+		JOIN tracks t ON t.id = at2.track_id
+		WHERE t.release_id = ?
+		ORDER BY at2.is_primary DESC, at2.artist_id ASC LIMIT 1`, releaseID).Scan(&artistID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return artistID, nil
+}
+
+func mergeMatchedTrackTx(ctx context.Context, tx querier, sourceID, targetID int32) (matchedTrackMergeResult, error) {
+	result := matchedTrackMergeResult{}
 	var sourceMBID, targetMBID sql.NullString
+	var sourceDuration, targetDuration int32
 	if err := tx.QueryRowContext(ctx,
-		`SELECT musicbrainz_id FROM tracks WHERE id = ?`, sourceID).Scan(&sourceMBID); err != nil {
-		return result, fmt.Errorf("fetch source track mbid: %w", err)
+		`SELECT musicbrainz_id, duration FROM tracks WHERE id = ?`, sourceID).
+		Scan(&sourceMBID, &sourceDuration); err != nil {
+		return result, fmt.Errorf("fetch source track: %w", err)
 	}
 	if err := tx.QueryRowContext(ctx,
-		`SELECT musicbrainz_id FROM tracks WHERE id = ?`, targetID).Scan(&targetMBID); err != nil {
-		return result, fmt.Errorf("fetch target track mbid: %w", err)
+		`SELECT musicbrainz_id, duration FROM tracks WHERE id = ?`, targetID).
+		Scan(&targetMBID, &targetDuration); err != nil {
+		return result, fmt.Errorf("fetch target track: %w", err)
 	}
 	if sourceMBID.Valid {
 		if !targetMBID.Valid {
@@ -265,6 +345,12 @@ func mergeMatchedTrackTx(ctx context.Context, tx querier, sourceID, targetID int
 			result.TrackMBIDTransferred = 1
 		} else if sourceMBID.String != targetMBID.String {
 			result.TrackMBIDConflict = 1
+		}
+	}
+	if targetDuration == 0 && sourceDuration > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE tracks SET duration = ? WHERE id = ?`, sourceDuration, targetID); err != nil {
+			return result, fmt.Errorf("transfer track duration: %w", err)
 		}
 	}
 
@@ -298,12 +384,34 @@ func mergeMatchedTrackTx(ctx context.Context, tx querier, sourceID, targetID int
 		targetID, sourceID); err != nil {
 		return result, fmt.Errorf("copy track aliases: %w", err)
 	}
+
+	targetHasPrimary, err := hasPrimaryAssociationTx(ctx, tx, "artist_tracks", "track_id", targetID)
+	if err != nil {
+		return result, fmt.Errorf("check track primary artist: %w", err)
+	}
+	var promoteArtistID int32
+	if !targetHasPrimary {
+		err := tx.QueryRowContext(ctx,
+			`SELECT artist_id FROM artist_tracks WHERE track_id = ? ORDER BY is_primary DESC, artist_id ASC LIMIT 1`,
+			sourceID).Scan(&promoteArtistID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return result, fmt.Errorf("fetch source primary track artist: %w", err)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT OR IGNORE INTO artist_tracks (artist_id, track_id, is_primary)
 		SELECT artist_id, ?, 0 FROM artist_tracks WHERE track_id = ?`,
 		targetID, sourceID); err != nil {
 		return result, fmt.Errorf("merge track artists: %w", err)
 	}
+	if !targetHasPrimary && promoteArtistID != 0 {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE artist_tracks SET is_primary = 1 WHERE track_id = ? AND artist_id = ?`,
+			targetID, promoteArtistID); err != nil {
+			return result, fmt.Errorf("promote track primary artist: %w", err)
+		}
+	}
+
 	if err := retargetTrackRedirects(ctx, tx, sourceID, targetID); err != nil {
 		return result, fmt.Errorf("retarget redirects: %w", err)
 	}
@@ -311,7 +419,7 @@ func mergeMatchedTrackTx(ctx context.Context, tx querier, sourceID, targetID int
 	if err != nil {
 		return result, fmt.Errorf("delete source track: %w", err)
 	}
-	if err := requireRowAffected(res, "merge release: delete source track"); err != nil {
+	if err := requireRowAffected(res, "merge album: delete source track"); err != nil {
 		return result, err
 	}
 	return result, nil
@@ -346,40 +454,6 @@ func createMergeRedirectsTx(ctx context.Context, tx querier, redirects []albumme
 	return nil
 }
 
-func validateReleaseSelectionsShape(selections []db.AlbumMergeSelection) error {
-	used := make(map[int32]struct{})
-	for _, selection := range selections {
-		if selection.TargetAlbumID <= 0 {
-			return fmt.Errorf("%w: target album id must be positive", db.ErrInvalidInput)
-		}
-		if len(selection.AlbumIDs) < 2 {
-			return fmt.Errorf("%w: release merge requires at least two albums", db.ErrInvalidInput)
-		}
-		seen := make(map[int32]struct{}, len(selection.AlbumIDs))
-		hasTarget := false
-		for _, id := range selection.AlbumIDs {
-			if id <= 0 {
-				return fmt.Errorf("%w: album id must be positive", db.ErrInvalidInput)
-			}
-			if _, ok := seen[id]; ok {
-				return fmt.Errorf("%w: duplicate album in release merge selection", db.ErrInvalidInput)
-			}
-			seen[id] = struct{}{}
-			if _, ok := used[id]; ok {
-				return fmt.Errorf("%w: album selected in multiple release merges", db.ErrInvalidInput)
-			}
-			used[id] = struct{}{}
-			if id == selection.TargetAlbumID {
-				hasTarget = true
-			}
-		}
-		if !hasTarget {
-			return fmt.Errorf("%w: target album must be part of release merge selection", db.ErrInvalidInput)
-		}
-	}
-	return nil
-}
-
 func sortedAlbumIDs(ids []int32) []int32 {
 	out := append([]int32(nil), ids...)
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
@@ -395,7 +469,7 @@ func albumSelectionKey(ids []int32) string {
 	return strings.Join(parts, ",")
 }
 
-func validateReleaseSelectionsAgainstPreview(selections []db.AlbumMergeSelection, preview albummerge.Preview) ([]validatedReleaseSelection, error) {
+func validateAlbumMergeSelectionsAgainstPreview(selections []db.AlbumMergeSelection, preview albummerge.Preview) ([]validatedAlbumSelection, error) {
 	components := make(map[string]albummerge.ComponentPreview, len(preview.Components))
 	for _, component := range preview.Components {
 		components[albumSelectionKey(component.AlbumIDs)] = component
@@ -404,7 +478,7 @@ func validateReleaseSelectionsAgainstPreview(selections []db.AlbumMergeSelection
 	for _, pair := range preview.Pairs {
 		pairs[albumSelectionKey([]int32{pair.SourceAlbumID, pair.TargetAlbumID})] = pair
 	}
-	out := make([]validatedReleaseSelection, 0, len(selections))
+	out := make([]validatedAlbumSelection, 0, len(selections))
 	for _, selection := range selections {
 		ids := sortedAlbumIDs(selection.AlbumIDs)
 		key := albumSelectionKey(ids)
@@ -414,9 +488,9 @@ func validateReleaseSelectionsAgainstPreview(selections []db.AlbumMergeSelection
 				return nil, fmt.Errorf("%w: selected albums have no merge preview pair", db.ErrInvalidInput)
 			}
 			if pair.TargetAlbumID != selection.TargetAlbumID {
-				return nil, fmt.Errorf("%w: release merge target does not match suggested target", db.ErrInvalidInput)
+				return nil, fmt.Errorf("%w: album merge target does not match suggested target", db.ErrInvalidInput)
 			}
-			out = append(out, validatedReleaseSelection{
+			out = append(out, validatedAlbumSelection{
 				AlbumIDs:      ids,
 				TargetAlbumID: pair.TargetAlbumID,
 				PrimaryTitle:  pair.PrimaryTitle,
@@ -428,9 +502,9 @@ func validateReleaseSelectionsAgainstPreview(selections []db.AlbumMergeSelection
 			return nil, fmt.Errorf("%w: selected albums have no merge preview component", db.ErrInvalidInput)
 		}
 		if component.SuggestedTargetID != selection.TargetAlbumID {
-			return nil, fmt.Errorf("%w: release merge target does not match suggested target", db.ErrInvalidInput)
+			return nil, fmt.Errorf("%w: album merge target does not match suggested target", db.ErrInvalidInput)
 		}
-		out = append(out, validatedReleaseSelection{
+		out = append(out, validatedAlbumSelection{
 			AlbumIDs:      ids,
 			TargetAlbumID: component.SuggestedTargetID,
 			PrimaryTitle:  component.PrimaryTitle,
@@ -449,7 +523,7 @@ func (s *Sqlite) MergeArtistsWithAlbumMerges(ctx context.Context, fromId, toId i
 	if fromId == toId {
 		return result, fmt.Errorf("%w: MergeArtists: source and target artists must differ", db.ErrInvalidInput)
 	}
-	if err := validateReleaseSelectionsShape(selections); err != nil {
+	if err := db.ValidateAlbumMergeSelections(selections); err != nil {
 		return result, fmt.Errorf("MergeArtists: %w", err)
 	}
 	tx, err := s.beginTx(ctx)
@@ -471,7 +545,7 @@ func (s *Sqlite) MergeArtistsWithAlbumMerges(ctx context.Context, fromId, toId i
 			ArtistIDs: []int32{fromId, toId},
 		})
 		if err != nil {
-			return result, fmt.Errorf("MergeArtists: fetch release data: %w", err)
+			return result, fmt.Errorf("MergeArtists: fetch album data: %w", err)
 		}
 		preview := albummerge.BuildPreview(albummerge.PreviewOptions{
 			Mode:           albummerge.ModeArtistMerge,
@@ -479,7 +553,7 @@ func (s *Sqlite) MergeArtistsWithAlbumMerges(ctx context.Context, fromId, toId i
 			TargetArtistID: toId,
 			Albums:         albums,
 		})
-		validated, err := validateReleaseSelectionsAgainstPreview(selections, preview)
+		validated, err := validateAlbumMergeSelectionsAgainstPreview(selections, preview)
 		if err != nil {
 			return result, fmt.Errorf("MergeArtists: %w", err)
 		}
@@ -488,20 +562,24 @@ func (s *Sqlite) MergeArtistsWithAlbumMerges(ctx context.Context, fromId, toId i
 				if member == selection.TargetAlbumID {
 					continue
 				}
-				mergeResult, err := s.mergeReleaseTx(txCtx, tx, member, selection.TargetAlbumID, releaseMergeOptions{
-					PrimaryTitle: selection.PrimaryTitle,
+				mergeResult, err := s.mergeAlbumTx(txCtx, tx, member, selection.TargetAlbumID, albumMergeTxOptions{
+					PrimaryTitle:     selection.PrimaryTitle,
+					FillMissingImage: true,
+					Mode:             albummerge.ModeArtistMerge,
+					SourceArtistID:   fromId,
+					TargetArtistID:   toId,
 				})
 				if err != nil {
 					return result, fmt.Errorf("MergeArtists: merge albums %d -> %d: %w", member, selection.TargetAlbumID, err)
 				}
-				result.ReleaseMerges = append(result.ReleaseMerges, mergeResult)
+				result.AlbumMerges = append(result.AlbumMerges, mergeResult)
 				result.ListensTransferred += mergeResult.ListensTransferred
 				result.ListenConflicts += mergeResult.ListenConflicts
 			}
 		}
 	}
 
-	if err := s.mergeReleaseImageTx(ctx, tx, "artists", fromId, toId, replaceImage); err != nil {
+	if err := mergeEntityImageTx(ctx, tx, "artists", fromId, toId, replaceImage, false); err != nil {
 		return result, fmt.Errorf("MergeArtists: image: %w", err)
 	}
 

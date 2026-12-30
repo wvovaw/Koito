@@ -183,16 +183,33 @@ func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []Red
 	return redirects
 }
 
-func PlanAlbumMerge(source, target *db.AlbumMergeData, primaryTitle string) AlbumMergePreview {
+type MergePlanOptions struct {
+	Mode           Mode
+	SourceArtistID int32
+	TargetArtistID int32
+	PrimaryTitle   string
+}
+
+func PlanAlbumMerge(source, target *db.AlbumMergeData, options MergePlanOptions) AlbumMergePreview {
 	if source == nil || target == nil {
 		return AlbumMergePreview{}
 	}
 	src := newAnalyzedAlbum(source)
 	tgt := newAnalyzedAlbum(target)
+	primaryTitle := options.PrimaryTitle
 	if strings.TrimSpace(primaryTitle) == "" {
 		primaryTitle = target.Title
 	}
-	opts := analyzedOptions{mode: ModeAlbumMerge, targetAlbumID: target.ID}
+	mode := options.Mode
+	if mode == "" {
+		mode = ModeAlbumMerge
+	}
+	opts := analyzedOptions{
+		mode:           mode,
+		sourceArtistID: options.SourceArtistID,
+		targetArtistID: options.TargetArtistID,
+		targetAlbumID:  target.ID,
+	}
 	baseWarnings := scoreAlbumPair(src, tgt, opts).warnings
 	return buildMergePlan(src, tgt, primaryTitle, baseWarnings)
 }

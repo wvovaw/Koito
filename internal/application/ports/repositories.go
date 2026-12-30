@@ -52,7 +52,7 @@ type AlbumRepository interface {
 	DeleteAlbum(ctx context.Context, id int32) error
 	DeleteAlbumAlias(ctx context.Context, id int32, alias string) error
 	MergeAlbums(ctx context.Context, fromId, toId int32, replaceImage bool) error
-	MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (db.ReleaseMergeResult, error)
+	MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (db.AlbumMergeResult, error)
 	SearchAlbums(ctx context.Context, q string) ([]*models.Album, error)
 	CountAlbums(ctx context.Context, timeframe db.Timeframe) (int64, error)
 	CountNewAlbums(ctx context.Context, timeframe db.Timeframe) (int64, error)

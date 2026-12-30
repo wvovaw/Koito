@@ -413,11 +413,11 @@ func (r *fakeCatalogRepository) MergeAlbums(_ context.Context, _, _ int32, _ boo
 	return r.record("MergeAlbums")
 }
 
-func (r *fakeCatalogRepository) MergeAlbumsWithResult(_ context.Context, _, _ int32, _ bool) (db.ReleaseMergeResult, error) {
+func (r *fakeCatalogRepository) MergeAlbumsWithResult(_ context.Context, _, _ int32, _ bool) (db.AlbumMergeResult, error) {
 	if err := r.record("MergeAlbumsWithResult"); err != nil {
-		return db.ReleaseMergeResult{}, err
+		return db.AlbumMergeResult{}, err
 	}
-	return db.ReleaseMergeResult{}, nil
+	return db.AlbumMergeResult{}, nil
 }
 
 func (r *fakeCatalogRepository) GetTrack(_ context.Context, opts db.GetTrackOpts) (*models.Track, error) {
