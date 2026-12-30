@@ -30,3 +30,29 @@ type AlbumMergeTrackData struct {
 	Artists       []models.SimpleArtist
 	ListenTimes   []int64
 }
+
+type AlbumMergeSelection struct {
+	AlbumIDs      []int32
+	TargetAlbumID int32
+}
+
+type ReleaseMergeResult struct {
+	SourceAlbumID        int32
+	TargetAlbumID        int32
+	MatchedTracks        int
+	MovedTracks          int
+	ListensTransferred   int64
+	ListenConflicts      int64
+	Redirects            int
+	AlbumMBIDTransferred bool
+	AlbumMBIDConflict    bool
+	TrackMBIDTransferred int
+	TrackMBIDConflict    int
+	Warnings             []string
+}
+
+type ArtistMergeResult struct {
+	ReleaseMerges      []ReleaseMergeResult
+	ListensTransferred int64
+	ListenConflicts    int64
+}

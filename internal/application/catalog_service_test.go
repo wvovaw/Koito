@@ -305,6 +305,13 @@ func (r *fakeCatalogRepository) MergeArtists(_ context.Context, _, _ int32, _, _
 	return r.record("MergeArtists")
 }
 
+func (r *fakeCatalogRepository) MergeArtistsWithAlbumMerges(_ context.Context, _, _ int32, _, _ bool, _ []db.AlbumMergeSelection) (db.ArtistMergeResult, error) {
+	if err := r.record("MergeArtistsWithAlbumMerges"); err != nil {
+		return db.ArtistMergeResult{}, err
+	}
+	return db.ArtistMergeResult{}, nil
+}
+
 func (r *fakeCatalogRepository) GetAlbum(_ context.Context, opts db.GetAlbumOpts) (*models.Album, error) {
 	if err := r.record("GetAlbum"); err != nil {
 		return nil, err
@@ -404,6 +411,13 @@ func (r *fakeCatalogRepository) SetPrimaryAlbumAlias(_ context.Context, _ int32,
 
 func (r *fakeCatalogRepository) MergeAlbums(_ context.Context, _, _ int32, _ bool) error {
 	return r.record("MergeAlbums")
+}
+
+func (r *fakeCatalogRepository) MergeAlbumsWithResult(_ context.Context, _, _ int32, _ bool) (db.ReleaseMergeResult, error) {
+	if err := r.record("MergeAlbumsWithResult"); err != nil {
+		return db.ReleaseMergeResult{}, err
+	}
+	return db.ReleaseMergeResult{}, nil
 }
 
 func (r *fakeCatalogRepository) GetTrack(_ context.Context, opts db.GetTrackOpts) (*models.Track, error) {

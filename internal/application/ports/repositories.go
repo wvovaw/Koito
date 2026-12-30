@@ -25,6 +25,7 @@ type ArtistRepository interface {
 	DeleteArtist(ctx context.Context, id int32) error
 	DeleteArtistAlias(ctx context.Context, id int32, alias string) error
 	MergeArtists(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool) error
+	MergeArtistsWithAlbumMerges(ctx context.Context, fromId, toId int32, replaceImage, transferMbid bool, selections []db.AlbumMergeSelection) (db.ArtistMergeResult, error)
 	SearchArtists(ctx context.Context, q string) ([]*models.Artist, error)
 	CountArtists(ctx context.Context, timeframe db.Timeframe) (int64, error)
 	CountNewArtists(ctx context.Context, timeframe db.Timeframe) (int64, error)
@@ -51,6 +52,7 @@ type AlbumRepository interface {
 	DeleteAlbum(ctx context.Context, id int32) error
 	DeleteAlbumAlias(ctx context.Context, id int32, alias string) error
 	MergeAlbums(ctx context.Context, fromId, toId int32, replaceImage bool) error
+	MergeAlbumsWithResult(ctx context.Context, fromId, toId int32, replaceImage bool) (db.ReleaseMergeResult, error)
 	SearchAlbums(ctx context.Context, q string) ([]*models.Album, error)
 	CountAlbums(ctx context.Context, timeframe db.Timeframe) (int64, error)
 	CountNewAlbums(ctx context.Context, timeframe db.Timeframe) (int64, error)

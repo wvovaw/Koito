@@ -153,7 +153,7 @@ func TestMergeAlbumsRollsBackOnMidOperationFailure(t *testing.T) {
 		UserID:  1,
 	}))
 	require.NoError(t, s.Exec(
-		`CREATE TRIGGER fail_merge BEFORE DELETE ON tracks BEGIN SELECT RAISE(ABORT, 'merge boom'); END`))
+		`CREATE TRIGGER fail_merge BEFORE DELETE ON releases BEGIN SELECT RAISE(ABORT, 'merge boom'); END`))
 
 	err = s.MergeAlbums(ctx, from.ID, to.ID, false)
 	require.Error(t, err)

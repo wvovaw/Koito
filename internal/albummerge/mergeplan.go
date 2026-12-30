@@ -2,7 +2,9 @@ package albummerge
 
 import (
 	"sort"
+	"strings"
 
+	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/utils"
 )
 
@@ -179,4 +181,18 @@ func buildRedirects(source *analyzedAlbum, targetBySource map[int32]int32) []Red
 		return redirects[i].SourceAlbum < redirects[j].SourceAlbum
 	})
 	return redirects
+}
+
+func PlanAlbumMerge(source, target *db.AlbumMergeData, primaryTitle string) AlbumMergePreview {
+	if source == nil || target == nil {
+		return AlbumMergePreview{}
+	}
+	src := newAnalyzedAlbum(source)
+	tgt := newAnalyzedAlbum(target)
+	if strings.TrimSpace(primaryTitle) == "" {
+		primaryTitle = target.Title
+	}
+	opts := analyzedOptions{mode: ModeAlbumMerge, targetAlbumID: target.ID}
+	baseWarnings := scoreAlbumPair(src, tgt, opts).warnings
+	return buildMergePlan(src, tgt, primaryTitle, baseWarnings)
 }

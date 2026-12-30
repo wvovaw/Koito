@@ -23,6 +23,9 @@ func (s *CatalogService) MergeArtists(ctx context.Context, fromID, toID int32, r
 }
 
 func (s *CatalogService) MergeAlbums(ctx context.Context, fromID, toID int32, replaceImage bool) error {
+	if fromID == toID {
+		return fmt.Errorf("%w: source and target albums must differ", ErrInvalidInput)
+	}
 	if err := withinTx(ctx, s.UnitOfWork, s.TxManager, func(ctx context.Context) error {
 		return s.Repository.MergeAlbums(ctx, fromID, toID, replaceImage)
 	}); err != nil {
