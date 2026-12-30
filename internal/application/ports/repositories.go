@@ -137,12 +137,17 @@ type DataRepository interface {
 	PurgeAllData(ctx context.Context) error
 }
 
+type AlbumMergeRepository interface {
+	ListAlbumMergeData(ctx context.Context, opts db.AlbumMergeDataOpts) ([]*db.AlbumMergeData, error)
+}
+
 type CatalogRepository interface {
 	ArtistRepository
 	AlbumRepository
 	TrackRepository
 	TrackRedirectRepository
 	ListenRepository
+	AlbumMergeRepository
 	DataRepository
 }
 
